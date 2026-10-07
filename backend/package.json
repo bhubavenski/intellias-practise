@@ -6,8 +6,14 @@
     "start:debug": "npm run build && node --env-file-if-exists=.env.local --inspect=0.0.0.0:9227 dist/src/app.js",
     "dev": "tsc -w & node --env-file-if-exists=.env.local --watch --watch-preserve-output dist/src/app.js",
     "check:cycles": "npx madge --circular --extensions ts src",
+    "db:migrate": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:latest",
+    "db:rollback": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:rollback",
+    "db:types": "node --env-file-if-exists=.env.local node_modules/.bin/kysely-codegen --config-file=./kysely-codegenrc.config.cjs",
+    "db:update": "npm run db:migrate && npm run db:types",
     "test": "vitest run",
-    "test:unit": "vitest run --project unit"
+    "test:unit": "vitest run --project unit",
+    "test:int": "vitest run --project integration",
+    "test:db": "docker compose -f ../docker/docker-compose.yaml up -d --wait db-test"
   },
   "type": "module",
   "dependencies": {

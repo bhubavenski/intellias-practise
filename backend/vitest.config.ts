@@ -14,6 +14,15 @@ export default defineConfig(({ mode }) => ({
           exclude: [...configDefaults.exclude, 'src/**/*.int.spec.ts'],
         },
       },
+      {
+        extends: true,
+        test: {
+          name: 'integration',
+          include: ['src/**/*.int.spec.ts'],
+          globalSetup: ['./test/global-setup.ts'],
+          fileParallelism: false,
+        },
+      },
     ],
   },
 }));
