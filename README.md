@@ -6,7 +6,7 @@ The repo is a monorepo:
 
 | Folder | What it holds |
 |---|---|
-| `backend/` | The API: Koa and TypeScript. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
+| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
 | `frontend/` | The client: React, TypeScript, Vite. For now it's the starting template. |
 | `docker/` | Docker Compose for the whole system: backend, frontend and PostgreSQL. |
 
@@ -29,6 +29,8 @@ The backend and the database can each run on the host or in a container. Pick a 
 | [Backend on the host, database in a container](#backend-on-the-host-database-in-a-container) | host | container | Day-to-day development: fast restarts and the debugger, without installing PostgreSQL. |
 | [Everything on the host](#everything-on-the-host) | host | host | When PostgreSQL is already installed. |
 
+The app doesn't run the migrations on startup: run them once the database is up, and after pulling new ones (see [Migrations and generated types](backend/Readme.md#migrations-and-generated-types)).
+
 ### Everything in containers
 
 Docker Compose looks for its file through `COMPOSE_FILE`, which a `.env` file in the repo root can set, so that `docker compose` works from the root:
@@ -47,6 +49,12 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
    With `--watch`, Compose copies changed files into the containers and restarts them:
    ```sh
    docker compose up --build --watch
+   ```
+3. Run the migrations from the host, against the database container (port `5433` on the host). They need `backend/.env.local`, copied from [env.example](backend/env.example) as it is, and `backend/secrets/db_password` with the same password as `db-password.txt`:
+   ```sh
+   cd backend
+   npm install
+   npm run db:migrate
    ```
 
 | Service | Address on the host |
@@ -67,11 +75,11 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
    docker compose up db
    ```
 3. Copy [env.example](backend/env.example) to `backend/.env.local`. Its values are for this setup: `DB_HOST=localhost`, `DB_PORT=5433`.
-4. Install, build once and start:
+4. Install, migrate and start:
    ```sh
    cd backend
    npm install
-   npm run build
+   npm run db:migrate
    npm run dev
    ```
 
@@ -80,7 +88,7 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
 1. Make sure PostgreSQL is running and the database in `DB_NAME` exists.
 2. Copy [env.example](backend/env.example) to `backend/.env.local`, and set `DB_PORT` to the port of your PostgreSQL (usually `5432`) and `DB_USERNAME` to its user.
 3. Create `backend/secrets/db_password` with that user's password.
-4. Install, build once and start, as above.
+4. Install, migrate and start, as above.
 
 ### Frontend
 
