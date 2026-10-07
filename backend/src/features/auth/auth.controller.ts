@@ -7,9 +7,15 @@ import { authSchema } from './auth.schema.js';
 import type { AuthService } from './auth.service.js';
 
 type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
+type USER_NOT_FOUND = { type: 'USER_NOT_FOUND' };
+type WRONG_PASSWORD = { type: 'WRONG_PASSWORD' };
 
-/** The errors of /register, which `sendLoginError` answers. */
-type LoginError = InvalidBody | DuplicateKey<'name'>;
+/** The errors of /register and /signin, which `sendLoginError` answers. */
+type LoginError =
+  | InvalidBody
+  | USER_NOT_FOUND
+  | WRONG_PASSWORD
+  | DuplicateKey<'name'>;
 
 /**
  * Use to validate a request body inside `safeTry`.
@@ -30,6 +36,11 @@ function sendLoginError(ctx: Context, error: LoginError) {
     case 'INVALID_BODY':
       ctx.status = 400;
       ctx.body = { error: error.issues };
+      return;
+    case 'USER_NOT_FOUND':
+    case 'WRONG_PASSWORD':
+      ctx.status = 401;
+      ctx.body = { errorMessage: 'Wrong name or password' };
       return;
     case 'DUPLICATE_KEY':
       ctx.status = 409;
@@ -58,6 +69,21 @@ export function createAuthRouter(service: AuthService) {
         ctx.body = {
           user: { id: user.id, name: user.name },
         };
+      },
+      (error) => sendLoginError(ctx, error)
+    );
+  });
+
+  router.post('/signin', async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const body = yield* parseBody(ctx.request.body, authSchema);
+      return await service.signin(body);
+    });
+
+    logicResult.match(
+      (success) => {
+        ctx.status = 200;
+        ctx.body = success;
       },
       (error) => sendLoginError(ctx, error)
     );

@@ -13,6 +13,7 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   authService = {
     register: vi.fn(),
+    signin: vi.fn(),
   };
   app = createApp({ authService }).callback();
 });
@@ -84,6 +85,50 @@ describe('POST /register', () => {
     });
 
     const response = await request(app).post('/register').send(body);
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+  });
+});
+
+describe('POST /signin', () => {
+  test('returns 200 with the success message for the right credentials', async () => {
+    authService.signin.mockImplementation(async () => ok({ message: 'Signed in successfully' }));
+
+    const response = await request(app).post('/signin').send(body);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ message: 'Signed in successfully' });
+    expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
+  });
+
+  test('returns 400 without a name and a password, without signing in', async () => {
+    const response = await request(app).post('/signin');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.arrayContaining([expect.anything()]) });
+    expect(authService.signin).not.toHaveBeenCalled();
+  });
+
+  test.each(['USER_NOT_FOUND' as const, 'WRONG_PASSWORD' as const])(
+    'returns the same 401 for %s',
+    async (type) => {
+      authService.signin.mockImplementation(async () => err({ type }));
+
+      const response = await request(app).post('/signin').send(body);
+
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+    }
+  );
+
+  test('answers a generic 500 when the service throws an unexpected error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    authService.signin.mockImplementation(async () => {
+      throw new Error('connection lost');
+    });
+
+    const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ errorMessage: 'Internal server error' });

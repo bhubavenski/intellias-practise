@@ -112,5 +112,6 @@ The test database is the `db-test` service in [docker-compose.yaml](../docker/do
 
 The code is documented in markdown files next to it. This readme is the entry point:
 
+- [Features](./src/features/Features.md): how the code is organized by feature
 - [Repo layer](./src/lib/repo/Repo.md): how features read and write the database
 - [Database](./src/db/Db.md): the database, its generated types and the migrations
