@@ -7,6 +7,7 @@ The API of Library Community, in Koa and TypeScript. To set up and run the whole
 3. [Migrations and generated types](#migrations-and-generated-types)
 4. [Tests](#tests)
 5. [What happens at startup](#what-happens-at-startup)
+6. [Architecture guide](#architecture-guide)
 
 ## Configuration
 
@@ -59,7 +60,7 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `npm run build` | Deletes `dist/` and compiles. |
 | `npm run db:migrate` | Runs the pending migrations. |
 | `npm run db:rollback` | Undoes the last batch of migrations. |
-| `npm run db:types` | Regenerates the database types from the database. |
+| `npm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `npm run db:update` | `db:migrate`, then `db:types`. |
 | `npm test` | Runs the unit and the integration tests. |
 | `npm run test:unit` / `npm run test:int` | Runs only the unit or only the integration tests. |
@@ -67,7 +68,7 @@ Folders named `secrets/` are ignored by git. Files to create:
 
 ## Migrations and generated types
 
-The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) from the database.
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) and `src/db/constraints.generated.ts` (the unique and foreign keys) from the database. [Db.md](./src/db/Db.md) covers the details.
 
 ## Tests
 
@@ -106,3 +107,9 @@ The test database is the `db-test` service in [docker-compose.yaml](../docker/do
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
 3. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
 4. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.
+
+## Architecture guide
+
+The code is documented in markdown files next to it. This readme is the entry point:
+
+- [Database](./src/db/Db.md): the database, its generated types and the migrations
