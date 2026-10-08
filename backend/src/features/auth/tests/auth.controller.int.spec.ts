@@ -1,9 +1,11 @@
 import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { describe, expect, test } from 'vitest';
+import { CONFIG } from '../../../config.js';
 import { createApp } from '../../../create-app.js';
 import { db } from '../../../db/db.js';
 import type { CreateUser } from '../../user/user.schemas.js';
+import { verifyToken } from '../tokens.js';
 
 const app = createApp().callback();
 const data: CreateUser = { name: 'ivan', password: 'secret-1' };
@@ -35,13 +37,20 @@ describe('POST /register', () => {
 });
 
 describe('POST /signin', () => {
-  test('signs in a registered user', async () => {
-    await request(app).post('/register').send(data);
+  test('returns an access token and stores the refresh token in an httpOnly cookie', async () => {
+    const registered = await request(app).post('/register').send(data);
+    const userId = String(registered.body.user.id);
 
     const response = await request(app).post('/signin').send(data);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ message: 'Signed in successfully' });
+    expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(userId);
+    const cookie = response.headers['set-cookie']![0]!;
+    expect(cookie).toMatch(/^refreshToken=[^;]+;.*httponly/);
+    const refreshToken = cookie.slice('refreshToken='.length, cookie.indexOf(';'));
+    const { jti } = verifyToken(refreshToken, 'refresh', CONFIG.JWT_SECRET)._unsafeUnwrap();
+    const stored = await db.selectFrom('refresh_token').selectAll().execute();
+    expect(stored).toEqual([{ id: jti, userId: Number(userId), expiresAt: expect.any(Date) }]);
   });
 
   test.each([
@@ -53,6 +62,40 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin').send(credentials);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+    expect(response.body).toEqual({ error: 'Username or password is incorrect' });
+  });
+});
+
+describe('POST /refresh and POST /signout', () => {
+  test('refresh gives new access tokens until signout revokes the refresh token', async () => {
+    const browser = request.agent(app);
+    const registered = await browser.post('/register').send(data);
+    await browser.post('/signin').send(data);
+
+    const refreshed = await browser.post('/refresh');
+    expect(refreshed.status).toBe(200);
+    expect(verifyToken(refreshed.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(
+      String(registered.body.user.id)
+    );
+
+    const signedOut = await browser.post('/signout');
+    expect(signedOut.status).toBe(204);
+    expect(await db.selectFrom('refresh_token').selectAll().execute()).toEqual([]);
+
+    const afterSignout = await browser.post('/refresh');
+    expect(afterSignout.status).toBe(401);
+    expect(afterSignout.body).toEqual({ errorMessage: 'Missing refresh token' });
+  });
+
+  test('a revoked refresh token stops working even if the client kept it', async () => {
+    await request(app).post('/register').send(data);
+    const signedIn = await request(app).post('/signin').send(data);
+    const cookie = signedIn.headers['set-cookie']![0]!.split(';')[0]!;
+
+    await request(app).post('/signout').set('Cookie', cookie);
+    const response = await request(app).post('/refresh').set('Cookie', cookie);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Invalid refresh token' });
   });
 });

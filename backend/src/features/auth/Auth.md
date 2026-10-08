@@ -2,11 +2,11 @@
 
 [← Features](../Features.md)
 
-Registering and signing in. Auth validates the request, uses the [user module](../user/User.md) for the user and its password, and turns the outcome into a response.
+Registering, signing in and out, and refreshing the access token. Auth validates the request, uses the [user module](../user/User.md) for the user and its password, issues the tokens, and turns the outcome into a response.
 
 ## Endpoints
 
-Both take the same JSON body: a non-empty `name` and a non-empty `password`. Any other field is dropped.
+`/register` and `/signin` take the same JSON body: a non-empty `name` and a non-empty `password`. Any other field is dropped.
 
 ```json
 { "name": "ivan", "password": "secret-1" }
@@ -26,39 +26,71 @@ Creates a user, with its password hashed.
 
 ### POST /signin
 
-Checks a name and a password.
+Checks a name and a password, and issues the tokens: the access token in the body, the refresh token in the `refreshToken` cookie (`httpOnly`, `SameSite=Strict`, expiring with the token).
 
 | Status | Body | When |
 |---|---|---|
-| 200 | `{ "message": "Signed in successfully" }` | The password matches the user's. |
-| 400 | `{ "error": [ ...validation issues ] }` | The body is invalid. |
+| 200 | `{ "accessToken": "..." }` | The password matches the user's. |
+| 400 | `{ "error": "Invalid body" }` | The body is invalid. |
 | 400 | `{ "errorMessage": "Bad Request" }` | The body isn't valid JSON. |
-| 401 | `{ "errorMessage": "Wrong name or password" }` | There's no user with this name, or the password is wrong. Both get the same answer, so that `/signin` doesn't tell which names exist. |
+| 401 | `{ "error": "Username or password is incorrect" }` | There's no user with this name, or the password is wrong. Both get the same answer, so that `/signin` doesn't tell which names exist. |
 | 500 | `{ "errorMessage": "Internal server error" }` | Anything unexpected. |
+
+### POST /refresh
+
+Gives a new access token for the refresh token in the cookie. The refresh token itself stays the same.
+
+| Status | Body | When |
+|---|---|---|
+| 200 | `{ "accessToken": "..." }` | The refresh token is valid and not revoked. |
+| 401 | `{ "errorMessage": "Missing refresh token" }` | There's no `refreshToken` cookie. |
+| 401 | `{ "errorMessage": "Refresh token expired" }` | The refresh token is older than 7 days. |
+| 401 | `{ "errorMessage": "Invalid refresh token" }` | It's revoked, malformed, signed with another secret, or an access token. |
+
+### POST /signout
+
+Revokes the refresh token in the cookie and clears the cookie. Always 204: without a cookie, or with an invalid token, there's nothing to revoke. The access token keeps working until it expires, at most 15 minutes.
 
 ## How a request flows
 
 ```mermaid
 flowchart LR
   client([client]) -->|request| controller[auth controller]
-  controller -->|valid body| service[auth service]
-  service --> users[user service] --> repo[user repo] --> db[(PostgreSQL)]
+  controller -->|"valid body, or the cookie"| service[auth service]
+  service --> users[user service] --> userRepo[user repo] --> db[(PostgreSQL)]
+  service --> tokens[tokens: sign and verify]
+  service --> tokenRepo[refresh token repo] --> db
   service -->|"Result: ok or err"| controller
   controller -->|"2xx, or 4xx for an err"| client
   controller -. thrown error .-> handler[global exception handler]
   handler -. 500 .-> client
 ```
 
-## Sessions
+## Tokens
 
-Signing in doesn't create a session yet: `/signin` only confirms the credentials. Sessions, with their table and a guard for the routes that need a signed-in user, are still to come.
+The tokens are JSON Web Tokens, signed with HS256 and `JWT_SECRET`, which the backend reads from the `jwt_secret` secret:
+
+| Token | Lives | Used for |
+|---|---|---|
+| access | 15 minutes | every request that needs a signed-in user, in `Authorization: Bearer <access token>` |
+| refresh | 7 days | only `POST /refresh` and `POST /signout`, in the `httpOnly` `refreshToken` cookie, out of reach of JavaScript |
+
+Each token carries the user's id in `sub` and its kind in `type`, so a refresh token is rejected where an access token is expected, and the other way round.
+
+Every refresh token is also stored, by its `jti`, in the `refresh_token` table: sign-in adds it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
+
+`createAuthMiddleware(jwtSecret)` guards the routes that need a signed-in user: it checks the access token, sets `ctx.state.auth = { userId, token }` for the routes after it, and calls `next()`. Otherwise it answers 401 with the reason: a missing or malformed header, an expired token, or an invalid one. No route uses it yet.
 
 ## Tests
 
-The controller tests use a fake service, so they don't need the database. The integration tests run the routes against the test database: see [Tests](../../../Readme.md#tests) in the readme.
+The controller and service tests use fakes, so they don't need the database. The integration tests run the routes and the token table against the test database: see [Tests](../../../Readme.md#tests) in the readme.
 
 ## Limitations
 
-- There are no sessions yet, so a client that signed in has nothing to show for it on the next request.
+- The access token can't be revoked: it keeps working until it expires, up to 15 minutes after sign-out.
+- The client keeps the access token in JavaScript to send it in the `Authorization` header, where an XSS attack could read it.
+- The refresh token isn't rotated, and expired rows stay in `refresh_token` until something cleans them up.
+- The cookie isn't `Secure` yet, so it's also sent over plain HTTP. Behind HTTPS in production it should be.
+- A frontend on another origin (e.g. `localhost:5173`) gets and sends the cookie only with `credentials: 'include'` and a CORS setup that allows credentials for its origin; the current `cors()` allows any origin without credentials.
 - Names can still be found out: `/register` answers 409 for a taken name, and `/signin` answers a missing user faster than a wrong password, since it skips `bcrypt.compare`.
-- The 400 for an invalid body has a different shape (`{ error }`) from every other error (`{ errorMessage }`).
+- Error bodies differ: most are `{ errorMessage }`, while the 400 for an invalid body and the errors of `/signin` are `{ error }`.

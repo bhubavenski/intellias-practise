@@ -9,6 +9,14 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface RefreshToken {
+  expiresAt: Timestamp;
+  id: string;
+  userId: number;
+}
+
 export interface User {
   id: Generated<number>;
   name: string;
@@ -16,5 +24,6 @@ export interface User {
 }
 
 export interface DB {
+  refresh_token: RefreshToken;
   user: User;
 }
