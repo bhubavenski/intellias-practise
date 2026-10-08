@@ -2,10 +2,6 @@ import { DatabaseError } from 'pg';
 import { describe, expect, test } from 'vitest';
 import { toDbError } from '../db-error.js';
 
-/**
- * Use to build a PostgreSQL error with a code.
- * @param code the SQLSTATE code, e.g. '23505'
- */
 function pgError(code: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code });
 }

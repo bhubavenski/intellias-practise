@@ -11,7 +11,7 @@ console.log(
 await setupDbConnection();
 setupServer();
 
-/** Fails the startup when the database can't be reached. */
+/** Checks the connection at startup; the pool alone would only connect on the first request. */
 async function setupDbConnection() {
   try {
     await sql`select 1`.execute(db);

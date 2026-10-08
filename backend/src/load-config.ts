@@ -4,7 +4,7 @@ import z from 'zod';
 
 const DOCKER_CONTAINER_SECRETS_DIR = '/run/secrets' as const;
 
-/** Log levels, from the most to the least verbose. */
+/** Ordered from the most to the least verbose: the logger compares by position. */
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
 const ConfigSchema = z.object({
@@ -21,15 +21,9 @@ const ConfigSchema = z.object({
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
 });
 
-/** The app's configuration. */
 export type Config = z.infer<typeof ConfigSchema>;
 
-/**
- * Use to read a secret from its file.
- * @param name the file name, e.g. `db_password`
- * @param secretsDir the folder; defaults to /run/secrets, where Docker mounts the secrets
- * @returns the file's content, trimmed; throws when it's missing, empty or a directory
- */
+/** `secretsDir` defaults to /run/secrets, where Docker mounts the secrets. */
 function readSecret(
   name: string,
   secretsDir: string = DOCKER_CONTAINER_SECRETS_DIR
@@ -58,11 +52,7 @@ function readSecret(
   return value;
 }
 
-/**
- * Use to build the configuration from environment variables.
- * @param env the variables, e.g. `process.env`; `SECRETS_DIR` says where `db_password` is
- * @returns the checked configuration; throws on a missing or invalid value
- */
+/** The secrets come from files in `env.SECRETS_DIR`, never from the variables themselves. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
   return ConfigSchema.parse({
     ...env,

@@ -4,10 +4,6 @@ import request from 'supertest';
 import { describe, expect, test, vi } from 'vitest';
 import { globalExceptionHandler } from '../global-exception.js';
 
-/**
- * Use to run `route` behind the handler and the body parser.
- * @param route the middleware under test
- */
 function appWith(route: Middleware) {
   const app = new Koa();
   app.use(globalExceptionHandler);

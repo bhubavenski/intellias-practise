@@ -1,11 +1,6 @@
 import { knex, type Knex } from 'knex';
 import type { Config } from '../src/load-config.js';
 
-/**
- * Use to run the migrations against the test database.
- * @param config the test configuration
- * @returns a knex instance; destroy it when done
- */
 export function createTestKnex(config: Config): Knex {
   return knex({
     client: 'pg',

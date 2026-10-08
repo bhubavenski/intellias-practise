@@ -10,19 +10,12 @@ export type Deps = {
   authService: AuthService;
 };
 
-/** The real services, used when `createApp` gets none. */
 const defaultDeps: Deps = {
   authService: createAuthService(createUserService(userRepo)),
 };
 
-/**
- * Use to build the app; tests pass fake services.
- * @param dependencies the services the routes use
- */
 export function createApp(dependencies: Deps = defaultDeps): Koa {
   const app = new Koa();
-
-  // register middlewares
 
   app.use(cors());
   app.use(globalExceptionHandler);
@@ -33,8 +26,6 @@ export function createApp(dependencies: Deps = defaultDeps): Koa {
   app.use(bodyParser());
 
   app.use(createAuthRouter(dependencies.authService).routes());
-
-  // register routes
 
   return app;
 }

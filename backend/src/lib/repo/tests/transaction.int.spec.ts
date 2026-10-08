@@ -3,7 +3,6 @@ import { db } from '../../../db/db.js';
 import { userRepo } from '../../../features/user/user.repo.js';
 import { transaction } from '../transaction.js';
 
-/** Use to list the names saved in `user`, to see what a transaction left behind. */
 async function savedNames(): Promise<string[]> {
   const rows = await db.selectFrom('user').select('name').orderBy('name').execute();
   return rows.map((row) => row.name);

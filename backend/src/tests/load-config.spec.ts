@@ -15,10 +15,7 @@ afterEach(() => {
   fs.rmSync(secretsDir, { recursive: true, force: true });
 });
 
-/**
- * Use to build a valid environment for `loadConfig`.
- * @param overrides the variables to change; `undefined` removes one
- */
+/** An override of `undefined` removes the variable. */
 function envWith(overrides: Record<string, string | undefined> = {}) {
   return {
     IN_CONTAINER: 'false',
