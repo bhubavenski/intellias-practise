@@ -2,7 +2,7 @@ import { DatabaseError } from 'pg';
 
 /** A driver error, classified by its PostgreSQL code. */
 export type DbError =
-  | { type: 'CONNECTION_ERROR'; error: unknown }
+  | { type: 'CONNECTION_ERROR'; error: NodeJS.ErrnoException }
   | { type: 'TIMEOUT_ERROR'; error: DatabaseError }
   | { type: 'DEADLOCK'; error: DatabaseError }
   | { type: 'DUPLICATE_KEY'; error: DatabaseError }
@@ -38,14 +38,19 @@ export function toDbError(error: unknown): DbError {
     }
   }
 
-  if (
-    error instanceof Error &&
-    'code' in error &&
-    typeof error.code === 'string' &&
-    CONNECTION_ERROR_CODES.has(error.code)
-  ) {
+  if (isConnectionError(error)) {
     return { type: 'CONNECTION_ERROR', error };
   }
 
   return { type: 'UNKNOWN_ERROR', error };
+}
+
+/** A Node network error: pg couldn't reach the server or lost the connection, so there's no PostgreSQL code. */
+function isConnectionError(error: unknown): error is NodeJS.ErrnoException {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    CONNECTION_ERROR_CODES.has(error.code)
+  );
 }
