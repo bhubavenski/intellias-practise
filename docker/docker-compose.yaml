@@ -1,4 +1,4 @@
-name: myapp
+name: library-community
 services:
   backend:
     build:
