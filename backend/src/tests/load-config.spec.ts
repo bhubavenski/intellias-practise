@@ -1,0 +1,113 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { loadConfig } from '../load-config.js';
+
+let secretsDir: string;
+
+beforeEach(() => {
+  secretsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-'));
+  fs.writeFileSync(path.join(secretsDir, 'db_password'), '  s3cret\n');
+});
+
+afterEach(() => {
+  fs.rmSync(secretsDir, { recursive: true, force: true });
+});
+
+/**
+ * Use to build a valid environment for `loadConfig`.
+ * @param overrides the variables to change; `undefined` removes one
+ */
+function envWith(overrides: Record<string, string | undefined> = {}) {
+  return {
+    IN_CONTAINER: 'false',
+    DB_HOST: 'localhost',
+    DB_PORT: '5432',
+    DB_NAME: 'app',
+    DB_USERNAME: 'postgres',
+    APP_PORT: '3000',
+    SECRETS_DIR: secretsDir,
+    ...overrides,
+  };
+}
+
+describe('loadConfig', () => {
+  test('parses the variables and reads the password from the secret', () => {
+    expect(loadConfig(envWith())).toEqual({
+      IN_CONTAINER: false,
+      DB_HOST: 'localhost',
+      DB_PORT: 5432,
+      DB_NAME: 'app',
+      DB_USERNAME: 'postgres',
+      DB_PASSWORD: 's3cret',
+      APP_PORT: 3000,
+      LOG_LEVEL: 'info',
+      SLOW_QUERY_MS: 500,
+    });
+  });
+
+  test('takes LOG_LEVEL and SLOW_QUERY_MS when they are set', () => {
+    const config = loadConfig(envWith({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: '200' }));
+
+    expect(config).toMatchObject({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: 200 });
+  });
+
+  test.each([
+    ['true', true],
+    ['1', true],
+    ['yes', true],
+    ['false', false],
+    ['0', false],
+    ['no', false],
+  ])('reads IN_CONTAINER=%s as %s', (value, expected) => {
+    expect(loadConfig(envWith({ IN_CONTAINER: value })).IN_CONTAINER).toBe(expected);
+  });
+
+  test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
+    const config = loadConfig(envWith({ DB_PASSWORD: 'from-env' }));
+
+    expect(config.DB_PASSWORD).toBe('s3cret');
+  });
+
+  test.each(['IN_CONTAINER', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'APP_PORT'])(
+    'throws when %s is missing',
+    (name) => {
+      expect(() => loadConfig(envWith({ [name]: undefined }))).toThrow();
+    }
+  );
+
+  test.each([
+    ['IN_CONTAINER', 'maybe'],
+    ['DB_PORT', 'abc'],
+    ['DB_PORT', '70000'],
+    ['APP_PORT', '0'],
+    ['LOG_LEVEL', 'verbose'],
+    ['SLOW_QUERY_MS', '-1'],
+  ])('throws for %s=%s', (name, value) => {
+    expect(() => loadConfig(envWith({ [name]: value }))).toThrow();
+  });
+
+  test('throws when the password secret is missing', () => {
+    fs.rmSync(path.join(secretsDir, 'db_password'));
+
+    expect(() => loadConfig(envWith())).toThrow(/Missing secret "db_password"/);
+  });
+
+  test('throws when the password secret is a directory', () => {
+    fs.rmSync(path.join(secretsDir, 'db_password'));
+    fs.mkdirSync(path.join(secretsDir, 'db_password'));
+
+    expect(() => loadConfig(envWith())).toThrow(/is a directory, not a file/);
+  });
+
+  test('throws when the password secret is empty', () => {
+    fs.writeFileSync(path.join(secretsDir, 'db_password'), '  \n');
+
+    expect(() => loadConfig(envWith())).toThrow(/is empty/);
+  });
+
+  test("looks for the secret in /run/secrets when SECRETS_DIR isn't set", () => {
+    expect(() => loadConfig(envWith({ SECRETS_DIR: undefined }))).toThrow('/run/secrets/db_password');
+  });
+});

@@ -1,0 +1,67 @@
+name: library-community
+services:
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    ports:
+      # node server 
+      - '3000:3000'
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - IN_CONTAINER=true
+    secrets:
+      - db_password
+    depends_on:
+      db:
+        condition: service_healthy
+
+    develop:
+      watch:
+        - action: sync+restart
+          path: ../backend
+          target: /app
+
+  db:
+    # Pinned: a new major version can't read the data an older one left in the volume
+    image: postgres:18
+    ports:
+      - '5433:5432'
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      # Postgres 18+ keeps its data under /var/lib/postgresql (before 18 it was .../data)
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    ports:
+      - '5173:5173'
+
+    develop:
+      watch:
+        - action: sync+restart
+          path: ../frontend
+          target: /app
+
+volumes:
+  # Survives `docker compose down`; only `docker compose down -v` deletes it
+  db-data:
+
+secrets:
+  db_password:
+    file: ./secrets/db-password.txt

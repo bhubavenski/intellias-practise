@@ -1,0 +1,19 @@
+import { loadEnv } from 'vite';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+export default defineConfig(({ mode }) => ({
+  test: {
+    // mode defines what ".env.{mode}" file to choose if exists
+    env: loadEnv(mode, './test/', ''),
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          include: ['src/**/*.spec.ts'],
+          exclude: [...configDefaults.exclude, 'src/**/*.int.spec.ts'],
+        },
+      },
+    ],
+  },
+}));
