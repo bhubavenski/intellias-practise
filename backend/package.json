@@ -8,7 +8,7 @@
     "check:cycles": "npx madge --circular --extensions ts src",
     "db:migrate": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:latest",
     "db:rollback": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:rollback",
-    "db:types": "node --env-file-if-exists=.env.local node_modules/.bin/kysely-codegen --config-file=./kysely-codegenrc.config.cjs",
+    "db:types": "node --env-file-if-exists=.env.local node_modules/.bin/kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node --env-file-if-exists=.env.local src/db/generate-constraints.script.ts",
     "db:update": "npm run db:migrate && npm run db:types",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
