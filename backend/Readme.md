@@ -4,8 +4,9 @@ The API of Library Community, in Koa and TypeScript. To set up and run the whole
 
 1. [Configuration](#configuration)
 2. [npm scripts](#npm-scripts)
-3. [Tests](#tests)
-4. [What happens at startup](#what-happens-at-startup)
+3. [Migrations and generated types](#migrations-and-generated-types)
+4. [Tests](#tests)
+5. [What happens at startup](#what-happens-at-startup)
 
 ## Configuration
 
@@ -45,6 +46,8 @@ Folders named `secrets/` are ignored by git. Files to create:
 |---|---|
 | `docker/secrets/db-password.txt` | Docker Compose: PostgreSQL and the backend container |
 | `backend/secrets/db_password` | The backend on the host, with `SECRETS_DIR=./secrets` |
+| `backend/test/secrets/db_password` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
+| `docker/secrets/db-test-password.txt` | Docker Compose: the test database. The same password as `backend/test/secrets/db_password`. |
 
 ## npm scripts
 
@@ -54,19 +57,52 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `npm run start` | Builds and starts the app once. The container runs this. |
 | `npm run start:debug` | Like `start`, with the debugger on port `9227`. |
 | `npm run build` | Deletes `dist/` and compiles. |
-| `npm test` / `npm run test:unit` | Runs the unit tests. |
+| `npm run db:migrate` | Runs the pending migrations. |
+| `npm run db:rollback` | Undoes the last batch of migrations. |
+| `npm run db:types` | Regenerates the database types from the database. |
+| `npm run db:update` | `db:migrate`, then `db:types`. |
+| `npm test` | Runs the unit and the integration tests. |
+| `npm run test:unit` / `npm run test:int` | Runs only the unit or only the integration tests. |
+| `npm run test:db` | Starts the test database and waits until it's ready. |
+
+## Migrations and generated types
+
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) from the database.
 
 ## Tests
 
-The tests run with Vitest. Unit tests are named `*.spec.ts` and kept in a `tests/` folder next to the code they test. They don't need a database.
+The tests run with Vitest, in two projects:
+
+| Project | Files | Database |
+|---|---|---|
+| unit | `*.spec.ts` | none: the dependencies are fakes |
+| integration | `*.int.spec.ts` | the test database, in a container |
+
+Each part of the code keeps its tests in a `tests/` folder next to it.
+
+Once, before the first run:
+
+1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password.
+2. Copy [env.example](./env.example) to `backend/test/.env` and set the test database in it:
+   ```env
+   DB_PORT=5434
+   DB_NAME=library_community_test
+   SECRETS_DIR=./test/secrets
+   ```
+
+Then:
 
 ```sh
 cd backend
+npm run test:db
 npm test
 ```
+
+The test database is the `db-test` service in [docker-compose.yaml](../docker/docker-compose.yaml): port `5434`, data kept in memory, so it starts empty every time. `docker compose up` doesn't start it. Before the integration tests, Vitest runs the migrations on it ([test/global-setup.ts](./test/global-setup.ts)), and every integration test starts from empty tables ([test/reset-db.ts](./test/reset-db.ts)). The integration test files run one at a time, since they share the database. The unit tests don't need it.
 
 ## What happens at startup
 
 1. [config.ts](./src/config.ts) reads the environment variables and the `db_password` secret, and checks them. A missing or invalid value stops the app with an error that names it.
-2. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
-3. On `SIGINT` / `SIGTERM` it stops accepting requests and exits.
+2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
+3. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
+4. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.

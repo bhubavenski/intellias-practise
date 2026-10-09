@@ -1,12 +1,27 @@
+import { sql } from 'kysely';
 import { CONFIG } from './config.js';
 import { createApp } from './create-app.js';
+import { db } from './db/db.js';
 
 console.log(
   'Running the app',
   CONFIG.IN_CONTAINER ? ' IN Container' : ' OUTside Container'
 );
 
+await setupDbConnection();
 setupServer();
+
+/** Fails the startup when the database can't be reached. */
+async function setupDbConnection() {
+  try {
+    await sql`select 1`.execute(db);
+    console.log('✅ Database connected');
+  } catch (error) {
+    console.log('❌ DATABASE CONNECTION ERROR');
+    console.log(error);
+    throw error;
+  }
+}
 
 function setupServer() {
   const app = createApp();
@@ -30,9 +45,14 @@ function setupServer() {
 
   function shutdown(signal: string) {
     console.log(`${signal} received, closing server...`);
-    server.close(() => {
+    server.close(async () => {
       console.log('server closed, port released');
-      process.exit(0);
+      try {
+        await db.destroy();
+        console.log('database connections closed');
+      } finally {
+        process.exit(0);
+      }
     });
   }
 
