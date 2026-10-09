@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { loadConfig, readSecret } from '../load-config.js';
+import { loadConfig } from '../load-config.js';
 
 let secretsDir: string;
 
@@ -64,7 +64,7 @@ describe('loadConfig', () => {
     expect(loadConfig(envWith({ IN_CONTAINER: value })).IN_CONTAINER).toBe(expected);
   });
 
-  test('takes the password only from the secret, never from DB_PASSWORD', () => {
+  test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
     const config = loadConfig(envWith({ DB_PASSWORD: 'from-env' }));
 
     expect(config.DB_PASSWORD).toBe('s3cret');
@@ -93,30 +93,21 @@ describe('loadConfig', () => {
 
     expect(() => loadConfig(envWith())).toThrow(/Missing secret "db_password"/);
   });
-});
 
-describe('readSecret', () => {
-  test('returns the file content, trimmed', () => {
-    expect(readSecret('db_password', secretsDir)).toBe('s3cret');
+  test('throws when the password secret is a directory', () => {
+    fs.rmSync(path.join(secretsDir, 'db_password'));
+    fs.mkdirSync(path.join(secretsDir, 'db_password'));
+
+    expect(() => loadConfig(envWith())).toThrow(/is a directory, not a file/);
   });
 
-  test('throws when the file is missing', () => {
-    expect(() => readSecret('api_key', secretsDir)).toThrow(/Missing secret "api_key": no file found/);
+  test('throws when the password secret is empty', () => {
+    fs.writeFileSync(path.join(secretsDir, 'db_password'), '  \n');
+
+    expect(() => loadConfig(envWith())).toThrow(/is empty/);
   });
 
-  test('throws when the path is a directory', () => {
-    fs.mkdirSync(path.join(secretsDir, 'api_key'));
-
-    expect(() => readSecret('api_key', secretsDir)).toThrow(/is a directory, not a file/);
-  });
-
-  test('throws when the file is empty', () => {
-    fs.writeFileSync(path.join(secretsDir, 'api_key'), '  \n');
-
-    expect(() => readSecret('api_key', secretsDir)).toThrow(/is empty/);
-  });
-
-  test('looks in /run/secrets by default', () => {
-    expect(() => readSecret('missing-secret')).toThrow('/run/secrets/missing-secret');
+  test("looks for the secret in /run/secrets when SECRETS_DIR isn't set", () => {
+    expect(() => loadConfig(envWith({ SECRETS_DIR: undefined }))).toThrow('/run/secrets/db_password');
   });
 });

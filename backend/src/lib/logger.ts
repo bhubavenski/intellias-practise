@@ -1,4 +1,5 @@
-import { CONFIG, LOG_LEVELS } from '../config.js';
+import { CONFIG } from '../config.js';
+import { LOG_LEVELS } from '../load-config.js';
 
 type LogLevel = (typeof LOG_LEVELS)[number];
 

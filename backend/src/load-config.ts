@@ -30,7 +30,7 @@ export type Config = z.infer<typeof ConfigSchema>;
  * @param secretsDir the folder; defaults to /run/secrets, where Docker mounts the secrets
  * @returns the file's content, trimmed; throws when it's missing, empty or a directory
  */
-export function readSecret(
+function readSecret(
   name: string,
   secretsDir: string = DOCKER_CONTAINER_SECRETS_DIR
 ): string {
