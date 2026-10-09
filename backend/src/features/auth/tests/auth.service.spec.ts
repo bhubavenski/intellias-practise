@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
@@ -136,6 +137,15 @@ describe('refresh', () => {
     const result = await service.refresh(token);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'TOKEN_INVALID' });
+  });
+
+  test('returns TOKEN_INVALID for a refresh token without an id, without looking it up', async () => {
+    const token = jwt.sign({ type: 'refresh' }, SECRET, { subject: '7', issuer: 'my-app' });
+
+    const result = await service.refresh(token);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'TOKEN_INVALID' });
+    expect(refreshTokens.exists).not.toHaveBeenCalled();
   });
 
   test('returns TOKEN_INVALID for an access token, without looking it up', async () => {

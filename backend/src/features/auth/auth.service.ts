@@ -61,8 +61,9 @@ export function createAuthService(
     async refresh(refreshToken: string) {
       return safeTry(async function* () {
         const payload = yield* verifyToken(refreshToken, 'refresh', jwtSecret);
+        if (payload.jti === undefined) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
 
-        const stored = yield* await refreshTokens.exists(payload.jti ?? '');
+        const stored = yield* await refreshTokens.exists(payload.jti);
         if (!stored) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
 
         return ok({ accessToken: createAccessToken(Number(payload.sub), jwtSecret) });
