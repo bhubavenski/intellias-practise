@@ -56,6 +56,13 @@ function sendLoginError(ctx: Context, error: LoginError) {
   }
 }
 
+function setRefreshTokenCookie(ctx: Context, refreshToken: { token: string; expiresAt: Date }) {
+  ctx.cookies.set(REFRESH_TOKEN_COOKIE, refreshToken.token, {
+    ...REFRESH_TOKEN_COOKIE_OPTIONS,
+    expires: refreshToken.expiresAt,
+  });
+}
+
 export type AuthState = { auth: { userId: number; token: TokenPayload } };
 
 /** Reads `Authorization: Bearer <access token>`, sets `ctx.state.auth` and calls `next()`; answers 401 otherwise. */
@@ -90,10 +97,12 @@ export function createAuthRouter(service: AuthService) {
     });
 
     logicResult.match(
-      (user) => {
+      ({ user, accessToken, refreshToken }) => {
+        setRefreshTokenCookie(ctx, refreshToken);
         ctx.status = 201;
         ctx.body = {
           user: { id: user.id, name: user.name },
+          accessToken,
         };
       },
       (error) => sendLoginError(ctx, error)
@@ -108,10 +117,7 @@ export function createAuthRouter(service: AuthService) {
 
     logicResult.match(
       (tokens) => {
-        ctx.cookies.set(REFRESH_TOKEN_COOKIE, tokens.refreshToken.token, {
-          ...REFRESH_TOKEN_COOKIE_OPTIONS,
-          expires: tokens.refreshToken.expiresAt,
-        });
+        setRefreshTokenCookie(ctx, tokens.refreshToken);
         ctx.status = 200;
         ctx.body = { accessToken: tokens.accessToken };
       },

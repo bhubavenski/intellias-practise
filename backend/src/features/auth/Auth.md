@@ -14,11 +14,11 @@ Registering, signing in and out, and refreshing the access token. Auth validates
 
 ### POST /register
 
-Creates a user, with its password hashed.
+Creates a user, with its password hashed, and signs it in: it issues the tokens like `/signin`.
 
 | Status | Body | When |
 |---|---|---|
-| 201 | `{ "user": { "id": 1, "name": "ivan" } }` | The user was created. The password is never sent back. |
+| 201 | `{ "user": { "id": 1, "name": "ivan" }, "accessToken": "..." }` | The user was created. The password is never sent back. |
 | 400 | `{ "error": [ ...validation issues ] }` | The body is invalid. |
 | 400 | `{ "errorMessage": "Bad Request" }` | The body isn't valid JSON. |
 | 409 | `{ "errorMessage": "User with this name already exists" }` | The name is taken. |
@@ -77,7 +77,7 @@ The tokens are JSON Web Tokens, signed with HS256 and `JWT_SECRET`, which the ba
 
 Each token carries the user's id in `sub` and its kind in `type`, so a refresh token is rejected where an access token is expected, and the other way round.
 
-Every refresh token is also stored, by its `jti`, in the `refresh_token` table: sign-in adds it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
+Every refresh token is also stored, by its `jti`, in the `refresh_token` table: registering and signing in add it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
 
 `createAuthMiddleware(jwtSecret)` guards the routes that need a signed-in user: it checks the access token, sets `ctx.state.auth = { userId, token }` for the routes after it, and calls `next()`. Otherwise it answers 401 with the reason: a missing or malformed header, an expired token, or an invalid one. No route uses it yet.
 
@@ -90,6 +90,7 @@ The controller and service tests use fakes, so they don't need the database. The
 - The access token can't be revoked: it keeps working until it expires, up to 15 minutes after sign-out.
 - The client keeps the access token in JavaScript to send it in the `Authorization` header, where an XSS attack could read it.
 - The refresh token isn't rotated, and expired rows stay in `refresh_token` until something cleans them up.
+- `/register` saves the user and its refresh token in two separate writes, not in a transaction. If the second one fails, e.g. the database goes down between them, the client gets a 500 although the user is saved: registering again answers 409, and `/signin` works. A user without a refresh token is valid, like any signed-out user, so nothing in the data breaks.
 - The cookie isn't `Secure` yet, so it's also sent over plain HTTP. Behind HTTPS in production it should be.
 - A frontend on another origin (e.g. `localhost:5173`) gets and sends the cookie only with `credentials: 'include'` and a CORS setup that allows credentials for its origin; the current `cors()` allows any origin without credentials.
 - Names can still be found out: `/register` answers 409 for a taken name, and `/signin` answers a missing user faster than a wrong password, since it skips `bcrypt.compare`.

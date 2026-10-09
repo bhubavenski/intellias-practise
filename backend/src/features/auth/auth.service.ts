@@ -19,9 +19,30 @@ export function createAuthService(
   refreshTokens: RefreshTokenStore,
   jwtSecret: string
 ) {
+  async function issueTokens(userId: number) {
+    const refreshToken = createRefreshToken(userId, jwtSecret);
+    const saved = await refreshTokens.create({
+      id: refreshToken.id,
+      userId,
+      expiresAt: refreshToken.expiresAt,
+    });
+    if (saved.isErr()) {
+      throw new Error('Refresh token references a missing user', { cause: saved.error.cause });
+    }
+
+    return {
+      accessToken: createAccessToken(userId, jwtSecret),
+      refreshToken: { token: refreshToken.token, expiresAt: refreshToken.expiresAt },
+    };
+  }
+
   return {
     async register(user: CreateUser) {
-      return users.createUser(user);
+      return safeTry(async function* () {
+        const created = yield* await users.createUser(user);
+
+        return ok({ user: created, ...(await issueTokens(created.id)) });
+      });
     },
 
     async signin(user: CreateUser) {
@@ -32,20 +53,7 @@ export function createAuthService(
         if (!matches)
           return err<never, WrongPassword>({ type: 'WRONG_PASSWORD' });
 
-        const refreshToken = createRefreshToken(found.id, jwtSecret);
-        const saved = await refreshTokens.create({
-          id: refreshToken.id,
-          userId: found.id,
-          expiresAt: refreshToken.expiresAt,
-        });
-        if (saved.isErr()) {
-          throw new Error('Refresh token references a missing user', { cause: saved.error.cause });
-        }
-
-        return ok({
-          accessToken: createAccessToken(found.id, jwtSecret),
-          refreshToken: { token: refreshToken.token, expiresAt: refreshToken.expiresAt },
-        });
+        return ok(await issueTokens(found.id));
       });
     },
 

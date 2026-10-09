@@ -10,12 +10,27 @@ import { verifyToken } from '../tokens.js';
 const app = createApp().callback();
 const data: CreateUser = { name: 'ivan', password: 'secret-1' };
 
+async function expectSignedIn(response: request.Response, userId: number) {
+  expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(
+    String(userId)
+  );
+  const cookie = response.headers['set-cookie']![0]!;
+  expect(cookie).toMatch(/^refreshToken=[^;]+;.*httponly/);
+  const refreshToken = cookie.slice('refreshToken='.length, cookie.indexOf(';'));
+  const { jti } = verifyToken(refreshToken, 'refresh', CONFIG.JWT_SECRET)._unsafeUnwrap();
+  const stored = await db.selectFrom('refresh_token').selectAll().where('id', '=', jti!).execute();
+  expect(stored).toEqual([{ id: jti, userId, expiresAt: expect.any(Date) }]);
+}
+
 describe('POST /register', () => {
   test('saves the new user with its password hashed', async () => {
     const response = await request(app).post('/register').send(data);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ user: { id: expect.any(Number), name: data.name } });
+    expect(response.body).toEqual({
+      user: { id: expect.any(Number), name: data.name },
+      accessToken: expect.any(String),
+    });
 
     const saved = await db
       .selectFrom('user')
@@ -24,6 +39,12 @@ describe('POST /register', () => {
       .executeTakeFirstOrThrow();
     expect(saved.password).not.toBe(data.password);
     expect(await bcrypt.compare(data.password, saved.password)).toBe(true);
+  });
+
+  test('signs the new user in: returns an access token and stores the refresh token in an httpOnly cookie', async () => {
+    const response = await request(app).post('/register').send(data);
+
+    await expectSignedIn(response, response.body.user.id);
   });
 
   test('answers 409 for a name that is already taken', async () => {
@@ -39,18 +60,11 @@ describe('POST /register', () => {
 describe('POST /signin', () => {
   test('returns an access token and stores the refresh token in an httpOnly cookie', async () => {
     const registered = await request(app).post('/register').send(data);
-    const userId = String(registered.body.user.id);
 
     const response = await request(app).post('/signin').send(data);
 
     expect(response.status).toBe(200);
-    expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(userId);
-    const cookie = response.headers['set-cookie']![0]!;
-    expect(cookie).toMatch(/^refreshToken=[^;]+;.*httponly/);
-    const refreshToken = cookie.slice('refreshToken='.length, cookie.indexOf(';'));
-    const { jti } = verifyToken(refreshToken, 'refresh', CONFIG.JWT_SECRET)._unsafeUnwrap();
-    const stored = await db.selectFrom('refresh_token').selectAll().execute();
-    expect(stored).toEqual([{ id: jti, userId: Number(userId), expiresAt: expect.any(Date) }]);
+    await expectSignedIn(response, registered.body.user.id);
   });
 
   test.each([
@@ -70,7 +84,6 @@ describe('POST /refresh and POST /signout', () => {
   test('refresh gives new access tokens until signout revokes the refresh token', async () => {
     const browser = request.agent(app);
     const registered = await browser.post('/register').send(data);
-    await browser.post('/signin').send(data);
 
     const refreshed = await browser.post('/refresh');
     expect(refreshed.status).toBe(200);

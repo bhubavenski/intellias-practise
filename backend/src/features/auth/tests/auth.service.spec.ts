@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { InvalidRef } from '../../../lib/repo/index.js';
+import type { DuplicateKey, InvalidRef } from '../../../lib/repo/index.js';
 import type { UserService } from '../../user/index.js';
 import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.js';
 import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.js';
@@ -83,13 +83,38 @@ describe('signin', () => {
 });
 
 describe('register', () => {
-  test("creates the user and returns the user service's result", async () => {
+  test('creates the user, and returns it with an access token and a stored refresh token', async () => {
     users.createUser.mockImplementation(async () => ok({ ...credentials, id: 1 }));
+    refreshTokens.create.mockImplementation(async () => ok([]));
 
     const result = await service.register(credentials);
 
     expect(users.createUser).toHaveBeenCalledWith(credentials);
-    expect(result._unsafeUnwrap()).toEqual({ ...credentials, id: 1 });
+    const { user, accessToken, refreshToken } = result._unsafeUnwrap();
+    expect(user).toEqual({ ...credentials, id: 1 });
+    expect(verifyToken(accessToken, 'access', SECRET)._unsafeUnwrap().sub).toBe('1');
+    const refreshPayload = verifyToken(refreshToken.token, 'refresh', SECRET)._unsafeUnwrap();
+    expect(refreshPayload.sub).toBe('1');
+    expect(refreshTokens.create).toHaveBeenCalledExactlyOnceWith({
+      id: refreshPayload.jti,
+      userId: 1,
+      expiresAt: refreshToken.expiresAt,
+    });
+  });
+
+  test('returns DUPLICATE_KEY from createUser as it is, without storing a token', async () => {
+    const duplicate: DuplicateKey<'name'> = {
+      type: 'DUPLICATE_KEY',
+      entity: 'user',
+      key: 'name',
+      cause: new DatabaseError('test error', 0, 'error'),
+    };
+    users.createUser.mockImplementation(async () => err(duplicate));
+
+    const result = await service.register(credentials);
+
+    expect(result._unsafeUnwrapErr()).toBe(duplicate);
+    expect(refreshTokens.create).not.toHaveBeenCalled();
   });
 });
 

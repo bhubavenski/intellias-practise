@@ -27,19 +27,23 @@ beforeEach(() => {
 
 const body = { name: 'ivan', password: 'secret-1' };
 const cause = new DatabaseError('test error', 0, 'error');
+const expiresAt = new Date('2026-10-15T12:00:00Z');
+const tokens = { accessToken: 'access-token', refreshToken: { token: 'refresh-token', expiresAt } };
+const refreshTokenCookie = `refreshToken=refresh-token; path=/; expires=${expiresAt.toUTCString()}; samesite=strict; httponly`;
 
 describe('POST /register', () => {
-  test('returns 201 with the created user, without its password', async () => {
-    authService.register.mockImplementation(async (user) => ok({ ...user, id: 1 }));
+  test('returns 201 with the user, without its password, and the access token, and sets the refresh token cookie', async () => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
     const response = await request(app).post('/register').send(body);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ user: { id: 1, name: body.name } });
+    expect(response.body).toEqual({ user: { id: 1, name: body.name }, accessToken: 'access-token' });
+    expect(response.headers['set-cookie']).toEqual([refreshTokenCookie]);
   });
 
   test("drops the body fields the schema doesn't define", async () => {
-    authService.register.mockImplementation(async (user) => ok({ ...user, id: 1 }));
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
     await request(app).post('/register').send({ ...body, role: 'admin' });
 
@@ -100,18 +104,13 @@ describe('POST /register', () => {
 
 describe('POST /signin', () => {
   test('returns 200 with the access token, and sets the refresh token in an httpOnly cookie', async () => {
-    const expiresAt = new Date('2026-10-15T12:00:00Z');
-    authService.signin.mockImplementation(async () =>
-      ok({ accessToken: 'access-token', refreshToken: { token: 'refresh-token', expiresAt } })
-    );
+    authService.signin.mockImplementation(async () => ok(tokens));
 
     const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ accessToken: 'access-token' });
-    expect(response.headers['set-cookie']).toEqual([
-      `refreshToken=refresh-token; path=/; expires=${expiresAt.toUTCString()}; samesite=strict; httponly`,
-    ]);
+    expect(response.headers['set-cookie']).toEqual([refreshTokenCookie]);
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
   });
 
