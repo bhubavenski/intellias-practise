@@ -108,25 +108,20 @@ export abstract class BaseRepo<Table extends TableName> {
       references = this.referenceKeys as readonly F[],
       ...queryOptions
     } = options;
+
+    const handlers: DbErrorHandlers<WriteError<U, F>> = {};
+    if (unique.length > 0) {
+      handlers.DUPLICATE_KEY = (e) =>
+        this.errors.toDuplicateKey(e.error, unique) as WriteError<U, F>;
+    }
+    if (references.length > 0) {
+      handlers.FOREIGN_KEY_VIOLATION = (e) =>
+        this.errors.toInvalidRef(e.error, references) as WriteError<U, F>;
+    }
+
     return this.execute<T, WriteError<U, F>>(
       operation,
-      {
-        ...queryOptions,
-        handlers: {
-          ...(unique.length === 0
-            ? {}
-            : {
-                DUPLICATE_KEY: (e) =>
-                  this.errors.toDuplicateKey(e.error, unique) as WriteError<U, F>,
-              }),
-          ...(references.length === 0
-            ? {}
-            : {
-                FOREIGN_KEY_VIOLATION: (e) =>
-                  this.errors.toInvalidRef(e.error, references) as WriteError<U, F>,
-              }),
-        },
-      },
+      { ...queryOptions, handlers },
       callerMethodName()
     );
   }
