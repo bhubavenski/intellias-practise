@@ -1,18 +1,11 @@
-# Library Community
+# Backend
 
-Library Community is a social network for people who read to learn: they share opinions on books, write their own notes and interpretations, and discuss them with others, online and at meetups. It's aimed at professional and study literature, e.g. software engineering or law.
+The API of Library Community, in Koa and TypeScript. To set up and run the whole project, see the [README in the repo root](../README.md).
 
-`backend/` holds the API: Koa and TypeScript.
-
-1. [Requirements](#requirements)
-2. [Configuration](#configuration)
-3. [Running the backend](#running-the-backend)
-4. [Tests](#tests)
-5. [What happens at startup](#what-happens-at-startup)
-
-## Requirements
-
-- Node.js 22.18 or newer (24 recommended). The npm scripts run `.ts` files directly, which needs Node's built-in type stripping.
+1. [Configuration](#configuration)
+2. [npm scripts](#npm-scripts)
+3. [Tests](#tests)
+4. [What happens at startup](#what-happens-at-startup)
 
 ## Configuration
 
@@ -32,6 +25,7 @@ Where the values come from depends on how the backend runs:
 | Running | Source |
 |---|---|
 | On the host | `backend/.env.local`. Every npm script that starts the app or touches the database loads it with `node --env-file-if-exists=.env.local`. A variable already set in the shell wins over the file. |
+| In a container | The `environment:` section of the `backend` service in [docker-compose.yaml](../docker/docker-compose.yaml). `.env.local` isn't copied into the image. |
 | Tests | `backend/test/.env`, loaded by [vitest.config.ts](./vitest.config.ts). |
 
 Env files are ignored by git (`*.env*` in `.gitignore`), so each developer creates their own from `env.example`.
@@ -40,30 +34,19 @@ Env files are ignored by git (`*.env*` in `.gitignore`), so each developer creat
 
 The database password is never an environment variable. The backend reads it from a file named `db_password` in the secrets directory:
 
-- **In a container**, Docker mounts the secrets at `/run/secrets`, the default location, so `SECRETS_DIR` isn't set.
+- **In a container**, Docker Compose mounts the secret at `/run/secrets/db_password`, the default location, so `SECRETS_DIR` isn't set. Compose takes the value from `docker/secrets/db-password.txt`, and gives the same secret to PostgreSQL as its password.
 - **On the host**, `/run/secrets` doesn't exist, so `SECRETS_DIR` points to a folder of your own that holds a `db_password` file, e.g. `backend/secrets/db_password`. A relative path is resolved from the folder the command runs in, i.e. `backend/`.
 
-The file holds only the password; surrounding whitespace is trimmed. The app stops at startup when the file is missing or empty, or when the path is a directory.
+The file holds only the password; surrounding whitespace is trimmed. The app stops at startup when the file is missing or empty, or when the path is a directory. Docker creates an empty directory there when the `file:` path in `docker-compose.yaml` doesn't exist; that path is relative to the `docker/` folder.
 
 Folders named `secrets/` are ignored by git. Files to create:
 
 | File | Used by |
 |---|---|
+| `docker/secrets/db-password.txt` | Docker Compose: PostgreSQL and the backend container |
 | `backend/secrets/db_password` | The backend on the host, with `SECRETS_DIR=./secrets` |
 
-## Running the backend
-
-1. Create `backend/secrets/db_password` (see [Secrets directory](#secrets-directory)).
-2. Copy [env.example](./env.example) to `backend/.env.local`.
-3. Install, build once and start:
-   ```sh
-   cd backend
-   npm install
-   npm run build
-   npm run dev
-   ```
-
-### npm scripts
+## npm scripts
 
 | Script | What it does |
 |---|---|
