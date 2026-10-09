@@ -45,6 +45,24 @@ services:
       retries: 10
       start_period: 15s
 
+  db-test:
+    image: postgres:18
+    profiles: [test]
+    ports:
+      - '5434:5432'
+    environment:
+      POSTGRES_DB: library_community_test
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_test_password
+    secrets:
+      - db_test_password
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d library_community_test']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
   frontend:
     build:
       context: ../frontend
@@ -65,3 +83,5 @@ volumes:
 secrets:
   db_password:
     file: ./secrets/db-password.txt
+  db_test_password:
+    file: ./secrets/db-test-password.txt
