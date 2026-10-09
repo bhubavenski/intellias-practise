@@ -35,9 +35,9 @@ describe('globalExceptionHandler', () => {
     expect(response.body).toEqual({ errorMessage: 'Post not found' });
   });
 
-  test('answers a client error that is not exposed with its status text', async () => {
-    const route: Middleware = () => {
-      throw Object.assign(new Error('raw body: {"name":'), { status: 400 });
+  test("answers a client error that isn't exposed with its status text, not its message", async () => {
+    const route: Middleware = (ctx) => {
+      ctx.throw(400, 'An internal detail', { expose: false });
     };
 
     const response = await request(appWith(route)).get('/');
@@ -46,7 +46,7 @@ describe('globalExceptionHandler', () => {
     expect(response.body).toEqual({ errorMessage: 'Bad Request' });
   });
 
-  test('answers invalid JSON in the body with 400', async () => {
+  test('answers 400 Bad Request when the request body is invalid JSON', async () => {
     const response = await request(appWith((ctx) => (ctx.body = ctx.request.body)))
       .post('/')
       .set('Content-Type', 'application/json')
