@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { DB } from '../../../db/schema.generated.js';
 import { BaseRepo } from '../base-repo.js';
 
@@ -48,10 +48,6 @@ class TestRepo extends BaseRepo<'user'> {
 }
 
 const repo = new TestRepo();
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe('read', () => {
   test("returns the query's value as ok", async () => {

@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig(({ mode }) => ({
   test: {
+    restoreMocks: true,
     // mode defines what ".env.{mode}" file to choose if exists
     env: loadEnv(mode, './test/', ''),
     projects: [
