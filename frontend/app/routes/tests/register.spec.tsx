@@ -1,0 +1,256 @@
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  registerUser,
+  signinUser,
+  type Credentials,
+  type RegisterError,
+  type SigninError,
+} from '~/features/auth/auth.data';
+import Register from '../register';
+
+vi.mock('~/features/auth/auth.data', () => ({ registerUser: vi.fn(), signinUser: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const credentials = { name: 'ivan', password: 'secret-1' };
+const registered = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
+
+function renderRegister(url = '/register') {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Register />
+    </MemoryRouter>
+  );
+}
+
+async function registerAs({ name, password }: Credentials) {
+  const user = userEvent.setup();
+  renderRegister();
+  await user.type(screen.getByLabelText('Name'), name);
+  await user.type(screen.getByLabelText('Password'), password);
+  await user.click(screen.getByRole('button', { name: 'Create account' }));
+}
+
+function fieldLabelOf(element: HTMLElement) {
+  return element.closest('label')?.firstChild?.textContent ?? undefined;
+}
+
+describe('Register', () => {
+  test('registers with the typed name and password, and welcomes the user', async () => {
+    vi.mocked(registerUser).mockReturnValue(okAsync(registered));
+
+    await registerAs(credentials);
+
+    await screen.findByText('Welcome, ivan!');
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith(credentials);
+  });
+
+  test('asks for a name and a password, without registering, when they are empty', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(fieldLabelOf(await screen.findByText('Enter a name'))).toBe('Name');
+    expect(fieldLabelOf(screen.getByText('Enter a password'))).toBe('Password');
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  test.each(['ivan petrov', ' ivan', 'ivan!', 'ivan_92', 'ivan2', '@ivan'])(
+    'rejects the name %j, without registering',
+    async (name) => {
+      await registerAs({ ...credentials, name });
+
+      const error = await screen.findByText('Use only letters, without spaces, digits or symbols');
+      expect(fieldLabelOf(error)).toBe('Name');
+      expect(registerUser).not.toHaveBeenCalled();
+    }
+  );
+
+  test('accepts a name in another alphabet', async () => {
+    vi.mocked(registerUser).mockReturnValue(
+      okAsync({ ...registered, user: { id: 1, name: 'Иван' } })
+    );
+
+    await registerAs({ ...credentials, name: 'Иван' });
+
+    await screen.findByText('Welcome, Иван!');
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith({ ...credentials, name: 'Иван' });
+  });
+
+  test('disables the button while registering', async () => {
+    let finish!: (result: Result<typeof registered, RegisterError>) => void;
+    vi.mocked(registerUser).mockReturnValue(
+      new ResultAsync(new Promise((resolve) => (finish = resolve)))
+    );
+
+    await registerAs(credentials);
+
+    const button = await screen.findByRole('button', { name: 'Creating account…' });
+    expect(button).toHaveProperty('disabled', true);
+    await act(async () => finish(ok(registered)));
+    await screen.findByText('Welcome, ivan!');
+  });
+
+  test('shows NAME_TAKEN under the name', async () => {
+    vi.mocked(registerUser).mockReturnValue(
+      errAsync({ type: 'NAME_TAKEN', message: 'User with this name already exists' })
+    );
+
+    await registerAs(credentials);
+
+    const error = await screen.findByText('User with this name already exists');
+    expect(fieldLabelOf(error)).toBe('Name');
+  });
+
+  test('shows the issues of INVALID_BODY under their fields, and the rest above the button', async () => {
+    vi.mocked(registerUser).mockReturnValue(
+      errAsync({
+        type: 'INVALID_BODY',
+        issues: [
+          { path: ['password'], message: 'Too small' },
+          { path: ['role'], message: 'Unknown field' },
+        ],
+      })
+    );
+
+    await registerAs(credentials);
+
+    expect(fieldLabelOf(await screen.findByText('Too small'))).toBe('Password');
+    expect(fieldLabelOf(screen.getByText('Unknown field'))).toBeUndefined();
+  });
+
+  test('shows NETWORK_ERROR above the button', async () => {
+    vi.mocked(registerUser).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
+
+    await registerAs(credentials);
+
+    const error = await screen.findByText("Can't reach the server. Check your connection.");
+    expect(fieldLabelOf(error)).toBeUndefined();
+  });
+
+  test.each<RegisterError>([{ type: 'INVALID_JSON' }, { type: 'UNEXPECTED_STATUS', status: 500 }])(
+    'shows a generic error above the button for $type',
+    async (registerError) => {
+      vi.mocked(registerUser).mockReturnValue(errAsync(registerError));
+
+      await registerAs(credentials);
+
+      const error = await screen.findByText('Something went wrong. Please try again.');
+      expect(fieldLabelOf(error)).toBeUndefined();
+    }
+  );
+});
+
+describe('Register tabs', () => {
+  test('opens on Sign Up and switches to Log In and back', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+
+    expect(screen.getByRole('tab', { name: 'Sign up' })).toHaveProperty('ariaSelected', 'true');
+    expect(screen.getByRole('heading', { name: 'Start your library' })).toBeDefined();
+
+    await user.click(screen.getByRole('tab', { name: 'Log in' }));
+
+    expect(screen.getByRole('tab', { name: 'Log in' })).toHaveProperty('ariaSelected', 'true');
+    expect(screen.getByRole('heading', { name: 'Welcome back, reader' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeDefined();
+
+    await user.click(screen.getByRole('tab', { name: 'Sign up' }));
+
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeDefined();
+  });
+
+  test('opens on Log In when the link asks for it', () => {
+    renderRegister('/register?tab=login');
+
+    expect(screen.getByRole('tab', { name: 'Log in' })).toHaveProperty('ariaSelected', 'true');
+    expect(screen.getByRole('heading', { name: 'Welcome back, reader' })).toBeDefined();
+  });
+
+  test('toggles the password visibility', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+    const password = screen.getByLabelText('Password');
+
+    expect(password).toHaveProperty('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveProperty('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveProperty('type', 'password');
+  });
+});
+
+describe('Log In', () => {
+  async function logInAs({ name, password }: Credentials) {
+    const user = userEvent.setup();
+    renderRegister();
+    await user.click(screen.getByRole('tab', { name: 'Log in' }));
+    await user.type(screen.getByLabelText('Name'), name);
+    await user.type(screen.getByLabelText('Password'), password);
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+  }
+
+  test('signs in with the typed name and password, and welcomes the user back', async () => {
+    vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
+
+    await logInAs(credentials);
+
+    await screen.findByText('Welcome back, ivan!');
+    expect(signinUser).toHaveBeenCalledExactlyOnceWith(credentials);
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  test('asks for a name and a password, without signing in, when they are empty', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+    await user.click(screen.getByRole('tab', { name: 'Log in' }));
+
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(fieldLabelOf(await screen.findByText('Enter a name'))).toBe('Name');
+    expect(fieldLabelOf(screen.getByText('Enter a password'))).toBe('Password');
+    expect(signinUser).not.toHaveBeenCalled();
+  });
+
+  test('disables the button while signing in', async () => {
+    let finish!: (result: Result<{ accessToken: string }, SigninError>) => void;
+    vi.mocked(signinUser).mockReturnValue(
+      new ResultAsync(new Promise((resolve) => (finish = resolve)))
+    );
+
+    await logInAs(credentials);
+
+    const button = await screen.findByRole('button', { name: 'Logging in…' });
+    expect(button).toHaveProperty('disabled', true);
+    await act(async () => finish(ok({ accessToken: 'access-token' })));
+    await screen.findByText('Welcome back, ivan!');
+  });
+
+  test.each<{ signinError: SigninError; message: string }>([
+    {
+      signinError: { type: 'WRONG_CREDENTIALS', message: 'Wrong name or password' },
+      message: 'Wrong name or password',
+    },
+    { signinError: { type: 'NETWORK_ERROR' }, message: "Can't reach the server. Check your connection." },
+    { signinError: { type: 'INVALID_JSON' }, message: 'Something went wrong. Please try again.' },
+    {
+      signinError: { type: 'UNEXPECTED_STATUS', status: 500 },
+      message: 'Something went wrong. Please try again.',
+    },
+  ])('shows $signinError.type above the button', async ({ signinError, message }) => {
+    vi.mocked(signinUser).mockReturnValue(errAsync(signinError));
+
+    await logInAs(credentials);
+
+    const error = await screen.findByText(message);
+    expect(fieldLabelOf(error)).toBeUndefined();
+  });
+});
