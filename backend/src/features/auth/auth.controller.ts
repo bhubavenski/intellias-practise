@@ -3,18 +3,17 @@ import type { Context } from 'koa';
 import { err, ok, safeTry } from 'neverthrow';
 import type { z } from 'zod';
 import type { DuplicateKey } from '../../lib/repo/index.js';
+import type { UserNotFound } from '../user/index.js';
 import { authSchema } from './auth.schema.js';
-import type { AuthService } from './auth.service.js';
+import type { AuthService, WrongPassword } from './auth.service.js';
 
 type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
-type USER_NOT_FOUND = { type: 'USER_NOT_FOUND' };
-type WRONG_PASSWORD = { type: 'WRONG_PASSWORD' };
 
 /** The errors of /register and /signin, which `sendLoginError` answers. */
 type LoginError =
   | InvalidBody
-  | USER_NOT_FOUND
-  | WRONG_PASSWORD
+  | UserNotFound
+  | WrongPassword
   | DuplicateKey<'name'>;
 
 /**
