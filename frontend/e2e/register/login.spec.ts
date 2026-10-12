@@ -150,7 +150,10 @@ test.describe('Log in', () => {
     });
 
     test('shows a generic error on a server error', async ({ page, registerPage }) => {
-      await fakeApi(page, '/signin', { status: 500, json: { errorMessage: 'Internal server error' } });
+      await fakeApi(page, '/signin', {
+        status: 500,
+        json: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+      });
 
       await registerPage.logIn(newUser());
 

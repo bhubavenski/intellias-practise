@@ -3,13 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-  registerUser,
-  signinUser,
-  type Credentials,
-  type RegisterError,
-  type SigninError,
-} from '~/features/auth/auth.data';
+import type { CallError } from '~/api/errors';
+import type { Credentials, RegisterError, SigninError } from '~/api/generated';
+import { registerUser, signinUser } from '~/features/auth/auth.data';
 import Register from '../register';
 
 vi.mock('~/features/auth/auth.data', () => ({ registerUser: vi.fn(), signinUser: vi.fn() }));
@@ -86,7 +82,7 @@ describe('Register', () => {
   });
 
   test('disables the button while registering', async () => {
-    let finish!: (result: Result<typeof registered, RegisterError>) => void;
+    let finish!: (result: Result<typeof registered, RegisterError | CallError>) => void;
     vi.mocked(registerUser).mockReturnValue(
       new ResultAsync(new Promise((resolve) => (finish = resolve)))
     );
@@ -101,7 +97,7 @@ describe('Register', () => {
 
   test('shows NAME_TAKEN under the name', async () => {
     vi.mocked(registerUser).mockReturnValue(
-      errAsync({ type: 'NAME_TAKEN', message: 'User with this name already exists' })
+      errAsync({ code: 'NAME_TAKEN', message: 'User with this name already exists' })
     );
 
     await registerAs(credentials);
@@ -113,10 +109,11 @@ describe('Register', () => {
   test('shows the issues of INVALID_BODY under their fields, and the rest above the button', async () => {
     vi.mocked(registerUser).mockReturnValue(
       errAsync({
-        type: 'INVALID_BODY',
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
         issues: [
-          { path: ['password'], message: 'Too small' },
-          { path: ['role'], message: 'Unknown field' },
+          { code: 'too_small', path: ['password'], message: 'Too small' },
+          { code: 'unrecognized_keys', path: ['role'], message: 'Unknown field' },
         ],
       })
     );
@@ -136,8 +133,13 @@ describe('Register', () => {
     expect(fieldLabelOf(error)).toBeUndefined();
   });
 
-  test.each<RegisterError>([{ type: 'INVALID_JSON' }, { type: 'UNEXPECTED_STATUS', status: 500 }])(
-    'shows a generic error above the button for $type',
+  test.each<RegisterError | CallError>([
+    { type: 'INVALID_JSON' },
+    { type: 'UNEXPECTED_STATUS', status: 500 },
+    { code: 'INVALID_JSON', message: 'The body is not valid JSON' },
+    { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+  ])(
+    'shows a generic error above the button for %j',
     async (registerError) => {
       vi.mocked(registerUser).mockReturnValue(errAsync(registerError));
 
@@ -221,7 +223,7 @@ describe('Log In', () => {
   });
 
   test('disables the button while signing in', async () => {
-    let finish!: (result: Result<{ accessToken: string }, SigninError>) => void;
+    let finish!: (result: Result<{ accessToken: string }, SigninError | CallError>) => void;
     vi.mocked(signinUser).mockReturnValue(
       new ResultAsync(new Promise((resolve) => (finish = resolve)))
     );
@@ -234,23 +236,52 @@ describe('Log In', () => {
     await screen.findByText('Welcome back, ivan!');
   });
 
-  test.each<{ signinError: SigninError; message: string }>([
+  test.each<{ name: string; signinError: SigninError | CallError; message: string }>([
     {
-      signinError: { type: 'WRONG_CREDENTIALS', message: 'Wrong name or password' },
-      message: 'Wrong name or password',
+      name: 'WRONG_CREDENTIALS',
+      signinError: { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' },
+      message: 'Username or password is incorrect',
     },
-    { signinError: { type: 'NETWORK_ERROR' }, message: "Can't reach the server. Check your connection." },
-    { signinError: { type: 'INVALID_JSON' }, message: 'Something went wrong. Please try again.' },
     {
-      signinError: { type: 'UNEXPECTED_STATUS', status: 500 },
+      name: 'NETWORK_ERROR',
+      signinError: { type: 'NETWORK_ERROR' },
+      message: "Can't reach the server. Check your connection.",
+    },
+    {
+      name: 'an answer that isn’t JSON',
+      signinError: { type: 'INVALID_JSON' },
       message: 'Something went wrong. Please try again.',
     },
-  ])('shows $signinError.type above the button', async ({ signinError, message }) => {
+    {
+      name: 'UNEXPECTED_STATUS',
+      signinError: { type: 'UNEXPECTED_STATUS', status: 502 },
+      message: 'Something went wrong. Please try again.',
+    },
+    {
+      name: 'INTERNAL_ERROR',
+      signinError: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+      message: 'Something went wrong. Please try again.',
+    },
+  ])('shows $name above the button', async ({ signinError, message }) => {
     vi.mocked(signinUser).mockReturnValue(errAsync(signinError));
 
     await logInAs(credentials);
 
     const error = await screen.findByText(message);
     expect(fieldLabelOf(error)).toBeUndefined();
+  });
+
+  test('shows the issues of INVALID_BODY under their fields', async () => {
+    vi.mocked(signinUser).mockReturnValue(
+      errAsync({
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        issues: [{ code: 'too_small', path: ['name'], message: 'Too small' }],
+      })
+    );
+
+    await logInAs(credentials);
+
+    expect(fieldLabelOf(await screen.findByText('Too small'))).toBe('Name');
   });
 });

@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { refreshAccessToken, registerUser, signinUser, signoutUser } from '../auth.data';
 
+/*
+ * The calls go through the SDK generated from openapi/openapi.yaml, down to a stubbed `fetch`, so
+ * these tests check the requests it builds and how each answer of the spec comes back.
+ */
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 const credentials = { name: 'ivan', password: 'secret-1' };
-const registered = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
+const session = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
 
 function fetchAnswering(response: Response) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => response);
@@ -21,46 +26,60 @@ function json(status: number, body: unknown) {
   });
 }
 
+/** The one request the SDK sent: it passes `fetch` a Request. */
+async function sentRequest(fetch: ReturnType<typeof fetchAnswering>) {
+  expect(fetch).toHaveBeenCalledOnce();
+  const request = fetch.mock.calls[0]![0] as Request;
+  return {
+    url: request.url,
+    method: request.method,
+    credentials: request.credentials,
+    contentType: request.headers.get('Content-Type'),
+    body: await request.text(),
+  };
+}
+
 describe('registerUser', () => {
   test('posts the credentials as JSON to /register, with the cookies', async () => {
-    const fetch = fetchAnswering(json(201, registered));
+    const fetch = fetchAnswering(json(201, session));
 
     await registerUser(credentials);
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/register', {
+    expect(await sentRequest(fetch)).toEqual({
+      url: 'http://localhost:3000/register',
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      contentType: 'application/json',
       body: JSON.stringify(credentials),
     });
   });
 
   test('returns the user and the access token for 201', async () => {
-    fetchAnswering(json(201, registered));
+    fetchAnswering(json(201, session));
 
     const result = await registerUser(credentials);
 
-    expect(result._unsafeUnwrap()).toEqual(registered);
+    expect(result._unsafeUnwrap()).toEqual(session);
   });
 
-  test('returns NAME_TAKEN with the message for 409', async () => {
-    fetchAnswering(json(409, { errorMessage: 'User with this name already exists' }));
+  test.each([
+    [409, { code: 'NAME_TAKEN', message: 'User with this name already exists' }],
+    [
+      400,
+      {
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        issues: [{ code: 'too_small', path: ['name'], message: 'Too small' }],
+      },
+    ],
+    [400, { code: 'INVALID_JSON', message: 'The body is not valid JSON' }],
+    [500, { code: 'INTERNAL_ERROR', message: 'Internal server error' }],
+  ])('returns the error body of a %i as it is: %j', async (status, body) => {
+    fetchAnswering(json(status, body));
 
     const result = await registerUser(credentials);
 
-    expect(result._unsafeUnwrapErr()).toEqual({
-      type: 'NAME_TAKEN',
-      message: 'User with this name already exists',
-    });
-  });
-
-  test('returns INVALID_BODY with the issues for 400', async () => {
-    const issues = [{ path: ['name'], message: 'Too small' }];
-    fetchAnswering(json(400, { error: issues }));
-
-    const result = await registerUser(credentials);
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'INVALID_BODY', issues });
+    expect(result._unsafeUnwrapErr()).toEqual(body);
   });
 });
 
@@ -70,10 +89,11 @@ describe('signinUser', () => {
 
     await signinUser(credentials);
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/signin', {
+    expect(await sentRequest(fetch)).toEqual({
+      url: 'http://localhost:3000/signin',
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      contentType: 'application/json',
       body: JSON.stringify(credentials),
     });
   });
@@ -86,23 +106,13 @@ describe('signinUser', () => {
     expect(result._unsafeUnwrap()).toEqual({ accessToken: 'access-token' });
   });
 
-  test('returns WRONG_CREDENTIALS with the message for 401', async () => {
-    fetchAnswering(json(401, { error: 'Username or password is incorrect' }));
+  test('returns WRONG_CREDENTIALS for 401', async () => {
+    const body = { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' };
+    fetchAnswering(json(401, body));
 
     const result = await signinUser(credentials);
 
-    expect(result._unsafeUnwrapErr()).toEqual({
-      type: 'WRONG_CREDENTIALS',
-      message: 'Username or password is incorrect',
-    });
-  });
-
-  test('returns UNEXPECTED_STATUS for 400, since its body names no field', async () => {
-    fetchAnswering(json(400, { error: 'Invalid body' }));
-
-    const result = await signinUser(credentials);
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNEXPECTED_STATUS', status: 400 });
+    expect(result._unsafeUnwrapErr()).toEqual(body);
   });
 });
 
@@ -112,9 +122,11 @@ describe('refreshAccessToken', () => {
 
     await refreshAccessToken();
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/refresh', {
+    expect(await sentRequest(fetch)).toMatchObject({
+      url: 'http://localhost:3000/refresh',
       method: 'POST',
       credentials: 'include',
+      body: '',
     });
   });
 
@@ -126,16 +138,17 @@ describe('refreshAccessToken', () => {
     expect(result._unsafeUnwrap()).toEqual({ accessToken: 'access-token' });
   });
 
-  test('returns NOT_SIGNED_IN with the message for 401', async () => {
-    fetchAnswering(json(401, { errorMessage: 'Refresh token expired' }));
+  test.each(['MISSING_REFRESH_TOKEN', 'REFRESH_TOKEN_EXPIRED', 'INVALID_REFRESH_TOKEN'])(
+    'returns %s for 401',
+    async (code) => {
+      const body = { code, message: 'Not signed in' };
+      fetchAnswering(json(401, body));
 
-    const result = await refreshAccessToken();
+      const result = await refreshAccessToken();
 
-    expect(result._unsafeUnwrapErr()).toEqual({
-      type: 'NOT_SIGNED_IN',
-      message: 'Refresh token expired',
-    });
-  });
+      expect(result._unsafeUnwrapErr()).toEqual(body);
+    }
+  );
 });
 
 describe('signoutUser', () => {
@@ -144,9 +157,11 @@ describe('signoutUser', () => {
 
     await signoutUser();
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith('http://localhost:3000/signout', {
+    expect(await sentRequest(fetch)).toMatchObject({
+      url: 'http://localhost:3000/signout',
       method: 'POST',
       credentials: 'include',
+      body: '',
     });
   });
 
@@ -159,41 +174,50 @@ describe('signoutUser', () => {
   });
 });
 
-describe('every request', () => {
-  const requests = [
+describe('every call', () => {
+  const calls = [
     ['registerUser', () => registerUser(credentials)],
     ['signinUser', () => signinUser(credentials)],
     ['refreshAccessToken', () => refreshAccessToken()],
     ['signoutUser', () => signoutUser()],
   ] as const;
 
-  test.each(requests)('%s returns NETWORK_ERROR when fetch rejects', async (_name, send) => {
+  test.each(calls)('%s returns NETWORK_ERROR when fetch rejects', async (_name, call) => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
-    const result = await send();
+    const result = await call();
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NETWORK_ERROR' });
   });
 
-  test.each(requests)('%s returns UNEXPECTED_STATUS for a status it does not expect', async (_name, send) => {
-    fetchAnswering(json(500, { errorMessage: 'Internal server error' }));
+  test.each(calls)(
+    '%s returns UNEXPECTED_STATUS for an error without the spec’s body',
+    async (_name, call) => {
+      fetchAnswering(new Response('<html>Bad Gateway</html>', { status: 502 }));
 
-    const result = await send();
+      const result = await call();
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNEXPECTED_STATUS', status: 500 });
-  });
+      expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNEXPECTED_STATUS', status: 502 });
+    }
+  );
 });
 
-describe('every request that reads a JSON body', () => {
+describe('every call that reads a JSON body', () => {
   test.each([
     ['registerUser', 201, () => registerUser(credentials)],
     ['signinUser', 200, () => signinUser(credentials)],
     ['refreshAccessToken', 200, () => refreshAccessToken()],
-  ] as const)('%s returns INVALID_JSON when the body of its %i is not JSON', async (_name, status, send) => {
-    fetchAnswering(new Response('<html></html>', { status }));
+  ] as const)(
+    '%s returns INVALID_JSON when the body of its %i isn’t JSON, whatever its Content-Type',
+    async (_name, status, call) => {
+      for (const contentType of ['application/json', 'text/html', undefined]) {
+        const headers = contentType ? { 'Content-Type': contentType } : undefined;
+        fetchAnswering(new Response('<html></html>', { status, headers }));
 
-    const result = await send();
+        const result = await call();
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'INVALID_JSON' });
-  });
+        expect(result._unsafeUnwrapErr(), String(contentType)).toEqual({ type: 'INVALID_JSON' });
+      }
+    }
+  );
 });

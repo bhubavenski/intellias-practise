@@ -160,7 +160,10 @@ test.describe('Sign up', () => {
     });
 
     test('shows a generic error on a server error', async ({ page, registerPage }) => {
-      await fakeApi(page, '/register', { status: 500, json: { errorMessage: 'Internal server error' } });
+      await fakeApi(page, '/register', {
+        status: 500,
+        json: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+      });
 
       await registerPage.signUp(newUser());
 
@@ -182,9 +185,11 @@ test.describe('Sign up', () => {
       await fakeApi(page, '/register', {
         status: 400,
         json: {
-          error: [
-            { path: ['password'], message: 'Too small' },
-            { path: ['role'], message: 'Unknown field' },
+          code: 'INVALID_BODY',
+          message: 'Invalid body',
+          issues: [
+            { code: 'too_small', path: ['password'], message: 'Too small' },
+            { code: 'unrecognized_keys', path: ['role'], message: 'Unknown field' },
           ],
         },
       });
@@ -199,7 +204,12 @@ test.describe('Sign up', () => {
       page,
       registerPage,
     }) => {
-      await fakeApi(page, '/register', { status: 500, json: {} }, 1);
+      await fakeApi(
+        page,
+        '/register',
+        { status: 500, json: { code: 'INTERNAL_ERROR', message: 'Internal server error' } },
+        1
+      );
       const user = newUser();
 
       await registerPage.signUp(user);

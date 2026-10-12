@@ -1,37 +1,50 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import {
-  registerUser,
-  signinUser,
-  type Credentials,
-  type RegisterError,
-  type SigninError,
-  type User,
-} from './auth.data';
+import { useForm, type UseFormReturn } from 'react-hook-form';
+import type { CallError } from '~/api/errors';
+import type {
+  Credentials,
+  RegisterError,
+  SigninError,
+  User,
+  ValidationIssue,
+} from '~/api/generated';
+import { registerUser, signinUser } from './auth.data';
+
+const CANT_REACH_SERVER = "Can't reach the server. Check your connection.";
+const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
+
+type CredentialsForm = UseFormReturn<Credentials>;
+
+function showCallError(form: CredentialsForm, error: CallError) {
+  const message = error.type === 'NETWORK_ERROR' ? CANT_REACH_SERVER : SOMETHING_WENT_WRONG;
+  form.setError('root', { message });
+}
+
+/** Puts each issue under its field, and an issue about anything else above the button. */
+function showIssues(form: CredentialsForm, issues: ValidationIssue[]) {
+  for (const issue of issues) {
+    const field = issue.path[0];
+    const isFormField = field === 'name' || field === 'password';
+    form.setError(isFormField ? field : 'root', { message: issue.message });
+  }
+}
 
 export function useRegisterForm() {
   const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
   const [registeredUser, setRegisteredUser] = useState<User>();
 
-  function showRegisterError(error: RegisterError) {
-    switch (error.type) {
+  function showRegisterError(error: RegisterError | CallError) {
+    if ('type' in error) return showCallError(form, error);
+
+    switch (error.code) {
       case 'NAME_TAKEN':
         form.setError('name', { message: error.message });
         return;
       case 'INVALID_BODY':
-        for (const issue of error.issues) {
-          const field = issue.path[0];
-          const isFormField = field === 'name' || field === 'password';
-          form.setError(isFormField ? field : 'root', { message: issue.message });
-        }
+        showIssues(form, error.issues);
         return;
-      case 'NETWORK_ERROR':
-        form.setError('root', { message: "Can't reach the server. Check your connection." });
-        return;
-      case 'INVALID_JSON':
-      case 'UNEXPECTED_STATUS':
-        form.setError('root', { message: 'Something went wrong. Please try again.' });
-        return;
+      default:
+        form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
   }
 
@@ -48,18 +61,18 @@ export function useSigninForm() {
   const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
   const [signedInName, setSignedInName] = useState<string>();
 
-  function showSigninError(error: SigninError) {
-    switch (error.type) {
+  function showSigninError(error: SigninError | CallError) {
+    if ('type' in error) return showCallError(form, error);
+
+    switch (error.code) {
       case 'WRONG_CREDENTIALS':
         form.setError('root', { message: error.message });
         return;
-      case 'NETWORK_ERROR':
-        form.setError('root', { message: "Can't reach the server. Check your connection." });
+      case 'INVALID_BODY':
+        showIssues(form, error.issues);
         return;
-      case 'INVALID_JSON':
-      case 'UNEXPECTED_STATUS':
-        form.setError('root', { message: 'Something went wrong. Please try again.' });
-        return;
+      default:
+        form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
   }
 
