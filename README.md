@@ -8,6 +8,7 @@ The repo is a monorepo:
 |---|---|
 | `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. For now it has registration and sign-in. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
 | `frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. For now it has the registration page, `/register`. |
+| `openapi/` | [openapi.yaml](openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `docker/` | Docker Compose for the whole system: backend, frontend and PostgreSQL. |
 
 1. [Requirements](#requirements)
@@ -120,6 +121,16 @@ Before the first run, install the browser: `npx playwright install chromium`. Th
 3. After a failure, `npx playwright show-report` shows each step, with a trace.
 
 The failures the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON) are faked in the browser, with `page.route`. `E2E_BASE_URL` and `E2E_API_URL` point the tests at another frontend or API; the frontend has to be on the API's `CORS_ORIGIN`.
+
+### The API contract
+
+The API is designed first, in [openapi/openapi.yaml](openapi/openapi.yaml). A change to an endpoint starts there, then:
+
+1. **Backend:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` for `INVALID_BODY`, as the spec gives it.
+2. **Frontend:** regenerate the SDK with `npm run api:generate` in `frontend/`. It writes [frontend/app/api/generated/](frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output: Docker builds the frontend from `frontend/` alone, without `openapi/`. Never edit it by hand.
+3. Check the spec with `npx @redocly/cli lint openapi/openapi.yaml` from the repo root.
+
+The frontend calls the SDK through [app/api/client.ts](frontend/app/api/client.ts): `send` turns a call into a neverthrow `ResultAsync`, and `toResult` gives its data, or its error body typed as the spec gives it for the operation. A call can also fail without an error body: no connection, an answer that isn't JSON, or a status the spec doesn't describe ([app/api/errors.ts](frontend/app/api/errors.ts)).
 
 ### How the frontend reaches the API
 
