@@ -1,14 +1,7 @@
-import { afterAll, beforeEach, expect, test } from 'vitest';
-import { resetDb } from '../../../../test/reset-db.js';
+import { expect, test } from 'vitest';
 import { db } from '../../../db/db.js';
 import { userRepo } from '../../../features/user/user.repo.js';
 import { transaction } from '../transaction.js';
-
-beforeEach(resetDb);
-
-afterAll(async () => {
-  await db.destroy();
-});
 
 /** Use to list the names saved in `user`, to see what a transaction left behind. */
 async function savedNames(): Promise<string[]> {

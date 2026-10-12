@@ -1,16 +1,9 @@
 import bcrypt from 'bcrypt';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, test } from 'vitest';
-import { resetDb } from '../../../../test/reset-db.js';
+import { describe, expect, test } from 'vitest';
 import { createApp } from '../../../create-app.js';
 import { db } from '../../../db/db.js';
 import type { CreateUser } from '../../user/user.schemas.js';
-
-beforeEach(resetDb);
-
-afterAll(async () => {
-  await db.destroy();
-});
 
 const app = createApp().callback();
 const data: CreateUser = { name: 'ivan', password: 'secret-1' };

@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => ({
           name: 'integration',
           include: ['src/**/*.int.spec.ts'],
           globalSetup: ['./test/global-setup.ts'],
+          setupFiles: ['./test/setup-integration.ts'],
           fileParallelism: false,
         },
       },
