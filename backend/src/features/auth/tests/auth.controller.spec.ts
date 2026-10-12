@@ -5,7 +5,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { createApp } from '../../../create-app.js';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
-import type { AuthService } from '../auth.service.js';
+import type { UserNotFound } from '../../user/index.js';
+import type { AuthService, WrongPassword } from '../auth.service.js';
 
 let authService: Mocked<AuthService>;
 let app: ReturnType<Koa['callback']>;
@@ -78,7 +79,7 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test('answers a generic 500 when the service throws an unexpected error', async () => {
+  test('answers an unexpected error with a generic 500', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     authService.register.mockImplementation(async () => {
       throw new Error('connection lost');
@@ -102,7 +103,7 @@ describe('POST /signin', () => {
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
   });
 
-  test('returns 400 without a name and a password, without signing in', async () => {
+  test('answers 400 for an invalid body, without signing in', async () => {
     const response = await request(app).post('/signin');
 
     expect(response.status).toBe(400);
@@ -110,19 +111,19 @@ describe('POST /signin', () => {
     expect(authService.signin).not.toHaveBeenCalled();
   });
 
-  test.each(['USER_NOT_FOUND' as const, 'WRONG_PASSWORD' as const])(
-    'returns the same 401 for %s',
-    async (type) => {
-      authService.signin.mockImplementation(async () => err({ type }));
+  test.each<UserNotFound | WrongPassword>([
+    { type: 'USER_NOT_FOUND' },
+    { type: 'WRONG_PASSWORD' },
+  ])('returns the same 401 for $type', async (error) => {
+    authService.signin.mockImplementation(async () => err(error));
 
-      const response = await request(app).post('/signin').send(body);
+    const response = await request(app).post('/signin').send(body);
 
-      expect(response.status).toBe(401);
-      expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
-    }
-  );
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+  });
 
-  test('answers a generic 500 when the service throws an unexpected error', async () => {
+  test('answers an unexpected error with a generic 500', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     authService.signin.mockImplementation(async () => {
       throw new Error('connection lost');

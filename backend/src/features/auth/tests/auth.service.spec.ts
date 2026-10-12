@@ -6,10 +6,6 @@ import { createAuthService, type AuthService } from '../auth.service.js';
 
 const credentials = { name: 'ivan', password: 'secret-1' };
 
-/**
- * Use to fake a saved user whose password is `password`.
- * @param password the password in plain text
- */
 let users: Mocked<UserService>;
 let service: AuthService;
 
@@ -18,13 +14,13 @@ beforeEach(() => {
   service = createAuthService(users);
 });
 
-async function savedUserWith(password: string) {
-  return { id: 1, name: 'ivan', password: await bcrypt.hash(password, 4) };
+async function makeFakeUser(plainPassword: string) {
+  return { id: 1, name: 'ivan', password: await bcrypt.hash(plainPassword, 4) };
 }
 
 describe('signin', () => {
   test('returns a success message for the right password', async () => {
-    const user = await savedUserWith('secret-1');
+    const user = await makeFakeUser('secret-1');
     users.getUser.mockImplementation(async () => ok(user));
 
     const result = await service.signin(credentials);
@@ -34,7 +30,7 @@ describe('signin', () => {
   });
 
   test('returns WRONG_PASSWORD for a wrong password', async () => {
-    const user = await savedUserWith('another-password');
+    const user = await makeFakeUser('another-password');
     users.getUser.mockImplementation(async () => ok(user));
 
     const result = await service.signin(credentials);
@@ -42,7 +38,7 @@ describe('signin', () => {
     expect(result.isErr() && result.error).toEqual({ type: 'WRONG_PASSWORD' });
   });
 
-  test('returns USER_NOT_FOUND from getUser as it is', async () => {
+  test('returns USER_NOT_FOUND when no user has the name', async () => {
     users.getUser.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await service.signin(credentials);
