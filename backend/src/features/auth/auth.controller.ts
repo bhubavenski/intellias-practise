@@ -50,6 +50,10 @@ function sendLoginError(ctx: Context, error: LoginError) {
             : 'User already exists',
       };
       return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled auth error', { cause: unhandled });
+    }
   }
 }
 
