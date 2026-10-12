@@ -1,3 +1,4 @@
+import { open } from '../support/open';
 import { expect, test } from '../support/test';
 
 test.describe('Register page', () => {
@@ -19,12 +20,34 @@ test.describe('Register page', () => {
       await expect(registerPage.logInButton).toBeVisible();
     });
 
-    test('the logo leads to the home page', async ({ page, registerPage }) => {
+    test('"Sign in" on the landing page opens Log in', async ({ page, registerPage }) => {
+      await open(page, '/');
+      await page.getByRole('link', { name: 'Sign in' }).click();
+
+      await expect(page).toHaveURL('/register?tab=login');
+      await expect(registerPage.tab('Log in')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('"Join the community" on the landing page opens Sign up', async ({
+      page,
+      registerPage,
+    }) => {
+      await open(page, '/');
+      await page.getByRole('link', { name: 'Join the community' }).first().click();
+
+      await expect(page).toHaveURL('/register');
+      await expect(registerPage.tab('Sign up')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('the logo leads back to the landing page', async ({ page, registerPage }) => {
       await registerPage.goto();
 
       await page.getByRole('link', { name: 'Library Community home' }).click();
 
       await expect(page).toHaveURL('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Read, note, and discuss all in one place'
+      );
     });
   });
 
