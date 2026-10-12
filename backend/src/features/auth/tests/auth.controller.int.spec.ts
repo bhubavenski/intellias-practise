@@ -33,3 +33,26 @@ describe('POST /register', () => {
     expect(response.body).toEqual({ errorMessage: 'User with this name already exists' });
   });
 });
+
+describe('POST /signin', () => {
+  test('signs in a registered user', async () => {
+    await request(app).post('/register').send(data);
+
+    const response = await request(app).post('/signin').send(data);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ message: 'Signed in successfully' });
+  });
+
+  test.each([
+    ['a wrong password', { name: 'ivan', password: 'wrong-password' }],
+    ['an unknown name', { name: 'nobody', password: 'secret-1' }],
+  ])('answers the same 401 for %s', async (_, credentials) => {
+    await request(app).post('/register').send(data);
+
+    const response = await request(app).post('/signin').send(credentials);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+  });
+});

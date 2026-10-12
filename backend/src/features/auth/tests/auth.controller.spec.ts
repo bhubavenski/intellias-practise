@@ -5,7 +5,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { createApp } from '../../../create-app.js';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
-import type { AuthService } from '../auth.service.js';
+import type { UserNotFound } from '../../user/index.js';
+import type { AuthService, WrongPassword } from '../auth.service.js';
 
 let authService: Mocked<AuthService>;
 let app: ReturnType<Koa['callback']>;
@@ -13,6 +14,7 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   authService = {
     register: vi.fn(),
+    signin: vi.fn(),
   };
   app = createApp({ authService }).callback();
 });
@@ -77,13 +79,57 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test('answers a generic 500 when the service throws an unexpected error', async () => {
+  test('answers an unexpected error with a generic 500', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     authService.register.mockImplementation(async () => {
       throw new Error('connection lost');
     });
 
     const response = await request(app).post('/register').send(body);
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+  });
+});
+
+describe('POST /signin', () => {
+  test('returns 200 with the success message for the right credentials', async () => {
+    authService.signin.mockImplementation(async () => ok({ message: 'Signed in successfully' }));
+
+    const response = await request(app).post('/signin').send(body);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ message: 'Signed in successfully' });
+    expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
+  });
+
+  test('answers 400 for an invalid body, without signing in', async () => {
+    const response = await request(app).post('/signin');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: expect.arrayContaining([expect.anything()]) });
+    expect(authService.signin).not.toHaveBeenCalled();
+  });
+
+  test.each<UserNotFound | WrongPassword>([
+    { type: 'USER_NOT_FOUND' },
+    { type: 'WRONG_PASSWORD' },
+  ])('returns the same 401 for $type', async (error) => {
+    authService.signin.mockImplementation(async () => err(error));
+
+    const response = await request(app).post('/signin').send(body);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+  });
+
+  test('answers an unexpected error with a generic 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    authService.signin.mockImplementation(async () => {
+      throw new Error('connection lost');
+    });
+
+    const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ errorMessage: 'Internal server error' });

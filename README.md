@@ -6,7 +6,7 @@ The repo is a monorepo:
 
 | Folder | What it holds |
 |---|---|
-| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
+| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. For now it has registration and sign-in. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
 | `frontend/` | The client: React, TypeScript, Vite. For now it's the starting template. |
 | `docker/` | Docker Compose for the whole system: backend, frontend and PostgreSQL. |
 

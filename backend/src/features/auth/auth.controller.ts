@@ -3,13 +3,18 @@ import type { Context } from 'koa';
 import { err, ok, safeTry } from 'neverthrow';
 import type { z } from 'zod';
 import type { DuplicateKey } from '../../lib/repo/index.js';
+import type { UserNotFound } from '../user/index.js';
 import { authSchema } from './auth.schema.js';
-import type { AuthService } from './auth.service.js';
+import type { AuthService, WrongPassword } from './auth.service.js';
 
 type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
 
-/** The errors of /register, which `sendLoginError` answers. */
-type LoginError = InvalidBody | DuplicateKey<'name'>;
+/** The errors of /register and /signin, which `sendLoginError` answers. */
+type LoginError =
+  | InvalidBody
+  | UserNotFound
+  | WrongPassword
+  | DuplicateKey<'name'>;
 
 /**
  * Use to validate a request body inside `safeTry`.
@@ -31,6 +36,11 @@ function sendLoginError(ctx: Context, error: LoginError) {
       ctx.status = 400;
       ctx.body = { error: error.issues };
       return;
+    case 'USER_NOT_FOUND':
+    case 'WRONG_PASSWORD':
+      ctx.status = 401;
+      ctx.body = { errorMessage: 'Wrong name or password' };
+      return;
     case 'DUPLICATE_KEY':
       ctx.status = 409;
       ctx.body = {
@@ -40,6 +50,10 @@ function sendLoginError(ctx: Context, error: LoginError) {
             : 'User already exists',
       };
       return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled auth error', { cause: unhandled });
+    }
   }
 }
 
@@ -58,6 +72,21 @@ export function createAuthRouter(service: AuthService) {
         ctx.body = {
           user: { id: user.id, name: user.name },
         };
+      },
+      (error) => sendLoginError(ctx, error)
+    );
+  });
+
+  router.post('/signin', async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const body = yield* parseBody(ctx.request.body, authSchema);
+      return await service.signin(body);
+    });
+
+    logicResult.match(
+      (success) => {
+        ctx.status = 200;
+        ctx.body = success;
       },
       (error) => sendLoginError(ctx, error)
     );
