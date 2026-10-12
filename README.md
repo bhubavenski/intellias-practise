@@ -7,7 +7,7 @@ The repo is a monorepo:
 | Folder | What it holds |
 |---|---|
 | `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. For now it has registration and sign-in. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
-| `frontend/` | The client: React, TypeScript, Vite. For now it's the starting template. |
+| `frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. For now it has the registration page, `/register`. |
 | `docker/` | Docker Compose for the whole system: backend, frontend and PostgreSQL. |
 
 1. [Requirements](#requirements)
@@ -63,6 +63,10 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
 | Frontend | http://localhost:5173 |
 | PostgreSQL | `localhost:5433` (`5432` inside Compose) |
 
+The frontend container runs the Vite dev server. With `--watch`, Compose copies every changed file from `frontend/` into it, and the page updates in the browser without a restart; a change to `package.json` or `package-lock.json` rebuilds the image instead, to install the dependencies. Without `--watch`, the container keeps the files it was built with. The container and `npm run dev` on the host both use port `5173`, so stop one before starting the other: with both running, `localhost:5173` reaches the dev server on the host.
+
+To check the production build, run it on the host: `npm run build` and `npm run start` in `frontend/`. The default target of [frontend/Dockerfile](frontend/Dockerfile) builds that image too; Compose picks the `development` target.
+
 The database keeps its data in the `db-data` volume, so it survives `docker compose down`. `docker compose down -v` deletes it.
 
 PostgreSQL sets the password from `db-password.txt` only when it creates the volume. To change the password later, either change it in the database (`ALTER USER postgres PASSWORD '...'`) and in the file, or delete the volume with `docker compose down -v`, which deletes the data too.
@@ -99,3 +103,29 @@ cd frontend
 npm install
 npm run dev
 ```
+
+### Frontend tests
+
+| Command | What it runs |
+|---|---|
+| `npm test` | The unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
+| `npm run test:e2e` | The end-to-end tests, with Playwright, in [frontend/e2e/](frontend/e2e/): a real browser against the frontend and the API. |
+
+The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `npx playwright test --list` prints them.
+
+Before the first run, install the browser: `npx playwright install chromium`. Then:
+
+1. Start the API and its database, e.g. `docker compose up`. The tests register real users, named `Playwright…` and `Читател…`, in that database; to delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`.
+2. Run `npm run test:e2e` in `frontend/`. It uses the frontend at `http://localhost:5173`, the one Compose runs, or starts `npm run dev` when nothing is there.
+3. After a failure, `npx playwright show-report` shows each step, with a trace.
+
+The failures the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON) are faked in the browser, with `page.route`. `E2E_BASE_URL` and `E2E_API_URL` point the tests at another frontend or API; the frontend has to be on the API's `CORS_ORIGIN`.
+
+### How the frontend reaches the API
+
+The browser calls the API at `VITE_API_URL`, `http://localhost:3000` (see [env.example](frontend/env.example)), with cookies, so that the refresh token cookie works. The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`:
+
+- Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
+- When the frontend runs on another address, set `CORS_ORIGIN` to it: in `backend/.env.local` on the host, or in the `environment:` of the `backend` service in [docker-compose.yaml](docker/docker-compose.yaml).
+
+[Auth.md](backend/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.
