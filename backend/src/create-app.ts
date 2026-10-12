@@ -19,7 +19,7 @@ const defaultDeps: Deps = {
 export function createApp(dependencies: Deps = defaultDeps): Koa {
   const app = new Koa();
 
-  app.use(cors());
+  app.use(cors({ origin: CONFIG.CORS_ORIGIN, credentials: true }));
   app.use(globalExceptionHandler);
   app.use(async (ctx, next) => {
     console.log('Request Arrived: ', ctx.method, ctx.path);

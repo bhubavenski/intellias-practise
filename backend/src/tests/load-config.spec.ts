@@ -41,6 +41,7 @@ describe('loadConfig', () => {
       DB_PASSWORD: 's3cret',
       JWT_SECRET: 'jwt-s3cret',
       APP_PORT: 3000,
+      CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
       SLOW_QUERY_MS: 500,
     });
@@ -50,6 +51,12 @@ describe('loadConfig', () => {
     const config = loadConfig(envWith({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: '200' }));
 
     expect(config).toMatchObject({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: 200 });
+  });
+
+  test('keeps only the origin of CORS_ORIGIN', () => {
+    const config = loadConfig(envWith({ CORS_ORIGIN: 'https://app.example.com/books/' }));
+
+    expect(config.CORS_ORIGIN).toBe('https://app.example.com');
   });
 
   test.each([
@@ -83,6 +90,7 @@ describe('loadConfig', () => {
     ['APP_PORT', '0'],
     ['LOG_LEVEL', 'verbose'],
     ['SLOW_QUERY_MS', '-1'],
+    ['CORS_ORIGIN', 'localhost:5173'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfig(envWith({ [name]: value }))).toThrow();
   });

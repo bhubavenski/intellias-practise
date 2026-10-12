@@ -79,6 +79,8 @@ Each token carries the user's id in `sub` and its kind in `type`, so a refresh t
 
 Every refresh token is also stored, by its `jti`, in the `refresh_token` table: registering and signing in add it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
 
+The API allows requests with cookies from one origin only, `CORS_ORIGIN`: the frontend's, `http://localhost:5173` by default (see [env.example](../../../env.example)). A frontend there gets and sends the cookie by calling the API with `credentials: 'include'`. `localhost:5173` and `localhost:3000` are the same site, since the port doesn't count, so the `SameSite=Strict` cookie is sent.
+
 `createAuthMiddleware(jwtSecret)` guards the routes that need a signed-in user: it checks the access token, sets `ctx.state.auth = { userId, token }` for the routes after it, and calls `next()`. Otherwise it answers 401 with the reason: a missing or malformed header, an expired token, or an invalid one. No route uses it yet.
 
 ## Tests
@@ -92,6 +94,6 @@ The controller and service tests use fakes, so they don't need the database. The
 - The refresh token isn't rotated, and expired rows stay in `refresh_token` until something cleans them up.
 - `/register` saves the user and its refresh token in two separate writes, not in a transaction. If the second one fails, e.g. the database goes down between them, the client gets a 500 although the user is saved: registering again answers 409, and `/signin` works. A user without a refresh token is valid, like any signed-out user, so nothing in the data breaks.
 - The cookie isn't `Secure` yet, so it's also sent over plain HTTP. Behind HTTPS in production it should be.
-- A frontend on another origin (e.g. `localhost:5173`) gets and sends the cookie only with `credentials: 'include'` and a CORS setup that allows credentials for its origin; the current `cors()` allows any origin without credentials.
+- The frontend and the API have to be on the same site, e.g. `app.example.com` and `api.example.com`: the cookie is `SameSite=Strict`, so the browser doesn't send it to an API on another domain.
 - Names can still be found out: `/register` answers 409 for a taken name, and `/signin` answers a missing user faster than a wrong password, since it skips `bcrypt.compare`.
 - Error bodies differ: most are `{ errorMessage }`, while the 400 for an invalid body and the errors of `/signin` are `{ error }`.
