@@ -6,10 +6,10 @@ import type { DuplicateKey } from '../../lib/repo/index.js';
 import { authSchema } from './auth.schema.js';
 import type { AuthService } from './auth.service.js';
 
-type INVALID_BODY = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
+type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
 
 /** The errors of /register, which `sendLoginError` answers. */
-type LoginError = INVALID_BODY | DuplicateKey<'name'>;
+type LoginError = InvalidBody | DuplicateKey<'name'>;
 
 /**
  * Use to validate a request body inside `safeTry`.
@@ -19,7 +19,7 @@ function parseBody<T extends z.ZodType>(body: unknown, schema: T) {
   const parsed = schema.safeParse(body);
   return parsed.success
     ? ok(parsed.data)
-    : err<never, INVALID_BODY>({
+    : err<never, InvalidBody>({
         type: 'INVALID_BODY',
         issues: parsed.error.issues,
       });

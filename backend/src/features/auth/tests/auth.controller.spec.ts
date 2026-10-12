@@ -30,7 +30,7 @@ describe('POST /register', () => {
     expect(response.body).toEqual({ user: { id: 1, name: body.name } });
   });
 
-  test('registers only the name and password from the body', async () => {
+  test("drops the body fields the schema doesn't define", async () => {
     authService.register.mockImplementation(async (user) => ok({ ...user, id: 1 }));
 
     await request(app).post('/register').send({ ...body, role: 'admin' });
@@ -77,7 +77,7 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test('answers a generic 500 when the service throws, e.g. when hashing fails', async () => {
+  test('answers a generic 500 when the service throws an unexpected error', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     authService.register.mockImplementation(async () => {
       throw new Error('connection lost');
