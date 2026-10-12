@@ -9,17 +9,12 @@ import type { AuthService, WrongPassword } from './auth.service.js';
 
 type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
 
-/** The errors of /register and /signin, which `sendLoginError` answers. */
 type LoginError =
   | InvalidBody
   | UserNotFound
   | WrongPassword
   | DuplicateKey<'name'>;
 
-/**
- * Use to validate a request body inside `safeTry`.
- * @returns the parsed body, or `INVALID_BODY` with zod's issues
- */
 function parseBody<T extends z.ZodType>(body: unknown, schema: T) {
   const parsed = schema.safeParse(body);
   return parsed.success

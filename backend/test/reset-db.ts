@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { db } from '../src/db/db.js';
 
-/** Use before each integration test: empties every table except knex's own and resets their ids. */
+/** Keeps knex's own tables, and resets the ids. */
 export async function resetDb(): Promise<void> {
   const { rows } = await sql<{ tablename: string }>`
     select tablename from pg_tables

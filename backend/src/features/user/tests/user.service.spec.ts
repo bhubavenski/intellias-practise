@@ -7,10 +7,6 @@ import { createUserService, type UserRepo } from '../user.service.js';
 
 const user = { id: 1, name: 'ivan', password: 'hash' };
 
-/**
- * Use to build the service on a fake repo.
- * @param repo the fakes of the repo methods the test needs
- */
 function serviceWith(repo: Partial<UserRepo>) {
   return createUserService({ findByName: vi.fn(), create: vi.fn(), ...repo });
 }

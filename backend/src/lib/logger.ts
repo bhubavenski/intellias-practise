@@ -13,7 +13,6 @@ function log(
   else console[level](message);
 }
 
-/** Leveled logging; drops levels below LOG_LEVEL. Put details in `context`. */
 export const logger = {
   debug: (message: string, context?: Record<string, unknown>) =>
     log('debug', message, context),

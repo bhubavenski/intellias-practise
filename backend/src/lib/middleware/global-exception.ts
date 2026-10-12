@@ -2,7 +2,7 @@ import type { Middleware } from 'koa';
 import { STATUS_CODES } from 'node:http';
 import { logger } from '../logger.js';
 
-/** An error with a 4xx status; `expose` marks its message as safe to send. */
+/** http-errors set `expose` for a 4xx, but co-body doesn't, and its error holds the raw body. */
 type ClientError = Error & { status: number; expose?: boolean };
 
 function isClientError(error: unknown): error is ClientError {
@@ -15,7 +15,6 @@ function isClientError(error: unknown): error is ClientError {
   );
 }
 
-/** Answers thrown errors with `{ errorMessage }`; any non-4xx is logged and becomes a 500. */
 export const globalExceptionHandler: Middleware = async (ctx, next) => {
   try {
     await next();
