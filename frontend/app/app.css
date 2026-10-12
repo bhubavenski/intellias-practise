@@ -1,8 +1,39 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. The components in app/components/ui/ are built from these, and Design-System.md
+ * there describes how to use them.
+ */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+
+  /* Surfaces: the dotted canvas behind content, and the lines between white surfaces. */
+  --color-canvas: #f3f3f4;
+  --color-canvas-dot: #dadade;
+  --color-line: #e6e6e8;
+
+  /* Text: ink-950 for headings and values, ink-700 for body text, ink-400 for hints. */
+  --color-ink-950: #0d0d0d;
+  --color-ink-700: #2a2a2a;
+  --color-ink-400: #8a8a8a;
+
+  /* The accent, used only for the main action of a screen and for highlights. */
+  --color-gold-300: #ffd84d;
+  --color-gold-400: #fcc419;
+  --color-gold-500: #f5b400;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-tile: 0 16px 28px -12px rgb(0 0 0 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.05);
+  --shadow-card: 0 24px 48px -24px rgb(0 0 0 / 0.3);
+  --shadow-cta: 0 10px 24px -8px rgb(242 169 0 / 0.7);
+}
+
+@utility bg-dots {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(var(--color-canvas-dot) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
 html,
