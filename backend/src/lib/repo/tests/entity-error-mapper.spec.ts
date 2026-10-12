@@ -1,5 +1,5 @@
 import { DatabaseError } from 'pg';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { EntityErrorMapper } from '../entity-error-mapper.js';
 
 const catalog = {
@@ -32,10 +32,6 @@ let consoleWarn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe('toDuplicateKey', () => {

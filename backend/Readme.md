@@ -99,7 +99,7 @@ npm run test:db
 npm test
 ```
 
-The test database is the `db-test` service in [docker-compose.yaml](../docker/docker-compose.yaml): port `5434`, data kept in memory, so it starts empty every time. `docker compose up` doesn't start it. Before the integration tests, Vitest runs the migrations on it ([test/global-setup.ts](./test/global-setup.ts)), and every integration test starts from empty tables ([test/reset-db.ts](./test/reset-db.ts)). The integration test files run one at a time, since they share the database. The unit tests don't need it.
+The test database is the `db-test` service in [docker-compose.yaml](../docker/docker-compose.yaml): port `5434`, data kept in memory, so it starts empty every time. `docker compose up` doesn't start it. Before the integration tests, Vitest runs the migrations on it ([test/global-setup.ts](./test/global-setup.ts)), and [test/setup-integration.ts](./test/setup-integration.ts) runs around every integration test file: each test starts from empty tables ([test/reset-db.ts](./test/reset-db.ts)), and the file's database connections are closed at its end. A new integration test file needs neither. The integration test files run one at a time, since they share the database. The unit tests don't need it.
 
 ## What happens at startup
 
