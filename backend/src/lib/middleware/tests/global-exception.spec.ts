@@ -20,11 +20,22 @@ describe('globalExceptionHandler', () => {
     expect(response.body).toEqual({ ok: true });
   });
 
-  test('keeps the status and message of an exposed client error', async () => {
+  test('keeps the status and message of an exposed client error, with a code named after the status', async () => {
     const response = await request(appWith((ctx) => ctx.throw(404, 'Post not found'))).get('/');
 
     expect(response.status).toBe(404);
-    expect(response.body).toEqual({ errorMessage: 'Post not found' });
+    expect(response.body).toEqual({ code: 'NOT_FOUND', message: 'Post not found' });
+  });
+
+  test.each([
+    [413, 'PAYLOAD_TOO_LARGE'],
+    [415, 'UNSUPPORTED_MEDIA_TYPE'],
+    [418, 'I_M_A_TEAPOT'],
+  ])('names the code of a %i after its status: %s', async (status, code) => {
+    const response = await request(appWith((ctx) => ctx.throw(status))).get('/');
+
+    expect(response.status).toBe(status);
+    expect(response.body.code).toBe(code);
   });
 
   test("answers a client error that isn't exposed with its status text, not its message", async () => {
@@ -35,17 +46,20 @@ describe('globalExceptionHandler', () => {
     const response = await request(appWith(route)).get('/');
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ errorMessage: 'Bad Request' });
+    expect(response.body).toEqual({ code: 'BAD_REQUEST', message: 'Bad Request' });
   });
 
-  test('answers 400 Bad Request when the request body is invalid JSON', async () => {
+  test.each([
+    ['broken JSON', '{"name":'],
+    ['a JSON string, which the body parser rejects', '"ivan"'],
+  ])('answers 400 INVALID_JSON for %s', async (_, body) => {
     const response = await request(appWith((ctx) => (ctx.body = ctx.request.body)))
       .post('/')
       .set('Content-Type', 'application/json')
-      .send('{"name":');
+      .send(body);
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ errorMessage: 'Bad Request' });
+    expect(response.body).toEqual({ code: 'INVALID_JSON', message: 'The body is not valid JSON' });
   });
 
   test('answers any other error with a generic 500 and logs it', async () => {
@@ -58,7 +72,7 @@ describe('globalExceptionHandler', () => {
     const response = await request(appWith(route)).get('/posts');
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+    expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
     expect(consoleError).toHaveBeenCalledWith(
       '[http] unhandled error',
       expect.objectContaining({ method: 'GET', path: '/posts', error })
@@ -71,6 +85,6 @@ describe('globalExceptionHandler', () => {
     const response = await request(appWith((ctx) => ctx.throw(503, 'Database down'))).get('/');
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+    expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
   });
 });

@@ -72,7 +72,7 @@ A failed query passes through four stages. Each one drops a database detail that
 | Driver error | `pg` | the SQLSTATE code and, depending on the error, the constraint's name and row values in `detail` | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
 | `DbError` | [db-error.ts](./db-error.ts) | what kind of failure it is, for any table | `{ type: 'DUPLICATE_KEY', error }` |
 | `RepoError` | [entity-error-mapper.ts](./entity-error-mapper.ts) | which entity, and what the error is about: one of its keys, or the table that still references it | `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause }` |
-| HTTP response | the feature's controller | the status and message for the client | `409 { errorMessage: 'User with this name already exists' }` |
+| HTTP response | the feature's controller | the status and the error body of the spec | `409 { code: 'NAME_TAKEN', message: 'User with this name already exists' }` |
 
 Between the second and the third stage, the helper decides whether the error is expected ([what counts as expected](#what-counts-as-expected)): only the `DbError` types it has a handler for become a `RepoError`, the rest are thrown.
 
@@ -193,14 +193,15 @@ Every error also has `entity` (the table) and `cause` (the driver error). `cause
 
 ```ts
 case 'DUPLICATE_KEY':
+  // `name` is the user's only unique key, also when the catalog is too stale to say so.
   ctx.status = 409;
-  ctx.body = {
-    errorMessage: error.key === 'name' ? 'User with this name already exists' : 'User already exists',
-  };
+  ctx.body = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
   return;
 ```
 
-The controller lists the errors it accepts in its `LoginError` union. If the repo started returning another kind of error, `sendLoginError(ctx, error)` would stop compiling until `LoginError` accepts it.
+`user` has a single unique key, so the controller doesn't need `key`. On a table with several, it would pick the code by `key`, with a fallback for `undefined`.
+
+The controller lists the errors it accepts in its `AuthError` union. If the repo started returning another kind of error, `sendAuthError(ctx, error)` would stop compiling until `AuthError` accepts it.
 
 ## Transactions
 

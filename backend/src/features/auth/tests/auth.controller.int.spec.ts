@@ -70,7 +70,10 @@ describe('POST /register', () => {
     const response = await request(app).post('/register').send(data);
 
     expect(response.status).toBe(409);
-    expect(response.body).toEqual({ errorMessage: 'User with this name already exists' });
+    expect(response.body).toEqual({
+      code: 'NAME_TAKEN',
+      message: 'User with this name already exists',
+    });
   });
 });
 
@@ -93,7 +96,10 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin').send(credentials);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: 'Username or password is incorrect' });
+    expect(response.body).toEqual({
+      code: 'WRONG_CREDENTIALS',
+      message: 'Username or password is incorrect',
+    });
   });
 });
 
@@ -114,7 +120,10 @@ describe('POST /refresh and POST /signout', () => {
 
     const afterSignout = await browser.post('/refresh');
     expect(afterSignout.status).toBe(401);
-    expect(afterSignout.body).toEqual({ errorMessage: 'Missing refresh token' });
+    expect(afterSignout.body).toEqual({
+      code: 'MISSING_REFRESH_TOKEN',
+      message: 'Missing refresh token',
+    });
   });
 
   test('a revoked refresh token stops working even if the client kept it', async () => {
@@ -126,6 +135,9 @@ describe('POST /refresh and POST /signout', () => {
     const response = await request(app).post('/refresh').set('Cookie', cookie);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Invalid refresh token' });
+    expect(response.body).toEqual({
+      code: 'INVALID_REFRESH_TOKEN',
+      message: 'Invalid refresh token',
+    });
   });
 });
