@@ -8,7 +8,7 @@
 
 ### [Authentication](./auth/Auth.md)
 
-Registering, signing in and out, and the access and refresh tokens. Its `createAuthMiddleware` guards the routes that need a signed-in user.
+Registering, signing in and out, and the access and refresh tokens. Its `createAuthMiddleware`, from [auth/index.ts](./auth/index.ts), guards the routes that need a signed-in user.
 
 ### [User](./user/User.md)
 
