@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { LogoMark } from '~/components/logo-mark';
 import { Button, ButtonLink } from '~/components/ui/button';
 import { AlertIcon, CheckIcon, LockIcon, UserIcon } from '~/components/ui/icons';
+import { PasswordField } from '~/components/ui/password-field';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
 import { TextField } from '~/components/ui/text-field';
 import { useRegisterForm, useSigninForm } from '~/features/auth/auth.hook';
@@ -105,10 +106,9 @@ function SignupForm() {
           },
         })}
       />
-      <TextField
+      <PasswordField
         label="Password"
         icon={<LockIcon className="size-4" />}
-        type="password"
         placeholder="Choose a password"
         autoComplete="new-password"
         error={errors.password?.message}
@@ -146,10 +146,9 @@ function LoginForm() {
         error={errors.name?.message}
         {...register('name', { required: 'Enter a name' })}
       />
-      <TextField
+      <PasswordField
         label="Password"
         icon={<LockIcon className="size-4" />}
-        type="password"
         placeholder="Your password"
         autoComplete="current-password"
         error={errors.password?.message}

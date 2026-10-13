@@ -10,11 +10,11 @@ function describedBy(input: HTMLElement) {
 }
 
 describe('TextField', () => {
-  test('is named by its label only, even with the show/hide button', () => {
-    render(<TextField label="Password" type="password" />);
+  test('is named by its label only, even with an action', () => {
+    render(<TextField label="Name" action={<button type="button">Clear</button>} />);
 
-    expect(screen.getByLabelText('Password').tagName).toBe('INPUT');
-    expect(screen.getByRole('button', { name: 'Show password' })).toBeDefined();
+    expect(screen.getByLabelText('Name').tagName).toBe('INPUT');
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeDefined();
   });
 
   test('describes the input with the hint, and replaces it with the error', () => {
