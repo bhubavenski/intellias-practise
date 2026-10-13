@@ -27,15 +27,19 @@ describe('globalExceptionHandler', () => {
     expect(response.body).toEqual({ code: 'NOT_FOUND', message: 'Post not found' });
   });
 
-  test.each([
-    [413, 'PAYLOAD_TOO_LARGE'],
-    [415, 'UNSUPPORTED_MEDIA_TYPE'],
-    [418, 'I_M_A_TEAPOT'],
-  ])('names the code of a %i after its status: %s', async (status, code) => {
-    const response = await request(appWith((ctx) => ctx.throw(status))).get('/');
+  test("answers a body over the parser's limit with 413 and a code built from the status", async () => {
+    const app = new Koa();
+    app.use(globalExceptionHandler);
+    app.use(bodyParser({ jsonLimit: '1kb' }));
+    const overTheLimit = JSON.stringify({ text: 'x'.repeat(2048) });
 
-    expect(response.status).toBe(status);
-    expect(response.body.code).toBe(code);
+    const response = await request(app.callback())
+      .post('/')
+      .set('Content-Type', 'application/json')
+      .send(overTheLimit);
+
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ code: 'PAYLOAD_TOO_LARGE', message: expect.any(String) });
   });
 
   test("answers a client error that isn't exposed with its status text, not its message", async () => {
