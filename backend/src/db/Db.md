@@ -88,6 +88,8 @@ The knex CLI reads the connection settings from `.env.local`, which the npm scri
 
 The app doesn't run the migrations on startup: run them before starting it.
 
+Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
+
 ## After changing the schema
 
 1. Write the migration and run `npm run db:update`.
