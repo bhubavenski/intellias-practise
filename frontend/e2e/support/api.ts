@@ -69,8 +69,8 @@ export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse,
   });
 }
 
-/** Holds the API's POST requests to `path` until `release()`, to look at the page while it waits. */
-export async function holdApi(page: Page, path: ApiPath) {
+/** Pauses POST requests to `path` until `release()`, to check the page while one is pending. */
+export async function pauseApiRequests(page: Page, path: ApiPath) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
 
