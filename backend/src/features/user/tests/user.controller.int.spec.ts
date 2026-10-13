@@ -69,3 +69,60 @@ describe('GET /me', () => {
     expect(response.body).toEqual({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Access token expired' });
   });
 });
+
+describe('DELETE /me', () => {
+  function deleteSignedInAccount(password: string) {
+    return request(app)
+      .delete('/me')
+      .set('Authorization', `Bearer ${signedIn.body.accessToken}`)
+      .send({ password });
+  }
+
+  async function expectNothingDeleted() {
+    expect(await db.selectFrom('user').select(['id', 'name']).execute()).toEqual([registered]);
+    expect(await db.selectFrom('refresh_token').selectAll().execute()).toHaveLength(2);
+  }
+
+  test('deletes the user and all their refresh tokens, and clears the refresh token cookie', async () => {
+    const response = await deleteSignedInAccount(credentials.password);
+
+    expect(response.status).toBe(204);
+    expect(response.headers['set-cookie']).toEqual([
+      'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly',
+    ]);
+    expect(await db.selectFrom('user').selectAll().execute()).toEqual([]);
+    expect(await db.selectFrom('refresh_token').selectAll().execute()).toEqual([]);
+  });
+
+  test("answers 401 to the deleted user's access token and refresh token", async () => {
+    const refreshTokenCookie = signedIn.headers['set-cookie']![0]!.split(';')[0]!;
+    await deleteSignedInAccount(credentials.password);
+
+    const me = await request(app).get('/me').set('Authorization', `Bearer ${signedIn.body.accessToken}`);
+    const refreshed = await request(app).post('/refresh').set('Cookie', refreshTokenCookie);
+
+    expect(me.status).toBe(401);
+    expect(me.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+    expect(refreshed.status).toBe(401);
+    expect(refreshed.body).toEqual({ code: 'INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' });
+  });
+
+  test('answers 403 WRONG_PASSWORD for a wrong password, and deletes nothing', async () => {
+    const response = await deleteSignedInAccount('wrong-password');
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ code: 'WRONG_PASSWORD', message: 'Password is incorrect' });
+    await expectNothingDeleted();
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header, and deletes nothing', async () => {
+    const response = await request(app).delete('/me').send({ password: credentials.password });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      code: 'MISSING_ACCESS_TOKEN',
+      message: 'Missing or malformed Authorization header',
+    });
+    await expectNothingDeleted();
+  });
+});

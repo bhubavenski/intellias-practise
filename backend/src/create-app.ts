@@ -32,7 +32,8 @@ export function createApp(overrides: Partial<Deps> = {}): Koa {
     logger.info('[http] request', { method: ctx.method, path: ctx.path });
     await next();
   });
-  app.use(bodyParser());
+  // The parser skips the body of a method that isn't in the list, and DELETE isn't by default.
+  app.use(bodyParser({ parsedMethods: ['POST', 'PUT', 'PATCH', 'DELETE'] }));
 
   app.use(createAuthRouter(dependencies.authService).routes());
   app.use(createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes());

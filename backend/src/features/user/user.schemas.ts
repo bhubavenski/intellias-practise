@@ -13,3 +13,7 @@ export interface UserWithPasswordHash extends User {
 }
 
 export type CreateUser = Omit<User, 'id'> & { password: string };
+
+export const passwordConfirmationSchema = z.object({
+  password: z.string().min(1),
+});
