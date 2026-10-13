@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetMeData, GetMeErrors, GetMeResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
+import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -90,6 +90,25 @@ export const signout = <ThrowOnError extends boolean = false>(options?: Options<
         }],
     url: '/signout',
     ...options
+});
+
+/**
+ * Delete the signed-in user's account
+ *
+ * Deletes the signed-in user after checking their password, and signs them out on every
+ * device: their refresh tokens are deleted with them, and the `refreshToken` cookie is
+ * cleared. Fields other than `password` are dropped. A valid token whose user no longer
+ * exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const deleteAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteAccountData, ThrowOnError>): RequestResult<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteAccountResponses, DeleteAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

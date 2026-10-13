@@ -197,6 +197,41 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [user]
+      operationId: deleteAccount
+      summary: Delete the signed-in user's account
+      description: |
+        Deletes the signed-in user after checking their password, and signs them out on every
+        device: their refresh tokens are deleted with them, and the `refreshToken` cookie is
+        cleared. Fields other than `password` are dropped. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmation'
+      responses:
+        '204':
+          description: The user is deleted.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearRefreshTokenCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The password is wrong. Nothing is deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WrongPasswordError'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
 components:
   securitySchemes:
@@ -271,6 +306,17 @@ components:
           type: string
           minLength: 1
           examples: ['ivan']
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples: ['secret-1']
+
+    PasswordConfirmation:
+      type: object
+      description: The signed-in user's password, to confirm the operation.
+      required: [password]
+      properties:
         password:
           type: string
           minLength: 1
@@ -401,6 +447,16 @@ components:
         message:
           type: string
           examples: ['Invalid refresh token']
+
+    WrongPasswordError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: WRONG_PASSWORD
+        message:
+          type: string
+          examples: ['Password is incorrect']
 
     MissingAccessTokenError:
       type: object
