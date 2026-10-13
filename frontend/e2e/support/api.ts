@@ -3,7 +3,7 @@ import { API_URL, BASE_URL } from './env';
 
 export type Credentials = { name: string; password: string };
 
-type ApiPath = '/register' | '/signin';
+type ApiPath = '/register' | '/signin' | '/signout';
 
 const LATIN = 'abcdefghijklmnopqrstuvwxyz';
 
@@ -33,6 +33,14 @@ export async function createUser(request: APIRequestContext, user: Credentials =
   const response = await request.post(`${API_URL}/register`, { data: user });
   expect(response.status(), 'registering the test user').toBe(201);
   return user;
+}
+
+/**
+ * Registers a user through the page's own request context, which shares the browser's cookies: the
+ * refresh token cookie lands in the browser, so the next page load is signed in.
+ */
+export function createSignedInUser(page: Page) {
+  return createUser(page.request);
 }
 
 const CORS_HEADERS = {

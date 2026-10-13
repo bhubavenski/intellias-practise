@@ -39,10 +39,11 @@ test.describe('Log in', () => {
   });
 
   test.describe('with the API', () => {
-    test('signs in with the right name and password, and goes to the landing page', async ({
+    test('signs in with the right name and password, and goes to the landing page signed in', async ({
       page,
       request,
       registerPage,
+      navbar,
     }) => {
       const user = await createUser(request);
       await page.context().clearCookies();
@@ -57,6 +58,8 @@ test.describe('Log in', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Read, note, and discuss all in one place'
       );
+      await expect(navbar.logOutButton).toBeVisible();
+      await expect(navbar.profileLink).toBeVisible();
 
       const cookie = await refreshTokenCookie(page);
       expect(cookie, 'the refresh token cookie').toMatchObject({ httpOnly: true, sameSite: 'Strict' });

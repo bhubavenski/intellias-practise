@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router';
+import { callErrorMessage, SOMETHING_WENT_WRONG } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
   AuthSession,
@@ -8,20 +9,17 @@ import type {
   GetMeError,
   RegisterError,
   SigninError,
+  SignoutError,
   User,
   ValidationIssue,
 } from '~/api/generated';
 import { registerUser, signinUser } from './auth.data';
 import { useAuth } from './auth-provider';
 
-const CANT_REACH_SERVER = "Can't reach the server. Check your connection.";
-const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
-
 type CredentialsForm = UseFormReturn<Credentials>;
 
 function showCallError(form: CredentialsForm, error: CallError) {
-  const message = error.type === 'NETWORK_ERROR' ? CANT_REACH_SERVER : SOMETHING_WENT_WRONG;
-  form.setError('root', { message });
+  form.setError('root', { message: callErrorMessage(error) });
 }
 
 /** Puts each issue under its field, and an issue about anything else above the button. */
@@ -97,5 +95,25 @@ export function useSigninForm() {
       default:
         form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
+  }
+}
+
+export function useLogOut() {
+  const { signOut } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [error, setError] = useState<string>();
+
+  return { logOut, isLoggingOut, error };
+
+  async function logOut() {
+    setIsLoggingOut(true);
+    setError(undefined);
+    const result = await signOut();
+    setIsLoggingOut(false);
+    if (result.isErr()) setError(signOutErrorMessage(result.error));
+  }
+
+  function signOutErrorMessage(error: SignoutError | CallError) {
+    return 'type' in error ? callErrorMessage(error) : SOMETHING_WENT_WRONG;
   }
 }
