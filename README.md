@@ -116,7 +116,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 Before the first run, install the browser: `npx playwright install chromium`. Then:
 
-1. Start the API and its database, e.g. `docker compose up`. The tests register real users, named `Playwright…` and `Читател…`, in that database; to delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`.
+1. Start the API and its database, e.g. `docker compose up`. The tests register real users, named `Playwright…` and `Читател…`, in that database; to delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so Compose raises it with `AUTH_RATE_LIMIT_MAX`; an API started another way needs it raised too (see [env.example](backend/env.example)).
 2. Run `npm run test:e2e` in `frontend/`. It uses the frontend at `http://localhost:5173`, the one Compose runs, or starts `npm run dev` when nothing is there.
 3. After a failure, `npx playwright show-report` shows each step, with a trace.
 

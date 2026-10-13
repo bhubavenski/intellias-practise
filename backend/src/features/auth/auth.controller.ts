@@ -2,6 +2,7 @@ import Router, { type RouterMiddleware } from '@koa/router';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
 import { z } from 'zod';
+import { createRateLimit, type RateLimit } from '../../lib/middleware/rate-limit.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { authSchema } from './auth.schema.js';
@@ -87,10 +88,10 @@ export function createAuthMiddleware(jwtSecret: string): RouterMiddleware<AuthSt
   };
 }
 
-export function createAuthRouter(service: AuthService) {
+export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Router {
   const router = new Router();
 
-  router.post('/register', async (ctx) => {
+  router.post('/register', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, authSchema);
       return await service.register(body);
@@ -109,7 +110,7 @@ export function createAuthRouter(service: AuthService) {
     );
   });
 
-  router.post('/signin', async (ctx) => {
+  router.post('/signin', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, authSchema);
       return await service.signin(body);

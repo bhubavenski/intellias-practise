@@ -9,6 +9,7 @@ import { createUserService, userRepo, type UserService } from './features/user/i
 import { createUserRouter } from './features/user/user.controller.ts';
 import { logger } from './lib/logger.ts';
 import { globalExceptionHandler } from './lib/middleware/global-exception.js';
+import type { RateLimit } from './lib/middleware/rate-limit.ts';
 
 export type Deps = {
   authService: AuthService;
@@ -22,11 +23,19 @@ const defaultDeps: Deps = {
   userService,
 };
 
-export function createApp(overrides: Partial<Deps> = {}): Koa {
+const defaultAuthRateLimit: RateLimit = {
+  max: CONFIG.AUTH_RATE_LIMIT_MAX,
+  windowMs: CONFIG.AUTH_RATE_LIMIT_WINDOW_MS,
+};
+
+export function createApp(
+  overrides: Partial<Deps> = {},
+  authRateLimit: RateLimit = defaultAuthRateLimit
+): Koa {
   const dependencies: Deps = { ...defaultDeps, ...overrides };
   const app = new Koa();
 
-  app.use(cors({ origin: CONFIG.CORS_ORIGIN, credentials: true }));
+  app.use(cors({ origin: CONFIG.CORS_ORIGIN, credentials: true, exposeHeaders: ['Retry-After'] }));
   app.use(globalExceptionHandler);
   app.use(async (ctx, next) => {
     logger.info('[http] request', { method: ctx.method, path: ctx.path });
@@ -35,7 +44,7 @@ export function createApp(overrides: Partial<Deps> = {}): Koa {
   // The parser skips the body of a method that isn't in the list, and DELETE isn't by default.
   app.use(bodyParser({ parsedMethods: ['POST', 'PUT', 'PATCH', 'DELETE'] }));
 
-  app.use(createAuthRouter(dependencies.authService).routes());
+  app.use(createAuthRouter(dependencies.authService, authRateLimit).routes());
   app.use(createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes());
 
   return app;

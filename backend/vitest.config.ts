@@ -5,7 +5,11 @@ export default defineConfig(({ mode }) => ({
   test: {
     restoreMocks: true,
     // mode defines what ".env.{mode}" file to choose if exists
-    env: loadEnv(mode, './test/', ''),
+    env: {
+      ...loadEnv(mode, './test/', ''),
+      // Far above what the tests send; the rate limit's own tests give createApp a small one.
+      AUTH_RATE_LIMIT_MAX: '1000000',
+    },
     projects: [
       {
         extends: true,

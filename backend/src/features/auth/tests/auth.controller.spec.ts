@@ -4,11 +4,13 @@ import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.js';
 import { logger } from '../../../lib/logger.ts';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
 import type { UserNotFound, WrongPassword } from '../../user/index.ts';
 import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
+import type { RateLimit } from '../../../lib/middleware/rate-limit.ts';
 import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
 import type { AuthService } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken } from '../tokens.js';
@@ -267,6 +269,87 @@ describe('POST /signout', () => {
     expect(response.status).toBe(204);
     expect(response.headers['set-cookie']).toEqual([clearedCookie]);
     expect(authService.signout).not.toHaveBeenCalled();
+  });
+});
+
+describe('rate limit', () => {
+  const authRateLimit: RateLimit = { max: 2, windowMs: 60_000 };
+  let limitedApp: Koa;
+
+  beforeEach(() => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
+    authService.signin.mockImplementation(async () => ok(tokens));
+    limitedApp = createApp({ authService }, authRateLimit);
+  });
+
+  function post(path: string) {
+    return request(limitedApp.callback()).post(path).send(body);
+  }
+
+  async function postUpToTheLimit(path: string) {
+    for (let sent = 0; sent < authRateLimit.max; sent++) await post(path);
+  }
+
+  describe.each<{ path: string; serviceCall: keyof AuthService; status: number }>([
+    { path: '/register', serviceCall: 'register', status: 201 },
+    { path: '/signin', serviceCall: 'signin', status: 200 },
+  ])('POST $path', ({ path, serviceCall, status }) => {
+    test('answers 429 TOO_MANY_REQUESTS with Retry-After over the limit, without calling the service', async () => {
+      await postUpToTheLimit(path);
+
+      const response = await post(path);
+
+      expect(response.status).toBe(429);
+      expect(response.body).toEqual({ code: 'TOO_MANY_REQUESTS', message: expect.any(String) });
+      const retryAfterSeconds = Number(response.headers['retry-after']);
+      expect(retryAfterSeconds).toBeGreaterThan(0);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(authRateLimit.windowMs / 1000);
+      expect(authService[serviceCall]).toHaveBeenCalledTimes(authRateLimit.max);
+    });
+
+    test('lets the client in again once its window has passed', async () => {
+      // koa-ratelimit's memory store times the window with process.hrtime, not with Date.
+      vi.useFakeTimers({ toFake: ['hrtime'] });
+      await postUpToTheLimit(path);
+      const overTheLimit = await post(path);
+      vi.advanceTimersByTime(authRateLimit.windowMs + 1);
+      const inTheNextWindow = await post(path);
+      vi.useRealTimers();
+
+      expect(overTheLimit.status).toBe(429);
+      expect(inTheNextWindow.status).toBe(status);
+    });
+
+    test('keeps letting other client addresses in while one is over the limit', async () => {
+      // With `proxy` on, Koa takes the client's address from X-Forwarded-For, so the test can send
+      // from a second address.
+      limitedApp.proxy = true;
+      await postUpToTheLimit(path);
+
+      const sameClient = await post(path);
+      const otherClient = await post(path).set('X-Forwarded-For', '203.0.113.7');
+
+      expect(sameClient.status).toBe(429);
+      expect(otherClient.status).toBe(status);
+    });
+  });
+
+  test('counts POST /register and POST /signin on their own', async () => {
+    await postUpToTheLimit('/register');
+
+    const response = await post('/signin');
+
+    expect(response.status).toBe(200);
+  });
+
+  test("exposes Retry-After to the frontend's origin", async () => {
+    await postUpToTheLimit('/signin');
+
+    const response = await post('/signin').set('Origin', CONFIG.CORS_ORIGIN);
+
+    expect(response.status).toBe(429);
+    expect(response.headers['access-control-allow-origin']).toBe(CONFIG.CORS_ORIGIN);
+    expect(response.headers['access-control-expose-headers']).toBe('Retry-After');
   });
 });
 

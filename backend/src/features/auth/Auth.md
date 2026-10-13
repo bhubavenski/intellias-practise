@@ -20,7 +20,10 @@ The endpoints, what they take and what they answer, with every error code, are i
 
 ```mermaid
 flowchart LR
-  client([client]) -->|request| controller[auth controller]
+  client([client]) -->|"/refresh, /signout"| controller[auth controller]
+  client -->|"/register, /signin"| limit[rate limit]
+  limit -->|under the limit| controller
+  limit -. over the limit .-> handler
   controller -->|"valid body, or the cookie"| service[auth service]
   service --> users[user service] --> userRepo[user repo] --> db[(PostgreSQL)]
   service --> tokens[tokens: sign and verify]
@@ -28,7 +31,7 @@ flowchart LR
   service -->|"Result: ok or err"| controller
   controller -->|"2xx, or 4xx for an err"| client
   controller -. thrown error .-> handler[global exception handler]
-  handler -. 500 .-> client
+  handler -. "429, or 500" .-> client
 ```
 
 ## Tokens
@@ -60,4 +63,6 @@ The controller and service tests use fakes, so they don't need the database. The
 - `/register` saves the user and its refresh token in two separate writes, not in a transaction. If the second one fails, e.g. the database goes down between them, the client gets a 500 although the user is saved: registering again answers 409, and `/signin` works. A user without a refresh token is valid, like any signed-out user, so nothing in the data breaks.
 - The cookie isn't `Secure` yet, so it's also sent over plain HTTP. Behind HTTPS in production it should be.
 - The frontend and the API have to be on the same site, e.g. `app.example.com` and `api.example.com`: the cookie is `SameSite=Strict`, so the browser doesn't send it to an API on another domain.
+- The rate limit counts in the memory of the API's process: a restart resets the counts, and each instance of the API would count on its own. An address's count also stays in memory until the address sends again after its window. That's fine while the API runs as one instance; when it runs as several, the counts move to a shared store, e.g. Redis, which the rate limit library supports.
+- The rate limit tells clients apart by the address the connection comes from, so clients behind one NAT share a limit. Behind a reverse proxy every client would have the proxy's address: when the API is deployed behind one, it has to take the client's address from the proxy's `X-Forwarded-For` (Koa's `app.proxy`).
 - Names can still be found out: `/register` answers 409 for a taken name, and `/signin` answers a missing user faster than a wrong password, since it skips `bcrypt.compare`.
