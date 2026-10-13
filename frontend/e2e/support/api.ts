@@ -3,7 +3,15 @@ import { API_URL, BASE_URL } from './env';
 
 export type Credentials = { name: string; password: string };
 
-type ApiPath = '/register' | '/signin' | '/signout';
+/** The calls the tests fake, pause or record, by path: each path's call that changes something. */
+const METHODS = {
+  '/register': 'POST',
+  '/signin': 'POST',
+  '/signout': 'POST',
+  '/me': 'DELETE',
+} as const;
+
+type ApiPath = keyof typeof METHODS;
 
 const LATIN = 'abcdefghijklmnopqrstuvwxyz';
 
@@ -54,14 +62,14 @@ type FakeResponse =
   | 'network-error';
 
 /**
- * Answers the API's POST requests to `path` with `response`, or fails them like a lost connection,
+ * Answers the API's requests to `path` with `response`, or fails them like a lost connection,
  * for the failures the real API can't be made to produce. With `times`, only that many requests are
  * faked and the rest reach the API.
  */
 export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse, times = Infinity) {
   let faked = 0;
   await page.route(`${API_URL}${path}`, async (route) => {
-    if (route.request().method() !== 'POST' || faked >= times) return route.continue();
+    if (route.request().method() !== METHODS[path] || faked >= times) return route.continue();
     faked += 1;
 
     if (response === 'network-error') return route.abort('failed');
@@ -75,24 +83,24 @@ export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse,
   });
 }
 
-/** Pauses POST requests to `path` until `release()`, to check the page while one is pending. */
+/** Pauses the requests to `path` until `release()`, to check the page while one is pending. */
 export async function pauseApiRequests(page: Page, path: ApiPath) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
 
   await page.route(`${API_URL}${path}`, async (route) => {
-    if (route.request().method() === 'POST') await released;
+    if (route.request().method() === METHODS[path]) await released;
     await route.continue();
   });
 
   return release;
 }
 
-/** Collects the POST requests the page sends to the API's `path`. */
+/** Collects the requests the page sends to the API's `path`. */
 export function recordApiRequests(page: Page, path: ApiPath) {
   const requests: Request[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST' && request.url() === `${API_URL}${path}`) {
+    if (request.method() === METHODS[path] && request.url() === `${API_URL}${path}`) {
       requests.push(request);
     }
   });

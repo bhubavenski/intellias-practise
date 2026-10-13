@@ -16,4 +16,21 @@ export class ProfilePage {
   get logOutButton() {
     return this.page.getByRole('main').getByRole('button', { name: 'Log out' });
   }
+
+  get password() {
+    return this.page.getByLabel('Password', { exact: true });
+  }
+
+  get deleteButton() {
+    return this.page.getByRole('button', { name: 'Delete account' });
+  }
+
+  get alert() {
+    return this.page.getByRole('main').getByRole('alert');
+  }
+
+  async deleteAccount(password: string) {
+    await this.password.fill(password);
+    await this.deleteButton.click();
+  }
 }

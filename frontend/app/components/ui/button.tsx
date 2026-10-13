@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { Link } from 'react-router';
 
 type ButtonStyle = {
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
   size?: 'md' | 'lg';
 };
 
@@ -13,6 +13,7 @@ const VARIANTS = {
   primary:
     'bg-linear-to-b from-gold-300 to-gold-500 text-ink-950 shadow-cta hover:brightness-105',
   secondary: 'border border-line bg-white text-ink-950 shadow-soft hover:border-neutral-300',
+  danger: 'bg-red-600 text-white shadow-soft hover:bg-red-700',
 };
 
 const SIZES = {
@@ -24,7 +25,10 @@ export function buttonClasses({ variant = 'primary', size = 'md' }: ButtonStyle,
   return `${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
 }
 
-/** A primary button is for the one main action of a screen; everything else is secondary. */
+/**
+ * A primary button is for the one main action of a screen, a danger one for an action that can't be
+ * undone, such as deleting the account; everything else is secondary.
+ */
 export function Button({
   variant,
   size,

@@ -72,4 +72,12 @@ describe('Profile', () => {
     expect(within(screen.getByRole('main')).getByRole('button', { name: 'Log out' })).toBeDefined();
     expect(screen.queryByText('Loading your profile…')).toBeNull();
   });
+
+  test('offers to delete the account, confirmed with the password', async () => {
+    renderProfile();
+
+    const section = await screen.findByRole('region', { name: 'Delete account' });
+    expect(within(section).getByLabelText('Password')).toBeDefined();
+    expect(within(section).getByRole('button', { name: 'Delete account' })).toBeDefined();
+  });
 });

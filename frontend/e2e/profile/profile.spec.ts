@@ -1,4 +1,4 @@
-import { createSignedInUser } from '../support/api';
+import { createSignedInUser, fakeApi, refreshTokenCookie } from '../support/api';
 import { open } from '../support/open';
 import { expect, test } from '../support/test';
 
@@ -41,5 +41,67 @@ test.describe('Profile page', () => {
 
     await expect(page).toHaveURL('/');
     await expect(navbar.signInLink).toBeVisible();
+  });
+
+  test.describe('deleting the account', () => {
+    test('deletes it with the password, signs out and goes to the landing page', async ({
+      page,
+      navbar,
+      profilePage,
+    }) => {
+      const user = await createSignedInUser(page);
+      await profilePage.goto();
+
+      await profilePage.deleteAccount(user.password);
+
+      await expect(page).toHaveURL('/');
+      await expect(navbar.signInLink).toBeVisible();
+      expect(await refreshTokenCookie(page)).toBeUndefined();
+    });
+
+    test('the deleted name and password no longer log in', async ({
+      page,
+      profilePage,
+      registerPage,
+    }) => {
+      const user = await createSignedInUser(page);
+      await profilePage.goto();
+      await profilePage.deleteAccount(user.password);
+      await expect(page).toHaveURL('/');
+
+      await registerPage.goto('/register?tab=login');
+      await registerPage.logIn(user);
+
+      await expect(registerPage.alert).toHaveText('Username or password is incorrect');
+    });
+
+    test('a wrong password shows an error under the field, and keeps the account', async ({
+      page,
+      profilePage,
+    }) => {
+      const user = await createSignedInUser(page);
+      await profilePage.goto();
+
+      await profilePage.deleteAccount('wrong-password');
+
+      await expect(profilePage.password).toHaveAccessibleDescription('Password is incorrect');
+      await expect(profilePage.password).toHaveAttribute('aria-invalid', 'true');
+      await page.reload();
+      await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
+    });
+
+    test('shows a connection error above the button when the request fails', async ({
+      page,
+      profilePage,
+    }) => {
+      const user = await createSignedInUser(page);
+      await profilePage.goto();
+      await fakeApi(page, '/me', 'network-error');
+
+      await profilePage.deleteAccount(user.password);
+
+      await expect(profilePage.alert).toHaveText("Can't reach the server. Check your connection.");
+      await expect(page).toHaveURL('/profile');
+    });
   });
 });
