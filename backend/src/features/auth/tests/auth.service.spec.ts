@@ -103,7 +103,7 @@ describe('register', () => {
     });
   });
 
-  test('returns DUPLICATE_KEY from createUser as it is, without storing a token', async () => {
+  test('returns DUPLICATE_KEY for a taken name, without storing a token', async () => {
     const duplicate: DuplicateKey<'name'> = {
       type: 'DUPLICATE_KEY',
       entity: 'user',
@@ -139,7 +139,7 @@ describe('refresh', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'TOKEN_INVALID' });
   });
 
-  test('returns TOKEN_INVALID for a refresh token without an id, without looking it up', async () => {
+  test('returns TOKEN_INVALID for a refresh token without an id, without querying the database', async () => {
     const token = jwt.sign({ type: 'refresh' }, SECRET, { subject: '7', issuer: 'my-app' });
 
     const result = await service.refresh(token);
@@ -148,7 +148,7 @@ describe('refresh', () => {
     expect(refreshTokens.exists).not.toHaveBeenCalled();
   });
 
-  test('returns TOKEN_INVALID for an access token, without looking it up', async () => {
+  test('returns TOKEN_INVALID for an access token, without querying the database', async () => {
     const result = await service.refresh(createAccessToken(7, SECRET));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'TOKEN_INVALID' });

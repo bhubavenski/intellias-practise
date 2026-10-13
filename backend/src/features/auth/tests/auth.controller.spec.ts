@@ -248,7 +248,7 @@ describe('auth middleware', () => {
     expect(response.body).toEqual({ errorMessage: 'Missing or malformed Authorization header' });
   });
 
-  test('answers 401 for a refresh token', async () => {
+  test('answers 401 for a refresh token sent as the access token', async () => {
     const { token: refreshToken } = createRefreshToken(7, SECRET);
 
     const response = await request(protectedApp())
