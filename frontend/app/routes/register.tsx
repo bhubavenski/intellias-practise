@@ -1,13 +1,9 @@
-import {
-  CheckIcon,
-  ExclamationCircleIcon,
-  LockClosedIcon,
-  UserIcon,
-} from '@heroicons/react/24/outline';
+import { CheckIcon, LockClosedIcon, UserIcon } from '@heroicons/react/24/outline';
 import { useState, type FormEventHandler, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LogoMark } from '~/components/logo-mark';
 import { Button, ButtonLink } from '~/components/ui/button';
+import { ErrorAlert } from '~/components/ui/error-alert';
 import { PasswordField } from '~/components/ui/password-field';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
 import { TextField } from '~/components/ui/text-field';
@@ -188,15 +184,7 @@ function AuthForm({
       <form className="mt-8 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
         {children}
 
-        {rootError && (
-          <p
-            role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
-          >
-            <ExclamationCircleIcon className="mt-0.5 size-4 shrink-0" />
-            {rootError}
-          </p>
-        )}
+        {rootError && <ErrorAlert>{rootError}</ErrorAlert>}
 
         <Button type="submit" size="lg" disabled={isSubmitting} className="mt-3 w-full">
           {submitLabel}
