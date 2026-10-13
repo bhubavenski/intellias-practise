@@ -57,7 +57,7 @@ export function Navbar({ avatarUrl }: { avatarUrl?: string }) {
           )}
           {isSignedIn && (
             <>
-              <LogOutButton />
+              <LogOutButton alertClassName="right-0" />
               <Link
                 to="/profile"
                 aria-label="Profile"

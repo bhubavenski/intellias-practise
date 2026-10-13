@@ -10,7 +10,7 @@ export function ProfileCard({ name, avatarUrl }: ProfileCardProps) {
       <h1 className="flex-1 text-3xl leading-tight tracking-tight">
         <span className="block text-base text-neutral-400">Signed in as</span> {name}
       </h1>
-      <LogOutButton />
+      <LogOutButton alertClassName="left-0 sm:right-0 sm:left-auto" />
     </section>
   );
 }

@@ -33,7 +33,7 @@ async function renderOnProfileAndLogOut() {
   renderWithSession(
     <>
       <Routes>
-        <Route path="/profile" element={<LogOutButton />} />
+        <Route path="/profile" element={<LogOutButton alertClassName="right-0" />} />
         <Route path="/" element={<h1>Landing page</h1>} />
       </Routes>
       <SessionStatus />
