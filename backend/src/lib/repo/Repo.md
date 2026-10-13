@@ -103,34 +103,7 @@ How the mapper finds what an error is about is explained in [Entity-Error-Mapper
 
 ## Writing a repo
 
-The user repo, [user.repo.ts](../../features/user/user.repo.ts):
-
-```ts
-class UserRepo extends BaseRepo<'user'> {
-  constructor() {
-    super('user');
-  }
-
-  findByName(name: string) {
-    return this.read<User | undefined>(() =>
-      this.db.selectFrom('user').selectAll().where('name', '=', name).executeTakeFirst()
-    );
-  } // Result<User | undefined, never>
-
-  async create(user: CreateUser) {
-    const query = await this.write(() =>
-      this.db
-        .insertInto('user')
-        .values({ name: user.name, password: user.password })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-    );
-    return query.map(({ id }): User => ({ ...user, id }));
-  } // Result<User, DuplicateKey<'name'>>
-}
-
-export const userRepo = new UserRepo();
-```
+The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete one to start from. What every repo needs:
 
 - `super('user')` is the only required part. The table name sets the errors' `entity` and which keys they can name.
 - `this.db` is the Kysely instance, or the transaction inside `transaction()`.
@@ -189,15 +162,7 @@ Every error also has `entity` (the table) and `cause` (the driver error). `cause
 
 1. [user.repo.ts](../../features/user/user.repo.ts) `create` returns `err({ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause })`.
 2. [user.service.ts](../../features/user/user.service.ts) `createUser` and [auth.service.ts](../../features/auth/auth.service.ts) `register` pass the Result up as it is: they have nothing to add.
-3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response:
-
-```ts
-case 'DUPLICATE_KEY':
-  // `name` is the user's only unique key, also when the catalog is too stale to say so.
-  ctx.status = 409;
-  ctx.body = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
-  return;
-```
+3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response: `sendAuthError` answers `DUPLICATE_KEY` with 409 `NAME_TAKEN`.
 
 `user` has a single unique key, so the controller doesn't need `key`. On a table with several, it would pick the code by `key`, with a fallback for `undefined`.
 
