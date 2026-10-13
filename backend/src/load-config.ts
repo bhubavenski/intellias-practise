@@ -24,6 +24,9 @@ const ConfigSchema = z.object({
 
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
+
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

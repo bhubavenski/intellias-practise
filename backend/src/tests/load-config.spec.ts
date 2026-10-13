@@ -44,6 +44,8 @@ describe('loadConfig', () => {
       CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
       SLOW_QUERY_MS: 500,
+      AUTH_RATE_LIMIT_MAX: 10,
+      AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
     });
   });
 
@@ -51,6 +53,12 @@ describe('loadConfig', () => {
     const config = loadConfig(envWith({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: '200' }));
 
     expect(config).toMatchObject({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: 200 });
+  });
+
+  test('takes AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
+    const config = loadConfig(envWith({ AUTH_RATE_LIMIT_MAX: '1000', AUTH_RATE_LIMIT_WINDOW_MS: '60000' }));
+
+    expect(config).toMatchObject({ AUTH_RATE_LIMIT_MAX: 1000, AUTH_RATE_LIMIT_WINDOW_MS: 60_000 });
   });
 
   test('keeps only the origin of CORS_ORIGIN', () => {
@@ -91,6 +99,10 @@ describe('loadConfig', () => {
     ['LOG_LEVEL', 'verbose'],
     ['SLOW_QUERY_MS', '-1'],
     ['CORS_ORIGIN', 'localhost:5173'],
+    ['AUTH_RATE_LIMIT_MAX', '0'],
+    ['AUTH_RATE_LIMIT_MAX', '2.5'],
+    ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
+    ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfig(envWith({ [name]: value }))).toThrow();
   });
