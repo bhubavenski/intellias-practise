@@ -110,6 +110,11 @@ export type InvalidAccessTokenError = {
     message: string;
 };
 
+export type TooManyRequestsError = {
+    code: 'TOO_MANY_REQUESTS';
+    message: string;
+};
+
 export type InternalError = {
     code: 'INTERNAL_ERROR';
     message: string;
@@ -135,6 +140,13 @@ export type RegisterErrors = {
      * The name is taken.
      */
     409: NameTakenError;
+    /**
+     * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
+     * operation than the API allows in a time window, so the request wasn't handled. The window
+     * starts with the client's first request, and each operation counts on its own.
+     *
+     */
+    429: TooManyRequestsError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
@@ -174,6 +186,13 @@ export type SigninErrors = {
      *
      */
     401: WrongCredentialsError;
+    /**
+     * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
+     * operation than the API allows in a time window, so the request wasn't handled. The window
+     * starts with the client's first request, and each operation counts on its own.
+     *
+     */
+    429: TooManyRequestsError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
