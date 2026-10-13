@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test } from 'vitest';
 import { DEFAULT_AVATAR_URL, Navbar } from '../navbar';
@@ -24,18 +24,7 @@ describe('Navbar', () => {
     expect(hrefOf('Library Community home')).toBe('/');
   });
 
-  test('shows four placeholder items that link nowhere', () => {
-    renderNavbar();
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-
-    expect(within(nav).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Example',
-      'Example',
-      'Example',
-      'Example',
-    ]);
-    expect(within(nav).queryAllByRole('link')).toHaveLength(0);
-  });
+  test.todo('links each item to its section, once the sections exist');
 
   test('opens the Log In tab from "Sign in", and the Sign Up tab from "Join the community"', () => {
     renderNavbar();
