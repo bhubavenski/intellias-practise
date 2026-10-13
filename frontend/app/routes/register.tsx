@@ -1,8 +1,13 @@
+import {
+  CheckIcon,
+  ExclamationCircleIcon,
+  LockClosedIcon,
+  UserIcon,
+} from '@heroicons/react/24/outline';
 import { useState, type FormEventHandler, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LogoMark } from '~/components/logo-mark';
 import { Button, ButtonLink } from '~/components/ui/button';
-import { AlertIcon, CheckIcon, LockIcon, UserIcon } from '~/components/ui/icons';
 import { PasswordField } from '~/components/ui/password-field';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
 import { TextField } from '~/components/ui/text-field';
@@ -108,7 +113,7 @@ function SignupForm() {
       />
       <PasswordField
         label="Password"
-        icon={<LockIcon className="size-4" />}
+        icon={<LockClosedIcon className="size-4" />}
         placeholder="Choose a password"
         autoComplete="new-password"
         error={errors.password?.message}
@@ -148,7 +153,7 @@ function LoginForm() {
       />
       <PasswordField
         label="Password"
-        icon={<LockIcon className="size-4" />}
+        icon={<LockClosedIcon className="size-4" />}
         placeholder="Your password"
         autoComplete="current-password"
         error={errors.password?.message}
@@ -192,7 +197,7 @@ function AuthForm({
             role="alert"
             className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
           >
-            <AlertIcon className="mt-0.5 size-4 shrink-0" />
+            <ExclamationCircleIcon className="mt-0.5 size-4 shrink-0" />
             {rootError}
           </p>
         )}

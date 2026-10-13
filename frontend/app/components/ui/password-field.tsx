@@ -1,5 +1,5 @@
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
-import { EyeIcon, EyeOffIcon } from './icons';
 import { TextField, type TextFieldProps } from './text-field';
 
 type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'action'>;
@@ -8,7 +8,7 @@ export function PasswordField(props: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false);
   const type = isVisible ? 'text' : 'password';
   const toggleLabel = isVisible ? 'Hide password' : 'Show password';
-  const ToggleIcon = isVisible ? EyeIcon : EyeOffIcon;
+  const ToggleIcon = isVisible ? EyeIcon : EyeSlashIcon;
 
   return (
     <TextField
