@@ -1,7 +1,8 @@
 import Router, { type RouterMiddleware } from '@koa/router';
 import type { Context } from 'koa';
-import { err, ok, safeTry } from 'neverthrow';
+import { safeTry } from 'neverthrow';
 import { z } from 'zod';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { authSchema } from './auth.schema.js';
 import type { AuthService } from './auth.service.js';
@@ -10,22 +11,10 @@ import { verifyToken, type TokenPayload } from './tokens.js';
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
 const REFRESH_TOKEN_COOKIE_OPTIONS = { httpOnly: true, sameSite: 'strict' } as const;
 
-type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
-
 type AuthError = InvalidBody | ServiceError<AuthService>;
 
 /** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
 const noBodySchema = z.object({});
-
-function parseBody<T extends z.ZodType>(body: unknown, schema: T) {
-  const parsed = schema.safeParse(body);
-  return parsed.success
-    ? ok(parsed.data)
-    : err<never, InvalidBody>({
-        type: 'INVALID_BODY',
-        issues: parsed.error.issues,
-      });
-}
 
 /** Answers with the error body openapi/openapi.yaml gives each error. */
 function sendAuthError(ctx: Context, error: AuthError) {
@@ -69,6 +58,10 @@ function setRefreshTokenCookie(ctx: Context, refreshToken: { token: string; expi
     ...REFRESH_TOKEN_COOKIE_OPTIONS,
     expires: refreshToken.expiresAt,
   });
+}
+
+export function clearRefreshTokenCookie(ctx: Context): void {
+  ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
 }
 
 export type AuthState = { auth: { userId: number; token: TokenPayload } };
@@ -161,7 +154,7 @@ export function createAuthRouter(service: AuthService) {
     const refreshToken = ctx.cookies.get(REFRESH_TOKEN_COOKIE);
     if (refreshToken) await service.signout(refreshToken);
 
-    ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
+    clearRefreshTokenCookie(ctx);
     ctx.status = 204;
   });
 
