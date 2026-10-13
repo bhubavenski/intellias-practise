@@ -117,3 +117,20 @@ export function useLogOut() {
     return 'type' in error ? callErrorMessage(error) : SOMETHING_WENT_WRONG;
   }
 }
+
+/**
+ * Where a page for signed-in users sends a signed-out visitor: to log in, or to the landing page
+ * when they signed out on the page itself, where signing out goes anyway.
+ */
+export function useSignedOutRedirect(): string | undefined {
+  const { status } = useAuth();
+  const [wasSignedIn, setWasSignedIn] = useState(false);
+  if (status === 'signed-in' && !wasSignedIn) setWasSignedIn(true);
+  const redirect = status === 'signed-out' ? signedOutDestination() : undefined;
+
+  return redirect;
+
+  function signedOutDestination() {
+    return wasSignedIn ? '/' : '/register?tab=login';
+  }
+}

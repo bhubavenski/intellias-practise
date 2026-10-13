@@ -91,13 +91,9 @@ function useAuthState(): AuthContextValue {
     return signoutUser().map(endSession);
   }
 
-  /**
-   * Leaves for the landing page before forgetting the user: a protected page that saw the user
-   * signed out would send them to log in instead.
-   */
   async function endSession() {
-    await navigate('/');
     setAccessToken(undefined);
     setState(SIGNED_OUT);
+    await navigate('/');
   }
 }
