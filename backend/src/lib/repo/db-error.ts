@@ -1,6 +1,5 @@
 import { DatabaseError } from 'pg';
 
-/** A driver error, classified by its PostgreSQL code. */
 export type DbError =
   | { type: 'CONNECTION_ERROR'; error: NodeJS.ErrnoException }
   | { type: 'TIMEOUT_ERROR'; error: DatabaseError }
@@ -13,11 +12,6 @@ export type DbError =
 
 const CONNECTION_ERROR_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']);
 
-/**
- * Use to classify an error a query threw.
- * @param error what the query threw
- * @returns its `DbError` type, with the original error
- */
 export function toDbError(error: unknown): DbError {
   if (error instanceof DatabaseError) {
     const pgError = error;

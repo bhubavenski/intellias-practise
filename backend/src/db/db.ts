@@ -2,7 +2,6 @@ import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { CONFIG } from '../config.js';
 import type { DB } from './schema.generated.js';
-/** The app's query builder; connects on the first query. */
 export const db = new Kysely<DB>({
   dialect: new PostgresDialect({
     pool: new Pool({

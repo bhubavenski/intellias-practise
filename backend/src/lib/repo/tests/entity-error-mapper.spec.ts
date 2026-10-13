@@ -1,5 +1,5 @@
 import { DatabaseError } from 'pg';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { EntityErrorMapper } from '../entity-error-mapper.js';
 
 const catalog = {
@@ -9,20 +9,13 @@ const catalog = {
   session_user_fkey: { table: 'session', kind: 'foreign', columns: ['userId'], references: 'user' },
 } as const;
 
-/**
- * Use as the mapper's catalog lookup, with foreign keys the real catalog doesn't have yet.
- * @param name the constraint's name
- */
+/** The real catalog has no foreign keys yet. */
 function findInFakeCatalog(name: string | undefined) {
   return name !== undefined && Object.hasOwn(catalog, name)
     ? catalog[name as keyof typeof catalog]
     : undefined;
 }
 
-/**
- * Use to build the driver error of a violated constraint.
- * @param constraint the constraint's name
- */
 function violated(constraint: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { constraint });
 }
@@ -32,10 +25,6 @@ let consoleWarn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe('toDuplicateKey', () => {

@@ -1,17 +1,9 @@
 import bodyParser from '@koa/bodyparser';
 import Koa, { type Middleware } from 'koa';
 import request from 'supertest';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { globalExceptionHandler } from '../global-exception.js';
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-/**
- * Use to run `route` behind the handler and the body parser.
- * @param route the middleware under test
- */
 function appWith(route: Middleware) {
   const app = new Koa();
   app.use(globalExceptionHandler);

@@ -1,13 +1,6 @@
-import { afterAll, beforeEach, describe, expect, test } from 'vitest';
-import { resetDb } from '../../../../test/reset-db.js';
+import { describe, expect, test } from 'vitest';
 import { db } from '../../../db/db.js';
 import { userRepo } from '../user.repo.js';
-
-beforeEach(resetDb);
-
-afterAll(async () => {
-  await db.destroy();
-});
 
 const user = { name: 'ivan', password: 'hash' };
 

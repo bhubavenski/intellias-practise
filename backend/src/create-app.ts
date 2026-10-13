@@ -1,13 +1,21 @@
 import bodyParser from '@koa/bodyparser';
 import cors from '@koa/cors';
 import Koa from 'koa';
+import { createAuthRouter } from './features/auth/auth.controller.js';
+import { createAuthService, type AuthService } from './features/auth/auth.service.js';
+import { createUserService, userRepo } from './features/user/index.js';
 import { globalExceptionHandler } from './lib/middleware/global-exception.js';
 
-/** Use to build the app. */
-export function createApp(): Koa {
-  const app = new Koa();
+export type Deps = {
+  authService: AuthService;
+};
 
-  // register middlewares
+const defaultDeps: Deps = {
+  authService: createAuthService(createUserService(userRepo)),
+};
+
+export function createApp(dependencies: Deps = defaultDeps): Koa {
+  const app = new Koa();
 
   app.use(cors());
   app.use(globalExceptionHandler);
@@ -17,7 +25,7 @@ export function createApp(): Koa {
   });
   app.use(bodyParser());
 
-  // register routes
+  app.use(createAuthRouter(dependencies.authService).routes());
 
   return app;
 }

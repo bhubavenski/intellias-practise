@@ -1,6 +1,6 @@
 import type { DatabaseError } from "pg";
 
-/** A unique constraint was violated on `key`; undefined when the repo method didn't expect it. */
+/** `key` is undefined when the violated constraint isn't one the repo method expects. */
 export type DuplicateKey<K extends string = string> = {
   type: 'DUPLICATE_KEY';
   entity: string;
@@ -8,7 +8,7 @@ export type DuplicateKey<K extends string = string> = {
   cause: DatabaseError;
 };
 
-/** Foreign key `key` points to a missing row; undefined when the repo method didn't expect it. */
+/** `key` is undefined when the foreign key isn't one the repo method expects. */
 export type InvalidRef<K extends string = string> = {
   type: 'INVALID_REF';
   entity: string;
@@ -16,7 +16,7 @@ export type InvalidRef<K extends string = string> = {
   cause: DatabaseError;
 };
 
-/** The row is still referenced from table `by`, so it can't be deleted. */
+/** `by` is undefined when the referencing table isn't one the repo method expects. */
 export type InUse<B extends string = string> = {
   type: 'IN_USE';
   entity: string;
@@ -24,5 +24,5 @@ export type InUse<B extends string = string> = {
   cause: DatabaseError;
 };
 
-/** An expected error a repo method returns in its Result; unexpected ones are thrown. */
+/** Unexpected failures aren't RepoErrors: they're thrown. */
 export type RepoError = DuplicateKey | InvalidRef | InUse;

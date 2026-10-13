@@ -1,20 +1,14 @@
 import type { Kysely } from 'kysely';
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { DB } from '../../../db/schema.generated.js';
 import { BaseRepo } from '../base-repo.js';
 
-/**
- * Use to build the driver error a failed query throws.
- * @param code the SQLSTATE code, e.g. '23505'
- * @param constraint the violated constraint's name
- */
 function pgError(code: string, constraint?: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code, constraint });
 }
 
-/** A repo of `user` that runs any operation through each helper. */
 class TestRepo extends BaseRepo<'user'> {
   constructor() {
     super('user');
@@ -48,10 +42,6 @@ class TestRepo extends BaseRepo<'user'> {
 }
 
 const repo = new TestRepo();
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe('read', () => {
   test("returns the query's value as ok", async () => {
