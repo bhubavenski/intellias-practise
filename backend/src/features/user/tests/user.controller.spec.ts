@@ -12,7 +12,12 @@ let userService: Mocked<UserService>;
 let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
-  userService = { getUser: vi.fn(), getUserById: vi.fn(), createUser: vi.fn() };
+  userService = {
+    getUser: vi.fn(),
+    getUserById: vi.fn(),
+    createUser: vi.fn(),
+    deleteAccount: vi.fn(),
+  };
   app = createApp({ userService }).callback();
 });
 

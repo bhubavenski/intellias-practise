@@ -12,7 +12,13 @@ let repo: Mocked<UserRepo>;
 let service: UserService;
 
 beforeEach(() => {
-  repo = { findByName: vi.fn(), findById: vi.fn(), create: vi.fn() };
+  repo = {
+    findByName: vi.fn(),
+    findById: vi.fn(),
+    findPasswordHashById: vi.fn(),
+    create: vi.fn(),
+    delete: vi.fn(),
+  };
   service = createUserService(repo);
 });
 
@@ -79,5 +85,45 @@ describe('createUser', () => {
     const result = await service.createUser({ name: 'ivan', password: 'secret-1' });
 
     expect(result.isErr() && result.error).toBe(duplicate);
+  });
+});
+
+describe('deleteAccount', () => {
+  beforeEach(async () => {
+    const passwordHash = await bcrypt.hash('secret-1', 4);
+    repo.findPasswordHashById.mockImplementation(async () => ok(passwordHash));
+    repo.delete.mockImplementation(async () => ok(true));
+  });
+
+  test('deletes the user when the password matches', async () => {
+    const result = await service.deleteAccount(1, 'secret-1');
+
+    expect(result.isOk()).toBe(true);
+    expect(repo.findPasswordHashById).toHaveBeenCalledExactlyOnceWith(1);
+    expect(repo.delete).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
+  test('returns WRONG_PASSWORD for a wrong password, without deleting the user', async () => {
+    const result = await service.deleteAccount(1, 'wrong-password');
+
+    expect(result.isErr() && result.error).toEqual({ type: 'WRONG_PASSWORD' });
+    expect(repo.delete).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND when there is no user with this id, without deleting', async () => {
+    repo.findPasswordHashById.mockImplementation(async () => ok(undefined));
+
+    const result = await service.deleteAccount(1, 'secret-1');
+
+    expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
+    expect(repo.delete).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND when the user is deleted after the password check', async () => {
+    repo.delete.mockImplementation(async () => ok(false));
+
+    const result = await service.deleteAccount(1, 'secret-1');
+
+    expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
