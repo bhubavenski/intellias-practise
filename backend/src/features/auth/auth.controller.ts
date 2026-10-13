@@ -2,24 +2,17 @@ import Router, { type RouterMiddleware } from '@koa/router';
 import type { Context } from 'koa';
 import { err, ok, safeTry } from 'neverthrow';
 import { z } from 'zod';
-import type { DuplicateKey } from '../../lib/repo/index.js';
-import type { UserNotFound } from '../user/index.js';
+import type { ServiceError } from '../../lib/service-error.ts';
 import { authSchema } from './auth.schema.js';
-import type { AuthService, WrongPassword } from './auth.service.js';
-import { verifyToken, type TokenExpired, type TokenInvalid, type TokenPayload } from './tokens.js';
+import type { AuthService } from './auth.service.js';
+import { verifyToken, type TokenPayload } from './tokens.js';
 
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
 const REFRESH_TOKEN_COOKIE_OPTIONS = { httpOnly: true, sameSite: 'strict' } as const;
 
 type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
 
-type AuthError =
-  | InvalidBody
-  | UserNotFound
-  | WrongPassword
-  | DuplicateKey<'name'>
-  | TokenExpired
-  | TokenInvalid;
+type AuthError = InvalidBody | ServiceError<AuthService>;
 
 /** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
 const noBodySchema = z.object({});

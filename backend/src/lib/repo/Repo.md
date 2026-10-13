@@ -201,7 +201,7 @@ case 'DUPLICATE_KEY':
 
 `user` has a single unique key, so the controller doesn't need `key`. On a table with several, it would pick the code by `key`, with a fallback for `undefined`.
 
-The controller lists the errors it accepts in its `AuthError` union. If the repo started returning another kind of error, `sendAuthError(ctx, error)` would stop compiling until `AuthError` accepts it.
+The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../service-error.ts)). If the repo started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
 
 ## Transactions
 
