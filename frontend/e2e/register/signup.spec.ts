@@ -5,7 +5,6 @@ import {
   newUser,
   recordApiRequests,
   refreshTokenCookie,
-  uniqueName,
 } from '../support/api';
 import { expect, test } from '../support/test';
 
@@ -96,14 +95,6 @@ test.describe('Sign up', () => {
 
       const cookie = await refreshTokenCookie(page);
       expect(cookie, 'the refresh token cookie').toMatchObject({ httpOnly: true, sameSite: 'Strict' });
-    });
-
-    test('accepts a name in another alphabet', async ({ page, registerPage }) => {
-      const user = { name: uniqueName('cyrillic'), password: 'secret-password-1' };
-
-      await registerPage.signUp(user);
-
-      await expect(page.getByText(`Welcome, ${user.name}!`)).toBeVisible();
     });
 
     test('submits with Enter', async ({ page, registerPage }) => {

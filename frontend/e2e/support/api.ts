@@ -6,7 +6,6 @@ export type Credentials = { name: string; password: string };
 type ApiPath = '/register' | '/signin';
 
 const LATIN = 'abcdefghijklmnopqrstuvwxyz';
-const CYRILLIC = 'абвгдежзийклмнопрстуфхцчшщ';
 
 function toLetters(value: number, alphabet: string) {
   return value
@@ -20,10 +19,9 @@ function toLetters(value: number, alphabet: string) {
  * A name nobody has registered yet, of letters only, as sign-up requires. The tests run against the
  * real database, so every user gets its own name; the prefix makes them easy to find and delete.
  */
-export function uniqueName(alphabet: 'latin' | 'cyrillic' = 'latin') {
-  const [prefix, letters] = alphabet === 'latin' ? ['Playwright', LATIN] : ['Читател', CYRILLIC];
+export function uniqueName() {
   const random = Math.floor(Math.random() * 1_000_000);
-  return `${prefix}${toLetters(Date.now(), letters)}${toLetters(random, letters)}`;
+  return `Playwright${toLetters(Date.now(), LATIN)}${toLetters(random, LATIN)}`;
 }
 
 export function newUser(): Credentials {

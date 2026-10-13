@@ -47,6 +47,23 @@ describe('POST /register', () => {
     await expectSignedIn(response, response.body.user.id);
   });
 
+  test.each([
+    ['Cyrillic', 'Иван'],
+    ['Chinese', '王小明'],
+    ['emoji', '📚'],
+  ])('saves a name written in %s unchanged', async (_, name) => {
+    const response = await request(app).post('/register').send({ ...data, name });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.name).toBe(name);
+    const saved = await db
+      .selectFrom('user')
+      .select('name')
+      .where('id', '=', response.body.user.id)
+      .executeTakeFirstOrThrow();
+    expect(saved.name).toBe(name);
+  });
+
   test('answers 409 for a name that is already taken', async () => {
     await request(app).post('/register').send(data);
 
