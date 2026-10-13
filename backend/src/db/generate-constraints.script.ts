@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { Client } from 'pg';
 import { CONFIG } from '../config.ts';
+import { logger } from '../lib/logger.ts';
 
 const OUT_FILE = new URL('./constraints.generated.ts', import.meta.url);
 
@@ -77,7 +78,10 @@ await client.connect();
 try {
   const { rows } = await client.query<Row>(QUERY);
   fs.writeFileSync(OUT_FILE, render(rows));
-  console.log(`✓ Wrote ${rows.length} constraints to src/db/constraints.generated.ts`);
+  logger.info('[db] wrote the constraint catalog', {
+    file: 'src/db/constraints.generated.ts',
+    constraints: rows.length,
+  });
 } finally {
   await client.end();
 }

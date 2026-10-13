@@ -14,7 +14,7 @@
 
 | File | Generated | What it does |
 |---|---|---|
-| [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query. |
+| [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
 | [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
 | [schema.generated.ts](./schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
 | [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key constraint, by name. |
