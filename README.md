@@ -120,7 +120,7 @@ Before the first run, install the browser: `npx playwright install chromium`. Th
 2. Run `npm run test:e2e` in `frontend/`. It uses the frontend at `http://localhost:5173`, the one Compose runs, or starts `npm run dev` when nothing is there.
 3. After a failure, `npx playwright show-report` shows each step, with a trace.
 
-The failures the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON) are faked in the browser, with `page.route`. `E2E_BASE_URL` and `E2E_API_URL` point the tests at another frontend or API; the frontend has to be on the API's `CORS_ORIGIN`.
+The failures the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`. `E2E_BASE_URL` and `E2E_API_URL` point the tests at another frontend or API; the frontend has to be on the API's `CORS_ORIGIN`.
 
 ### The API contract
 
