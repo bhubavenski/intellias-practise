@@ -8,6 +8,8 @@ const PASSWORD_SALT_ROUNDS = 10;
 
 export type UserNotFound = { type: 'USER_NOT_FOUND' };
 
+export type WrongPassword = { type: 'WRONG_PASSWORD' };
+
 export type UserRepo = Pick<typeof userRepo, 'findByName' | 'findById' | 'create'>;
 
 export function createUserService(repo: UserRepo) {

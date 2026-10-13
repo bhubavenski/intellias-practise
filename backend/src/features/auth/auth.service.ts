@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { err, ok, safeTry } from 'neverthrow';
-import type { UserService } from '../user/index.js';
+import type { UserService, WrongPassword } from '../user/index.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
 import type { refreshTokenRepo } from './refresh-token.repo.js';
 import {
@@ -9,8 +9,6 @@ import {
   verifyToken,
   type TokenInvalid,
 } from './tokens.js';
-
-export type WrongPassword = { type: 'WRONG_PASSWORD' };
 
 export type RefreshTokenStore = Pick<typeof refreshTokenRepo, 'create' | 'exists' | 'delete'>;
 
