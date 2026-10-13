@@ -1,11 +1,32 @@
 import { err, ok, ResultAsync, type Result } from 'neverthrow';
 import { CONFIG } from '~/config';
 import type { InvalidJson, NetworkError, UnexpectedStatus } from './errors';
+import type { Auth } from './generated/client';
 import { client } from './generated/client.gen';
+
+let accessToken: string | undefined;
 
 // The API answers JSON or 204. Without parseAs, the client would pick the parser by Content-Type, and
 // a 2xx HTML page would come back as data instead of failing as INVALID_JSON.
-client.setConfig({ baseUrl: CONFIG.VITE_API_URL, credentials: 'include', parseAs: 'json' });
+client.setConfig({
+  baseUrl: CONFIG.VITE_API_URL,
+  credentials: 'include',
+  parseAs: 'json',
+  auth: bearerToken,
+});
+
+/**
+ * The access token that the operations with `bearerAuth` send, or `undefined` once signed out. It's
+ * kept in memory only, so a new page load gets a new one from the refresh token cookie.
+ */
+export function setAccessToken(token: string | undefined): void {
+  accessToken = token;
+}
+
+/** hey-api asks for a token for each security scheme of an operation, the refresh token cookie too. */
+function bearerToken(auth: Auth) {
+  return auth.scheme === 'bearer' ? accessToken : undefined;
+}
 
 /**
  * Turns a call of the generated SDK into a ResultAsync. hey-api's client never rejects: a failed

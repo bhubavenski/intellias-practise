@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest';
-import { send, toResult } from '../client';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { send, setAccessToken, toResult } from '../client';
+import { getMe, refresh } from '../generated';
 
 const request = new Request('http://localhost:3000/register', { method: 'POST' });
 
@@ -65,5 +66,50 @@ describe('toResult', () => {
     const result = toResult({ data: undefined, error, response: response(502) });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNEXPECTED_STATUS', status: 502 });
+  });
+});
+
+describe('setAccessToken', () => {
+  let fetch: ReturnType<typeof vi.fn<typeof globalThis.fetch>>;
+
+  beforeEach(() => {
+    fetch = vi.fn<typeof globalThis.fetch>(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+  });
+
+  afterEach(() => {
+    setAccessToken(undefined);
+    vi.unstubAllGlobals();
+  });
+
+  function sentHeaders() {
+    const request = fetch.mock.calls[0]![0] as Request;
+    return request.headers;
+  }
+
+  test('sends the token as a bearer token to an operation with bearerAuth', async () => {
+    setAccessToken('access-token');
+
+    await getMe();
+
+    expect(sentHeaders().get('Authorization')).toBe('Bearer access-token');
+  });
+
+  test('keeps the token from an operation that takes the refresh token cookie', async () => {
+    setAccessToken('access-token');
+
+    await refresh();
+
+    expect(sentHeaders().get('Authorization')).toBeNull();
+    expect(sentHeaders().get('Cookie')).toBeNull();
+  });
+
+  test('sends no Authorization header once the token is cleared', async () => {
+    setAccessToken('access-token');
+    setAccessToken(undefined);
+
+    await getMe();
+
+    expect(sentHeaders().get('Authorization')).toBeNull();
   });
 });
