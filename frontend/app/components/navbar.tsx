@@ -1,30 +1,21 @@
 import { Link } from 'react-router';
 import { useAuth } from '~/features/auth/auth-provider';
 import { LogOutButton } from '~/features/auth/log-out-button';
+import { Avatar } from './avatar';
 import { LogoMark } from './logo-mark';
 import { ButtonLink } from './ui/button';
-
-export const DEFAULT_AVATAR_URL = '/avatars/dog-with-book.svg';
 
 /** Placeholders until the app's sections exist: plain text, not links. */
 export const NAV_ITEMS = ['Example', 'Example', 'Example', 'Example'];
 
 /**
- * The default avatar is a tall drawing of the whole dog. Zoomed out from the top, it shows the dog
- * from its ears down to the book and the collar. Any other avatar fills the circle.
- */
-const DEFAULT_AVATAR_FRAME = 'object-contain object-top origin-top translate-y-[6%] scale-[1.35]';
-
-/**
  * The links on the right depend on the session, which loads after the page: until then there are
  * none. Both sides take the same share of the width, so the items in the middle stay put.
  */
-export function Navbar({ avatarUrl = DEFAULT_AVATAR_URL }: { avatarUrl?: string }) {
+export function Navbar({ avatarUrl }: { avatarUrl?: string }) {
   const { status } = useAuth();
   const isSignedIn = status === 'signed-in';
   const isSignedOut = status === 'signed-out';
-  const avatarFrame = avatarUrl === DEFAULT_AVATAR_URL ? DEFAULT_AVATAR_FRAME : 'object-cover';
-  const avatarClassName = `size-full ${avatarFrame}`;
 
   return (
     <header className="sticky top-0 z-50 bg-white/85 backdrop-blur-md">
@@ -70,9 +61,9 @@ export function Navbar({ avatarUrl = DEFAULT_AVATAR_URL }: { avatarUrl?: string 
               <Link
                 to="/profile"
                 aria-label="Profile"
-                className="block size-10 shrink-0 overflow-hidden rounded-full bg-neutral-200 ring-1 ring-black/5 transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
+                className="block shrink-0 rounded-full transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-950"
               >
-                <img src={avatarUrl} alt="" className={avatarClassName} />
+                <Avatar url={avatarUrl} className="size-10" />
               </Link>
             </>
           )}

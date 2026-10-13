@@ -2,7 +2,8 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
-import { DEFAULT_AVATAR_URL, Navbar } from '../navbar';
+import { DEFAULT_AVATAR_URL } from '../avatar';
+import { Navbar } from '../navbar';
 
 vi.mock('~/features/auth/auth.data');
 
