@@ -39,7 +39,7 @@ test.describe('Log in', () => {
   });
 
   test.describe('with the API', () => {
-    test('signs in with the right name and password, and welcomes the user back', async ({
+    test('signs in with the right name and password, and goes to the landing page', async ({
       page,
       request,
       registerPage,
@@ -53,8 +53,10 @@ test.describe('Log in', () => {
       await registerPage.logIn(user);
 
       expect((await sent).postDataJSON()).toEqual(user);
-      await expect(page.getByText(`Welcome back, ${user.name}!`)).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+      await expect(page).toHaveURL('/');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Read, note, and discuss all in one place'
+      );
 
       const cookie = await refreshTokenCookie(page);
       expect(cookie, 'the refresh token cookie').toMatchObject({ httpOnly: true, sameSite: 'Strict' });
@@ -67,7 +69,7 @@ test.describe('Log in', () => {
 
       await registerPage.password.press('Enter');
 
-      await expect(page.getByText(`Welcome back, ${user.name}!`)).toBeVisible();
+      await expect(page).toHaveURL('/');
     });
 
     test('disables the submit button while logging in', async ({
@@ -82,7 +84,7 @@ test.describe('Log in', () => {
 
       await expect(page.getByRole('button', { name: 'Logging in…' })).toBeDisabled();
       release();
-      await expect(page.getByText(`Welcome back, ${user.name}!`)).toBeVisible();
+      await expect(page).toHaveURL('/');
     });
 
     test('shows one error above the button for a wrong password', async ({
@@ -119,19 +121,6 @@ test.describe('Log in', () => {
 
       await registerPage.password.fill(user.password);
       await registerPage.logInButton.click();
-
-      await expect(page.getByText(`Welcome back, ${user.name}!`)).toBeVisible();
-    });
-
-    test('"Go to the home page" leads to the landing page', async ({
-      page,
-      request,
-      registerPage,
-    }) => {
-      const user = await createUser(request);
-      await registerPage.logIn(user);
-
-      await page.getByRole('link', { name: 'Go to the home page' }).click();
 
       await expect(page).toHaveURL('/');
     });
@@ -182,7 +171,7 @@ test.describe('Log in', () => {
 
       await registerPage.logInButton.click();
 
-      await expect(page.getByText(`Welcome back, ${user.name}!`)).toBeVisible();
+      await expect(page).toHaveURL('/');
     });
   });
 });

@@ -124,15 +124,11 @@ function SignupForm() {
 }
 
 function LoginForm() {
-  const { form, onSubmit, signedInName } = useSigninForm();
+  const { form, onSubmit } = useSigninForm();
   const {
     register,
     formState: { errors, isSubmitting },
   } = form;
-
-  if (signedInName) {
-    return <Success>Welcome back, {signedInName}!</Success>;
-  }
 
   return (
     <AuthForm

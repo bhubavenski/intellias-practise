@@ -1,14 +1,21 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
-import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { Credentials, RegisterError, SigninError } from '~/api/generated';
-import { registerUser, signinUser } from '~/features/auth/auth.data';
+import { fetchCurrentUser, registerUser, signinUser } from '~/features/auth/auth.data';
+import { useAuth } from '~/features/auth/auth-provider';
+import { renderWithSession } from '~/tests/render-with-session';
+import { fakeSignedOut } from '~/tests/session';
 import Register from '../register';
 
-vi.mock('~/features/auth/auth.data', () => ({ registerUser: vi.fn(), signinUser: vi.fn() }));
+vi.mock('~/features/auth/auth.data');
+
+beforeEach(() => {
+  fakeSignedOut();
+});
 
 afterEach(() => {
   cleanup();
@@ -18,11 +25,23 @@ afterEach(() => {
 const credentials = { name: 'ivan', password: 'secret-1' };
 const registered = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
 
+function SessionStatus() {
+  const { status, user } = useAuth();
+  const description = status === 'signed-in' ? `Signed in as ${user.name}` : status;
+
+  return <p>{description}</p>;
+}
+
 function renderRegister(url = '/register') {
-  render(
-    <MemoryRouter initialEntries={[url]}>
-      <Register />
-    </MemoryRouter>
+  renderWithSession(
+    <>
+      <Routes>
+        <Route path="/register" element={<Register />} />
+        <Route path="/" element={<h1>Landing page</h1>} />
+      </Routes>
+      <SessionStatus />
+    </>,
+    url
   );
 }
 
@@ -46,6 +65,15 @@ describe('Register', () => {
 
     await screen.findByText('Welcome, ivan!');
     expect(registerUser).toHaveBeenCalledExactlyOnceWith(credentials);
+  });
+
+  test('signs the new user in, without loading the user again', async () => {
+    vi.mocked(registerUser).mockReturnValue(okAsync(registered));
+
+    await registerAs(credentials);
+
+    await screen.findByText('Signed in as ivan');
+    expect(fetchCurrentUser).not.toHaveBeenCalled();
   });
 
   test('asks for a name and a password, without registering, when they are empty', async () => {
@@ -200,14 +228,27 @@ describe('Log In', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }));
   }
 
-  test('signs in with the typed name and password, and welcomes the user back', async () => {
+  test('signs in with the typed name and password, and goes to the landing page signed in', async () => {
     vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
 
     await logInAs(credentials);
 
-    await screen.findByText('Welcome back, ivan!');
+    await screen.findByRole('heading', { name: 'Landing page' });
+    expect(screen.getByText('Signed in as ivan')).toBeDefined();
     expect(signinUser).toHaveBeenCalledExactlyOnceWith(credentials);
     expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  test('stays on the form, signed out, when the user can’t be loaded after signing in', async () => {
+    vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
+    vi.mocked(fetchCurrentUser).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
+
+    await logInAs(credentials);
+
+    const error = await screen.findByText("Can't reach the server. Check your connection.");
+    expect(fieldLabelOf(error)).toBeUndefined();
+    expect(screen.getByText('signed-out')).toBeDefined();
   });
 
   test('asks for a name and a password, without signing in, when they are empty', async () => {
@@ -223,6 +264,7 @@ describe('Log In', () => {
   });
 
   test('disables the button while signing in', async () => {
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
     let finish!: (result: Result<{ accessToken: string }, SigninError | CallError>) => void;
     vi.mocked(signinUser).mockReturnValue(
       new ResultAsync(new Promise((resolve) => (finish = resolve)))
@@ -233,7 +275,7 @@ describe('Log In', () => {
     const button = await screen.findByRole('button', { name: 'Logging in…' });
     expect(button).toHaveProperty('disabled', true);
     await act(async () => finish(ok({ accessToken: 'access-token' })));
-    await screen.findByText('Welcome back, ivan!');
+    await screen.findByRole('heading', { name: 'Landing page' });
   });
 
   test.each<{ name: string; signinError: SigninError | CallError; message: string }>([

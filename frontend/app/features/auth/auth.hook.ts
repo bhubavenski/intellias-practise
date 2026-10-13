@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
+import { useNavigate } from 'react-router';
 import type { CallError } from '~/api/errors';
 import type {
+  AuthSession,
   Credentials,
+  GetMeError,
   RegisterError,
   SigninError,
   User,
   ValidationIssue,
 } from '~/api/generated';
 import { registerUser, signinUser } from './auth.data';
+import { useAuth } from './auth-provider';
 
 const CANT_REACH_SERVER = "Can't reach the server. Check your connection.";
 const SOMETHING_WENT_WRONG = 'Something went wrong. Please try again.';
@@ -32,6 +36,21 @@ function showIssues(form: CredentialsForm, issues: ValidationIssue[]) {
 export function useRegisterForm() {
   const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
   const [registeredUser, setRegisteredUser] = useState<User>();
+  const { startSession } = useAuth();
+  const onSubmit = form.handleSubmit(register);
+
+  return { form, onSubmit, registeredUser };
+
+  async function register(credentials: Credentials) {
+    const result = await registerUser(credentials);
+
+    result.match(welcome, showRegisterError);
+  }
+
+  function welcome(session: AuthSession) {
+    startSession(session);
+    setRegisteredUser(session.user);
+  }
 
   function showRegisterError(error: RegisterError | CallError) {
     if ('type' in error) return showCallError(form, error);
@@ -47,21 +66,25 @@ export function useRegisterForm() {
         form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
   }
-
-  const onSubmit = form.handleSubmit(async (credentials) => {
-    const result = await registerUser(credentials);
-
-    result.match(({ user }) => setRegisteredUser(user), showRegisterError);
-  });
-
-  return { form, onSubmit, registeredUser };
 }
 
 export function useSigninForm() {
   const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
-  const [signedInName, setSignedInName] = useState<string>();
+  const { startSessionWithToken } = useAuth();
+  const navigate = useNavigate();
+  const onSubmit = form.handleSubmit(signIn);
 
-  function showSigninError(error: SigninError | CallError) {
+  return { form, onSubmit };
+
+  async function signIn(credentials: Credentials) {
+    const result = await signinUser(credentials).andThen(({ accessToken }) =>
+      startSessionWithToken(accessToken)
+    );
+
+    await result.match(() => navigate('/'), showSigninError);
+  }
+
+  function showSigninError(error: SigninError | GetMeError | CallError) {
     if ('type' in error) return showCallError(form, error);
 
     switch (error.code) {
@@ -75,12 +98,4 @@ export function useSigninForm() {
         form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
   }
-
-  const onSubmit = form.handleSubmit(async (credentials) => {
-    const result = await signinUser(credentials);
-
-    result.match(() => setSignedInName(credentials.name), showSigninError);
-  });
-
-  return { form, onSubmit, signedInName };
 }
