@@ -5,6 +5,7 @@ import { DatabaseError } from 'pg';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { createApp } from '../../../create-app.js';
+import { logger } from '../../../lib/logger.ts';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
 import type { UserNotFound } from '../../user/index.js';
 import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
@@ -97,7 +98,7 @@ describe('POST /register', () => {
   });
 
   test('answers an unexpected error with a generic 500', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
     authService.register.mockImplementation(async () => {
       throw new Error('connection lost');
     });
@@ -152,7 +153,7 @@ describe('POST /signin', () => {
   });
 
   test('answers an unexpected error with a generic 500', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
     authService.signin.mockImplementation(async () => {
       throw new Error('connection lost');
     });

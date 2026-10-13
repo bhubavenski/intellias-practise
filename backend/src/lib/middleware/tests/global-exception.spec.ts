@@ -2,6 +2,7 @@ import bodyParser from '@koa/bodyparser';
 import Koa, { type Middleware } from 'koa';
 import request from 'supertest';
 import { describe, expect, test, vi } from 'vitest';
+import { logger } from '../../logger.ts';
 import { globalExceptionHandler } from '../global-exception.js';
 
 function appWith(route: Middleware) {
@@ -67,7 +68,7 @@ describe('globalExceptionHandler', () => {
   });
 
   test('answers any other error with a generic 500 and logs it', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const loggerError = vi.spyOn(logger, 'error').mockImplementation(() => logger);
     const error = new Error('connection lost');
     const route: Middleware = () => {
       throw error;
@@ -77,14 +78,14 @@ describe('globalExceptionHandler', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
-    expect(consoleError).toHaveBeenCalledWith(
+    expect(loggerError).toHaveBeenCalledWith(
       '[http] unhandled error',
       expect.objectContaining({ method: 'GET', path: '/posts', error })
     );
   });
 
   test('answers a 5xx http error like any other unexpected error', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
 
     const response = await request(appWith((ctx) => ctx.throw(503, 'Database down'))).get('/');
 

@@ -3,6 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
 import type { DB } from '../../../db/schema.generated.js';
+import { logger } from '../../logger.ts';
 import { BaseRepo } from '../base-repo.js';
 
 function pgError(code: string, constraint?: string): DatabaseError {
@@ -95,7 +96,7 @@ describe('write', () => {
 
 describe('remove', () => {
   test('returns IN_USE when another row still references the row', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 
     const result = await repo.delete(() => Promise.reject(pgError('23503', 'post_author_fkey')));
 
@@ -130,23 +131,23 @@ describe('withDb', () => {
 
 describe('slow queries', () => {
   test('warns about a query slower than SLOW_QUERY_MS', async () => {
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(60_000);
 
     await repo.findSomething(async () => 42);
 
-    expect(consoleWarn).toHaveBeenCalledWith(
+    expect(loggerWarn).toHaveBeenCalledWith(
       '[repo] slow query',
       expect.objectContaining({ query: 'user.findSomething', ms: 60_000 })
     );
   });
 
   test('stays quiet for a fast query', async () => {
-    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(1);
 
     await repo.findSomething(async () => 42);
 
-    expect(consoleWarn).not.toHaveBeenCalled();
+    expect(loggerWarn).not.toHaveBeenCalled();
   });
 });
