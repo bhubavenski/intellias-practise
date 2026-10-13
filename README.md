@@ -6,8 +6,8 @@ The repo is a monorepo:
 
 | Folder | What it holds |
 |---|---|
-| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. For now it has registration and sign-in. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
-| `frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. For now it has the registration page, `/register`. |
+| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
+| `frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
 | `openapi/` | [openapi.yaml](openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `docker/` | Docker Compose for the whole system: backend, frontend and PostgreSQL. |
 

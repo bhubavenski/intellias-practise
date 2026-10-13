@@ -7,13 +7,12 @@ info:
     frontend's SDK is generated from it (`npm run api:generate` in `frontend/`). Change the API here
     first.
 
-    For now it has authentication: registering, signing in and out, and refreshing the access token.
-    [Auth.md](../backend/src/features/auth/Auth.md) explains how it works.
+    [Auth.md](../backend/src/features/auth/Auth.md) explains how authentication works.
 
     **Tokens.** A signed-in client gets two JSON Web Tokens:
 
     - The **access token**, valid for 15 minutes, in the response body. Routes that need a signed-in
-      user take it in `Authorization: Bearer <token>` (`bearerAuth`); none does yet.
+      user take it in `Authorization: Bearer <token>` (`bearerAuth`).
     - The **refresh token**, valid for 7 days, in the `refreshToken` cookie: `httpOnly`, out of reach
       of JavaScript, and `SameSite=Strict`. Only `POST /refresh` and `POST /signout` read it
       (`refreshTokenCookie`).
@@ -178,9 +177,9 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: |
-        The access token from `POST /register`, `POST /signin` or `POST /refresh`. No route requires
-        it yet. A route that does answers 401 with the `code` `MISSING_ACCESS_TOKEN` (no or a
-        malformed `Authorization` header), `ACCESS_TOKEN_EXPIRED` or `INVALID_ACCESS_TOKEN`.
+        The access token from `POST /register`, `POST /signin` or `POST /refresh`. A route that
+        requires it answers 401 with the `code` `MISSING_ACCESS_TOKEN` (no or a malformed
+        `Authorization` header), `ACCESS_TOKEN_EXPIRED` or `INVALID_ACCESS_TOKEN`.
     refreshTokenCookie:
       type: apiKey
       in: cookie
@@ -206,9 +205,9 @@ components:
   responses:
     BadRequest:
       description: |
-        `INVALID_BODY`: the body doesn't match what the operation takes. For `POST /register` and
-        `POST /signin`, `Credentials`: the name or the password is missing, empty or not a string.
-        For `POST /refresh` and `POST /signout`, which take no body, a body that isn't a JSON object.
+        `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+        empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+        object, and answers anything else with `INVALID_BODY`.
         `INVALID_JSON`: the body isn't valid JSON.
       content:
         application/json:

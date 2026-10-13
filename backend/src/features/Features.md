@@ -8,11 +8,11 @@
 
 ### [Authentication](./auth/Auth.md)
 
-Registering and signing in: `POST /register` creates a user, and `POST /signin` checks a name and password. Sessions are still in progress: `/signin` doesn't create one yet.
+Registering, signing in and out, and the access and refresh tokens. Its `createAuthMiddleware` guards the routes that need a signed-in user.
 
 ### [User](./user/User.md)
 
-Users and their credentials: it looks a user up by name and saves a new one with its password hashed. It has no routes of its own: auth uses the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+Users and their credentials: looking a user up, and saving one with the password hashed. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
 
 ## Inside a module
 
@@ -21,7 +21,7 @@ flowchart LR
   app[create-app.ts] --> controller --> service --> repo --> db[(PostgreSQL)]
 ```
 
-The controller handles HTTP, the service holds the logic, and the repo reads and writes a table. A module has only the layers it needs: user has no controller, since it has no routes. Other modules use a module only through its `index.ts`.
+The controller handles HTTP, the service holds the logic, and the repo reads and writes a table. A module has only the layers it needs. Other modules use a module only through its `index.ts`.
 
 ## See also
 

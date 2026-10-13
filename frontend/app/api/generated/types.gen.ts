@@ -97,9 +97,9 @@ export type RegisterData = {
 
 export type RegisterErrors = {
     /**
-     * `INVALID_BODY`: the body doesn't match what the operation takes. For `POST /register` and
-     * `POST /signin`, `Credentials`: the name or the password is missing, empty or not a string.
-     * For `POST /refresh` and `POST /signout`, which take no body, a body that isn't a JSON object.
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
      * `INVALID_JSON`: the body isn't valid JSON.
      *
      */
@@ -134,9 +134,9 @@ export type SigninData = {
 
 export type SigninErrors = {
     /**
-     * `INVALID_BODY`: the body doesn't match what the operation takes. For `POST /register` and
-     * `POST /signin`, `Credentials`: the name or the password is missing, empty or not a string.
-     * For `POST /refresh` and `POST /signout`, which take no body, a body that isn't a JSON object.
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
      * `INVALID_JSON`: the body isn't valid JSON.
      *
      */
@@ -173,9 +173,9 @@ export type RefreshData = {
 
 export type RefreshErrors = {
     /**
-     * `INVALID_BODY`: the body doesn't match what the operation takes. For `POST /register` and
-     * `POST /signin`, `Credentials`: the name or the password is missing, empty or not a string.
-     * For `POST /refresh` and `POST /signout`, which take no body, a body that isn't a JSON object.
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
      * `INVALID_JSON`: the body isn't valid JSON.
      *
      */
@@ -212,9 +212,9 @@ export type SignoutData = {
 
 export type SignoutErrors = {
     /**
-     * `INVALID_BODY`: the body doesn't match what the operation takes. For `POST /register` and
-     * `POST /signin`, `Credentials`: the name or the password is missing, empty or not a string.
-     * For `POST /refresh` and `POST /signout`, which take no body, a body that isn't a JSON object.
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
      * `INVALID_JSON`: the body isn't valid JSON.
      *
      */
