@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
+import type { GetMeData, GetMeErrors, GetMeResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -89,5 +89,18 @@ export const signout = <ThrowOnError extends boolean = false>(options?: Options<
             type: 'apiKey'
         }],
     url: '/signout',
+    ...options
+});
+
+/**
+ * Get the signed-in user
+ *
+ * Returns the user the access token was issued to. A valid token whose user no longer exists
+ * gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me',
     ...options
 });

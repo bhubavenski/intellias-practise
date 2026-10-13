@@ -31,6 +31,8 @@ servers:
 tags:
   - name: auth
     description: Registering, signing in and out, and refreshing the access token
+  - name: user
+    description: The signed-in user's account
 
 paths:
   /register:
@@ -170,6 +172,32 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me:
+    get:
+      tags: [user]
+      operationId: getMe
+      summary: Get the signed-in user
+      description: |
+        Returns the user the access token was issued to. A valid token whose user no longer exists
+        gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The signed-in user. Its password is never sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -178,8 +206,7 @@ components:
       bearerFormat: JWT
       description: |
         The access token from `POST /register`, `POST /signin` or `POST /refresh`. A route that
-        requires it answers 401 with the `code` `MISSING_ACCESS_TOKEN` (no or a malformed
-        `Authorization` header), `ACCESS_TOKEN_EXPIRED` or `INVALID_ACCESS_TOKEN`.
+        requires it answers 401 without a valid one: see the `Unauthorized` response.
     refreshTokenCookie:
       type: apiKey
       in: cookie
@@ -215,6 +242,19 @@ components:
             oneOf:
               - $ref: '#/components/schemas/InvalidBodyError'
               - $ref: '#/components/schemas/InvalidJsonError'
+    Unauthorized:
+      description: |
+        `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+        `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+        `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+        token.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/MissingAccessTokenError'
+              - $ref: '#/components/schemas/AccessTokenExpiredError'
+              - $ref: '#/components/schemas/InvalidAccessTokenError'
     InternalError:
       description: Something unexpected, e.g. the database is down. The details are only logged.
       content:
@@ -361,6 +401,36 @@ components:
         message:
           type: string
           examples: ['Invalid refresh token']
+
+    MissingAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Missing or malformed Authorization header']
+
+    AccessTokenExpiredError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: ACCESS_TOKEN_EXPIRED
+        message:
+          type: string
+          examples: ['Access token expired']
+
+    InvalidAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Invalid access token']
 
     InternalError:
       type: object

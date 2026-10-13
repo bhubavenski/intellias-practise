@@ -83,6 +83,21 @@ export type InvalidRefreshTokenError = {
     message: string;
 };
 
+export type MissingAccessTokenError = {
+    code: 'MISSING_ACCESS_TOKEN';
+    message: string;
+};
+
+export type AccessTokenExpiredError = {
+    code: 'ACCESS_TOKEN_EXPIRED';
+    message: string;
+};
+
+export type InvalidAccessTokenError = {
+    code: 'INVALID_ACCESS_TOKEN';
+    message: string;
+};
+
 export type InternalError = {
     code: 'INTERNAL_ERROR';
     message: string;
@@ -235,3 +250,38 @@ export type SignoutResponses = {
 };
 
 export type SignoutResponse = SignoutResponses[keyof SignoutResponses];
+
+export type GetMeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type GetMeErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetMeError = GetMeErrors[keyof GetMeErrors];
+
+export type GetMeResponses = {
+    /**
+     * The signed-in user. Its password is never sent.
+     */
+    200: {
+        user: User;
+    };
+};
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
