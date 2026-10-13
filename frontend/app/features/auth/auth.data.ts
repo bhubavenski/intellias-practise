@@ -2,6 +2,7 @@ import type { ResultAsync } from 'neverthrow';
 import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
+  getMe,
   refresh,
   register,
   signin,
@@ -9,10 +10,12 @@ import {
   type AccessToken,
   type AuthSession,
   type Credentials,
+  type GetMeError,
   type RefreshError,
   type RegisterError,
   type SigninError,
   type SignoutError,
+  type User,
 } from '~/api/generated';
 
 /*
@@ -38,4 +41,10 @@ export function refreshAccessToken(): ResultAsync<AccessToken, RefreshError | Ca
 
 export function signoutUser(): ResultAsync<void, SignoutError | CallError> {
   return send(signout()).andThen(toResult);
+}
+
+export function fetchCurrentUser(): ResultAsync<User, GetMeError | CallError> {
+  return send(getMe())
+    .andThen(toResult)
+    .map(({ user }) => user);
 }

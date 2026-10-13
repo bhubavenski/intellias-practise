@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { refreshAccessToken, registerUser, signinUser, signoutUser } from '../auth.data';
+import { setAccessToken } from '~/api/client';
+import {
+  fetchCurrentUser,
+  refreshAccessToken,
+  registerUser,
+  signinUser,
+  signoutUser,
+} from '../auth.data';
 
 /*
  * The calls go through the SDK generated from openapi/openapi.yaml, down to a stubbed `fetch`, so
@@ -8,6 +15,7 @@ import { refreshAccessToken, registerUser, signinUser, signoutUser } from '../au
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  setAccessToken(undefined);
 });
 
 const credentials = { name: 'ivan', password: 'secret-1' };
@@ -35,6 +43,7 @@ async function sentRequest(fetch: ReturnType<typeof fetchAnswering>) {
     method: request.method,
     credentials: request.credentials,
     contentType: request.headers.get('Content-Type'),
+    authorization: request.headers.get('Authorization'),
     body: await request.text(),
   };
 }
@@ -50,6 +59,7 @@ describe('registerUser', () => {
       method: 'POST',
       credentials: 'include',
       contentType: 'application/json',
+      authorization: null,
       body: JSON.stringify(credentials),
     });
   });
@@ -94,6 +104,7 @@ describe('signinUser', () => {
       method: 'POST',
       credentials: 'include',
       contentType: 'application/json',
+      authorization: null,
       body: JSON.stringify(credentials),
     });
   });
@@ -174,12 +185,49 @@ describe('signoutUser', () => {
   });
 });
 
+describe('fetchCurrentUser', () => {
+  test('gets /me with the access token as a bearer token', async () => {
+    setAccessToken('access-token');
+    const fetch = fetchAnswering(json(200, { user: session.user }));
+
+    await fetchCurrentUser();
+
+    expect(await sentRequest(fetch)).toMatchObject({
+      url: 'http://localhost:3000/me',
+      method: 'GET',
+      authorization: 'Bearer access-token',
+      body: '',
+    });
+  });
+
+  test('returns the user for 200', async () => {
+    fetchAnswering(json(200, { user: session.user }));
+
+    const result = await fetchCurrentUser();
+
+    expect(result._unsafeUnwrap()).toEqual(session.user);
+  });
+
+  test.each(['MISSING_ACCESS_TOKEN', 'ACCESS_TOKEN_EXPIRED', 'INVALID_ACCESS_TOKEN'])(
+    'returns %s for 401',
+    async (code) => {
+      const body = { code, message: 'Not signed in' };
+      fetchAnswering(json(401, body));
+
+      const result = await fetchCurrentUser();
+
+      expect(result._unsafeUnwrapErr()).toEqual(body);
+    }
+  );
+});
+
 describe('every call', () => {
   const calls = [
     ['registerUser', () => registerUser(credentials)],
     ['signinUser', () => signinUser(credentials)],
     ['refreshAccessToken', () => refreshAccessToken()],
     ['signoutUser', () => signoutUser()],
+    ['fetchCurrentUser', () => fetchCurrentUser()],
   ] as const;
 
   test.each(calls)('%s returns NETWORK_ERROR when fetch rejects', async (_name, call) => {
@@ -207,6 +255,7 @@ describe('every call that reads a JSON body', () => {
     ['registerUser', 201, () => registerUser(credentials)],
     ['signinUser', 200, () => signinUser(credentials)],
     ['refreshAccessToken', 200, () => refreshAccessToken()],
+    ['fetchCurrentUser', 200, () => fetchCurrentUser()],
   ] as const)(
     '%s returns INVALID_JSON when the body of its %i isn’t JSON, whatever its Content-Type',
     async (_name, status, call) => {
