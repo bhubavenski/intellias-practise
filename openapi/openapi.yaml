@@ -230,12 +230,12 @@ components:
         name:
           type: string
           minLength: 1
-          examples: [ivan]
+          examples: ['ivan']
         password:
           type: string
           minLength: 1
           format: password
-          examples: [secret-1]
+          examples: ['secret-1']
 
     User:
       type: object
@@ -246,7 +246,7 @@ components:
           examples: [1]
         name:
           type: string
-          examples: [ivan]
+          examples: ['ivan']
 
     AuthSession:
       type: object
@@ -276,7 +276,7 @@ components:
       properties:
         code:
           type: string
-          examples: [invalid_type]
+          examples: ['invalid_type']
         path:
           type: array
           description: Where the issue is, e.g. `["name"]`.
@@ -295,7 +295,7 @@ components:
           const: INVALID_BODY
         message:
           type: string
-          examples: [Invalid body]
+          examples: ['Invalid body']
         issues:
           type: array
           minItems: 1
@@ -310,7 +310,7 @@ components:
           const: INVALID_JSON
         message:
           type: string
-          examples: [The body is not valid JSON]
+          examples: ['The body is not valid JSON']
 
     NameTakenError:
       type: object
@@ -320,7 +320,7 @@ components:
           const: NAME_TAKEN
         message:
           type: string
-          examples: [User with this name already exists]
+          examples: ['User with this name already exists']
 
     WrongCredentialsError:
       type: object
@@ -330,7 +330,7 @@ components:
           const: WRONG_CREDENTIALS
         message:
           type: string
-          examples: [Username or password is incorrect]
+          examples: ['Username or password is incorrect']
 
     MissingRefreshTokenError:
       type: object
@@ -340,7 +340,7 @@ components:
           const: MISSING_REFRESH_TOKEN
         message:
           type: string
-          examples: [Missing refresh token]
+          examples: ['Missing refresh token']
 
     RefreshTokenExpiredError:
       type: object
@@ -350,7 +350,7 @@ components:
           const: REFRESH_TOKEN_EXPIRED
         message:
           type: string
-          examples: [Refresh token expired]
+          examples: ['Refresh token expired']
 
     InvalidRefreshTokenError:
       type: object
@@ -360,7 +360,7 @@ components:
           const: INVALID_REFRESH_TOKEN
         message:
           type: string
-          examples: [Invalid refresh token]
+          examples: ['Invalid refresh token']
 
     InternalError:
       type: object
@@ -370,4 +370,4 @@ components:
           const: INTERNAL_ERROR
         message:
           type: string
-          examples: [Internal server error]
+          examples: ['Internal server error']
