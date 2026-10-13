@@ -16,6 +16,8 @@ import type {
 import { registerUser, signinUser } from './auth.data';
 import { useAuth } from './auth-provider';
 
+const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try again.';
+
 type CredentialsForm = UseFormReturn<Credentials>;
 
 function showCallError(form: CredentialsForm, error: CallError) {
@@ -60,6 +62,9 @@ export function useRegisterForm() {
       case 'INVALID_BODY':
         showIssues(form, error.issues);
         return;
+      case 'TOO_MANY_REQUESTS':
+        form.setError('root', { message: TOO_MANY_ATTEMPTS });
+        return;
       default:
         form.setError('root', { message: SOMETHING_WENT_WRONG });
     }
@@ -91,6 +96,9 @@ export function useSigninForm() {
         return;
       case 'INVALID_BODY':
         showIssues(form, error.issues);
+        return;
+      case 'TOO_MANY_REQUESTS':
+        form.setError('root', { message: TOO_MANY_ATTEMPTS });
         return;
       default:
         form.setError('root', { message: SOMETHING_WENT_WRONG });

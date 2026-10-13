@@ -159,6 +159,19 @@ test.describe('Sign up', () => {
       await expect(registerPage.alert).toHaveText("Can't reach the server. Check your connection.");
     });
 
+    test('tells the user to wait after too many attempts', async ({ page, registerPage }) => {
+      await fakeApi(page, '/register', {
+        status: 429,
+        json: { code: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded, retry in 14 minutes.' },
+      });
+
+      await registerPage.signUp(newUser());
+
+      await expect(registerPage.alert).toHaveText(
+        'Too many attempts. Please wait a few minutes and try again.'
+      );
+    });
+
     test('shows a generic error on a server error', async ({ page, registerPage }) => {
       await fakeApi(page, '/register', {
         status: 500,

@@ -152,6 +152,19 @@ describe('Register', () => {
     expect(fieldLabelOf(screen.getByText('Unknown field'))).toBeUndefined();
   });
 
+  test('tells the user to wait, above the button, after too many attempts', async () => {
+    vi.mocked(registerUser).mockReturnValue(
+      errAsync({ code: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded, retry in 14 minutes.' })
+    );
+
+    await registerAs(credentials);
+
+    const error = await screen.findByText(
+      'Too many attempts. Please wait a few minutes and try again.'
+    );
+    expect(fieldLabelOf(error)).toBeUndefined();
+  });
+
   test('shows NETWORK_ERROR above the button', async () => {
     vi.mocked(registerUser).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
 
@@ -283,6 +296,14 @@ describe('Log In', () => {
       name: 'WRONG_CREDENTIALS',
       signinError: { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' },
       message: 'Username or password is incorrect',
+    },
+    {
+      name: 'TOO_MANY_REQUESTS',
+      signinError: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Rate limit exceeded, retry in 14 minutes.',
+      },
+      message: 'Too many attempts. Please wait a few minutes and try again.',
     },
     {
       name: 'NETWORK_ERROR',
