@@ -16,7 +16,7 @@ let refreshTokens: Mocked<RefreshTokenStore>;
 let service: AuthService;
 
 beforeEach(() => {
-  users = { getUser: vi.fn(), createUser: vi.fn() };
+  users = { getUser: vi.fn(), getUserById: vi.fn(), createUser: vi.fn() };
   refreshTokens = {
     create: vi.fn(async () => ok([])),
     exists: vi.fn(async () => ok(true)),

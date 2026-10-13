@@ -1,5 +1,5 @@
 import { BaseRepo } from '../../lib/repo/index.js';
-import type { CreateUser, User } from './user.schemas.js';
+import type { CreateUser, User, UserWithPasswordHash } from './user.schemas.ts';
 
 class UserRepo extends BaseRepo<'user'> {
   constructor() {
@@ -7,11 +7,21 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findByName(name: string) {
-    return this.read<User | undefined>(() =>
+    return this.read<UserWithPasswordHash | undefined>(() =>
       this.db
         .selectFrom('user')
         .selectAll()
         .where('name', '=', name)
+        .executeTakeFirst()
+    );
+  }
+
+  findById(id: number) {
+    return this.read<User | undefined>(() =>
+      this.db
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('id', '=', id)
         .executeTakeFirst()
     );
   }
@@ -24,7 +34,7 @@ class UserRepo extends BaseRepo<'user'> {
         .returning('id')
         .executeTakeFirstOrThrow()
     );
-    return query.map(({ id }): User => ({ ...user, id }));
+    return query.map(({ id }): User => ({ id, name: user.name }));
   }
 }
 
