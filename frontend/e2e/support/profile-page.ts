@@ -29,6 +29,18 @@ export class ProfilePage {
     return this.page.getByRole('main').getByRole('alert');
   }
 
+  get socialLinks() {
+    return this.page.getByRole('region', { name: 'Social links' });
+  }
+
+  /** Opens the social links' form, fills in the given fields and saves. */
+  async saveSocialLinks(links: { linkedin?: string; x?: string }) {
+    await this.page.getByRole('button', { name: 'Edit Social links' }).click();
+    if (links.linkedin !== undefined) await this.page.getByLabel('LinkedIn').fill(links.linkedin);
+    if (links.x !== undefined) await this.page.getByLabel('X', { exact: true }).fill(links.x);
+    await this.page.getByRole('button', { name: 'Save' }).click();
+  }
+
   async deleteAccount(password: string) {
     await this.password.fill(password);
     await this.deleteButton.click();

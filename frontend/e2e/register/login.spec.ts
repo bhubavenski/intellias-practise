@@ -53,7 +53,7 @@ test.describe('Log in', () => {
 
       await registerPage.logIn(user);
 
-      expect((await sent).postDataJSON()).toEqual(user);
+      expect((await sent).postDataJSON()).toEqual({ name: user.name, password: user.password });
       await expect(page).toHaveURL('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Read, note, and discuss all in one place'

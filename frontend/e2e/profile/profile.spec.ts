@@ -43,6 +43,30 @@ test.describe('Profile page', () => {
     await expect(navbar.signInLink).toBeVisible();
   });
 
+  test('saves the social links, and shows them in their canonical form after a reload', async ({
+    page,
+    profilePage,
+  }) => {
+    await createSignedInUser(page);
+    await profilePage.goto();
+
+    await profilePage.saveSocialLinks({
+      linkedin: 'linkedin.com/in/ivan-petrov/',
+      x: 'https://twitter.com/ivan_petrov',
+    });
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
+    await page.reload();
+
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/in/ivan-petrov'
+    );
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'X' })).toHaveAttribute(
+      'href',
+      'https://x.com/ivan_petrov'
+    );
+  });
+
   test.describe('deleting the account', () => {
     test('deletes it with the password, signs out and goes to the landing page', async ({
       page,
