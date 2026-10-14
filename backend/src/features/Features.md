@@ -14,6 +14,10 @@ Registering, signing in and out, and the access and refresh tokens. Its `createA
 
 Users and their credentials: looking a user up, saving one with the password hashed, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
 
+### [Profile](./profile/Profile.md)
+
+What a user shows the other signed-in users about themselves, and how they change it.
+
 ## Inside a module
 
 ```mermaid
