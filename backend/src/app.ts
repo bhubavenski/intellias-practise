@@ -1,12 +1,15 @@
 import { sql } from 'kysely';
+import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.js';
 import { createApp } from './create-app.js';
 import { db } from './db/db.js';
+import { findPendingMigrations } from './db/pending-migrations.ts';
 import { logger } from './lib/logger.ts';
 
 logger.info('[app] starting', { inContainer: CONFIG.IN_CONTAINER });
 
 await setupDbConnection();
+await checkPendingMigrations();
 setupServer();
 
 /** Checks the connection at startup; the pool alone would only connect on the first request. */
@@ -18,6 +21,15 @@ async function setupDbConnection() {
     logger.error('[db] connection failed', { error });
     throw error;
   }
+}
+
+/** Stops before serving requests that would query tables the database doesn't have yet. */
+async function checkPendingMigrations() {
+  const pending = await findPendingMigrations(knexConfig.development);
+  if (pending.length === 0) return;
+
+  logger.error('[db] migrations are pending: run npm run db:migrate', { pending });
+  process.exit(1);
 }
 
 function setupServer() {
