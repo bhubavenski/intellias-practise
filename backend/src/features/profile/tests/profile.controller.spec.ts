@@ -14,6 +14,7 @@ const links: SocialLinks = {
   linkedin: 'https://www.linkedin.com/in/ivan-petrov',
   x: 'https://x.com/ivan_petrov',
 };
+const interests = [{ id: 10, name: 'Law' }];
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 
 let profileService: Mocked<ProfileService>;
@@ -21,7 +22,8 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   profileService = {
-    getProfile: vi.fn(async () => ok({ user, socialLinks: links })),
+    getProfile: vi.fn(async () => ok({ user, interests, socialLinks: links })),
+    replaceInterests: vi.fn(async () => ok(interests)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
   };
   app = createApp({ profileService }).callback();
@@ -36,7 +38,7 @@ describe('GET /users/:id/profile', () => {
     const response = await getProfile(7);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ profile: { user, socialLinks: links } });
+    expect(response.body).toEqual({ profile: { user, interests, socialLinks: links } });
     expect(profileService.getProfile).toHaveBeenCalledExactlyOnceWith(7);
   });
 
@@ -80,6 +82,48 @@ describe('GET /users/:id/profile', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
+  });
+});
+
+describe('PUT /me/interests', () => {
+  function putInterests(body: unknown) {
+    return request(app)
+      .put('/me/interests')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(body as object);
+  }
+
+  test("replaces the signed-in user's interests with the cleaned names, and returns their tags", async () => {
+    const response = await putInterests({ interests: ['  Law ', 'Domain \t Driven'] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ interests });
+    expect(profileService.replaceInterests).toHaveBeenCalledExactlyOnceWith(user.id, [
+      'Law',
+      'Domain Driven',
+    ]);
+  });
+
+  test.each([
+    { body: { interests: 'Law' }, why: 'that are not a list' },
+    { body: { interests: Array.from({ length: 21 }, (_, n) => `Tag ${n}`) }, why: 'over 20' },
+    { body: { interests: ['Law', 'a'.repeat(51)] }, why: 'with a name over 50 characters' },
+    { body: { interests: ['Law', '  '] }, why: 'with a name that is empty once trimmed' },
+  ])('answers 400 INVALID_BODY for interests $why, without replacing', async ({ body }) => {
+    const response = await putInterests(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_BODY');
+    expect(profileService.replaceInterests).not.toHaveBeenCalled();
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    profileService.replaceInterests.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await putInterests({ interests: ['Law'] });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 });
 

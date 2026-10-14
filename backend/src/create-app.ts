@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { createAuthRouter } from './features/auth/auth.controller.js';
 import { createAuthService, type AuthService } from './features/auth/auth.service.js';
 import { refreshTokenRepo } from './features/auth/refresh-token.repo.js';
+import { interestRepo } from './features/profile/interest.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
 import { createProfileService, type ProfileService } from './features/profile/profile.service.ts';
 import { socialLinkRepo } from './features/profile/social-link.repo.ts';
@@ -24,12 +25,18 @@ export type Deps = {
 };
 
 const userService = createUserService(userRepo);
+const tagService = createTagService(tagRepo);
 
 const defaultDeps: Deps = {
   authService: createAuthService(userService, refreshTokenRepo, CONFIG.JWT_SECRET),
   userService,
-  profileService: createProfileService(userService, socialLinkRepo),
-  tagService: createTagService(tagRepo),
+  profileService: createProfileService({
+    users: userService,
+    tags: tagService,
+    socialLinks: socialLinkRepo,
+    interests: interestRepo,
+  }),
+  tagService,
 };
 
 const defaultAuthRateLimit: RateLimit = {

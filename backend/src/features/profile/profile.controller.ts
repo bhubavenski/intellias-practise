@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { socialLinksSchema } from './profile.schemas.ts';
+import { interestsSchema, socialLinksSchema } from './profile.schemas.ts';
 import type { ProfileService } from './profile.service.ts';
 
 /** Above the largest Postgres integer, the query would fail instead of finding no user. */
@@ -13,7 +13,9 @@ const userIdSchema = z.coerce.number().int().positive().max(2 ** 31 - 1);
 
 type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 
-type OwnProfileError = InvalidBody | ServiceError<Pick<ProfileService, 'replaceSocialLinks'>>;
+type OwnProfileError =
+  | InvalidBody
+  | ServiceError<Pick<ProfileService, 'replaceInterests' | 'replaceSocialLinks'>>;
 
 function sendProfileError(ctx: Context, error: ProfileError) {
   switch (error.type) {
@@ -63,6 +65,21 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
         ctx.body = { profile };
       },
       (error) => sendProfileError(ctx, error)
+    );
+  });
+
+  router.put('/me/interests', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { interests } = yield* parseBody(ctx.request.body, interestsSchema);
+      return await service.replaceInterests(ctx.state.auth.userId, interests);
+    });
+
+    logicResult.match(
+      (tags) => {
+        ctx.status = 200;
+        ctx.body = { interests: tags };
+      },
+      (error) => sendOwnProfileError(ctx, error)
     );
   });
 
