@@ -2,6 +2,7 @@ import { Navigate } from 'react-router';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
+import { LogOutButton } from '~/features/auth/log-out-button';
 import { DeleteAccountForm } from '~/features/profile/delete-account-form';
 import { ProfileCard } from '~/features/profile/profile-card';
 import type { Route } from './+types/profile';
@@ -25,7 +26,9 @@ export default function Profile() {
         <div className="mx-auto flex max-w-xl flex-col gap-6">
           {user && (
             <>
-              <ProfileCard name={user.name} />
+              <ProfileCard name={user.name} caption="Signed in as">
+                <LogOutButton alertClassName="left-0 sm:right-0 sm:left-auto" />
+              </ProfileCard>
               <DeleteAccountForm />
             </>
           )}
