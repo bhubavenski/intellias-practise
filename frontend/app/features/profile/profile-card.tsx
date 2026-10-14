@@ -14,7 +14,7 @@ export function ProfileCard({ name, caption, avatarUrl, children }: ProfileCardP
   return (
     <section className="flex flex-col items-start gap-6 rounded-3xl border border-line bg-white p-6 shadow-card sm:flex-row sm:items-center sm:p-8">
       <Avatar url={avatarUrl} className="size-20" />
-      <h1 className="flex-1 text-3xl leading-tight tracking-tight">
+      <h1 className="flex-1 text-3xl leading-tight tracking-tight wrap-anywhere">
         <span className="block text-base text-neutral-400">{caption}</span> {name}
       </h1>
       {children}

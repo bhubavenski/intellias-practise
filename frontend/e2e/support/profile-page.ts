@@ -13,6 +13,11 @@ export class ProfilePage {
     return this.page.getByRole('heading', { level: 1 });
   }
 
+  /** The card with the user's name, at the top. */
+  get card() {
+    return this.page.locator('section', { has: this.heading });
+  }
+
   get logOutButton() {
     return this.page.getByRole('main').getByRole('button', { name: 'Log out' });
   }

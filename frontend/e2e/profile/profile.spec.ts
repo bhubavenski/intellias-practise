@@ -1,6 +1,21 @@
-import { createSignedInUser, fakeApi, refreshTokenCookie } from '../support/api';
+import type { Locator } from '@playwright/test';
+import {
+  createSignedInUser,
+  createUser,
+  fakeApi,
+  newUser,
+  refreshTokenCookie,
+  uniqueName,
+} from '../support/api';
 import { open } from '../support/open';
 import { expect, test } from '../support/test';
+
+async function expectInsideHorizontally(inner: Locator, outer: Locator) {
+  const innerBox = (await inner.boundingBox())!;
+  const outerBox = (await outer.boundingBox())!;
+  expect(innerBox.x).toBeGreaterThanOrEqual(outerBox.x);
+  expect(innerBox.x + innerBox.width).toBeLessThanOrEqual(outerBox.x + outerBox.width);
+}
 
 test.describe('Profile page', () => {
   test('sends a signed-out visitor to the Log in tab', async ({ page, profilePage, registerPage }) => {
@@ -18,6 +33,24 @@ test.describe('Profile page', () => {
     await expect(page).toHaveTitle('Your profile · Library Community');
     await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
   });
+
+  for (const { screen, width } of [
+    { screen: 'a laptop', width: 1280 },
+    { screen: 'a phone', width: 390 },
+  ]) {
+    test(`keeps a 40-letter name and the Log out button inside the card on ${screen}`, async ({
+      page,
+      profilePage,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await createUser(page.request, { ...newUser(), name: uniqueName().padEnd(40, 'a') });
+
+      await profilePage.goto();
+
+      await expectInsideHorizontally(profilePage.heading, profilePage.card);
+      await expectInsideHorizontally(profilePage.logOutButton, profilePage.card);
+    });
+  }
 
   test('opens from the avatar in the navbar', async ({ page, navbar, profilePage }) => {
     await createSignedInUser(page);
