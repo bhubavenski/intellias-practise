@@ -6,6 +6,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: ['app/tests/setup-dom.ts'],
     // The Playwright tests run with `npm run test:e2e`.
     exclude: [...configDefaults.exclude, 'e2e/**'],
     coverage: {
