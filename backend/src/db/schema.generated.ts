@@ -23,7 +23,14 @@ export interface User {
   password: string;
 }
 
+export interface UserSocialLink {
+  platform: string;
+  url: string;
+  userId: number;
+}
+
 export interface DB {
   refresh_token: RefreshToken;
   user: User;
+  user_social_link: UserSocialLink;
 }
