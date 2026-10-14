@@ -1,6 +1,7 @@
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
 import type { SocialLinks } from '~/api/generated';
 import { ProfileSection, type SectionEditing } from './profile-section';
+import { socialLinksToShow } from './social-links';
 import { SocialLinksForm } from './social-links-form';
 
 type SocialLinksSectionProps = {
@@ -9,13 +10,8 @@ type SocialLinksSectionProps = {
   editing?: SectionEditing<SocialLinks>;
 };
 
-const PLATFORMS: { platform: keyof SocialLinks; label: string }[] = [
-  { platform: 'linkedin', label: 'LinkedIn' },
-  { platform: 'x', label: 'X' },
-];
-
 export function SocialLinksSection({ links, editing }: SocialLinksSectionProps) {
-  const shownLinks = linksToShow();
+  const shownLinks = socialLinksToShow(links);
   const hasLinks = shownLinks.length > 0;
   const isEditing = editing?.isEditing ?? false;
   const isHidden = !hasLinks && editing === undefined;
@@ -54,11 +50,4 @@ export function SocialLinksSection({ links, editing }: SocialLinksSectionProps) 
       )}
     </ProfileSection>
   );
-
-  function linksToShow() {
-    return PLATFORMS.flatMap(({ platform, label }) => {
-      const url = links[platform];
-      return url === null ? [] : [{ label, url }];
-    });
-  }
 }
