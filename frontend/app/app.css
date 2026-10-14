@@ -5,6 +5,7 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", cursive;
 
   /* Surfaces: the dotted canvas behind content, and the lines between white surfaces. */
   --color-canvas: #f3f3f4;
@@ -25,6 +26,13 @@
   --shadow-tile: 0 16px 28px -12px rgb(0 0 0 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.05);
   --shadow-card: 0 24px 48px -24px rgb(0 0 0 / 0.3);
   --shadow-cta: 0 10px 24px -8px rgb(242 169 0 / 0.7);
+
+  --animate-float: float 7s ease-in-out infinite;
+
+  @keyframes float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -8px; }
+  }
 }
 
 @utility bg-dots {
