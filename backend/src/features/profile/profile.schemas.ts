@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { User } from '../user/index.ts';
 
 const LINK_MAX_LENGTH = 300;
 
@@ -48,3 +49,7 @@ export const socialLinksSchema = z.object({
 });
 
 export type SocialLinks = z.output<typeof socialLinksSchema>;
+
+export type SocialPlatform = keyof SocialLinks;
+
+export type Profile = { user: User; socialLinks: SocialLinks };
