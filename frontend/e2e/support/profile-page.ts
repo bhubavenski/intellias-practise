@@ -13,13 +13,9 @@ export class ProfilePage {
     return this.page.getByRole('heading', { level: 1 });
   }
 
-  /** The card with the user's name, at the top. */
-  get card() {
+  /** The section with the user's name, on the left. */
+  get profileSection() {
     return this.page.locator('section', { has: this.heading });
-  }
-
-  get logOutButton() {
-    return this.page.getByRole('main').getByRole('button', { name: 'Log out' });
   }
 
   get password() {
@@ -44,6 +40,7 @@ export class ProfilePage {
 
   /** Opens the interests' form, types each query and chooses its option, and saves. */
   async saveInterests(choices: { query: string; option: string }[]) {
+    await this.openSettings();
     await this.page.getByRole('button', { name: 'Edit Interests' }).click();
     const field = this.page.getByRole('combobox', { name: 'Topics' });
     for (const { query, option } of choices) {
@@ -53,8 +50,14 @@ export class ProfilePage {
     await this.page.getByRole('button', { name: 'Save' }).click();
   }
 
+  /** Opens the Settings tab, with the sections to edit and deleting the account. */
+  openSettings() {
+    return this.page.getByRole('tab', { name: 'Settings' }).click();
+  }
+
   /** Opens the social links' form, fills in the given fields and saves. */
   async saveSocialLinks(links: { linkedin?: string; x?: string }) {
+    await this.openSettings();
     await this.page.getByRole('button', { name: 'Edit Social links' }).click();
     if (links.linkedin !== undefined) await this.page.getByLabel('LinkedIn').fill(links.linkedin);
     if (links.x !== undefined) await this.page.getByLabel('X', { exact: true }).fill(links.x);
@@ -62,6 +65,7 @@ export class ProfilePage {
   }
 
   async deleteAccount(password: string) {
+    await this.openSettings();
     await this.password.fill(password);
     await this.deleteButton.click();
   }

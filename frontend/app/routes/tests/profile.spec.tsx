@@ -34,13 +34,13 @@ function CurrentAddress() {
   return <p>At {address}</p>;
 }
 
-function renderProfile() {
+function renderProfile(url = '/profile') {
   renderWithSession(
     <Routes>
       <Route path="/profile" element={<Profile />} />
       <Route path="*" element={<CurrentAddress />} />
     </Routes>,
-    '/profile'
+    url
   );
 }
 
@@ -57,9 +57,9 @@ describe('Profile', () => {
     vi.mocked(signoutUser).mockReturnValue(okAsync(undefined));
     const user = userEvent.setup();
     renderProfile();
-    const main = await screen.findByRole('main');
+    const navbar = await screen.findByRole('banner');
 
-    await user.click(await within(main).findByRole('button', { name: 'Log out' }));
+    await user.click(await within(navbar).findByRole('button', { name: 'Log out' }));
 
     await screen.findByText('At /');
   });
@@ -73,40 +73,44 @@ describe('Profile', () => {
     expect(screen.queryByText(/^At /)).toBeNull();
   });
 
-  test("shows the signed-in user's name, and a button to log out", async () => {
+  test("shows the signed-in user's name as the heading, with the interests and links from their profile", async () => {
     renderProfile();
 
-    await screen.findByRole('heading', { level: 1, name: 'Signed in as ivan' });
-    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Log out' })).toBeDefined();
-    expect(screen.queryByText('Loading your profile…')).toBeNull();
-  });
-
-  test("shows the user's interests and social links, from their profile, to edit", async () => {
-    renderProfile();
-
-    const interestsSection = await screen.findByRole('region', { name: 'Interests' });
-    within(interestsSection).getByText('Law');
-    within(interestsSection).getByRole('button', { name: 'Edit Interests' });
-    const linksSection = screen.getByRole('region', { name: 'Social links' });
-    const x = within(linksSection).getByRole('link', { name: 'X' });
+    await screen.findByRole('heading', { level: 1, name: 'ivan' });
+    const card = screen.getByRole('region', { name: 'ivan' });
+    await within(card).findByText('Law');
+    const x = within(card).getByRole('link', { name: 'X' });
     expect(x.getAttribute('href')).toBe(socialLinks.x);
-    within(linksSection).getByRole('button', { name: 'Edit Social links' });
+    expect(screen.queryByText('Loading your profile…')).toBeNull();
     expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(SIGNED_IN_USER.id);
   });
 
-  test('shows an error in place of the sections when the profile fails to load', async () => {
+  test('opens the Posts tab, and the interests and links to edit in the Settings tab', async () => {
+    const user = userEvent.setup();
+    renderProfile();
+
+    const posts = await screen.findByRole('tab', { name: 'Posts' });
+    expect(posts.getAttribute('aria-selected')).toBe('true');
+    await user.click(screen.getByRole('tab', { name: 'Settings' }));
+
+    const interestsSection = await screen.findByRole('region', { name: 'Interests' });
+    within(interestsSection).getByRole('button', { name: 'Edit Interests' });
+    const linksSection = screen.getByRole('region', { name: 'Social links' });
+    within(linksSection).getByRole('button', { name: 'Edit Social links' });
+  });
+
+  test('shows an error in the card when the profile fails to load', async () => {
     vi.mocked(fetchProfile).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
 
     renderProfile();
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe("Can't reach the server. Check your connection.");
-    expect(screen.queryByRole('region', { name: 'Interests' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Social links' })).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'ivan' })).queryByRole('link')).toBeNull();
   });
 
-  test('offers to delete the account, confirmed with the password', async () => {
-    renderProfile();
+  test('offers to delete the account in the Settings tab, confirmed with the password', async () => {
+    renderProfile('/profile?tab=settings');
 
     const section = await screen.findByRole('region', { name: 'Delete account' });
     expect(within(section).getByLabelText('Password')).toBeDefined();

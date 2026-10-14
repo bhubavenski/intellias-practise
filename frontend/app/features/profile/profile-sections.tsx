@@ -6,7 +6,7 @@ import type { SectionEditing } from './profile-section';
 import type { ProfileSectionName, ProfileState } from './profile.hook';
 import { SocialLinksSection } from './social-links-section';
 
-type ProfileSectionsProps = {
+export type ProfileSectionsProps = {
   profileState: ProfileState;
   /**
    * Makes the sections editable, as on the user's own profile. It gets a section as the API stored
