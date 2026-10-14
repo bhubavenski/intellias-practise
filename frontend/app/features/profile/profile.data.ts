@@ -4,12 +4,15 @@ import type { CallError } from '~/api/errors';
 import {
   deleteAccount,
   getProfile,
+  replaceInterests,
   replaceSocialLinks,
   type DeleteAccountError,
   type GetProfileError,
   type Profile,
+  type ReplaceInterestsError,
   type ReplaceSocialLinksError,
   type SocialLinks,
+  type Tag,
 } from '~/api/generated';
 
 export function deleteUserAccount(
@@ -22,6 +25,14 @@ export function fetchProfile(userId: number): ResultAsync<Profile, GetProfileErr
   return send(getProfile({ path: { id: userId } }))
     .andThen(toResult)
     .map(({ profile }) => profile);
+}
+
+export function saveInterests(
+  names: string[]
+): ResultAsync<Tag[], ReplaceInterestsError | CallError> {
+  return send(replaceInterests({ body: { interests: names } }))
+    .andThen(toResult)
+    .map(({ interests }) => interests);
 }
 
 export function saveSocialLinks(

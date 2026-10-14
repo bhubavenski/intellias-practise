@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
 import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
 import type { SocialLinks } from '~/api/generated';
-import { deleteUserAccount, fetchProfile, saveSocialLinks } from '../profile.data';
+import { deleteUserAccount, fetchProfile, saveInterests, saveSocialLinks } from '../profile.data';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -110,6 +110,52 @@ describe('fetchProfile', () => {
     const result = await fetchProfile(8);
 
     expect(result._unsafeUnwrapErr()).toEqual(notFound);
+  });
+});
+
+describe('saveInterests', () => {
+  test('sends PUT /me/interests with the names as JSON and the access token', async () => {
+    setAccessToken('access-token');
+    const fetch = fetchAnswering(jsonResponse(200, { interests: [] }));
+
+    await saveInterests(['Law', 'Ethics']);
+
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect({
+      url: request.url,
+      method: request.method,
+      authorization: request.headers.get('Authorization'),
+      contentType: request.headers.get('Content-Type'),
+      body: await request.text(),
+    }).toEqual({
+      url: 'http://localhost:3000/me/interests',
+      method: 'PUT',
+      authorization: 'Bearer access-token',
+      contentType: 'application/json',
+      body: JSON.stringify({ interests: ['Law', 'Ethics'] }),
+    });
+  });
+
+  test('returns the tags as the API stored them, for 200', async () => {
+    const stored = [{ id: 1, name: 'Law' }];
+    fetchAnswering(jsonResponse(200, { interests: stored }));
+
+    const result = await saveInterests(['law']);
+
+    expect(result._unsafeUnwrap()).toEqual(stored);
+  });
+
+  test('returns the error body of a 400', async () => {
+    const invalidBody = {
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: [{ code: 'too_big', path: ['interests'], message: 'Choose up to 20 interests.' }],
+    };
+    fetchAnswering(jsonResponse(400, invalidBody));
+
+    const result = await saveInterests(['Law']);
+
+    expect(result._unsafeUnwrapErr()).toEqual(invalidBody);
   });
 });
 
