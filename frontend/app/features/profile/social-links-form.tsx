@@ -1,18 +1,19 @@
 import { LinkIcon } from '@heroicons/react/24/outline';
-import type { FormEventHandler } from 'react';
-import type { UseFormReturn } from 'react-hook-form';
+import type { SocialLinks } from '~/api/generated';
 import { Button } from '~/components/ui/button';
 import { ErrorAlert } from '~/components/ui/error-alert';
 import { TextField } from '~/components/ui/text-field';
-import type { SocialLinksValues } from './social-links-editor.hook';
+import { useSocialLinksForm } from './social-links-form.hook';
 
 type SocialLinksFormProps = {
-  form: UseFormReturn<SocialLinksValues>;
-  onSubmit: FormEventHandler;
+  saved: SocialLinks;
+  /** Gets the links as the API stored them. */
+  onSaved: (links: SocialLinks) => void;
   onCancel: () => void;
 };
 
-export function SocialLinksForm({ form, onSubmit, onCancel }: SocialLinksFormProps) {
+export function SocialLinksForm({ saved, onSaved, onCancel }: SocialLinksFormProps) {
+  const { form, onSubmit } = useSocialLinksForm(saved, onSaved);
   const {
     register,
     formState: { errors, isSubmitting },

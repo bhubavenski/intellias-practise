@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
@@ -18,30 +17,16 @@ const SESSION_ENDED = 'Your session has ended. Log out and log in again to save 
 /** A URL typed without its scheme, such as `x.com/ivan`, gets `https://`. */
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 
-export function useSocialLinksEditor(saved: SocialLinks, onSaved?: (links: SocialLinks) => void) {
-  const [isEditing, setIsEditing] = useState(false);
+export function useSocialLinksForm(saved: SocialLinks, onSaved: (links: SocialLinks) => void) {
   const form = useForm<SocialLinksValues>({ defaultValues: toValues(saved) });
   const onSubmit = form.handleSubmit(save);
 
-  return { isEditing, form, onSubmit, startEditing, cancel };
-
-  function startEditing() {
-    form.reset(toValues(saved));
-    setIsEditing(true);
-  }
-
-  function cancel() {
-    form.reset(toValues(saved));
-    setIsEditing(false);
-  }
+  return { form, onSubmit };
 
   async function save(values: SocialLinksValues) {
     const result = await withFreshAccessToken(() => saveSocialLinks(toLinks(values)));
 
-    result.match((stored) => {
-      onSaved?.(stored);
-      setIsEditing(false);
-    }, showSaveError);
+    result.match(onSaved, showSaveError);
   }
 
   function showSaveError(error: ReplaceSocialLinksError | RefreshError | CallError) {

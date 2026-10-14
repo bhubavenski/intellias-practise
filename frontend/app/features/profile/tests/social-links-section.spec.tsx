@@ -1,12 +1,12 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
-import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { ReplaceSocialLinksError, SocialLinks } from '~/api/generated';
 import { saveSocialLinks } from '../profile.data';
 import { SocialLinksSection } from '../social-links-section';
+import { OwnProfileSections, profileWith } from './own-profile-sections';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('../profile.data');
@@ -30,16 +30,13 @@ function fieldValue(label: string) {
   return screen.getByLabelText<HTMLInputElement>(label).value;
 }
 
-/** The user's own section, which keeps the links the API stored, as the profile page does. */
-function OwnSocialLinks({ saved }: { saved: SocialLinks }) {
-  const [links, setLinks] = useState(saved);
-
-  return <SocialLinksSection links={links} onSaved={setLinks} />;
+function renderOwnLinks(links: SocialLinks) {
+  render(<OwnProfileSections profile={profileWith({ socialLinks: links })} />);
 }
 
-async function editOwnLinks(saved: SocialLinks) {
+async function editOwnLinks(links: SocialLinks) {
   const user = userEvent.setup();
-  render(<OwnSocialLinks saved={saved} />);
+  renderOwnLinks(links);
   await user.click(screen.getByRole('button', { name: 'Edit Social links' }));
   return user;
 }
@@ -80,7 +77,7 @@ describe('SocialLinksSection', () => {
 
   describe("on the user's own profile", () => {
     test('invites the user to add links when there are none', () => {
-      render(<OwnSocialLinks saved={NO_LINKS} />);
+      renderOwnLinks(NO_LINKS);
 
       const section = screen.getByRole('region', { name: 'Social links' });
       within(section).getByText(/Add your profiles on LinkedIn and X/);

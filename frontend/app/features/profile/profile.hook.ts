@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
-import type { GetProfileError, Profile, RefreshError, SocialLinks } from '~/api/generated';
+import type { GetProfileError, Profile, RefreshError } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchProfile } from './profile.data';
+
+export type ProfileSectionName = Exclude<keyof Profile, 'user'>;
 
 export type ProfileState =
   | { status: 'loading' }
@@ -19,7 +21,7 @@ export function useProfile(userId: number | undefined) {
 
   useEffect(loadProfile, [userId]);
 
-  return { profileState, setSocialLinks };
+  return { profileState, setSection };
 
   function loadProfile() {
     if (userId === undefined) return;
@@ -41,12 +43,14 @@ export function useProfile(userId: number | undefined) {
     };
   }
 
-  function setSocialLinks(socialLinks: SocialLinks) {
-    setProfileState((current) =>
-      current.status === 'loaded'
-        ? { status: 'loaded', profile: { ...current.profile, socialLinks } }
-        : current
-    );
+  function setSection<K extends ProfileSectionName>(section: K, saved: Profile[K]) {
+    setProfileState((current) => {
+      if (current.status !== 'loaded') return current;
+
+      const profile = { ...current.profile };
+      profile[section] = saved;
+      return { status: 'loaded', profile };
+    });
   }
 }
 
