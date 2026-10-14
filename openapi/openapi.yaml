@@ -35,6 +35,8 @@ tags:
     description: The signed-in user's account
   - name: profile
     description: The users' profiles, and the signed-in user's own
+  - name: catalog
+    description: The shared catalogs that a profile's sections pick from
 
 paths:
   /register:
@@ -316,6 +318,107 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/interests:
+    put:
+      tags: [profile]
+      operationId: replaceInterests
+      summary: Replace the signed-in user's interests
+      description: |
+        Replaces the signed-in user's interests with these names, in their order. A name is the tag
+        whose name it matches once both are trimmed, lowercased and have their runs of spaces
+        collapsed, and keeps that tag's first spelling; any other name creates a tag. Names that
+        match each other are merged into the first. A valid token whose user no longer exists gets
+        401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interests]
+              properties:
+                interests:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                    description: A tag's name, 1 to 50 characters once trimmed.
+                    minLength: 1
+                    maxLength: 50
+                    examples: ['domain-driven design']
+      responses:
+        '200':
+          description: The interests as they're stored, in their order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [interests]
+                properties:
+                  interests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /tags:
+    get:
+      tags: [catalog]
+      operationId: searchTags
+      summary: Find tags by name
+      description: |
+        Finds the tags whose name contains the query, or is close to it in spite of a typo. The
+        query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
+        exact match comes first, then the names that start with the query, then the rest, the
+        closest first; of two equal ones, the tag that more users have.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAWord:
+              value: architec
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The tags found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -368,6 +471,13 @@ components:
             oneOf:
               - $ref: '#/components/schemas/InvalidBodyError'
               - $ref: '#/components/schemas/InvalidJsonError'
+    BadQuery:
+      description: |
+        `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvalidQueryError'
     Unauthorized:
       description: |
         `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
@@ -440,12 +550,30 @@ components:
     Profile:
       type: object
       description: A user's profile, which every signed-in user can see.
-      required: [user, socialLinks]
+      required: [user, interests, socialLinks]
       properties:
         user:
           $ref: '#/components/schemas/User'
+        interests:
+          type: array
+          description: The user's interests, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Tag'
         socialLinks:
           $ref: '#/components/schemas/SocialLinks'
+
+    Tag:
+      type: object
+      description: A tag from the shared catalog, which every user's interests pick from.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          description: The name as it was first written.
+          examples: ['Domain-Driven Design']
 
     SocialLinks:
       type: object
@@ -520,6 +648,21 @@ components:
         message:
           type: string
           examples: ['Invalid body']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
+    InvalidQueryError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_QUERY
+        message:
+          type: string
+          examples: ['Invalid query']
         issues:
           type: array
           minItems: 1

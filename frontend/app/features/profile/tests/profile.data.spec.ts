@@ -85,6 +85,7 @@ describe('deleteUserAccount', () => {
 describe('fetchProfile', () => {
   const profile = {
     user: { id: 7, name: 'ivan' },
+    interests: [{ id: 1, name: 'Domain-Driven Design' }],
     socialLinks: { linkedin: null, x: 'https://x.com/ivan_petrov' },
   };
 
