@@ -1,0 +1,85 @@
+import Router from '@koa/router';
+import type { Context } from 'koa';
+import { safeTry } from 'neverthrow';
+import { z } from 'zod';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import type { ServiceError } from '../../lib/service-error.ts';
+import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { socialLinksSchema } from './profile.schemas.ts';
+import type { ProfileService } from './profile.service.ts';
+
+/** Above the largest Postgres integer, the query would fail instead of finding no user. */
+const userIdSchema = z.coerce.number().int().positive().max(2 ** 31 - 1);
+
+type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
+
+type OwnProfileError = InvalidBody | ServiceError<Pick<ProfileService, 'replaceSocialLinks'>>;
+
+function sendProfileError(ctx: Context, error: ProfileError) {
+  switch (error.type) {
+    case 'USER_NOT_FOUND':
+      ctx.status = 404;
+      ctx.body = { code: 'USER_NOT_FOUND', message: 'User not found' };
+      return;
+    default: {
+      const unhandled: never = error.type;
+      throw new Error('Unhandled profile error', { cause: unhandled });
+    }
+  }
+}
+
+function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
+  switch (error.type) {
+    case 'INVALID_BODY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
+      return;
+    case 'USER_NOT_FOUND':
+      // The access token is valid, but its user was deleted after it was issued.
+      ctx.status = 401;
+      ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
+      return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled profile error', { cause: unhandled });
+    }
+  }
+}
+
+export function createProfileRouter(service: ProfileService, jwtSecret: string): Router<AuthState> {
+  const router = new Router<AuthState>();
+  const requireAuth = createAuthMiddleware(jwtSecret);
+
+  router.get('/users/:id/profile', requireAuth, async (ctx) => {
+    const userId = userIdSchema.safeParse(ctx.params.id);
+    // An id that can't be a user's is answered like an id nobody has.
+    if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
+
+    const result = await service.getProfile(userId.data);
+
+    result.match(
+      (profile) => {
+        ctx.status = 200;
+        ctx.body = { profile };
+      },
+      (error) => sendProfileError(ctx, error)
+    );
+  });
+
+  router.put('/me/social-links', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const links = yield* parseBody(ctx.request.body, socialLinksSchema);
+      return await service.replaceSocialLinks(ctx.state.auth.userId, links);
+    });
+
+    logicResult.match(
+      (socialLinks) => {
+        ctx.status = 200;
+        ctx.body = { socialLinks };
+      },
+      (error) => sendOwnProfileError(ctx, error)
+    );
+  });
+
+  return router;
+}

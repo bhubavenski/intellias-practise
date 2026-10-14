@@ -5,6 +5,9 @@ import { CONFIG } from './config.js';
 import { createAuthRouter } from './features/auth/auth.controller.js';
 import { createAuthService, type AuthService } from './features/auth/auth.service.js';
 import { refreshTokenRepo } from './features/auth/refresh-token.repo.js';
+import { createProfileRouter } from './features/profile/profile.controller.ts';
+import { createProfileService, type ProfileService } from './features/profile/profile.service.ts';
+import { socialLinkRepo } from './features/profile/social-link.repo.ts';
 import { createUserService, userRepo, type UserService } from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
 import { logger } from './lib/logger.ts';
@@ -14,6 +17,7 @@ import type { RateLimit } from './lib/middleware/rate-limit.ts';
 export type Deps = {
   authService: AuthService;
   userService: UserService;
+  profileService: ProfileService;
 };
 
 const userService = createUserService(userRepo);
@@ -21,6 +25,7 @@ const userService = createUserService(userRepo);
 const defaultDeps: Deps = {
   authService: createAuthService(userService, refreshTokenRepo, CONFIG.JWT_SECRET),
   userService,
+  profileService: createProfileService(userService, socialLinkRepo),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -46,6 +51,7 @@ export function createApp(
 
   app.use(createAuthRouter(dependencies.authService, authRateLimit).routes());
   app.use(createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes());
+  app.use(createProfileRouter(dependencies.profileService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }
