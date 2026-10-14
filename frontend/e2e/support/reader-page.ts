@@ -13,6 +13,10 @@ export class ReaderPage {
     return this.page.getByRole('heading', { level: 1 });
   }
 
+  get interests() {
+    return this.page.getByRole('region', { name: 'Interests' });
+  }
+
   get socialLinks() {
     return this.page.getByRole('region', { name: 'Social links' });
   }
