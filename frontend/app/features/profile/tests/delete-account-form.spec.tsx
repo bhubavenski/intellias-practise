@@ -134,6 +134,14 @@ describe('DeleteAccountForm', () => {
       deleteError: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
       message: 'Something went wrong. Please try again.',
     },
+    {
+      name: 'a code from a newer API',
+      deleteError: {
+        code: 'ACCOUNT_LOCKED',
+        message: 'Account locked',
+      } as unknown as DeleteAccountError,
+      message: 'Something went wrong. Please try again.',
+    },
   ])('shows $name above the button', async ({ deleteError, message }) => {
     vi.mocked(deleteUserAccount).mockReturnValue(errAsync(deleteError));
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm, type UseFormReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router';
-import { callErrorMessage, SOMETHING_WENT_WRONG } from '~/api/error-messages';
+import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
   AuthSession,
@@ -65,8 +65,12 @@ export function useRegisterForm() {
       case 'TOO_MANY_REQUESTS':
         form.setError('root', { message: TOO_MANY_ATTEMPTS });
         return;
-      default:
+      case 'INVALID_JSON':
+      case 'INTERNAL_ERROR':
         form.setError('root', { message: SOMETHING_WENT_WRONG });
+        return;
+      default:
+        form.setError('root', { message: unknownErrorMessage(error) });
     }
   }
 }
@@ -100,8 +104,15 @@ export function useSigninForm() {
       case 'TOO_MANY_REQUESTS':
         form.setError('root', { message: TOO_MANY_ATTEMPTS });
         return;
-      default:
+      case 'INVALID_JSON':
+      case 'INTERNAL_ERROR':
+      case 'MISSING_ACCESS_TOKEN':
+      case 'ACCESS_TOKEN_EXPIRED':
+      case 'INVALID_ACCESS_TOKEN':
         form.setError('root', { message: SOMETHING_WENT_WRONG });
+        return;
+      default:
+        form.setError('root', { message: unknownErrorMessage(error) });
     }
   }
 }

@@ -1,5 +1,5 @@
 import { useForm } from 'react-hook-form';
-import { callErrorMessage, SOMETHING_WENT_WRONG } from '~/api/error-messages';
+import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
   DeleteAccountError,
@@ -47,8 +47,12 @@ export function useDeleteAccountForm() {
       case 'INVALID_REFRESH_TOKEN':
         form.setError('root', { message: SESSION_ENDED });
         return;
-      default:
+      case 'INVALID_JSON':
+      case 'INTERNAL_ERROR':
         form.setError('root', { message: SOMETHING_WENT_WRONG });
+        return;
+      default:
+        form.setError('root', { message: unknownErrorMessage(error) });
     }
   }
 

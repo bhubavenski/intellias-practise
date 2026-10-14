@@ -190,6 +190,16 @@ describe('Register', () => {
       expect(fieldLabelOf(error)).toBeUndefined();
     }
   );
+
+  test('shows a generic error above the button for a code from a newer API', async () => {
+    const newerApiError = { code: 'ACCOUNT_LOCKED', message: 'Account locked' };
+    vi.mocked(registerUser).mockReturnValue(errAsync(newerApiError as unknown as RegisterError));
+
+    await registerAs(credentials);
+
+    const error = await screen.findByText('Something went wrong. Please try again.');
+    expect(fieldLabelOf(error)).toBeUndefined();
+  });
 });
 
 describe('Register tabs', () => {
@@ -323,6 +333,11 @@ describe('Log In', () => {
     {
       name: 'INTERNAL_ERROR',
       signinError: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+      message: 'Something went wrong. Please try again.',
+    },
+    {
+      name: 'a code from a newer API',
+      signinError: { code: 'ACCOUNT_LOCKED', message: 'Account locked' } as unknown as SigninError,
       message: 'Something went wrong. Please try again.',
     },
   ])('shows $name above the button', async ({ signinError, message }) => {
