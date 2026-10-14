@@ -17,10 +17,22 @@ export interface RefreshToken {
   userId: number;
 }
 
+export interface Tag {
+  id: Generated<number>;
+  name: string;
+  normalizedName: Generated<string | null>;
+}
+
 export interface User {
   id: Generated<number>;
   name: string;
   password: string;
+}
+
+export interface UserInterest {
+  position: number;
+  tagId: number;
+  userId: number;
 }
 
 export interface UserSocialLink {
@@ -31,6 +43,8 @@ export interface UserSocialLink {
 
 export interface DB {
   refresh_token: RefreshToken;
+  tag: Tag;
   user: User;
+  user_interest: UserInterest;
   user_social_link: UserSocialLink;
 }

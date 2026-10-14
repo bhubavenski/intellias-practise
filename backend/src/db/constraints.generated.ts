@@ -5,6 +5,9 @@
 
 export const constraints = {
   refresh_token_user_fkey: { table: 'refresh_token', kind: 'foreign', columns: ['userId'], references: 'user' },
+  tag_normalized_name_key: { table: 'tag', kind: 'unique', columns: ['normalizedName'] },
   user_name_key: { table: 'user', kind: 'unique', columns: ['name'] },
+  user_interest_tag_fkey: { table: 'user_interest', kind: 'foreign', columns: ['tagId'], references: 'tag' },
+  user_interest_user_fkey: { table: 'user_interest', kind: 'foreign', columns: ['userId'], references: 'user' },
   user_social_link_user_fkey: { table: 'user_social_link', kind: 'foreign', columns: ['userId'], references: 'user' },
 } as const;
