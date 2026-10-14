@@ -5,6 +5,8 @@ import { useAuth } from '~/features/auth/auth-provider';
 import { LogOutButton } from '~/features/auth/log-out-button';
 import { DeleteAccountForm } from '~/features/profile/delete-account-form';
 import { ProfileCard } from '~/features/profile/profile-card';
+import { useProfile } from '~/features/profile/profile.hook';
+import { ProfileSections } from '~/features/profile/profile-sections';
 import type { Route } from './+types/profile';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Your profile · Library Community' }];
@@ -12,6 +14,7 @@ export const meta: Route.MetaFunction = () => [{ title: 'Your profile · Library
 export default function Profile() {
   const { status, user } = useAuth();
   const signedOutRedirect = useSignedOutRedirect();
+  const { profileState, setSocialLinks } = useProfile(user?.id);
   const isLoading = status === 'loading';
 
   if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />;
@@ -29,6 +32,7 @@ export default function Profile() {
               <ProfileCard name={user.name} caption="Signed in as">
                 <LogOutButton alertClassName="left-0 sm:right-0 sm:left-auto" />
               </ProfileCard>
+              <ProfileSections profileState={profileState} onSocialLinksSaved={setSocialLinks} />
               <DeleteAccountForm />
             </>
           )}
