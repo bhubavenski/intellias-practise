@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Profile } from '~/api/generated';
 import { ErrorAlert } from '~/components/ui/error-alert';
+import { InterestsSection } from './interests-section';
 import type { SectionEditing } from './profile-section';
 import type { ProfileSectionName, ProfileState } from './profile.hook';
 import { SocialLinksSection } from './social-links-section';
@@ -16,6 +17,7 @@ type ProfileSectionsProps = {
 
 export function ProfileSections({ profileState, onSaved }: ProfileSectionsProps) {
   const [editedSection, setEditedSection] = useState<ProfileSectionName>();
+  const interestsEditing = editingOf('interests');
   const socialLinksEditing = editingOf('socialLinks');
 
   switch (profileState.status) {
@@ -31,7 +33,13 @@ export function ProfileSections({ profileState, onSaved }: ProfileSectionsProps)
       return null;
     case 'loaded':
       return (
-        <SocialLinksSection links={profileState.profile.socialLinks} editing={socialLinksEditing} />
+        <>
+          <InterestsSection interests={profileState.profile.interests} editing={interestsEditing} />
+          <SocialLinksSection
+            links={profileState.profile.socialLinks}
+            editing={socialLinksEditing}
+          />
+        </>
       );
     default: {
       const unhandled: never = profileState;

@@ -12,12 +12,13 @@ import Profile from '../profile';
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/profile/profile.data');
 
+const interests = [{ id: 1, name: 'Law' }];
 const socialLinks = { linkedin: null, x: 'https://x.com/ivan_petrov' };
 
 beforeEach(() => {
   fakeSignedIn();
   vi.mocked(fetchProfile).mockReturnValue(
-    okAsync({ user: SIGNED_IN_USER, interests: [], socialLinks })
+    okAsync({ user: SIGNED_IN_USER, interests, socialLinks })
   );
 });
 
@@ -80,13 +81,16 @@ describe('Profile', () => {
     expect(screen.queryByText('Loading your profile…')).toBeNull();
   });
 
-  test("shows the user's social links, from their profile, to edit", async () => {
+  test("shows the user's interests and social links, from their profile, to edit", async () => {
     renderProfile();
 
-    const section = await screen.findByRole('region', { name: 'Social links' });
-    const x = within(section).getByRole('link', { name: 'X' });
+    const interestsSection = await screen.findByRole('region', { name: 'Interests' });
+    within(interestsSection).getByText('Law');
+    within(interestsSection).getByRole('button', { name: 'Edit Interests' });
+    const linksSection = screen.getByRole('region', { name: 'Social links' });
+    const x = within(linksSection).getByRole('link', { name: 'X' });
     expect(x.getAttribute('href')).toBe(socialLinks.x);
-    expect(within(section).getByRole('button', { name: 'Edit Social links' })).toBeDefined();
+    within(linksSection).getByRole('button', { name: 'Edit Social links' });
     expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(SIGNED_IN_USER.id);
   });
 
@@ -97,6 +101,7 @@ describe('Profile', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe("Can't reach the server. Check your connection.");
+    expect(screen.queryByRole('region', { name: 'Interests' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Social links' })).toBeNull();
   });
 
