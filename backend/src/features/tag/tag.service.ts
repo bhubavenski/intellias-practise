@@ -6,7 +6,7 @@ export type TagRepo = Pick<typeof tagRepo, 'findOrCreateByNames' | 'search'>;
 
 export function createTagService(tags: TagRepo) {
   return {
-    /** `query` is normalized as tagSearchSchema leaves it. */
+    /** `query` is normalized as searchQuerySchema leaves it. */
     async searchTags(query: string, limit: number): Promise<Result<Tag[], never>> {
       return tags.search(query, limit);
     },
