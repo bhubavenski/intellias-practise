@@ -410,6 +410,60 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/followed-authors:
+    put:
+      tags: [profile]
+      operationId: replaceFollowedAuthors
+      summary: Replace the authors the signed-in user follows
+      description: |
+        Replaces the authors the signed-in user follows with these, in their order. Ids that repeat
+        are merged into the first. An id that's no author's gets 422 `UNKNOWN_AUTHOR`, and nothing
+        changes. A valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [authorIds]
+              properties:
+                authorIds:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: integer
+                    description: An author's `id`, from `GET /authors`.
+                    minimum: 1
+                    maximum: 2147483647
+                    examples: [1]
+      responses:
+        '200':
+          description: The followed authors as they're stored, in their order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [followedAuthors]
+                properties:
+                  followedAuthors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Author'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: One of the ids is no author's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownAuthorError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /tags:
     get:
       tags: [catalog]
@@ -454,6 +508,57 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /authors:
+    get:
+      tags: [catalog]
+      operationId: searchAuthors
+      summary: Find authors by name
+      description: |
+        Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+        query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+        without regard to case. The exact match comes first, then the names that start with the
+        query, then the rest, the closest first; of two equal ones, the first by name.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAName:
+              value: 'martin'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The authors found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authors]
+                properties:
+                  authors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Author'
         '400':
           $ref: '#/components/responses/BadQuery'
         '401':
@@ -651,7 +756,7 @@ components:
     Profile:
       type: object
       description: A user's profile, which every signed-in user can see.
-      required: [user, email, interests, socialLinks]
+      required: [user, email, interests, followedAuthors, socialLinks]
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -667,6 +772,11 @@ components:
           description: The user's interests, in the order they put them.
           items:
             $ref: '#/components/schemas/Tag'
+        followedAuthors:
+          type: array
+          description: The authors the user follows, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Author'
         socialLinks:
           $ref: '#/components/schemas/SocialLinks'
 
@@ -682,6 +792,29 @@ components:
           type: string
           description: The name as it was first written.
           examples: ['Domain-Driven Design']
+
+    Author:
+      type: object
+      description: An author from the shared catalog, which comes from Open Library.
+      required: [id, name, openLibraryKey, topWork]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['Robert C. Martin']
+        openLibraryKey:
+          type: string
+          description: |
+            The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+          examples: ['OL2653686A']
+        topWork:
+          type: [string, 'null']
+          description: |
+            The author's work with the most editions among those the catalog was built from, to
+            tell apart authors with the same name; `null` when Open Library gives no title.
+          examples: ['Clean Code']
 
     SocialLinks:
       type: object
@@ -866,6 +999,16 @@ components:
         message:
           type: string
           examples: ['User not found']
+
+    UnknownAuthorError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_AUTHOR
+        message:
+          type: string
+          examples: ['One of the authors does not exist']
 
     MissingAccessTokenError:
       type: object
