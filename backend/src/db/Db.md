@@ -76,8 +76,6 @@ Primary keys (a duplicate id isn't an expected error), and CHECK and NOT NULL co
 
 The schema lives in [migrations/](./migrations/), one TS file per change, each exporting `up` and `down`. Knex runs them in the order of their file names, which start with a timestamp, and records the applied ones in the `knex_migrations` table. [knexfile.ts](../../knexfile.ts) points it at this folder.
 
-A table that joins two tables many to many is named after them, with the suffix `_xref`: `user_tag_xref` joins users to tags.
-
 | Command | What it does |
 |---|---|
 | `npm run db:update` | Runs the pending migrations, then regenerates both generated files. |
@@ -91,6 +89,8 @@ The knex CLI reads the connection settings from `.env.local`, which the npm scri
 The app doesn't run the migrations on startup: run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
 
 Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
+
+A table that joins two tables many to many is named after them, with the suffix `_xref`: `user_tag_xref` joins users to tags. A child table with data of its own, such as `user_social_link`, isn't a mapping table, and takes no suffix.
 
 ## After changing the schema
 

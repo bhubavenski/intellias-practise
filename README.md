@@ -18,7 +18,7 @@ The repo is a monorepo:
 
 - Node.js 22.18 or newer (24 recommended). The npm scripts run `.ts` files directly, which needs Node's built-in type stripping.
 - Docker with Compose v2, for running in containers.
-- PostgreSQL, only when the database runs on the host instead of in a container.
+- PostgreSQL 18 or newer, only when the database runs on the host instead of in a container. A migration renames NOT NULL constraints, which have names only since PostgreSQL 18.
 
 ## Running the project
 
