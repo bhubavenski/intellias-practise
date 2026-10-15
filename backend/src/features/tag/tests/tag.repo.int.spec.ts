@@ -75,7 +75,7 @@ describe('search', () => {
       )
     );
     await db
-      .insertInto('user_interest')
+      .insertInto('user_tag_xref')
       .values(users.map((user) => ({ userId: user.id, tagId: roman!.id, position: 0 })))
       .execute();
 

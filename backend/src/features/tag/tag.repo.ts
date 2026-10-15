@@ -49,7 +49,7 @@ class TagRepo extends BaseRepo<'tag'> {
     return this.read<Tag[]>(() =>
       this.db
         .selectFrom('tag')
-        .leftJoin('user_interest', 'user_interest.tagId', 'tag.id')
+        .leftJoin('user_tag_xref', 'user_tag_xref.tagId', 'tag.id')
         .select(['tag.id', 'tag.name'])
         .where((eb) =>
           eb.or([
@@ -61,7 +61,7 @@ class TagRepo extends BaseRepo<'tag'> {
         .orderBy(sql`tag."normalizedName" = ${query}`, 'desc')
         .orderBy(sql`tag."normalizedName" like ${startsWith}`, 'desc')
         .orderBy(sql`word_similarity(${query}, tag."normalizedName")`, 'desc')
-        .orderBy(sql`count(user_interest."userId")`, 'desc')
+        .orderBy(sql`count(user_tag_xref."userId")`, 'desc')
         .orderBy('tag.name')
         .limit(limit)
         .execute()
