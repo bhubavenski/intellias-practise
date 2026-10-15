@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import { userRepo } from '../../user/index.ts';
 import { tagRepo } from '../tag.repo.ts';
@@ -71,7 +72,7 @@ describe('search', () => {
     const [europe, roman] = await createTags(['European Law', 'Roman Law']);
     const users = await Promise.all(
       ['ivan', 'maria'].map(async (name) =>
-        (await userRepo.create({ name, password: 'hash' }))._unsafeUnwrap()
+        (await userRepo.create(makeNewUser(name)))._unsafeUnwrap()
       )
     );
     await db

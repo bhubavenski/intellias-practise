@@ -3,6 +3,8 @@ import { API_URL, BASE_URL } from './env';
 
 export type Credentials = { name: string; password: string };
 
+export type Registration = Credentials & { email: string };
+
 /** The calls the tests fake, pause or record, by path: each path's call that changes something. */
 const METHODS = {
   '/register': 'POST',
@@ -32,18 +34,19 @@ export function uniqueName() {
   return `Playwright${toLetters(Date.now(), LATIN)}${toLetters(random, LATIN)}`;
 }
 
-export function newUser(): Credentials {
-  return { name: uniqueName(), password: 'secret-password-1' };
+export function newUser(): Registration {
+  const name = uniqueName();
+  return { name, email: `${name.toLowerCase()}@example.com`, password: 'secret-password-1' };
 }
 
-export type RegisteredUser = Credentials & { id: number; accessToken: string };
+export type RegisteredUser = Registration & { id: number; accessToken: string };
 
 export type SocialLinks = { linkedin: string | null; x: string | null };
 
 /** Registers a user straight through the API, to set up a test faster than the form would. */
 export async function createUser(
   request: APIRequestContext,
-  user: Credentials = newUser()
+  user: Registration = newUser()
 ): Promise<RegisteredUser> {
   const response = await request.post(`${API_URL}/register`, { data: user });
   expect(response.status(), 'registering the test user').toBe(201);

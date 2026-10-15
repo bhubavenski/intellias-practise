@@ -20,6 +20,7 @@ afterEach(() => {
 });
 
 const credentials = { name: 'ivan', password: 'secret-1' };
+const registration = { ...credentials, email: 'ivan@example.com' };
 const session = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
 
 /** The one request the SDK sent: it passes `fetch` a Request. */
@@ -37,10 +38,10 @@ async function sentRequest(fetch: ReturnType<typeof fetchAnswering>) {
 }
 
 describe('registerUser', () => {
-  test('posts the credentials as JSON to /register, with the cookies', async () => {
+  test('posts the registration as JSON to /register, with the cookies', async () => {
     const fetch = fetchAnswering(jsonResponse(201, session));
 
-    await registerUser(credentials);
+    await registerUser(registration);
 
     expect(await sentRequest(fetch)).toEqual({
       url: 'http://localhost:3000/register',
@@ -48,20 +49,21 @@ describe('registerUser', () => {
       credentials: 'include',
       contentType: 'application/json',
       authorization: null,
-      body: JSON.stringify(credentials),
+      body: JSON.stringify(registration),
     });
   });
 
   test('returns the user and the access token for 201', async () => {
     fetchAnswering(jsonResponse(201, session));
 
-    const result = await registerUser(credentials);
+    const result = await registerUser(registration);
 
     expect(result._unsafeUnwrap()).toEqual(session);
   });
 
   test.each([
     [409, { code: 'NAME_TAKEN', message: 'User with this name already exists' }],
+    [409, { code: 'EMAIL_TAKEN', message: 'User with this email already exists' }],
     [
       400,
       {
@@ -75,7 +77,7 @@ describe('registerUser', () => {
   ])('returns the error body of a %i as it is: %j', async (status, body) => {
     fetchAnswering(jsonResponse(status, body));
 
-    const result = await registerUser(credentials);
+    const result = await registerUser(registration);
 
     expect(result._unsafeUnwrapErr()).toEqual(body);
   });
@@ -211,7 +213,7 @@ describe('fetchCurrentUser', () => {
 
 describe('every call', () => {
   const calls = [
-    ['registerUser', () => registerUser(credentials)],
+    ['registerUser', () => registerUser(registration)],
     ['signinUser', () => signinUser(credentials)],
     ['refreshAccessToken', () => refreshAccessToken()],
     ['signoutUser', () => signoutUser()],
@@ -240,7 +242,7 @@ describe('every call', () => {
 
 describe('every call that reads a JSON body', () => {
   test.each([
-    ['registerUser', 201, () => registerUser(credentials)],
+    ['registerUser', 201, () => registerUser(registration)],
     ['signinUser', 200, () => signinUser(credentials)],
     ['refreshAccessToken', 200, () => refreshAccessToken()],
     ['fetchCurrentUser', 200, () => fetchCurrentUser()],

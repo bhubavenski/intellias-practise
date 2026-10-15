@@ -12,7 +12,7 @@ Registering, signing in and out, and the access and refresh tokens. Its `createA
 
 ### [User](./user/User.md)
 
-Users and their credentials: looking a user up, saving one with the password hashed, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+Users, their credentials and their email: looking a user up, saving one with the password hashed, changing the email, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
 
 ### [Profile](./profile/Profile.md)
 

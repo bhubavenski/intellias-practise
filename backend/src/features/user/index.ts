@@ -1,7 +1,9 @@
 export { userRepo } from './user.repo.js';
-export type { User } from './user.schemas.ts';
+export { emailSchema, type Account, type User } from './user.schemas.ts';
 export {
   createUserService,
+  type EmailTaken,
+  type NameTaken,
   type UserNotFound,
   type UserService,
   type WrongPassword,

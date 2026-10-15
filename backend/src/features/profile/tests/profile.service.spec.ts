@@ -2,10 +2,13 @@ import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { InvalidRef } from '../../../lib/repo/index.ts';
+import type { Account } from '../../user/index.ts';
 import { createProfileService, type ProfileDeps, type ProfileService } from '../profile.service.ts';
 import type { SocialLinks } from '../profile.schemas.ts';
 
 const user = { id: 1, name: 'ivan' };
+const privateAccount: Account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+const anotherUserId = 2;
 const law = { id: 10, name: 'Law' };
 const ethics = { id: 11, name: 'Ethics' };
 const links: SocialLinks = {
@@ -27,7 +30,10 @@ let service: ProfileService;
 
 beforeEach(() => {
   deps = {
-    users: { getUserById: vi.fn(async () => ok(user)) },
+    users: {
+      getUserById: vi.fn(async () => ok(user)),
+      getAccount: vi.fn(async () => ok(privateAccount)),
+    },
     tags: { findOrCreateTags: vi.fn(async () => ok([law, ethics])) },
     socialLinks: {
       findByUser: vi.fn(async () => ok(links)),
@@ -42,19 +48,36 @@ beforeEach(() => {
 });
 
 describe('getProfile', () => {
-  test('returns the user with their interests and social links', async () => {
-    const result = await service.getProfile(1);
+  test('returns the user as their id and name only, with their interests and social links', async () => {
+    const result = await service.getProfile(1, anotherUserId);
 
-    expect(result._unsafeUnwrap()).toEqual({ user, interests: [law], socialLinks: links });
-    expect(deps.users.getUserById).toHaveBeenCalledWith(1);
+    expect(result._unsafeUnwrap()).toEqual({
+      user,
+      email: null,
+      interests: [law],
+      socialLinks: links,
+    });
+    expect(deps.users.getAccount).toHaveBeenCalledWith(1);
     expect(deps.interests.findByUser).toHaveBeenCalledWith(1);
     expect(deps.socialLinks.findByUser).toHaveBeenCalledWith(1);
   });
 
-  test('returns USER_NOT_FOUND for a user that does not exist, without reading the sections', async () => {
-    deps.users.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+  test.each<{ emailIsPublic: boolean; viewerId: number; shown: string | null; when: string }>([
+    { emailIsPublic: false, viewerId: anotherUserId, shown: null, when: 'private, to another user' },
+    { emailIsPublic: false, viewerId: 1, shown: privateAccount.email, when: 'private, to its owner' },
+    { emailIsPublic: true, viewerId: anotherUserId, shown: privateAccount.email, when: 'public' },
+  ])('shows the email as $shown when it is $when', async ({ emailIsPublic, viewerId, shown }) => {
+    deps.users.getAccount.mockImplementation(async () => ok({ ...privateAccount, emailIsPublic }));
 
-    const result = await service.getProfile(2);
+    const result = await service.getProfile(1, viewerId);
+
+    expect(result._unsafeUnwrap().email).toBe(shown);
+  });
+
+  test('returns USER_NOT_FOUND for a user that does not exist, without reading the sections', async () => {
+    deps.users.getAccount.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const result = await service.getProfile(2, 1);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.interests.findByUser).not.toHaveBeenCalled();

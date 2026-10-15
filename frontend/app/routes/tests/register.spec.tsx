@@ -4,7 +4,7 @@ import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
-import type { Credentials, RegisterError, SigninError } from '~/api/generated';
+import type { Credentials, RegisterError, Registration, SigninError } from '~/api/generated';
 import { fetchCurrentUser, registerUser, signinUser } from '~/features/auth/auth.data';
 import { useAuth } from '~/features/auth/auth-provider';
 import { renderWithSession } from '~/tests/render-with-session';
@@ -23,6 +23,7 @@ afterEach(() => {
 });
 
 const credentials = { name: 'ivan', password: 'secret-1' };
+const registration = { ...credentials, email: 'ivan@example.com' };
 const registered = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
 
 function SessionStatus() {
@@ -45,10 +46,11 @@ function renderRegister(url = '/register') {
   );
 }
 
-async function registerAs({ name, password }: Credentials) {
+async function registerAs({ name, email, password }: Registration) {
   const user = userEvent.setup();
   renderRegister();
   await user.type(screen.getByLabelText('Name'), name);
+  await user.type(screen.getByLabelText('Email'), email);
   await user.type(screen.getByLabelText('Password'), password);
   await user.click(screen.getByRole('button', { name: 'Create account' }));
 }
@@ -58,39 +60,51 @@ function fieldLabelOf(element: HTMLElement) {
 }
 
 describe('Register', () => {
-  test('registers with the typed name and password, and welcomes the user', async () => {
+  test('registers with the typed name, email and password, and welcomes the user', async () => {
     vi.mocked(registerUser).mockReturnValue(okAsync(registered));
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     await screen.findByText('Welcome, ivan!');
-    expect(registerUser).toHaveBeenCalledExactlyOnceWith(credentials);
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith(registration);
   });
 
   test('signs the new user in, without loading the user again', async () => {
     vi.mocked(registerUser).mockReturnValue(okAsync(registered));
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     await screen.findByText('Signed in as ivan');
     expect(fetchCurrentUser).not.toHaveBeenCalled();
   });
 
-  test('asks for a name and a password, without registering, when they are empty', async () => {
+  test('asks for a name, an email and a password, without registering, when they are empty', async () => {
     const user = userEvent.setup();
     renderRegister();
 
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(fieldLabelOf(await screen.findByText('Enter a name'))).toBe('Name');
+    expect(fieldLabelOf(screen.getByText('Enter an email'))).toBe('Email');
     expect(fieldLabelOf(screen.getByText('Enter a password'))).toBe('Password');
     expect(registerUser).not.toHaveBeenCalled();
   });
 
+  test.each(['ivan', 'ivan@', 'ivan@example', 'ivan petrov@example.com'])(
+    'rejects the email %j, without registering',
+    async (email) => {
+      await registerAs({ ...registration, email });
+
+      const error = await screen.findByText('Enter an email address, like ivan@example.com');
+      expect(fieldLabelOf(error)).toBe('Email');
+      expect(registerUser).not.toHaveBeenCalled();
+    }
+  );
+
   test.each(['ivan petrov', ' ivan', 'ivan!', 'ivan_92', 'ivan2', '@ivan'])(
     'rejects the name %j, without registering',
     async (name) => {
-      await registerAs({ ...credentials, name });
+      await registerAs({ ...registration, name });
 
       const error = await screen.findByText('Use only letters, without spaces, digits or symbols');
       expect(fieldLabelOf(error)).toBe('Name');
@@ -103,10 +117,10 @@ describe('Register', () => {
       okAsync({ ...registered, user: { id: 1, name: 'Иван' } })
     );
 
-    await registerAs({ ...credentials, name: 'Иван' });
+    await registerAs({ ...registration, name: 'Иван' });
 
     await screen.findByText('Welcome, Иван!');
-    expect(registerUser).toHaveBeenCalledExactlyOnceWith({ ...credentials, name: 'Иван' });
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith({ ...registration, name: 'Иван' });
   });
 
   test('disables the button while registering', async () => {
@@ -115,7 +129,7 @@ describe('Register', () => {
       new ResultAsync(new Promise((resolve) => (finish = resolve)))
     );
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     const button = await screen.findByRole('button', { name: 'Creating account…' });
     expect(button).toHaveProperty('disabled', true);
@@ -128,10 +142,21 @@ describe('Register', () => {
       errAsync({ code: 'NAME_TAKEN', message: 'User with this name already exists' })
     );
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     const error = await screen.findByText('User with this name already exists');
     expect(fieldLabelOf(error)).toBe('Name');
+  });
+
+  test('shows EMAIL_TAKEN under the email', async () => {
+    vi.mocked(registerUser).mockReturnValue(
+      errAsync({ code: 'EMAIL_TAKEN', message: 'User with this email already exists' })
+    );
+
+    await registerAs(registration);
+
+    const error = await screen.findByText('User with this email already exists');
+    expect(fieldLabelOf(error)).toBe('Email');
   });
 
   test('shows the issues of INVALID_BODY under their fields, and the rest above the button', async () => {
@@ -141,14 +166,16 @@ describe('Register', () => {
         message: 'Invalid body',
         issues: [
           { code: 'too_small', path: ['password'], message: 'Too small' },
+          { code: 'invalid_format', path: ['email'], message: 'Invalid email address' },
           { code: 'unrecognized_keys', path: ['role'], message: 'Unknown field' },
         ],
       })
     );
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     expect(fieldLabelOf(await screen.findByText('Too small'))).toBe('Password');
+    expect(fieldLabelOf(screen.getByText('Invalid email address'))).toBe('Email');
     expect(fieldLabelOf(screen.getByText('Unknown field'))).toBeUndefined();
   });
 
@@ -157,7 +184,7 @@ describe('Register', () => {
       errAsync({ code: 'TOO_MANY_REQUESTS', message: 'Rate limit exceeded, retry in 14 minutes.' })
     );
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     const error = await screen.findByText(
       'Too many attempts. Please wait a few minutes and try again.'
@@ -168,7 +195,7 @@ describe('Register', () => {
   test('shows NETWORK_ERROR above the button', async () => {
     vi.mocked(registerUser).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     const error = await screen.findByText("Can't reach the server. Check your connection.");
     expect(fieldLabelOf(error)).toBeUndefined();
@@ -184,7 +211,7 @@ describe('Register', () => {
     async (registerError) => {
       vi.mocked(registerUser).mockReturnValue(errAsync(registerError));
 
-      await registerAs(credentials);
+      await registerAs(registration);
 
       const error = await screen.findByText('Something went wrong. Please try again.');
       expect(fieldLabelOf(error)).toBeUndefined();
@@ -195,7 +222,7 @@ describe('Register', () => {
     const newerApiError = { code: 'ACCOUNT_LOCKED', message: 'Account locked' };
     vi.mocked(registerUser).mockReturnValue(errAsync(newerApiError as unknown as RegisterError));
 
-    await registerAs(credentials);
+    await registerAs(registration);
 
     const error = await screen.findByText('Something went wrong. Please try again.');
     expect(fieldLabelOf(error)).toBeUndefined();

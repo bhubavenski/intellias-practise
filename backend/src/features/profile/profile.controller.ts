@@ -57,7 +57,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
     // An id that can't be a user's is answered like an id nobody has.
     if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
 
-    const result = await service.getProfile(userId.data);
+    const result = await service.getProfile(userId.data, ctx.state.auth.userId);
 
     result.match(
       (profile) => {

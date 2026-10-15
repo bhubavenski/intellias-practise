@@ -24,6 +24,8 @@ export interface Tag {
 }
 
 export interface User {
+  email: string;
+  emailIsPublic: Generated<boolean>;
   id: Generated<number>;
   name: string;
   password: string;

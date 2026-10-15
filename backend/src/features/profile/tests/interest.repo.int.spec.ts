@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { makeNewUser } from '../../../../test/users.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { interestRepo } from '../interest.repo.ts';
@@ -8,7 +9,7 @@ let law: Tag;
 let ethics: Tag;
 
 beforeEach(async () => {
-  userId = (await userRepo.create({ name: 'ivan', password: 'hash' }))._unsafeUnwrap().id;
+  userId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
   [law, ethics] = (await tagRepo.findOrCreateByNames(['Law', 'Ethics']))._unsafeUnwrap() as [
     Tag,
     Tag,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useForm, type UseFormReturn } from 'react-hook-form';
+import { useForm, type FieldPath, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
@@ -8,6 +8,7 @@ import type {
   Credentials,
   GetMeError,
   RegisterError,
+  Registration,
   SigninError,
   SignoutError,
   User,
@@ -18,31 +19,35 @@ import { useAuth } from './auth-provider';
 
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try again.';
 
-type CredentialsForm = UseFormReturn<Credentials>;
+const REGISTRATION_FIELDS: FieldPath<Registration>[] = ['name', 'email', 'password'];
+const CREDENTIALS_FIELDS: FieldPath<Credentials>[] = ['name', 'password'];
 
-function showCallError(form: CredentialsForm, error: CallError) {
+function showCallError<Fields extends FieldValues>(form: UseFormReturn<Fields>, error: CallError) {
   form.setError('root', { message: callErrorMessage(error) });
 }
 
 /** Puts each issue under its field, and an issue about anything else above the button. */
-function showIssues(form: CredentialsForm, issues: ValidationIssue[]) {
+function showIssues<Fields extends FieldValues>(
+  form: UseFormReturn<Fields>,
+  fields: FieldPath<Fields>[],
+  issues: ValidationIssue[]
+) {
   for (const issue of issues) {
-    const field = issue.path[0];
-    const isFormField = field === 'name' || field === 'password';
-    form.setError(isFormField ? field : 'root', { message: issue.message });
+    const field = fields.find((name) => name === issue.path[0]);
+    form.setError(field ?? 'root', { message: issue.message });
   }
 }
 
 export function useRegisterForm() {
-  const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
+  const form = useForm<Registration>({ defaultValues: { name: '', email: '', password: '' } });
   const [registeredUser, setRegisteredUser] = useState<User>();
   const { startSession } = useAuth();
   const onSubmit = form.handleSubmit(register);
 
   return { form, onSubmit, registeredUser };
 
-  async function register(credentials: Credentials) {
-    const result = await registerUser(credentials);
+  async function register(registration: Registration) {
+    const result = await registerUser(registration);
 
     result.match(welcome, showRegisterError);
   }
@@ -59,8 +64,11 @@ export function useRegisterForm() {
       case 'NAME_TAKEN':
         form.setError('name', { message: error.message });
         return;
+      case 'EMAIL_TAKEN':
+        form.setError('email', { message: error.message });
+        return;
       case 'INVALID_BODY':
-        showIssues(form, error.issues);
+        showIssues(form, REGISTRATION_FIELDS, error.issues);
         return;
       case 'TOO_MANY_REQUESTS':
         form.setError('root', { message: TOO_MANY_ATTEMPTS });
@@ -99,7 +107,7 @@ export function useSigninForm() {
         form.setError('root', { message: error.message });
         return;
       case 'INVALID_BODY':
-        showIssues(form, error.issues);
+        showIssues(form, CREDENTIALS_FIELDS, error.issues);
         return;
       case 'TOO_MANY_REQUESTS':
         form.setError('root', { message: TOO_MANY_ATTEMPTS });

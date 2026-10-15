@@ -1,5 +1,11 @@
 import { BaseRepo } from '../../lib/repo/index.js';
-import type { CreateUser, User, UserWithPasswordHash } from './user.schemas.ts';
+import type {
+  Account,
+  CreateUser,
+  EmailSetting,
+  User,
+  UserWithPasswordHash,
+} from './user.schemas.ts';
 
 class UserRepo extends BaseRepo<'user'> {
   constructor() {
@@ -10,7 +16,7 @@ class UserRepo extends BaseRepo<'user'> {
     return this.read<UserWithPasswordHash | undefined>(() =>
       this.db
         .selectFrom('user')
-        .selectAll()
+        .select(['id', 'name', 'password'])
         .where('name', '=', name)
         .executeTakeFirst()
     );
@@ -21,6 +27,16 @@ class UserRepo extends BaseRepo<'user'> {
       this.db
         .selectFrom('user')
         .select(['id', 'name'])
+        .where('id', '=', id)
+        .executeTakeFirst()
+    );
+  }
+
+  findAccountById(id: number) {
+    return this.read<Account | undefined>(() =>
+      this.db
+        .selectFrom('user')
+        .select(['id', 'name', 'email', 'emailIsPublic'])
         .where('id', '=', id)
         .executeTakeFirst()
     );
@@ -37,11 +53,25 @@ class UserRepo extends BaseRepo<'user'> {
     const query = await this.write(() =>
       this.db
         .insertInto('user')
-        .values({ name: user.name, password: user.password })
+        .values({ name: user.name, password: user.password, email: user.email })
         .returning('id')
         .executeTakeFirstOrThrow()
     );
     return query.map(({ id }): User => ({ id, name: user.name }));
+  }
+
+  /** `false` when there's no user with this id. */
+  async updateEmail(id: number, { email, isPublic }: EmailSetting) {
+    const updated = await this.write(
+      () =>
+        this.db
+          .updateTable('user')
+          .set({ email, emailIsPublic: isPublic })
+          .where('id', '=', id)
+          .executeTakeFirst(),
+      { unique: ['email'] }
+    );
+    return updated.map(({ numUpdatedRows }) => numUpdatedRows > 0n);
   }
 
   /**
