@@ -22,6 +22,10 @@ What a user shows the other signed-in users about themselves, and how they chang
 
 The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
 
+### [Author](./author/Author.md)
+
+The shared catalog of authors that users follow, from Open Library: finding authors by name.
+
 ## Inside a module
 
 ```mermaid
