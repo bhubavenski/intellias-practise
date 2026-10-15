@@ -30,7 +30,7 @@
 
 ## Why it needs the constraint catalog
 
-On a unique or foreign key violation, Postgres reports which constraint was violated, but not on which column:
+On a unique or foreign key violation, Postgres reports which constraint or unique index was violated, but not on which column:
 
 | Field of the driver error | Example | Usable for the key? |
 |---|---|---|
