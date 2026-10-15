@@ -1,11 +1,6 @@
 import { sql } from 'kysely';
-import { BaseRepo } from '../../lib/repo/index.ts';
+import { BaseRepo, escapeLike } from '../../lib/repo/index.ts';
 import type { Tag } from './tag.schemas.ts';
-
-/** LIKE's wildcards and its escape character, to match them as themselves. */
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
-}
 
 class TagRepo extends BaseRepo<'tag'> {
   constructor() {
