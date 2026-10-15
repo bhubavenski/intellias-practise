@@ -29,15 +29,15 @@ export interface User {
   password: string;
 }
 
-export interface UserInterest {
-  position: number;
-  tagId: number;
-  userId: number;
-}
-
 export interface UserSocialLink {
   platform: string;
   url: string;
+  userId: number;
+}
+
+export interface UserTagXref {
+  position: number;
+  tagId: number;
   userId: number;
 }
 
@@ -45,6 +45,6 @@ export interface DB {
   refresh_token: RefreshToken;
   tag: Tag;
   user: User;
-  user_interest: UserInterest;
   user_social_link: UserSocialLink;
+  user_tag_xref: UserTagXref;
 }

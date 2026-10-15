@@ -76,6 +76,8 @@ Primary keys (a duplicate id isn't an expected error), and CHECK and NOT NULL co
 
 The schema lives in [migrations/](./migrations/), one TS file per change, each exporting `up` and `down`. Knex runs them in the order of their file names, which start with a timestamp, and records the applied ones in the `knex_migrations` table. [knexfile.ts](../../knexfile.ts) points it at this folder.
 
+A table that joins two tables many to many is named after them, with the suffix `_xref`: `user_tag_xref` joins users to tags.
+
 | Command | What it does |
 |---|---|
 | `npm run db:update` | Runs the pending migrations, then regenerates both generated files. |
