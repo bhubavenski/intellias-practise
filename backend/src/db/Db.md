@@ -17,7 +17,7 @@
 | [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
 | [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
 | [schema.generated.ts](./schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
-| [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key constraint, by name. |
+| [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key, by name. |
 | [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
 
@@ -42,7 +42,7 @@ The generated files are committed. Don't edit them: the next run overwrites them
 
 ## Constraint catalog
 
-[constraints.generated.ts](./constraints.generated.ts) lists every unique and foreign key constraint of the database, keyed by its name in Postgres:
+[constraints.generated.ts](./constraints.generated.ts) lists every unique and foreign key of the database, keyed by its name in Postgres:
 
 ```ts
 export const constraints = {
@@ -51,6 +51,8 @@ export const constraints = {
 ```
 
 A foreign key also has `references`: the table it points to.
+
+Besides the constraints, it lists the unique indexes that no constraint owns, such as one on `lower(email)`, which makes emails unique in any case. Their columns are the ones the index uses, also inside an expression: `['email']`. Postgres reports a violated index by its name, as it does a constraint.
 
 ### Why it exists
 
@@ -70,7 +72,7 @@ A key is the constraint's column, or for a composite constraint its columns join
 
 ### What isn't in it
 
-Primary keys (a duplicate id isn't an expected error), and CHECK and NOT NULL constraints. Violations of these can't be named by key: see the repo layer's [limitations](../lib/repo/Repo.md#limitations).
+Primary keys (a duplicate id isn't an expected error), CHECK and NOT NULL constraints, and partial unique indexes (with a `WHERE`), whose columns would include those of the condition. Violations of these can't be named by key: see the repo layer's [limitations](../lib/repo/Repo.md#limitations).
 
 ## Migrations
 

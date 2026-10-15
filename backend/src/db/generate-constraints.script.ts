@@ -31,7 +31,35 @@ const QUERY = `
     AND con.contype IN ('u', 'f')
     AND rel.relname NOT LIKE 'knex\\_%'
   GROUP BY con.conname, rel.relname, con.contype, frel.relname
-  ORDER BY rel.relname, con.conname
+
+  UNION ALL
+
+  -- The unique indexes that no constraint owns, such as one on lower(email). Their columns are the
+  -- ones they depend on, also inside an expression. A partial index is left out: its columns would
+  -- include those of its WHERE clause.
+  SELECT idx.relname AS name,
+         rel.relname AS "table",
+         'u' AS kind,
+         array_agg(att.attname::text ORDER BY att.attnum) AS columns,
+         NULL AS "references"
+  FROM pg_index ind
+  JOIN pg_class idx ON idx.oid = ind.indexrelid
+  JOIN pg_class rel ON rel.oid = ind.indrelid
+  JOIN pg_namespace ns ON ns.oid = rel.relnamespace
+  JOIN pg_depend dep ON dep.classid = 'pg_class'::regclass
+                    AND dep.objid = ind.indexrelid
+                    AND dep.refclassid = 'pg_class'::regclass
+                    AND dep.refobjid = ind.indrelid
+  JOIN pg_attribute att ON att.attrelid = ind.indrelid AND att.attnum = dep.refobjsubid
+  WHERE ns.nspname = 'public'
+    AND ind.indisunique
+    AND ind.indpred IS NULL
+    AND NOT EXISTS (SELECT 1 FROM pg_constraint con WHERE con.conindid = ind.indexrelid
+                                                      AND con.contype IN ('p', 'u'))
+    AND rel.relname NOT LIKE 'knex\\_%'
+  GROUP BY idx.relname, rel.relname
+
+  ORDER BY "table", name
 `;
 
 function quote(value: string): string {
