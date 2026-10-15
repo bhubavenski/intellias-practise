@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses } from './types.gen';
+import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -194,6 +194,24 @@ export const replaceInterests = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Replace the authors the signed-in user follows
+ *
+ * Replaces the authors the signed-in user follows with these, in their order. Ids that repeat
+ * are merged into the first. An id that's no author's gets 422 `UNKNOWN_AUTHOR`, and nothing
+ * changes. A valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceFollowedAuthors = <ThrowOnError extends boolean = false>(options: Options<ReplaceFollowedAuthorsData, ThrowOnError>): RequestResult<ReplaceFollowedAuthorsResponses, ReplaceFollowedAuthorsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceFollowedAuthorsResponses, ReplaceFollowedAuthorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/followed-authors',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Find tags by name
  *
  * Finds the tags whose name contains the query, or is close to it in spite of a typo. The
@@ -205,5 +223,20 @@ export const replaceInterests = <ThrowOnError extends boolean = false>(options: 
 export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tags',
+    ...options
+});
+
+/**
+ * Find authors by name
+ *
+ * Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+ * query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+ * without regard to case. The exact match comes first, then the names that start with the
+ * query, then the rest, the closest first; of two equal ones, the first by name.
+ *
+ */
+export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/authors',
     ...options
 });

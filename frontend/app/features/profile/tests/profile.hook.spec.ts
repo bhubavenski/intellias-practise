@@ -19,6 +19,7 @@ function profileOf(id: number, name: string): Profile {
     email: null,
     interests: [],
     socialLinks: { linkedin: null, x: null },
+    followedAuthors: [],
   };
 }
 

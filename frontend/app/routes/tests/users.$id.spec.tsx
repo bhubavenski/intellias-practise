@@ -17,7 +17,7 @@ const socialLinks = { linkedin: 'https://www.linkedin.com/in/maria', x: null };
 beforeEach(() => {
   fakeSignedIn();
   vi.mocked(fetchProfile).mockReturnValue(
-    okAsync({ user: maria, email: null, interests, socialLinks })
+    okAsync({ user: maria, email: null, interests, socialLinks, followedAuthors: [] })
   );
 });
 

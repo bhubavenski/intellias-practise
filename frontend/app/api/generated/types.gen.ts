@@ -73,6 +73,10 @@ export type Profile = {
      * The user's interests, in the order they put them.
      */
     interests: Array<Tag>;
+    /**
+     * The authors the user follows, in the order they put them.
+     */
+    followedAuthors: Array<Author>;
     socialLinks: SocialLinks;
 };
 
@@ -85,6 +89,25 @@ export type Tag = {
      * The name as it was first written.
      */
     name: string;
+};
+
+/**
+ * An author from the shared catalog, which comes from Open Library.
+ */
+export type Author = {
+    id: number;
+    name: string;
+    /**
+     * The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+     *
+     */
+    openLibraryKey: string;
+    /**
+     * The author's work with the most editions among those the catalog was built from, to
+     * tell apart authors with the same name; `null` when Open Library gives no title.
+     *
+     */
+    topWork: string | null;
 };
 
 /**
@@ -195,6 +218,11 @@ export type WrongPasswordError = {
 
 export type UserNotFoundError = {
     code: 'USER_NOT_FOUND';
+    message: string;
+};
+
+export type UnknownAuthorError = {
+    code: 'UNKNOWN_AUTHOR';
     message: string;
 };
 
@@ -642,6 +670,55 @@ export type ReplaceInterestsResponses = {
 
 export type ReplaceInterestsResponse = ReplaceInterestsResponses[keyof ReplaceInterestsResponses];
 
+export type ReplaceFollowedAuthorsData = {
+    body: {
+        authorIds: Array<number>;
+    };
+    path?: never;
+    query?: never;
+    url: '/me/followed-authors';
+};
+
+export type ReplaceFollowedAuthorsErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * One of the ids is no author's.
+     */
+    422: UnknownAuthorError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceFollowedAuthorsError = ReplaceFollowedAuthorsErrors[keyof ReplaceFollowedAuthorsErrors];
+
+export type ReplaceFollowedAuthorsResponses = {
+    /**
+     * The followed authors as they're stored, in their order.
+     */
+    200: {
+        followedAuthors: Array<Author>;
+    };
+};
+
+export type ReplaceFollowedAuthorsResponse = ReplaceFollowedAuthorsResponses[keyof ReplaceFollowedAuthorsResponses];
+
 export type SearchTagsData = {
     body?: never;
     path?: never;
@@ -684,3 +761,46 @@ export type SearchTagsResponses = {
 };
 
 export type SearchTagsResponse = SearchTagsResponses[keyof SearchTagsResponses];
+
+export type SearchAuthorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/authors';
+};
+
+export type SearchAuthorsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchAuthorsError = SearchAuthorsErrors[keyof SearchAuthorsErrors];
+
+export type SearchAuthorsResponses = {
+    /**
+     * The authors found, at most `limit`.
+     */
+    200: {
+        authors: Array<Author>;
+    };
+};
+
+export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];

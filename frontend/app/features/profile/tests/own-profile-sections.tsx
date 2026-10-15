@@ -9,6 +9,7 @@ export function profileWith(sections: Partial<Pick<Profile, ProfileSectionName>>
     email: null,
     interests: [],
     socialLinks: { linkedin: null, x: null },
+    followedAuthors: [],
     ...sections,
   };
 }
