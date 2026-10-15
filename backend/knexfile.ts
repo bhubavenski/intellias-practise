@@ -14,6 +14,9 @@ const config = {
     migrations: {
       directory: './src/db/migrations',
     },
+    seeds: {
+      directory: './src/db/seeds',
+    },
   },
 } satisfies Record<string, Knex.Config>;
 
