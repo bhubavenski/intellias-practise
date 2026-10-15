@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
 import { userRepo } from '../../user/user.repo.js';
 import { refreshTokenRepo } from '../refresh-token.repo.js';
@@ -6,7 +7,7 @@ import { refreshTokenRepo } from '../refresh-token.repo.js';
 const expiresAt = new Date('2030-01-01T00:00:00Z');
 
 async function savedUserId() {
-  return (await userRepo.create({ name: 'ivan', password: 'hash' }))._unsafeUnwrap().id;
+  return (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
 }
 
 describe('create and exists', () => {

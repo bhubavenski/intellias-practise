@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { err, ok, safeTry } from 'neverthrow';
 import type { UserService, WrongPassword } from '../user/index.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
+import type { Credentials } from './auth.schema.ts';
 import type { refreshTokenRepo } from './refresh-token.repo.js';
 import {
   createAccessToken,
@@ -43,11 +44,11 @@ export function createAuthService(
       });
     },
 
-    async signin(user: CreateUser) {
+    async signin(credentials: Credentials) {
       return safeTry(async function* () {
-        const found = yield* await users.getUser(user.name);
+        const found = yield* await users.getUser(credentials.name);
 
-        const matches = await bcrypt.compare(user.password, found.password);
+        const matches = await bcrypt.compare(credentials.password, found.password);
         if (!matches)
           return err<never, WrongPassword>({ type: 'WRONG_PASSWORD' });
 

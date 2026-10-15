@@ -15,6 +15,14 @@ describe('findConstraint', () => {
     });
   });
 
+  test('finds a unique index on an expression, by the column the expression uses', () => {
+    expect(findConstraint('user_email_key')).toEqual({
+      table: 'user',
+      kind: 'unique',
+      columns: ['email'],
+    });
+  });
+
   test.each([undefined, 'missing_key', 'toString'])('gives undefined for %s', (name) => {
     expect(findConstraint(name)).toBeUndefined();
   });
@@ -22,7 +30,7 @@ describe('findConstraint', () => {
 
 describe('keysOf', () => {
   test("lists a table's unique keys", () => {
-    expect(keysOf('user', 'unique')).toEqual(['name']);
+    expect(keysOf('user', 'unique')).toEqual(['email', 'name']);
   });
 
   test('gives an empty list when the table has no such constraint', () => {
@@ -30,7 +38,7 @@ describe('keysOf', () => {
   });
 
   test('types the keys from the catalog', () => {
-    expectTypeOf<UniqueKeysOf<'user'>>().toEqualTypeOf<'name'>();
+    expectTypeOf<UniqueKeysOf<'user'>>().toEqualTypeOf<'email' | 'name'>();
     expectTypeOf<ReferenceKeysOf<'user'>>().toBeNever();
   });
 });

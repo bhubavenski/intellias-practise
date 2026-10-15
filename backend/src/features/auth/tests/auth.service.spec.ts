@@ -3,12 +3,13 @@ import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { DuplicateKey, InvalidRef } from '../../../lib/repo/index.js';
+import type { InvalidRef } from '../../../lib/repo/index.js';
 import type { UserService } from '../../user/index.js';
 import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.js';
 import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.js';
 
 const credentials = { name: 'ivan', password: 'secret-1' };
+const registration = { ...credentials, email: 'Ivan.Petrov@Example.com' };
 const SECRET = 'test-jwt-secret';
 
 let users: Mocked<UserService>;
@@ -16,7 +17,14 @@ let refreshTokens: Mocked<RefreshTokenStore>;
 let service: AuthService;
 
 beforeEach(() => {
-  users = { getUser: vi.fn(), getUserById: vi.fn(), createUser: vi.fn(), deleteAccount: vi.fn() };
+  users = {
+    getUser: vi.fn(),
+    getUserById: vi.fn(),
+    getAccount: vi.fn(),
+    createUser: vi.fn(),
+    updateEmail: vi.fn(),
+    deleteAccount: vi.fn(),
+  };
   refreshTokens = {
     create: vi.fn(async () => ok([])),
     exists: vi.fn(async () => ok(true)),
@@ -85,14 +93,14 @@ describe('signin', () => {
 
 describe('register', () => {
   test('creates the user, and returns it with an access token and a stored refresh token', async () => {
-    users.createUser.mockImplementation(async () => ok({ ...credentials, id: 1 }));
+    users.createUser.mockImplementation(async () => ok({ id: 1, name: 'ivan' }));
     refreshTokens.create.mockImplementation(async () => ok([]));
 
-    const result = await service.register(credentials);
+    const result = await service.register(registration);
 
-    expect(users.createUser).toHaveBeenCalledWith(credentials);
+    expect(users.createUser).toHaveBeenCalledWith(registration);
     const { user, accessToken, refreshToken } = result._unsafeUnwrap();
-    expect(user).toEqual({ ...credentials, id: 1 });
+    expect(user).toEqual({ id: 1, name: 'ivan' });
     expect(verifyToken(accessToken, 'access', SECRET)._unsafeUnwrap().sub).toBe('1');
     const refreshPayload = verifyToken(refreshToken.token, 'refresh', SECRET)._unsafeUnwrap();
     expect(refreshPayload.sub).toBe('1');
@@ -103,18 +111,12 @@ describe('register', () => {
     });
   });
 
-  test('returns DUPLICATE_KEY for a taken name, without storing a token', async () => {
-    const duplicate: DuplicateKey<'name'> = {
-      type: 'DUPLICATE_KEY',
-      entity: 'user',
-      key: 'name',
-      cause: new DatabaseError('test error', 0, 'error'),
-    };
-    users.createUser.mockImplementation(async () => err(duplicate));
+  test("returns the user service's NAME_TAKEN, without storing a token", async () => {
+    users.createUser.mockImplementation(async () => err({ type: 'NAME_TAKEN' }));
 
-    const result = await service.register(credentials);
+    const result = await service.register(registration);
 
-    expect(result._unsafeUnwrapErr()).toBe(duplicate);
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NAME_TAKEN' });
     expect(refreshTokens.create).not.toHaveBeenCalled();
   });
 });

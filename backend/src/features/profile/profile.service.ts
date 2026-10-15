@@ -1,12 +1,12 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import type { Tag, TagService } from '../tag/index.ts';
-import type { UserNotFound, UserService } from '../user/index.ts';
+import type { User, UserNotFound, UserService } from '../user/index.ts';
 import type { interestRepo } from './interest.repo.ts';
 import type { Profile, SocialLinks } from './profile.schemas.ts';
 import type { socialLinkRepo } from './social-link.repo.ts';
 
 export type ProfileDeps = {
-  users: Pick<UserService, 'getUserById'>;
+  users: Pick<UserService, 'getUserById' | 'getAccount'>;
   tags: Pick<TagService, 'findOrCreateTags'>;
   socialLinks: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
   interests: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
@@ -16,13 +16,18 @@ const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
 export function createProfileService({ users, tags, socialLinks, interests }: ProfileDeps) {
   return {
-    async getProfile(userId: number): Promise<Result<Profile, UserNotFound>> {
+    /** The email is shown when the user made it public, or to the user themself. */
+    async getProfile(userId: number, viewerId: number): Promise<Result<Profile, UserNotFound>> {
       return safeTry(async function* () {
-        const user = yield* await users.getUserById(userId);
+        const account = yield* await users.getAccount(userId);
         const userInterests = yield* await interests.findByUser(userId);
         const links = yield* await socialLinks.findByUser(userId);
 
-        return ok({ user, interests: userInterests, socialLinks: links });
+        const user: User = { id: account.id, name: account.name };
+        const showsEmail = account.emailIsPublic || viewerId === userId;
+        const email = showsEmail ? account.email : null;
+
+        return ok({ user, email, interests: userInterests, socialLinks: links });
       });
     },
 

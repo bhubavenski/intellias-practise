@@ -1,11 +1,12 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { makeRegistration } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
 import { db } from '../../../db/db.ts';
 import type { User } from '../user.schemas.ts';
 
 const app = createApp().callback();
-const credentials = { name: 'ivan', password: 'secret-1' };
+const credentials = makeRegistration('ivan');
 
 let registered: User;
 let signedIn: request.Response;
@@ -16,13 +17,15 @@ beforeEach(async () => {
 });
 
 describe('GET /me', () => {
-  test('returns the signed-in user for the access token from /signin', async () => {
+  test('returns the signed-in user, with their private email, for the access token from /signin', async () => {
     const response = await request(app)
       .get('/me')
       .set('Authorization', `Bearer ${signedIn.body.accessToken}`);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ user: registered });
+    expect(response.body).toEqual({
+      user: { ...registered, email: credentials.email, emailIsPublic: false },
+    });
   });
 
   test('answers 401 INVALID_ACCESS_TOKEN once the user is deleted', async () => {
@@ -67,6 +70,46 @@ describe('GET /me', () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Access token expired' });
+  });
+});
+
+describe('PUT /me/email', () => {
+  function updateEmail(setting: { email: string; isPublic: boolean }) {
+    return request(app)
+      .put('/me/email')
+      .set('Authorization', `Bearer ${signedIn.body.accessToken}`)
+      .send(setting);
+  }
+
+  test('stores the email as it was written and whether it is public, and GET /me shows them', async () => {
+    const response = await updateEmail({ email: 'Ivan.Petrov@Example.com', isPublic: true });
+
+    const me = await request(app).get('/me').set('Authorization', `Bearer ${signedIn.body.accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ email: 'Ivan.Petrov@Example.com', isPublic: true });
+    expect(me.body.user).toMatchObject({ email: 'Ivan.Petrov@Example.com', emailIsPublic: true });
+  });
+
+  test("answers 409 EMAIL_TAKEN for another user's email written in another case, and keeps the old one", async () => {
+    const maria = makeRegistration('maria');
+    await request(app).post('/register').send(maria);
+
+    const response = await updateEmail({ email: maria.email.toUpperCase(), isPublic: false });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: 'EMAIL_TAKEN', message: 'User with this email already exists' });
+    const me = await request(app).get('/me').set('Authorization', `Bearer ${signedIn.body.accessToken}`);
+    expect(me.body.user.email).toBe(credentials.email);
+  });
+
+  test("answers 401 INVALID_ACCESS_TOKEN to a deleted user's access token", async () => {
+    await db.deleteFrom('user').where('id', '=', registered.id).execute();
+
+    const response = await updateEmail({ email: 'ivan@example.org', isPublic: false });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 });
 

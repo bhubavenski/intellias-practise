@@ -8,10 +8,12 @@ import {
   createAuthMiddleware,
   type AuthState,
 } from '../auth/index.ts';
-import { passwordConfirmationSchema } from './user.schemas.ts';
+import { emailSettingSchema, passwordConfirmationSchema } from './user.schemas.ts';
 import type { UserService } from './user.service.ts';
 
-type UserError = InvalidBody | ServiceError<Pick<UserService, 'getUserById' | 'deleteAccount'>>;
+type UserError =
+  | InvalidBody
+  | ServiceError<Pick<UserService, 'getAccount' | 'updateEmail' | 'deleteAccount'>>;
 
 function sendUserError(ctx: Context, error: UserError) {
   switch (error.type) {
@@ -28,6 +30,10 @@ function sendUserError(ctx: Context, error: UserError) {
       ctx.status = 403;
       ctx.body = { code: 'WRONG_PASSWORD', message: 'Password is incorrect' };
       return;
+    case 'EMAIL_TAKEN':
+      ctx.status = 409;
+      ctx.body = { code: 'EMAIL_TAKEN', message: 'User with this email already exists' };
+      return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled user error', { cause: unhandled });
@@ -40,12 +46,27 @@ export function createUserRouter(service: UserService, jwtSecret: string): Route
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/me', requireAuth, async (ctx) => {
-    const result = await service.getUserById(ctx.state.auth.userId);
+    const result = await service.getAccount(ctx.state.auth.userId);
 
     result.match(
-      (user) => {
+      (account) => {
         ctx.status = 200;
-        ctx.body = { user };
+        ctx.body = { user: account };
+      },
+      (error) => sendUserError(ctx, error)
+    );
+  });
+
+  router.put('/me/email', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const setting = yield* parseBody(ctx.request.body, emailSettingSchema);
+      return await service.updateEmail(ctx.state.auth.userId, setting);
+    });
+
+    logicResult.match(
+      (setting) => {
+        ctx.status = 200;
+        ctx.body = setting;
       },
       (error) => sendUserError(ctx, error)
     );

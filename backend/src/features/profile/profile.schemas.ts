@@ -57,4 +57,9 @@ export const interestsSchema = z.object({
   interests: z.array(tagNameSchema).max(20, 'Choose up to 20 interests.'),
 });
 
-export type Profile = { user: User; interests: Tag[]; socialLinks: SocialLinks };
+export type Profile = {
+  user: User;
+  email: string | null;
+  interests: Tag[];
+  socialLinks: SocialLinks;
+};

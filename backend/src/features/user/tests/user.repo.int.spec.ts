@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
+import { makeNewUser, uniqueEmail } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
 import { userRepo } from '../user.repo.js';
 
-const user = { name: 'ivan', password: 'hash' };
+const user = { name: 'ivan', password: 'hash', email: 'Ivan.Petrov@Example.com' };
 
 describe('create', () => {
   test('saves the user and returns its id and name, without the password hash', async () => {
@@ -11,10 +12,10 @@ describe('create', () => {
     expect(result.isOk() && result.value).toEqual({ id: 1, name: user.name });
   });
 
-  test('returns DUPLICATE_KEY for a taken name', async () => {
+  test('returns DUPLICATE_KEY on name for a taken name', async () => {
     await userRepo.create(user);
 
-    const result = await userRepo.create({ ...user, password: 'another-hash' });
+    const result = await userRepo.create({ ...user, email: uniqueEmail() });
 
     expect(result.isErr() && result.error).toMatchObject({
       type: 'DUPLICATE_KEY',
@@ -22,15 +23,35 @@ describe('create', () => {
       key: 'name',
     });
   });
+
+  test('returns DUPLICATE_KEY on email for a taken email written in another case', async () => {
+    await userRepo.create(user);
+
+    const result = await userRepo.create({
+      ...user,
+      name: 'maria',
+      email: 'ivan.petrov@example.com',
+    });
+
+    expect(result.isErr() && result.error).toMatchObject({
+      type: 'DUPLICATE_KEY',
+      entity: 'user',
+      key: 'email',
+    });
+  });
 });
 
 describe('findByName', () => {
-  test('returns the user with this name', async () => {
+  test('returns the user with this name, with the password hash', async () => {
     await userRepo.create(user);
 
     const result = await userRepo.findByName('ivan');
 
-    expect(result.isOk() && result.value).toEqual({ ...user, id: 1 });
+    expect(result.isOk() && result.value).toEqual({
+      id: 1,
+      name: user.name,
+      password: user.password,
+    });
   });
 
   test('returns undefined for an unknown name', async () => {
@@ -56,6 +77,72 @@ describe('findById', () => {
   });
 });
 
+describe('findAccountById', () => {
+  test('returns the email as it was written, private until the user makes it public', async () => {
+    await userRepo.create(user);
+
+    const result = await userRepo.findAccountById(1);
+
+    expect(result.isOk() && result.value).toEqual({
+      id: 1,
+      name: user.name,
+      email: 'Ivan.Petrov@Example.com',
+      emailIsPublic: false,
+    });
+  });
+
+  test('returns undefined for an unknown id', async () => {
+    const result = await userRepo.findAccountById(1);
+
+    expect(result.isOk() && result.value).toBeUndefined();
+  });
+});
+
+describe('updateEmail', () => {
+  async function accountEmail(id: number) {
+    const account = (await userRepo.findAccountById(id))._unsafeUnwrap();
+    return { email: account?.email, emailIsPublic: account?.emailIsPublic };
+  }
+
+  test('replaces the email and whether it is public, and returns true', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+
+    const result = await userRepo.updateEmail(id, { email: 'ivan@example.org', isPublic: true });
+
+    expect(result.isOk() && result.value).toBe(true);
+    expect(await accountEmail(id)).toEqual({ email: 'ivan@example.org', emailIsPublic: true });
+  });
+
+  test('lets a user change the case of their own email', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+    const sameEmail = { email: 'ivan.petrov@example.com', isPublic: false };
+
+    const result = await userRepo.updateEmail(id, sameEmail);
+
+    expect(result.isOk() && result.value).toBe(true);
+    expect(await accountEmail(id)).toEqual({ email: sameEmail.email, emailIsPublic: false });
+  });
+
+  test("returns DUPLICATE_KEY on email for another user's email in another case, and changes nothing", async () => {
+    await userRepo.create(user);
+    const { id: mariaId } = (
+      await userRepo.create({ name: 'maria', password: 'hash', email: 'maria@example.com' })
+    )._unsafeUnwrap();
+    const ivansEmail = { email: 'IVAN.PETROV@example.com', isPublic: true };
+
+    const result = await userRepo.updateEmail(mariaId, ivansEmail);
+
+    expect(result.isErr() && result.error).toMatchObject({ type: 'DUPLICATE_KEY', key: 'email' });
+    expect(await accountEmail(mariaId)).toEqual({ email: 'maria@example.com', emailIsPublic: false });
+  });
+
+  test('returns false for an unknown id', async () => {
+    const result = await userRepo.updateEmail(1, { email: 'ivan@example.org', isPublic: true });
+
+    expect(result.isOk() && result.value).toBe(false);
+  });
+});
+
 describe('findPasswordHashById', () => {
   test('returns the password hash of the user with this id', async () => {
     await userRepo.create(user);
@@ -73,7 +160,7 @@ describe('findPasswordHashById', () => {
 });
 
 describe('delete', () => {
-  const anotherUser = { name: 'maria', password: 'another-hash' };
+  const anotherUser = makeNewUser('maria');
   const expiresAt = new Date('2030-01-01T00:00:00Z');
 
   test('deletes the user with this id and returns true, and keeps the other users', async () => {

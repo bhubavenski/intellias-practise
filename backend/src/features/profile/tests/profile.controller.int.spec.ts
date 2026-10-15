@@ -1,16 +1,24 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { makeRegistration } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
 import { db } from '../../../db/db.ts';
 import type { User } from '../../user/index.ts';
 
 const app = createApp().callback();
 
-type SignedUp = { user: User; accessToken: string };
+type SignedUp = { user: User; email: string; accessToken: string };
 
 async function signUp(name: string): Promise<SignedUp> {
-  const response = await request(app).post('/register').send({ name, password: 'secret-1' });
-  return response.body;
+  const registration = makeRegistration(name);
+  const response = await request(app).post('/register').send(registration);
+  return { ...response.body, email: registration.email };
+}
+
+function getProfileAs(viewer: SignedUp, userId: number) {
+  return request(app)
+    .get(`/users/${userId}/profile`)
+    .set('Authorization', `Bearer ${viewer.accessToken}`);
 }
 
 let ivan: SignedUp;
@@ -34,7 +42,9 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
     expect(put.status).toBe(200);
     expect(put.body).toEqual({ socialLinks });
     expect(profile.status).toBe(200);
-    expect(profile.body).toEqual({ profile: { user: ivan.user, interests: [], socialLinks } });
+    expect(profile.body).toEqual({
+      profile: { user: ivan.user, email: ivan.email, interests: [], socialLinks },
+    });
   });
 
   test("shows a user's profile to another signed-in user", async () => {
@@ -99,6 +109,32 @@ describe('PUT /me/interests, then GET /users/:id/profile', () => {
 });
 
 describe('GET /users/:id/profile', () => {
+  test('shows the user their own email while it is private', async () => {
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(profile.body.profile.email).toBe(ivan.email);
+  });
+
+  test('shows another user null for a private email', async () => {
+    const maria = await signUp('maria');
+
+    const profile = await getProfileAs(maria, ivan.user.id);
+
+    expect(profile.body.profile.email).toBeNull();
+  });
+
+  test('shows another user the email once PUT /me/email makes it public', async () => {
+    await request(app)
+      .put('/me/email')
+      .set('Authorization', `Bearer ${ivan.accessToken}`)
+      .send({ email: ivan.email, isPublic: true });
+    const maria = await signUp('maria');
+
+    const profile = await getProfileAs(maria, ivan.user.id);
+
+    expect(profile.body.profile.email).toBe(ivan.email);
+  });
+
   test('answers 404 USER_NOT_FOUND for an id nobody has', async () => {
     const response = await request(app)
       .get(`/users/${ivan.user.id + 1}/profile`)

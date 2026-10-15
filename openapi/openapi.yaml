@@ -47,14 +47,14 @@ paths:
       description: |
         Creates a user, with its password hashed, and signs it in like `POST /signin`: the access
         token comes in the body, the refresh token in the `refreshToken` cookie. Fields other than
-        `name` and `password` are dropped.
+        `name`, `password` and `email` are dropped.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Credentials'
+              $ref: '#/components/schemas/Registration'
       responses:
         '201':
           description: The user was created and signed in. Its password is never sent back.
@@ -68,11 +68,16 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: The name is taken.
+          description: |
+            `NAME_TAKEN`: another user has the name.
+            `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
+            answer is `NAME_TAKEN`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NameTakenError'
+                oneOf:
+                  - $ref: '#/components/schemas/NameTakenError'
+                  - $ref: '#/components/schemas/EmailTakenError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -186,8 +191,8 @@ paths:
       operationId: getMe
       summary: Get the signed-in user
       description: |
-        Returns the user the access token was issued to. A valid token whose user no longer exists
-        gets 401 `INVALID_ACCESS_TOKEN`.
+        Returns the user the access token was issued to, with their email. A valid token whose user
+        no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
       security:
         - bearerAuth: []
       responses:
@@ -200,7 +205,7 @@ paths:
                 required: [user]
                 properties:
                   user:
-                    $ref: '#/components/schemas/User'
+                    $ref: '#/components/schemas/Account'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -238,6 +243,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WrongPasswordError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/email:
+    put:
+      tags: [user]
+      operationId: updateEmail
+      summary: Change the signed-in user's email, and whether it's public
+      description: |
+        Replaces the signed-in user's email, and sets whether their profile shows it to the other
+        users. Fields other than `email` and `isPublic` are dropped. A valid token whose user no
+        longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSetting'
+      responses:
+        '200':
+          description: The email and whether it's public, as they're stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSetting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Another user has the email, in any case. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailTakenError'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -525,6 +567,28 @@ components:
           format: password
           examples: ['secret-1']
 
+    Registration:
+      type: object
+      required: [name, password, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          examples: ['ivan']
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples: ['secret-1']
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: |
+            Stored as it's written. Emails that differ only in case are the same one, so another
+            user can't take it in another case.
+          examples: ['Ivan.Petrov@example.com']
+
     PasswordConfirmation:
       type: object
       description: The signed-in user's password, to confirm the operation.
@@ -547,13 +611,57 @@ components:
           type: string
           examples: ['ivan']
 
+    Account:
+      type: object
+      description: The signed-in user, with their email.
+      required: [id, name, email, emailIsPublic]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['ivan']
+        email:
+          type: string
+          format: email
+          examples: ['Ivan.Petrov@example.com']
+        emailIsPublic:
+          type: boolean
+          description: Whether the user's profile shows the email to the other users.
+          examples: [false]
+
+    EmailSetting:
+      type: object
+      description: The signed-in user's email, and whether their profile shows it to the other users.
+      required: [email, isPublic]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: |
+            Stored as it's written. Emails that differ only in case are the same one, so another
+            user can't take it in another case.
+          examples: ['Ivan.Petrov@example.com']
+        isPublic:
+          type: boolean
+          examples: [false]
+
     Profile:
       type: object
       description: A user's profile, which every signed-in user can see.
-      required: [user, interests, socialLinks]
+      required: [user, email, interests, socialLinks]
       properties:
         user:
           $ref: '#/components/schemas/User'
+        email:
+          type: [string, 'null']
+          format: email
+          description: |
+            The user's email, when they made it public or the profile is the signed-in user's own;
+            otherwise `null`.
+          examples: ['Ivan.Petrov@example.com']
         interests:
           type: array
           description: The user's interests, in the order they put them.
@@ -688,6 +796,16 @@ components:
         message:
           type: string
           examples: ['User with this name already exists']
+
+    EmailTakenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: EMAIL_TAKEN
+        message:
+          type: string
+          examples: ['User with this email already exists']
 
     WrongCredentialsError:
       type: object

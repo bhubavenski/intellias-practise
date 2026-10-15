@@ -65,8 +65,8 @@ Generating the catalog, instead of keeping a hand-written map, keeps it in step 
 | Export of [constraints.ts](./constraints.ts) | Used by | For |
 |---|---|---|
 | `findConstraint(name)` | [entity-error-mapper.ts](../lib/repo/entity-error-mapper.ts) | the constraint a driver error names |
-| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | [base-repo.ts](../lib/repo/base-repo.ts), the mapper | the keys a table's errors can name, as types: `UniqueKeysOf<'user'>` is `'name'` |
-| `keysOf(table, kind)` | [base-repo.ts](../lib/repo/base-repo.ts) | the same keys at runtime: `keysOf('user', 'unique')` is `['name']` |
+| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | [base-repo.ts](../lib/repo/base-repo.ts), the mapper | the keys a table's errors can name, as types: `UniqueKeysOf<'user'>` is `'email' \| 'name'` |
+| `keysOf(table, kind)` | [base-repo.ts](../lib/repo/base-repo.ts) | the same keys at runtime: `keysOf('user', 'unique')` is `['email', 'name']` |
 
 A key is the constraint's column, or for a composite constraint its columns joined with `_` (`'orgId_handle'`).
 

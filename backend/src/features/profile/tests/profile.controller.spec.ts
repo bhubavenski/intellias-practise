@@ -22,7 +22,7 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   profileService = {
-    getProfile: vi.fn(async () => ok({ user, interests, socialLinks: links })),
+    getProfile: vi.fn(async () => ok({ user, email: null, interests, socialLinks: links })),
     replaceInterests: vi.fn(async () => ok(interests)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
   };
@@ -34,12 +34,12 @@ describe('GET /users/:id/profile', () => {
     return request(app).get(`/users/${id}/profile`).set('Authorization', `Bearer ${accessToken}`);
   }
 
-  test("returns 200 with the user's profile", async () => {
-    const response = await getProfile(7);
+  test("returns 200 with the user's profile, as the signed-in user sees it", async () => {
+    const response = await getProfile(8);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ profile: { user, interests, socialLinks: links } });
-    expect(profileService.getProfile).toHaveBeenCalledExactlyOnceWith(7);
+    expect(response.body).toEqual({ profile: { user, email: null, interests, socialLinks: links } });
+    expect(profileService.getProfile).toHaveBeenCalledExactlyOnceWith(8, user.id);
   });
 
   test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
