@@ -11,6 +11,13 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Author {
+  id: Generated<number>;
+  name: string;
+  openLibraryKey: string;
+  topWork: string | null;
+}
+
 export interface RefreshToken {
   expiresAt: Timestamp;
   id: string;
@@ -31,6 +38,12 @@ export interface User {
   password: string;
 }
 
+export interface UserAuthorXref {
+  authorId: number;
+  position: number;
+  userId: number;
+}
+
 export interface UserSocialLink {
   platform: string;
   url: string;
@@ -44,9 +57,11 @@ export interface UserTagXref {
 }
 
 export interface DB {
+  author: Author;
   refresh_token: RefreshToken;
   tag: Tag;
   user: User;
+  user_author_xref: UserAuthorXref;
   user_social_link: UserSocialLink;
   user_tag_xref: UserTagXref;
 }
