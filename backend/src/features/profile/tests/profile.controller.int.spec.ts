@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { insertAuthors } from '../../../../test/authors.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
 import { db } from '../../../db/db.ts';
@@ -43,7 +44,13 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
     expect(put.body).toEqual({ socialLinks });
     expect(profile.status).toBe(200);
     expect(profile.body).toEqual({
-      profile: { user: ivan.user, email: ivan.email, interests: [], socialLinks },
+      profile: {
+        user: ivan.user,
+        email: ivan.email,
+        interests: [],
+        followedAuthors: [],
+        socialLinks,
+      },
     });
   });
 
@@ -105,6 +112,38 @@ describe('PUT /me/interests, then GET /users/:id/profile', () => {
     ).body.profile.interests[0];
     expect(put.body).toEqual({ interests: [ivansTag] });
     expect(ivansTag.name).toBe('Domain-Driven Design');
+  });
+});
+
+describe('PUT /me/followed-authors, then GET /users/:id/profile', () => {
+  function putFollowedAuthors(authorIds: number[]) {
+    return request(app)
+      .put('/me/followed-authors')
+      .set('Authorization', `Bearer ${ivan.accessToken}`)
+      .send({ authorIds });
+  }
+
+  test('stores the authors in their order, merging repeated ids, and the profile shows them', async () => {
+    const [martin, beck] = await insertAuthors(['Robert C. Martin', 'Kent Beck']);
+
+    const put = await putFollowedAuthors([beck!.id, martin!.id, beck!.id]);
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(put.status).toBe(200);
+    expect(put.body).toEqual({ followedAuthors: [beck, martin] });
+    expect(profile.body.profile.followedAuthors).toEqual([beck, martin]);
+  });
+
+  test("answers 422 UNKNOWN_AUTHOR for an id that is no author's, and keeps the authors followed", async () => {
+    const [martin] = await insertAuthors(['Robert C. Martin']);
+    await putFollowedAuthors([martin!.id]);
+
+    const put = await putFollowedAuthors([martin!.id + 100]);
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(put.status).toBe(422);
+    expect(put.body.code).toBe('UNKNOWN_AUTHOR');
+    expect(profile.body.profile.followedAuthors).toEqual([martin]);
   });
 });
 

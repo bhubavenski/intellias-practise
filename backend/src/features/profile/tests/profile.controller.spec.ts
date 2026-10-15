@@ -15,6 +15,10 @@ const links: SocialLinks = {
   x: 'https://x.com/ivan_petrov',
 };
 const interests = [{ id: 10, name: 'Law' }];
+const followedAuthors = [
+  { id: 20, name: 'Robert C. Martin', openLibraryKey: 'OL2653686A', topWork: 'Clean Code' },
+];
+const profile = { user, email: null, interests, followedAuthors, socialLinks: links };
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 
 let profileService: Mocked<ProfileService>;
@@ -22,8 +26,9 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   profileService = {
-    getProfile: vi.fn(async () => ok({ user, email: null, interests, socialLinks: links })),
+    getProfile: vi.fn(async () => ok(profile)),
     replaceInterests: vi.fn(async () => ok(interests)),
+    replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
   };
   app = createApp({ profileService }).callback();
@@ -38,7 +43,7 @@ describe('GET /users/:id/profile', () => {
     const response = await getProfile(8);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ profile: { user, email: null, interests, socialLinks: links } });
+    expect(response.body).toEqual({ profile });
     expect(profileService.getProfile).toHaveBeenCalledExactlyOnceWith(8, user.id);
   });
 
@@ -121,6 +126,63 @@ describe('PUT /me/interests', () => {
     profileService.replaceInterests.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const response = await putInterests({ interests: ['Law'] });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+  });
+});
+
+describe('PUT /me/followed-authors', () => {
+  function putFollowedAuthors(body: unknown) {
+    return request(app)
+      .put('/me/followed-authors')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(body as object);
+  }
+
+  test('replaces the authors the signed-in user follows, and returns them', async () => {
+    const response = await putFollowedAuthors({ authorIds: [20] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ followedAuthors });
+    expect(profileService.replaceFollowedAuthors).toHaveBeenCalledExactlyOnceWith(user.id, [20]);
+  });
+
+  test.each([
+    { body: { authorIds: 20 }, why: 'that are not a list' },
+    { body: { authorIds: Array.from({ length: 51 }, (_, n) => n + 1) }, why: 'over 50' },
+    { body: { authorIds: ['20'] }, why: 'with an id that is a string' },
+    { body: { authorIds: [1.5] }, why: 'with an id that is not an integer' },
+    { body: { authorIds: [0] }, why: 'with an id that is not positive' },
+    { body: { authorIds: [2 ** 31] }, why: 'with an id above the largest Postgres integer' },
+  ])('answers 400 INVALID_BODY for author ids $why, without replacing', async ({ body }) => {
+    const response = await putFollowedAuthors(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_BODY');
+    expect(profileService.replaceFollowedAuthors).not.toHaveBeenCalled();
+  });
+
+  test("answers 422 UNKNOWN_AUTHOR for an id that is no author's", async () => {
+    profileService.replaceFollowedAuthors.mockImplementation(async () =>
+      err({ type: 'UNKNOWN_AUTHOR' })
+    );
+
+    const response = await putFollowedAuthors({ authorIds: [20, 999] });
+
+    expect(response.status).toBe(422);
+    expect(response.body).toEqual({
+      code: 'UNKNOWN_AUTHOR',
+      message: 'One of the authors does not exist',
+    });
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    profileService.replaceFollowedAuthors.mockImplementation(async () =>
+      err({ type: 'USER_NOT_FOUND' })
+    );
+
+    const response = await putFollowedAuthors({ authorIds: [20] });
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
