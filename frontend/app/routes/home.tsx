@@ -21,7 +21,7 @@ export const links: Route.LinksFunction = () => [
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-white font-display text-ink-950">
+    <div className="mx-2 min-h-screen bg-white font-display text-ink-950 sm:mx-3">
       <Navbar />
       <main>
         <Hero />

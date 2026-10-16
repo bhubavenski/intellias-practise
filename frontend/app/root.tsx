@@ -37,7 +37,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body className="mx-2 sm:mx-3">
+      <body>
         <AuthProvider>{children}</AuthProvider>
         <ScrollRestoration />
         <Scripts />
