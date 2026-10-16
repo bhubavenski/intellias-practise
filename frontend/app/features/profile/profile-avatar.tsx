@@ -1,11 +1,14 @@
 import { Avatar } from '~/components/avatar';
+import { AVATAR_SIZE } from './profile-layout';
 
-/** The large avatar of a profile, in a white ring, with an online dot. */
+const RING = `relative block rounded-full bg-white p-1 ${AVATAR_SIZE}`;
+
+/** The large avatar of a profile, in a white ring, with an online dot on its edge. */
 export function ProfileAvatar() {
   return (
-    <span className="relative block w-fit rounded-full bg-white p-1">
-      <Avatar className="size-24" />
-      <span className="absolute right-1.5 bottom-1.5 size-4 rounded-full bg-emerald-500 ring-[3px] ring-white">
+    <span className={RING}>
+      <Avatar className="size-full" />
+      <span className="absolute right-1.5 bottom-1.5 size-5 rounded-full border-[3px] border-white bg-profile-online @xl:right-2 @xl:bottom-2 @xl:size-6">
         <span className="sr-only">Online</span>
       </span>
     </span>

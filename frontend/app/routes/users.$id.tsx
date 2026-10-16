@@ -33,7 +33,7 @@ export default function UserProfile() {
       <Navbar />
       <main
         aria-busy={isLoading}
-        className="mx-2 mb-2 min-h-[calc(100svh-4.75rem)] rounded-[2rem] border border-line bg-dots px-4 py-12 sm:mx-3 sm:mb-3 sm:py-16"
+        className="mb-2 min-h-[calc(100svh-4.75rem)] rounded-[2rem] border border-line bg-dots px-4 py-12 sm:mb-3 sm:py-16"
       >
         <div className="mx-auto flex max-w-xl flex-col gap-6">
           {isNotFound ? (

@@ -22,19 +22,20 @@ const VARIANTS = {
     inactive: 'text-ink-400 hover:text-ink-950',
   },
   underline: {
-    list: 'flex',
-    tab: '-mb-[1.5px] h-11 border-b-2 px-3 text-[15px] sm:px-6',
-    active: 'border-blue-700 font-semibold text-gray-900',
-    inactive: 'border-transparent text-gray-500 hover:text-gray-900',
+    // The gray line is a background rather than a border, so that the active tab's line covers it.
+    // The tabs grow with the nearest @container, not with the window; without one they stay small.
+    list: 'flex justify-between overflow-x-auto bg-linear-to-r from-profile-tab-line to-profile-tab-line bg-size-[100%_1.5px] bg-bottom bg-no-repeat',
+    tab: 'relative px-3 pt-2 pb-2.5 text-sm leading-6 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:-outline-offset-2 @xl:text-base @4xl:px-5',
+    active: 'font-medium text-black after:bg-black',
+    inactive: 'text-neutral-600 hover:text-black',
   },
 };
 
 /**
- * A tab list: segmented, on a gray track with the active tab white, or underlined, with the active
- * tab's line blue. An underlined list sits on a 1.5px line that its container draws, so that the
- * line can run on under what's next to the tabs. The panel is rendered by the caller, with
- * `id={tabPanelId(value)}` and `aria-labelledby={tabId(value)}`. The arrow keys, Home and End move
- * between the tabs.
+ * A tab list: segmented, on a gray track with the active tab white, or underlined, spread across
+ * the width on a gray line, with the active tab's line black. An underlined list scrolls sideways
+ * when its tabs don't fit. The panel is rendered by the caller, with `id={tabPanelId(value)}` and
+ * `aria-labelledby={tabId(value)}`. The arrow keys, Home and End move between the tabs.
  */
 export function Tabs<T extends string>({
   label,

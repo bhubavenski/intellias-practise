@@ -40,6 +40,22 @@ describe('ProfileOverview', () => {
     expect(within(card).queryByRole('link', { name: 'LinkedIn' })).toBeNull();
   });
 
+  test('puts X before LinkedIn when the user has both', () => {
+    const card = renderLoadedProfile(
+      profileWith({
+        socialLinks: {
+          linkedin: 'https://www.linkedin.com/in/ivan-petrov',
+          x: 'https://x.com/ivan_petrov',
+        },
+      })
+    );
+
+    const names = within(card)
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('aria-label'));
+    expect(names).toEqual(['X', 'LinkedIn']);
+  });
+
   test('shows the error when the profile fails to load', () => {
     const message = "Can't reach the server. Check your connection.";
 
@@ -51,5 +67,9 @@ describe('ProfileOverview', () => {
   test.todo('shows whether the user is verified');
   test.todo('shows whether the user is online');
   test.todo("shows the user's bio");
+  test.todo('shows where the user lives, whether they are open to work, and their website');
   test.todo("shows the user's posts, following, followers and total views");
+  test.todo('follows the user on Follow');
+  test.todo('opens a conversation with the user on Message');
+  test.todo('adds the user as a friend on Add friend');
 });

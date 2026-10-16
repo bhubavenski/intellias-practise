@@ -13,7 +13,7 @@ export class ProfilePage {
     return this.page.getByRole('heading', { level: 1 });
   }
 
-  /** The section with the user's name, on the left. */
+  /** The section with the user's name, under the banner. */
   get profileSection() {
     return this.page.locator('section', { has: this.heading });
   }
