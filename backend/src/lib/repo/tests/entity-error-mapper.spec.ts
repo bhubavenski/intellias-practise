@@ -1,5 +1,6 @@
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { logger } from '../../logger.ts';
 import { EntityErrorMapper } from '../entity-error-mapper.js';
 
 const catalog = {
@@ -21,10 +22,10 @@ function violated(constraint: string): DatabaseError {
 }
 
 const mapper = new EntityErrorMapper('user', findInFakeCatalog);
-let consoleWarn: ReturnType<typeof vi.spyOn>;
+let loggerWarn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 });
 
 describe('toDuplicateKey', () => {
@@ -45,7 +46,7 @@ describe('toDuplicateKey', () => {
 
   test('gives no key, and warns, when the key is not one of `keys`', () => {
     expect(mapper.toDuplicateKey(violated('user_org_handle_key'), ['name']).key).toBeUndefined();
-    expect(consoleWarn).toHaveBeenCalledWith(
+    expect(loggerWarn).toHaveBeenCalledWith(
       expect.stringContaining("doesn't expect"),
       expect.objectContaining({ constraint: 'user_org_handle_key' })
     );
@@ -53,7 +54,7 @@ describe('toDuplicateKey', () => {
 
   test('gives no key, and warns, when the constraint is not in the catalog', () => {
     expect(mapper.toDuplicateKey(violated('user_email_key')).key).toBeUndefined();
-    expect(consoleWarn).toHaveBeenCalledWith(
+    expect(loggerWarn).toHaveBeenCalledWith(
       expect.stringContaining('not found'),
       expect.objectContaining({ constraint: 'user_email_key' })
     );

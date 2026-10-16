@@ -14,7 +14,7 @@
 
 | File | Generated | What it does |
 |---|---|---|
-| [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query. |
+| [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
 | [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
 | [schema.generated.ts](./schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
 | [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key constraint, by name. |
@@ -87,6 +87,8 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 The knex CLI reads the connection settings from `.env.local`, which the npm scripts load for it. A plain `npx knex ...` fails without them.
 
 The app doesn't run the migrations on startup: run them before starting it.
+
+Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
 
 ## After changing the schema
 

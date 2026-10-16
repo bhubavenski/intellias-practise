@@ -1,59 +1,57 @@
 import Router, { type RouterMiddleware } from '@koa/router';
 import type { Context } from 'koa';
-import { err, ok, safeTry } from 'neverthrow';
-import type { z } from 'zod';
-import type { DuplicateKey } from '../../lib/repo/index.js';
-import type { UserNotFound } from '../user/index.js';
+import { safeTry } from 'neverthrow';
+import { z } from 'zod';
+import { createRateLimit, type RateLimit } from '../../lib/middleware/rate-limit.ts';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import type { ServiceError } from '../../lib/service-error.ts';
 import { authSchema } from './auth.schema.js';
-import type { AuthService, WrongPassword } from './auth.service.js';
+import type { AuthService } from './auth.service.js';
 import { verifyToken, type TokenPayload } from './tokens.js';
 
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
 const REFRESH_TOKEN_COOKIE_OPTIONS = { httpOnly: true, sameSite: 'strict' } as const;
 
-type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
+type AuthError = InvalidBody | ServiceError<AuthService>;
 
-type LoginError =
-  | InvalidBody
-  | UserNotFound
-  | WrongPassword
-  | DuplicateKey<'name'>;
+/** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
+const noBodySchema = z.object({});
 
-function parseBody<T extends z.ZodType>(body: unknown, schema: T) {
-  const parsed = schema.safeParse(body);
-  return parsed.success
-    ? ok(parsed.data)
-    : err<never, InvalidBody>({
-        type: 'INVALID_BODY',
-        issues: parsed.error.issues,
-      });
-}
-
-function sendLoginError(ctx: Context, error: LoginError) {
+/** Answers with the error body openapi/openapi.yaml gives each error. */
+function sendAuthError(ctx: Context, error: AuthError) {
   switch (error.type) {
     case 'INVALID_BODY':
       ctx.status = 400;
-      ctx.body = { error: error.issues };
+      ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
       return;
     case 'USER_NOT_FOUND':
     case 'WRONG_PASSWORD':
       ctx.status = 401;
-      ctx.body = { errorMessage: 'Wrong name or password' };
+      ctx.body = { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' };
       return;
     case 'DUPLICATE_KEY':
+      // `name` is the user's only unique key, also when the catalog is too stale to say so.
       ctx.status = 409;
-      ctx.body = {
-        errorMessage:
-          error.key === 'name'
-            ? 'User with this name already exists'
-            : 'User already exists',
-      };
+      ctx.body = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
+      return;
+    case 'TOKEN_EXPIRED':
+      ctx.status = 401;
+      ctx.body = { code: 'REFRESH_TOKEN_EXPIRED', message: 'Refresh token expired' };
+      return;
+    case 'TOKEN_INVALID':
+      ctx.status = 401;
+      ctx.body = { code: 'INVALID_REFRESH_TOKEN', message: 'Invalid refresh token' };
       return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled auth error', { cause: unhandled });
     }
   }
+}
+
+function sendUnauthorized(ctx: Context, code: string, message: string) {
+  ctx.status = 401;
+  ctx.body = { code, message };
 }
 
 function setRefreshTokenCookie(ctx: Context, refreshToken: { token: string; expiresAt: Date }) {
@@ -63,6 +61,10 @@ function setRefreshTokenCookie(ctx: Context, refreshToken: { token: string; expi
   });
 }
 
+export function clearRefreshTokenCookie(ctx: Context): void {
+  ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
+}
+
 export type AuthState = { auth: { userId: number; token: TokenPayload } };
 
 /** Reads `Authorization: Bearer <access token>`, sets `ctx.state.auth` and calls `next()`; answers 401 otherwise. */
@@ -70,16 +72,15 @@ export function createAuthMiddleware(jwtSecret: string): RouterMiddleware<AuthSt
   return async (ctx, next) => {
     const [scheme, token] = ctx.get('Authorization').split(' ');
     if (scheme?.toLowerCase() !== 'bearer' || !token) {
-      return ctx.throw(401, 'Missing or malformed Authorization header');
+      return sendUnauthorized(ctx, 'MISSING_ACCESS_TOKEN', 'Missing or malformed Authorization header');
     }
 
     const verified = verifyToken(token, 'access', jwtSecret);
-    
     if (verified.isErr()) {
-      return ctx.throw(
-        401,
-        verified.error.type === 'TOKEN_EXPIRED' ? 'Access token expired' : 'Invalid access token'
-      );
+      if (verified.error.type === 'TOKEN_EXPIRED') {
+        return sendUnauthorized(ctx, 'ACCESS_TOKEN_EXPIRED', 'Access token expired');
+      }
+      return sendUnauthorized(ctx, 'INVALID_ACCESS_TOKEN', 'Invalid access token');
     }
 
     ctx.state.auth = { userId: Number(verified.value.sub), token: verified.value };
@@ -87,10 +88,10 @@ export function createAuthMiddleware(jwtSecret: string): RouterMiddleware<AuthSt
   };
 }
 
-export function createAuthRouter(service: AuthService) {
+export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Router {
   const router = new Router();
 
-  router.post('/register', async (ctx) => {
+  router.post('/register', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, authSchema);
       return await service.register(body);
@@ -105,11 +106,11 @@ export function createAuthRouter(service: AuthService) {
           accessToken,
         };
       },
-      (error) => sendLoginError(ctx, error)
+      (error) => sendAuthError(ctx, error)
     );
   });
 
-  router.post('/signin', async (ctx) => {
+  router.post('/signin', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, authSchema);
       return await service.signin(body);
@@ -121,27 +122,18 @@ export function createAuthRouter(service: AuthService) {
         ctx.status = 200;
         ctx.body = { accessToken: tokens.accessToken };
       },
-      (error) => {
-        if (error.type === 'INVALID_BODY') {
-          ctx.status = 400;
-          ctx.body = {
-            error: 'Invalid body',
-          };
-        } else {
-          ctx.status = 401;
-          ctx.body = {
-            error: 'Username or password is incorrect',
-          };
-        }
-      }
+      (error) => sendAuthError(ctx, error)
     );
   });
 
   router.post('/refresh', async (ctx) => {
+    const body = parseBody(ctx.request.body, noBodySchema);
+    if (body.isErr()) return sendAuthError(ctx, body.error);
+
     const refreshToken = ctx.cookies.get(REFRESH_TOKEN_COOKIE);
     if (!refreshToken) {
       ctx.status = 401;
-      ctx.body = { errorMessage: 'Missing refresh token' };
+      ctx.body = { code: 'MISSING_REFRESH_TOKEN', message: 'Missing refresh token' };
       return;
     }
 
@@ -152,23 +144,20 @@ export function createAuthRouter(service: AuthService) {
         ctx.status = 200;
         ctx.body = { accessToken: tokens.accessToken };
       },
-      (error) => {
-        ctx.status = 401;
-        ctx.body = {
-          errorMessage:
-            error.type === 'TOKEN_EXPIRED' ? 'Refresh token expired' : 'Invalid refresh token',
-        };
-      }
+      (error) => sendAuthError(ctx, error)
     );
   });
 
   router.post('/signout', async (ctx) => {
+    const body = parseBody(ctx.request.body, noBodySchema);
+    if (body.isErr()) return sendAuthError(ctx, body.error);
+
     const refreshToken = ctx.cookies.get(REFRESH_TOKEN_COOKIE);
     if (refreshToken) await service.signout(refreshToken);
 
-    ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
+    clearRefreshTokenCookie(ctx);
     ctx.status = 204;
-   });
+  });
 
   return router;
 }

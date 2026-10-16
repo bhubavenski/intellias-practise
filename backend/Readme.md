@@ -116,3 +116,4 @@ The code is documented in markdown files next to it. This readme is the entry po
 - [Features](./src/features/Features.md): the modules the code is organized into
 - [Repo layer](./src/lib/repo/Repo.md): how features read and write the database
 - [Database](./src/db/Db.md): the database, its generated types and the migrations
+- [openapi/openapi.yaml](../openapi/openapi.yaml), in the repo root: the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it, so a change to an endpoint starts there. Check it with `npx @redocly/cli lint openapi/openapi.yaml` from the repo root.

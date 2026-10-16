@@ -1,0 +1,211 @@
+import { CheckIcon, LockClosedIcon, UserIcon } from '@heroicons/react/24/outline';
+import { useState, type FormEventHandler, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { LogoMark } from '~/components/logo-mark';
+import { Button, ButtonLink } from '~/components/ui/button';
+import { ErrorAlert } from '~/components/ui/error-alert';
+import { PasswordField } from '~/components/ui/password-field';
+import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
+import { TextField } from '~/components/ui/text-field';
+import { useRegisterForm, useSigninForm } from '~/features/auth/auth.hook';
+import { ReadingCircle } from '~/features/auth/reading-circle';
+import type { Route } from './+types/register';
+
+export const meta: Route.MetaFunction = () => [{ title: 'Sign up or log in · Library Community' }];
+
+const NAME_PATTERN = /^\p{L}+$/u;
+
+type Tab = 'signup' | 'login';
+
+const TABS: TabItem<Tab>[] = [
+  { id: 'signup', label: 'Sign up' },
+  { id: 'login', label: 'Log in' },
+];
+
+export default function Register() {
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<Tab>(
+    searchParams.get('tab') === 'login' ? 'login' : 'signup'
+  );
+
+  return (
+    <main className="grid min-h-svh bg-white font-display text-ink-950 lg:grid-cols-[1.1fr_1fr]">
+      <ShowcasePanel />
+
+      <section className="flex flex-col px-6 py-6 sm:px-12 lg:px-16">
+        <Link to="/" className="flex w-fit items-center gap-2" aria-label="Library Community home">
+          <LogoMark className="size-7" />
+          <span className="text-lg font-medium tracking-tight">Library Community</span>
+        </Link>
+
+        <div className="flex flex-1 items-center justify-center py-12">
+          <div className="w-full max-w-md">
+            <Tabs label="Authentication" items={TABS} value={activeTab} onChange={setActiveTab} />
+
+            <div
+              role="tabpanel"
+              id={tabPanelId(activeTab)}
+              aria-labelledby={tabId(activeTab)}
+              className="mt-10"
+            >
+              {activeTab === 'signup' ? <SignupForm /> : <LoginForm />}
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function ShowcasePanel() {
+  return (
+    <aside className="hidden flex-col items-center justify-center gap-8 overflow-hidden border-r border-line bg-dots px-12 py-10 lg:flex">
+      <ReadingCircle className="max-h-[58svh] w-full max-w-[30rem]" />
+      <div className="max-w-md text-center">
+        <p className="text-2xl font-medium">Read together, learn deeper</p>
+        <p className="mt-3 text-ink-700">
+          Keep notes on the books you study, rate what they ask of you, and talk them through at
+          the next meetup.
+        </p>
+      </div>
+    </aside>
+  );
+}
+
+function SignupForm() {
+  const { form, onSubmit, registeredUser } = useRegisterForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = form;
+
+  if (registeredUser) {
+    return <Success>Welcome, {registeredUser.name}!</Success>;
+  }
+
+  return (
+    <AuthForm
+      heading={{ muted: 'Start your', strong: 'library' }}
+      intro="Create an account to keep notes, rate books and join study circles."
+      onSubmit={onSubmit}
+      rootError={errors.root?.message}
+      submitLabel={isSubmitting ? 'Creating account…' : 'Create account'}
+      isSubmitting={isSubmitting}
+    >
+      <TextField
+        label="Name"
+        icon={<UserIcon className="size-4" />}
+        placeholder="e.g. Ivan"
+        hint="Letters only, without spaces."
+        autoComplete="username"
+        error={errors.name?.message}
+        {...register('name', {
+          required: 'Enter a name',
+          pattern: {
+            value: NAME_PATTERN,
+            message: 'Use only letters, without spaces, digits or symbols',
+          },
+        })}
+      />
+      <PasswordField
+        label="Password"
+        icon={<LockClosedIcon className="size-4" />}
+        placeholder="Choose a password"
+        autoComplete="new-password"
+        error={errors.password?.message}
+        {...register('password', { required: 'Enter a password' })}
+      />
+    </AuthForm>
+  );
+}
+
+function LoginForm() {
+  const { form, onSubmit } = useSigninForm();
+  const {
+    register,
+    formState: { errors, isSubmitting },
+  } = form;
+
+  return (
+    <AuthForm
+      heading={{ muted: 'Welcome back,', strong: 'reader' }}
+      intro="Log in to pick up where you left off."
+      onSubmit={onSubmit}
+      rootError={errors.root?.message}
+      submitLabel={isSubmitting ? 'Logging in…' : 'Log in'}
+      isSubmitting={isSubmitting}
+    >
+      <TextField
+        label="Name"
+        icon={<UserIcon className="size-4" />}
+        placeholder="Your name"
+        autoComplete="username"
+        error={errors.name?.message}
+        {...register('name', { required: 'Enter a name' })}
+      />
+      <PasswordField
+        label="Password"
+        icon={<LockClosedIcon className="size-4" />}
+        placeholder="Your password"
+        autoComplete="current-password"
+        error={errors.password?.message}
+        {...register('password', { required: 'Enter a password' })}
+      />
+    </AuthForm>
+  );
+}
+
+type AuthFormProps = {
+  heading: { muted: string; strong: string };
+  intro: string;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  rootError?: string;
+  submitLabel: string;
+  isSubmitting: boolean;
+  children: ReactNode;
+};
+
+function AuthForm({
+  heading,
+  intro,
+  onSubmit,
+  rootError,
+  submitLabel,
+  isSubmitting,
+  children,
+}: AuthFormProps) {
+  return (
+    <>
+      <h1 className="text-4xl leading-tight tracking-tight">
+        <span className="text-neutral-400">{heading.muted}</span> {heading.strong}
+      </h1>
+      <p className="mt-3 text-ink-700">{intro}</p>
+
+      <form className="mt-8 flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+        {children}
+
+        {rootError && <ErrorAlert>{rootError}</ErrorAlert>}
+
+        <Button type="submit" size="lg" disabled={isSubmitting} className="mt-3 w-full">
+          {submitLabel}
+        </Button>
+      </form>
+    </>
+  );
+}
+
+function Success({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center text-center">
+      <span className="grid size-16 place-items-center rounded-2xl bg-white shadow-tile">
+        <span className="grid size-10 place-items-center rounded-xl bg-linear-to-b from-gold-300 to-gold-500 text-ink-950">
+          <CheckIcon className="size-5" />
+        </span>
+      </span>
+      <p className="mt-6 text-2xl font-medium">{children}</p>
+      <ButtonLink to="/" variant="secondary" className="mt-8">
+        Go to the home page
+      </ButtonLink>
+    </div>
+  );
+}

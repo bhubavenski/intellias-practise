@@ -1,5 +1,5 @@
 import { BaseRepo } from '../../lib/repo/index.js';
-import type { CreateUser, User } from './user.schemas.js';
+import type { CreateUser, User, UserWithPasswordHash } from './user.schemas.ts';
 
 class UserRepo extends BaseRepo<'user'> {
   constructor() {
@@ -7,13 +7,30 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findByName(name: string) {
-    return this.read<User | undefined>(() =>
+    return this.read<UserWithPasswordHash | undefined>(() =>
       this.db
         .selectFrom('user')
         .selectAll()
         .where('name', '=', name)
         .executeTakeFirst()
     );
+  }
+
+  findById(id: number) {
+    return this.read<User | undefined>(() =>
+      this.db
+        .selectFrom('user')
+        .select(['id', 'name'])
+        .where('id', '=', id)
+        .executeTakeFirst()
+    );
+  }
+
+  async findPasswordHashById(id: number) {
+    const found = await this.read(() =>
+      this.db.selectFrom('user').select('password').where('id', '=', id).executeTakeFirst()
+    );
+    return found.map((row) => row?.password);
   }
 
   async create(user: CreateUser) {
@@ -24,7 +41,18 @@ class UserRepo extends BaseRepo<'user'> {
         .returning('id')
         .executeTakeFirstOrThrow()
     );
-    return query.map(({ id }): User => ({ ...user, id }));
+    return query.map(({ id }): User => ({ id, name: user.name }));
+  }
+
+  /**
+   * `false` when there's no user with this id. The user's refresh tokens are deleted with them, by
+   * the foreign key.
+   */
+  async delete(id: number) {
+    const deleted = await this.run(() =>
+      this.db.deleteFrom('user').where('id', '=', id).executeTakeFirst()
+    );
+    return deleted.map(({ numDeletedRows }) => numDeletedRows > 0n);
   }
 }
 

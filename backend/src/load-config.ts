@@ -17,9 +17,16 @@ const ConfigSchema = z.object({
   JWT_SECRET: z.string(),
 
   APP_PORT: z.coerce.number().int().min(1).max(65535),
+  CORS_ORIGIN: z
+    .url({ protocol: /^https?$/ })
+    .transform((url) => new URL(url).origin)
+    .default('http://localhost:5173'),
 
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
+
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

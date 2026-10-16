@@ -1,0 +1,138 @@
+.reading-circle .rc-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-blink 5.2s ease-in-out infinite;
+}
+
+.reading-circle .rc-talk {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-talk 1.6s ease-in-out infinite;
+}
+
+.reading-circle .rc-nod {
+  animation: rc-nod 3.4s ease-in-out infinite;
+}
+
+.reading-circle .rc-nod-slow {
+  animation: rc-nod-slow 6s ease-in-out infinite;
+}
+
+.reading-circle .rc-tilt {
+  animation: rc-tilt 6.5s ease-in-out infinite;
+}
+
+.reading-circle .rc-turn {
+  animation: rc-turn 7s ease-in-out infinite;
+}
+
+.reading-circle .rc-ponytail {
+  animation: rc-ponytail 7s ease-in-out infinite;
+}
+
+.reading-circle .rc-gesture {
+  animation: rc-gesture 3s ease-in-out infinite;
+}
+
+.reading-circle .rc-page-flip {
+  animation: rc-page-flip 6s ease-in-out infinite;
+}
+
+.reading-circle .rc-steam {
+  animation: rc-steam 2.8s ease-out infinite;
+}
+
+.reading-circle .rc-lamp {
+  animation: rc-lamp 6s ease-in-out infinite;
+}
+
+.reading-circle .rc-glow {
+  animation: rc-glow 4s ease-in-out infinite;
+}
+
+.reading-circle .rc-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rc-spin 40s linear infinite;
+}
+
+@keyframes rc-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+@keyframes rc-talk {
+  0%, 100% { transform: scaleY(0.5); }
+  15% { transform: scaleY(1); }
+  30% { transform: scaleY(0.6); }
+  45% { transform: scaleY(1.1); }
+  60% { transform: scaleY(0.4); }
+  80% { transform: scaleY(0.9); }
+}
+
+@keyframes rc-nod {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  70% { transform: rotate(4deg); }
+  80% { transform: rotate(0deg); }
+  90% { transform: rotate(3deg); }
+}
+
+@keyframes rc-nod-slow {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-2deg) translateY(1px); }
+}
+
+@keyframes rc-tilt {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(3deg); }
+}
+
+@keyframes rc-turn {
+  0%, 100% { transform: rotate(0deg); }
+  40%, 60% { transform: rotate(-5deg); }
+}
+
+@keyframes rc-ponytail {
+  0%, 100% { transform: rotate(0deg); }
+  40%, 60% { transform: rotate(6deg); }
+}
+
+@keyframes rc-gesture {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-9deg); }
+  65% { transform: rotate(5deg); }
+}
+
+@keyframes rc-page-flip {
+  0%, 40% { transform: scaleX(1); opacity: 1; }
+  60%, 88% { transform: scaleX(-1); opacity: 1; }
+  92% { transform: scaleX(-1); opacity: 0; }
+  96% { transform: scaleX(1); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes rc-steam {
+  0% { transform: translateY(3px); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: translateY(-8px); opacity: 0; }
+}
+
+@keyframes rc-lamp {
+  0%, 100% { transform: rotate(-1.2deg); }
+  50% { transform: rotate(1.2deg); }
+}
+
+@keyframes rc-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.85; }
+}
+
+@keyframes rc-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-circle * {
+    animation: none !important;
+  }
+}

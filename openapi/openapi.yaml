@@ -1,0 +1,533 @@
+openapi: 3.1.0
+info:
+  title: Library Community API
+  version: 0.1.0
+  description: |
+    The Main API of Library Community. This file is the contract: the backend implements it, and the
+    frontend's SDK is generated from it (`npm run api:generate` in `frontend/`). Change the API here
+    first.
+
+    [Auth.md](../backend/src/features/auth/Auth.md) explains how authentication works.
+
+    **Tokens.** A signed-in client gets two JSON Web Tokens:
+
+    - The **access token**, valid for 15 minutes, in the response body. Routes that need a signed-in
+      user take it in `Authorization: Bearer <token>` (`bearerAuth`).
+    - The **refresh token**, valid for 7 days, in the `refreshToken` cookie: `httpOnly`, out of reach
+      of JavaScript, and `SameSite=Strict`. Only `POST /refresh` and `POST /signout` read it
+      (`refreshTokenCookie`).
+
+    **Calling it from a browser.** The API accepts requests with cookies only from one origin,
+    `CORS_ORIGIN`: the frontend's, `http://localhost:5173` by default. Send them with
+    `credentials: 'include'`, so that the browser stores and sends the cookie.
+
+    **Errors.** Every error body has the same shape: a `code` to branch on, and a `message` for
+    people, which may change. A body that fails validation also lists the `issues`. An error this
+    file doesn't describe, e.g. a body that's too large, gets a `code` named after its HTTP status,
+    e.g. `PAYLOAD_TOO_LARGE`.
+servers:
+  - url: http://localhost:3000
+    description: Local development, on the host or in Docker Compose
+tags:
+  - name: auth
+    description: Registering, signing in and out, and refreshing the access token
+  - name: user
+    description: The signed-in user's account
+
+paths:
+  /register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create a user and sign it in
+      description: |
+        Creates a user, with its password hashed, and signs it in like `POST /signin`: the access
+        token comes in the body, the refresh token in the `refreshToken` cookie. Fields other than
+        `name` and `password` are dropped.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '201':
+          description: The user was created and signed in. Its password is never sent back.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetRefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: The name is taken.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NameTakenError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /signin:
+    post:
+      tags: [auth]
+      operationId: signin
+      summary: Sign in with a name and a password
+      description: |
+        Checks the name and the password, and issues the tokens: the access token in the body, the
+        refresh token in the `refreshToken` cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetRefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            There's no user with this name, or the password is wrong. Both get the same answer, so
+            that it doesn't tell which names exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WrongCredentialsError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Get a new access token
+      description: |
+        Issues a new access token for the refresh token in the `refreshToken` cookie. The refresh
+        token itself stays the same.
+
+        It takes no body. A body that isn't a JSON object gets 400 `INVALID_BODY`; an object's fields
+        are ignored.
+      security:
+        - refreshTokenCookie: []
+      responses:
+        '200':
+          description: The refresh token is valid and not revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            There's no `refreshToken` cookie, the refresh token is older than 7 days, or it's invalid:
+            revoked by `POST /signout`, malformed, signed with another secret, or an access token.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MissingRefreshTokenError'
+                  - $ref: '#/components/schemas/RefreshTokenExpiredError'
+                  - $ref: '#/components/schemas/InvalidRefreshTokenError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /signout:
+    post:
+      tags: [auth]
+      operationId: signout
+      summary: Sign out
+      description: |
+        Revokes the refresh token in the `refreshToken` cookie and clears the cookie. It answers 204
+        even without the cookie, or with an invalid token, since there's nothing to revoke. The
+        access token keeps working until it expires, at most 15 minutes later.
+
+        It takes no body. A body that isn't a JSON object gets 400 `INVALID_BODY`; an object's fields
+        are ignored.
+      security:
+        - refreshTokenCookie: []
+        - {}
+      responses:
+        '204':
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearRefreshTokenCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me:
+    get:
+      tags: [user]
+      operationId: getMe
+      summary: Get the signed-in user
+      description: |
+        Returns the user the access token was issued to. A valid token whose user no longer exists
+        gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The signed-in user. Its password is never sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [user]
+      operationId: deleteAccount
+      summary: Delete the signed-in user's account
+      description: |
+        Deletes the signed-in user after checking their password, and signs them out on every
+        device: their refresh tokens are deleted with them, and the `refreshToken` cookie is
+        cleared. Fields other than `password` are dropped. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmation'
+      responses:
+        '204':
+          description: The user is deleted.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearRefreshTokenCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The password is wrong. Nothing is deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WrongPasswordError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The access token from `POST /register`, `POST /signin` or `POST /refresh`. A route that
+        requires it answers 401 without a valid one: see the `Unauthorized` response.
+    refreshTokenCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: |
+        The refresh token. The API sets the cookie, and the browser sends it by itself to requests
+        made with `credentials: 'include'`; JavaScript can't read or set it.
+
+  headers:
+    SetRefreshTokenCookie:
+      description: |
+        The refresh token, in the `refreshToken` cookie: `httpOnly`, `SameSite=Strict`, for the whole
+        API (`path=/`), and expiring with the token, 7 days later.
+      schema:
+        type: string
+      example: 'refreshToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; path=/; expires=Mon, 19 Oct 2026 11:42:49 GMT; samesite=strict; httponly'
+    ClearRefreshTokenCookie:
+      description: Clears the `refreshToken` cookie, with an empty value and an expiry in the past.
+      schema:
+        type: string
+      example: 'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly'
+    RetryAfter:
+      description: |
+        Whole seconds until the client's window ends and it may send requests again. A frontend on
+        `CORS_ORIGIN` can read it too.
+      schema:
+        type: integer
+        minimum: 0
+      example: 840
+
+  responses:
+    BadRequest:
+      description: |
+        `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+        empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+        object, and answers anything else with `INVALID_BODY`.
+        `INVALID_JSON`: the body isn't valid JSON.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/InvalidBodyError'
+              - $ref: '#/components/schemas/InvalidJsonError'
+    Unauthorized:
+      description: |
+        `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+        `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+        `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+        token.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/MissingAccessTokenError'
+              - $ref: '#/components/schemas/AccessTokenExpiredError'
+              - $ref: '#/components/schemas/InvalidAccessTokenError'
+    TooManyRequests:
+      description: |
+        `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
+        operation than the API allows in a time window, so the request wasn't handled. The window
+        starts with the client's first request, and each operation counts on its own.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TooManyRequestsError'
+    InternalError:
+      description: Something unexpected, e.g. the database is down. The details are only logged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InternalError'
+
+  schemas:
+    Credentials:
+      type: object
+      required: [name, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          examples: ['ivan']
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples: ['secret-1']
+
+    PasswordConfirmation:
+      type: object
+      description: The signed-in user's password, to confirm the operation.
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples: ['secret-1']
+
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['ivan']
+
+    AuthSession:
+      type: object
+      description: A user that was just signed in, and its access token.
+      required: [user, accessToken]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        accessToken:
+          type: string
+          description: The access token, a JWT valid for 15 minutes.
+
+    AccessToken:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken:
+          type: string
+          description: The access token, a JWT valid for 15 minutes.
+
+    ValidationIssue:
+      type: object
+      description: |
+        A zod issue. Besides these fields, it has ones that depend on `code`, e.g. `expected` for
+        `invalid_type`, or `minimum` for `too_small`.
+      required: [code, path, message]
+      properties:
+        code:
+          type: string
+          examples: ['invalid_type']
+        path:
+          type: array
+          description: Where the issue is, e.g. `["name"]`.
+          items:
+            type: [string, integer]
+        message:
+          type: string
+          examples: ['Invalid input: expected string, received undefined']
+      additionalProperties: true
+
+    InvalidBodyError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_BODY
+        message:
+          type: string
+          examples: ['Invalid body']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
+    InvalidJsonError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_JSON
+        message:
+          type: string
+          examples: ['The body is not valid JSON']
+
+    NameTakenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NAME_TAKEN
+        message:
+          type: string
+          examples: ['User with this name already exists']
+
+    WrongCredentialsError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: WRONG_CREDENTIALS
+        message:
+          type: string
+          examples: ['Username or password is incorrect']
+
+    MissingRefreshTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_REFRESH_TOKEN
+        message:
+          type: string
+          examples: ['Missing refresh token']
+
+    RefreshTokenExpiredError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: REFRESH_TOKEN_EXPIRED
+        message:
+          type: string
+          examples: ['Refresh token expired']
+
+    InvalidRefreshTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_REFRESH_TOKEN
+        message:
+          type: string
+          examples: ['Invalid refresh token']
+
+    WrongPasswordError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: WRONG_PASSWORD
+        message:
+          type: string
+          examples: ['Password is incorrect']
+
+    MissingAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Missing or malformed Authorization header']
+
+    AccessTokenExpiredError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: ACCESS_TOKEN_EXPIRED
+        message:
+          type: string
+          examples: ['Access token expired']
+
+    InvalidAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Invalid access token']
+
+    TooManyRequestsError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: TOO_MANY_REQUESTS
+        message:
+          type: string
+          examples: ['Rate limit exceeded, retry in 14 minutes.']
+
+    InternalError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INTERNAL_ERROR
+        message:
+          type: string
+          examples: ['Internal server error']

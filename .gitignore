@@ -1,2 +1,8 @@
 secrets/
 *.env*
+
+# AI assistants' files
+.agents/
+.cla/
+.claude/
+skills-lock.json

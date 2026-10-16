@@ -15,18 +15,42 @@ function isClientError(error: unknown): error is ClientError {
   );
 }
 
+/** The body parser's error for a body that isn't JSON, or is a JSON string or number. */
+function isInvalidJson(error: ClientError) {
+  return error instanceof SyntaxError && error.status === 400;
+}
+
+/** `Payload Too Large` becomes `PAYLOAD_TOO_LARGE`, for the client errors the spec doesn't name. */
+function codeOfStatus(status: number) {
+  const statusText = STATUS_CODES[status] ?? 'Client Error';
+  return statusText.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+}
+
+function clientErrorBody(error: ClientError) {
+  if (isInvalidJson(error)) {
+    return { code: 'INVALID_JSON', message: 'The body is not valid JSON' };
+  }
+
+  const message = error.expose ? error.message : STATUS_CODES[error.status];
+  return { code: codeOfStatus(error.status), message };
+}
+
+/**
+ * Answers every error that a route throws with the error body of openapi/openapi.yaml: a client
+ * error with its status, and anything else with a 500, which only the log explains.
+ */
 export const globalExceptionHandler: Middleware = async (ctx, next) => {
   try {
     await next();
   } catch (error) {
     if (isClientError(error)) {
       ctx.status = error.status;
-      ctx.body = { errorMessage: error.expose ? error.message : STATUS_CODES[error.status] };
+      ctx.body = clientErrorBody(error);
       return;
     }
 
     logger.error('[http] unhandled error', { method: ctx.method, path: ctx.path, error });
     ctx.status = 500;
-    ctx.body = { errorMessage: 'Internal server error' };
+    ctx.body = { code: 'INTERNAL_ERROR', message: 'Internal server error' };
   }
 };

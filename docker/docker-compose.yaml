@@ -14,6 +14,9 @@ services:
       - DB_USERNAME=postgres
       - APP_PORT=3000
       - IN_CONTAINER=true
+      # The e2e tests run against this API and sign up far more users from one address than the
+      # production limit allows
+      - AUTH_RATE_LIMIT_MAX=1000000
     secrets:
       - db_password
       - jwt_secret
@@ -68,14 +71,28 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      # The dev server instead of the production build, so that a change shows up without a new image
+      target: development
     ports:
       - '5173:5173'
+    environment:
+      - VITE_API_URL=http://localhost:3000
+    depends_on:
+      - backend
 
     develop:
       watch:
-        - action: sync+restart
+        # Vite picks up the synced files by itself, so the page updates without a restart
+        - action: sync
           path: ../frontend
           target: /app
+          ignore:
+            - node_modules/
+        # New dependencies need `npm ci`, i.e. a new image
+        - action: rebuild
+          path: ../frontend/package.json
+        - action: rebuild
+          path: ../frontend/package-lock.json
 
 volumes:
   # Survives `docker compose down`; only `docker compose down -v` deletes it

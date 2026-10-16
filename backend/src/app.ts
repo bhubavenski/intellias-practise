@@ -2,11 +2,9 @@ import { sql } from 'kysely';
 import { CONFIG } from './config.js';
 import { createApp } from './create-app.js';
 import { db } from './db/db.js';
+import { logger } from './lib/logger.ts';
 
-console.log(
-  'Running the app',
-  CONFIG.IN_CONTAINER ? ' IN Container' : ' OUTside Container'
-);
+logger.info('[app] starting', { inContainer: CONFIG.IN_CONTAINER });
 
 await setupDbConnection();
 setupServer();
@@ -15,10 +13,9 @@ setupServer();
 async function setupDbConnection() {
   try {
     await sql`select 1`.execute(db);
-    console.log('✅ Database connected');
+    logger.info('[db] connected');
   } catch (error) {
-    console.log('❌ DATABASE CONNECTION ERROR');
-    console.log(error);
+    logger.error('[db] connection failed', { error });
     throw error;
   }
 }
@@ -29,14 +26,12 @@ function setupServer() {
   const port = CONFIG.APP_PORT;
 
   const server = app.listen(port, () => {
-    console.log('server is listening at port', port);
+    logger.info('[http] listening', { port });
   });
 
   server.on('error', (error: NodeJS.ErrnoException) => {
     if (error.code === 'EADDRINUSE') {
-      console.error(
-        `❌ Port ${port} is already in use. Stop the process using it or change APP_PORT.`
-      );
+      logger.error('[http] port in use: stop the process using it or change APP_PORT', { port });
       process.exit(1);
     }
 
@@ -44,12 +39,12 @@ function setupServer() {
   });
 
   function shutdown(signal: string) {
-    console.log(`${signal} received, closing server...`);
+    logger.info('[app] closing the server', { signal });
     server.close(async () => {
-      console.log('server closed, port released');
+      logger.info('[http] server closed, port released');
       try {
         await db.destroy();
-        console.log('database connections closed');
+        logger.info('[db] connections closed');
       } finally {
         process.exit(0);
       }

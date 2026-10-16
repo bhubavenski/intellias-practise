@@ -4,12 +4,15 @@ import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.js';
+import { logger } from '../../../lib/logger.ts';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
-import type { UserNotFound } from '../../user/index.js';
+import type { UserNotFound, WrongPassword } from '../../user/index.ts';
 import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
+import type { RateLimit } from '../../../lib/middleware/rate-limit.ts';
 import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
-import type { AuthService, WrongPassword } from '../auth.service.js';
+import type { AuthService } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken } from '../tokens.js';
 
 let authService: Mocked<AuthService>;
@@ -61,22 +64,29 @@ describe('POST /register', () => {
     const response = await request(app).post('/register').send(invalidBody);
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: expect.arrayContaining([expect.anything()]) });
+    expect(response.body).toEqual({
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: expect.arrayContaining([expect.objectContaining({ path: expect.any(Array) })]),
+    });
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ['name' as const, 'User with this name already exists'],
-    [undefined, 'User already exists'],
-  ])('returns 409 when a unique key is taken (key: %s)', async (key, errorMessage) => {
-    const duplicate: DuplicateKey<'name'> = { type: 'DUPLICATE_KEY', entity: 'user', key, cause };
-    authService.register.mockImplementation(async () => err(duplicate));
+  test.each(['name' as const, undefined])(
+    'returns 409 NAME_TAKEN when a unique key is taken, also when the catalog doesn’t name it (key: %s)',
+    async (key) => {
+      const duplicate: DuplicateKey<'name'> = { type: 'DUPLICATE_KEY', entity: 'user', key, cause };
+      authService.register.mockImplementation(async () => err(duplicate));
 
-    const response = await request(app).post('/register').send(body);
+      const response = await request(app).post('/register').send(body);
 
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ errorMessage });
-  });
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({
+        code: 'NAME_TAKEN',
+        message: 'User with this name already exists',
+      });
+    }
+  );
 
   test('returns 400 for a body that is not valid JSON, without registering', async () => {
     const response = await request(app)
@@ -85,12 +95,12 @@ describe('POST /register', () => {
       .send('{"name": "ivan",');
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ errorMessage: 'Bad Request' });
+    expect(response.body).toEqual({ code: 'INVALID_JSON', message: 'The body is not valid JSON' });
     expect(authService.register).not.toHaveBeenCalled();
   });
 
   test('answers an unexpected error with a generic 500', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
     authService.register.mockImplementation(async () => {
       throw new Error('connection lost');
     });
@@ -98,7 +108,7 @@ describe('POST /register', () => {
     const response = await request(app).post('/register').send(body);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+    expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
   });
 });
 
@@ -114,11 +124,18 @@ describe('POST /signin', () => {
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
   });
 
-  test('answers 400 for an invalid body, without signing in', async () => {
+  test('answers 400 INVALID_BODY with the issues for an invalid body, without signing in', async () => {
     const response = await request(app).post('/signin');
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: 'Invalid body' });
+    expect(response.body).toEqual({
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: [
+        expect.objectContaining({ path: ['name'] }),
+        expect.objectContaining({ path: ['password'] }),
+      ],
+    });
     expect(authService.signin).not.toHaveBeenCalled();
   });
 
@@ -131,11 +148,14 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ error: 'Username or password is incorrect' });
+    expect(response.body).toEqual({
+      code: 'WRONG_CREDENTIALS',
+      message: 'Username or password is incorrect',
+    });
   });
 
   test('answers an unexpected error with a generic 500', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
     authService.signin.mockImplementation(async () => {
       throw new Error('connection lost');
     });
@@ -143,7 +163,7 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+    expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
   });
 });
 
@@ -164,14 +184,17 @@ describe('POST /refresh', () => {
     const response = await request(app).post('/refresh');
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Missing refresh token' });
+    expect(response.body).toEqual({
+      code: 'MISSING_REFRESH_TOKEN',
+      message: 'Missing refresh token',
+    });
     expect(authService.refresh).not.toHaveBeenCalled();
   });
 
   test.each([
-    ['TOKEN_EXPIRED' as const, 'Refresh token expired'],
-    ['TOKEN_INVALID' as const, 'Invalid refresh token'],
-  ])('returns 401 for %s', async (type, errorMessage) => {
+    ['TOKEN_EXPIRED' as const, 'REFRESH_TOKEN_EXPIRED', 'Refresh token expired'],
+    ['TOKEN_INVALID' as const, 'INVALID_REFRESH_TOKEN', 'Invalid refresh token'],
+  ])('returns 401 for %s, with the code %s', async (type, code, message) => {
     authService.refresh.mockImplementation(async () => err({ type }));
 
     const response = await request(app)
@@ -179,7 +202,49 @@ describe('POST /refresh', () => {
       .set('Cookie', 'refreshToken=refresh-token');
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage });
+    expect(response.body).toEqual({ code, message });
+  });
+});
+
+describe.each(['/refresh', '/signout'])('POST %s takes no body', (path) => {
+  beforeEach(() => {
+    authService.refresh.mockImplementation(async () => ok({ accessToken: 'new-access-token' }));
+    authService.signout.mockImplementation(async () => {});
+  });
+
+  test('returns 400 INVALID_BODY for a body that isn’t a JSON object, without going on', async () => {
+    const response = await request(app)
+      .post(path)
+      .set('Cookie', 'refreshToken=refresh-token')
+      .send([1, 2]);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: [expect.objectContaining({ code: 'invalid_type', path: [] })],
+    });
+    expect(authService.refresh).not.toHaveBeenCalled();
+    expect(authService.signout).not.toHaveBeenCalled();
+  });
+
+  test('ignores the fields of an object', async () => {
+    const response = await request(app)
+      .post(path)
+      .set('Cookie', 'refreshToken=refresh-token')
+      .send({ anything: 'goes' });
+
+    expect(response.status).toBeLessThan(300);
+  });
+
+  test('returns 400 INVALID_JSON for a body that isn’t JSON', async () => {
+    const response = await request(app)
+      .post(path)
+      .set('Content-Type', 'application/json')
+      .send('{"anything":');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ code: 'INVALID_JSON', message: 'The body is not valid JSON' });
   });
 });
 
@@ -204,6 +269,87 @@ describe('POST /signout', () => {
     expect(response.status).toBe(204);
     expect(response.headers['set-cookie']).toEqual([clearedCookie]);
     expect(authService.signout).not.toHaveBeenCalled();
+  });
+});
+
+describe('rate limit', () => {
+  const authRateLimit: RateLimit = { max: 2, windowMs: 60_000 };
+  let limitedApp: Koa;
+
+  beforeEach(() => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
+    authService.signin.mockImplementation(async () => ok(tokens));
+    limitedApp = createApp({ authService }, authRateLimit);
+  });
+
+  function post(path: string) {
+    return request(limitedApp.callback()).post(path).send(body);
+  }
+
+  async function postUpToTheLimit(path: string) {
+    for (let sent = 0; sent < authRateLimit.max; sent++) await post(path);
+  }
+
+  describe.each<{ path: string; serviceCall: keyof AuthService; status: number }>([
+    { path: '/register', serviceCall: 'register', status: 201 },
+    { path: '/signin', serviceCall: 'signin', status: 200 },
+  ])('POST $path', ({ path, serviceCall, status }) => {
+    test('answers 429 TOO_MANY_REQUESTS with Retry-After over the limit, without calling the service', async () => {
+      await postUpToTheLimit(path);
+
+      const response = await post(path);
+
+      expect(response.status).toBe(429);
+      expect(response.body).toEqual({ code: 'TOO_MANY_REQUESTS', message: expect.any(String) });
+      const retryAfterSeconds = Number(response.headers['retry-after']);
+      expect(retryAfterSeconds).toBeGreaterThan(0);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(authRateLimit.windowMs / 1000);
+      expect(authService[serviceCall]).toHaveBeenCalledTimes(authRateLimit.max);
+    });
+
+    test('lets the client in again once its window has passed', async () => {
+      // koa-ratelimit's memory store times the window with process.hrtime, not with Date.
+      vi.useFakeTimers({ toFake: ['hrtime'] });
+      await postUpToTheLimit(path);
+      const overTheLimit = await post(path);
+      vi.advanceTimersByTime(authRateLimit.windowMs + 1);
+      const inTheNextWindow = await post(path);
+      vi.useRealTimers();
+
+      expect(overTheLimit.status).toBe(429);
+      expect(inTheNextWindow.status).toBe(status);
+    });
+
+    test('keeps letting other client addresses in while one is over the limit', async () => {
+      // With `proxy` on, Koa takes the client's address from X-Forwarded-For, so the test can send
+      // from a second address.
+      limitedApp.proxy = true;
+      await postUpToTheLimit(path);
+
+      const sameClient = await post(path);
+      const otherClient = await post(path).set('X-Forwarded-For', '203.0.113.7');
+
+      expect(sameClient.status).toBe(429);
+      expect(otherClient.status).toBe(status);
+    });
+  });
+
+  test('counts POST /register and POST /signin on their own', async () => {
+    await postUpToTheLimit('/register');
+
+    const response = await post('/signin');
+
+    expect(response.status).toBe(200);
+  });
+
+  test("exposes Retry-After to the frontend's origin", async () => {
+    await postUpToTheLimit('/signin');
+
+    const response = await post('/signin').set('Origin', CONFIG.CORS_ORIGIN);
+
+    expect(response.status).toBe(429);
+    expect(response.headers['access-control-allow-origin']).toBe(CONFIG.CORS_ORIGIN);
+    expect(response.headers['access-control-expose-headers']).toBe('Retry-After');
   });
 });
 
@@ -245,7 +391,10 @@ describe('auth middleware', () => {
     const response = await (header === undefined ? req : req.set('Authorization', header));
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Missing or malformed Authorization header' });
+    expect(response.body).toEqual({
+      code: 'MISSING_ACCESS_TOKEN',
+      message: 'Missing or malformed Authorization header',
+    });
   });
 
   test('answers 401 for a refresh token sent as the access token', async () => {
@@ -256,7 +405,7 @@ describe('auth middleware', () => {
       .set('Authorization', `Bearer ${refreshToken}`);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Invalid access token' });
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 
   test('answers 401 for an expired access token', async () => {
@@ -270,6 +419,6 @@ describe('auth middleware', () => {
     vi.useRealTimers();
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Access token expired' });
+    expect(response.body).toEqual({ code: 'ACCESS_TOKEN_EXPIRED', message: 'Access token expired' });
   });
 });
