@@ -40,7 +40,7 @@ The repo layer keeps all of that in one place. A feature's repo extends `BaseRep
 | How it leaves the repo | `Result.err` with a `RepoError` | A thrown `Error`, with the driver error as its `cause` |
 | Who handles it | The service or controller, case by case | [global-exception.ts](../middleware/global-exception.ts): logs it and answers 500 |
 
-**Why a `Result` for the expected ones** ([neverthrow](https://github.com/supermacro/neverthrow)): the errors become part of the return type. `userRepo.create` returns `Result<User, DuplicateKey<'name'>>`, the service passes that type up, and the controller doesn't compile until it accepts every error it can get. A thrown error has no type, so nothing would remind the caller to handle it.
+**Why a `Result` for the expected ones** ([neverthrow](https://github.com/supermacro/neverthrow)): the errors become part of the return type. `userRepo.create` returns `Result<User, DuplicateKey<'email' | 'name'>>`, the service turns each key into an error of its own, and the controller doesn't compile until it accepts every error it can get. A thrown error has no type, so nothing would remind the caller to handle it.
 
 **Why throw the unexpected ones:** no caller can do anything better with them than answer 500, so handling them in every call would repeat the same code. One handler at the top does it for every route.
 
@@ -108,7 +108,7 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 - `super('user')` is the only required part. The table name sets the errors' `entity` and which keys they can name.
 - `this.db` is the Kysely instance, or the transaction inside `transaction()`.
 - Pass the query to a helper as a function: the helper runs it and returns a `Result`. Shape the value for the service with `.map`, as `create` does.
-- Nothing about keys is declared. `write` reads the table's unique and foreign keys from the [constraint catalog](../../db/Db.md#constraint-catalog): `user` has one unique key, `name`, so `create` can only return `DuplicateKey<'name'>`.
+- Nothing about keys is declared. `write` reads the table's unique and foreign keys from the [constraint catalog](../../db/Db.md#constraint-catalog): `user` has the unique keys `email` and `name`, so `create` can only return `DuplicateKey<'email' | 'name'>`.
 - Write repo methods as methods, not arrow function properties: the helpers use the method's name in their error messages, and an arrow function property has none (see [Logging](#logging)).
 - Export one instance, which the services import.
 
@@ -123,12 +123,7 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 
 `write` returns only the errors the table can have. A table without unique keys in the catalog has no `DUPLICATE_KEY` in its type, and a duplicate is thrown like any other failure. The same goes for foreign keys and `INVALID_REF`.
 
-When a method can violate only some of the keys, narrow them with `unique` / `references`. They accept only the table's real keys. In a table with the unique keys `email` and `name`, an update of the email can only clash on `email`:
-
-```ts
-this.write(() => this.db.updateTable('user').set({ email }).where('id', '=', id).execute(), { unique: ['email'] });
-// Result<UpdateResult[], DuplicateKey<'email'>>
-```
+When a method can violate only some of the keys, narrow them with `unique` / `references`. They accept only the table's real keys. `updateEmail` in [user.repo.ts](../../features/user/user.repo.ts) changes only the email, so it passes `{ unique: ['email'] }`, and returns `DuplicateKey<'email'>`.
 
 `remove` returns `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds.
 
@@ -161,12 +156,12 @@ Every error also has `entity` (the table) and `cause` (the driver error). `cause
 ### Example: POST /register with a taken name
 
 1. [user.repo.ts](../../features/user/user.repo.ts) `create` returns `err({ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause })`.
-2. [user.service.ts](../../features/user/user.service.ts) `createUser` and [auth.service.ts](../../features/auth/auth.service.ts) `register` pass the Result up as it is: they have nothing to add.
-3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response: `sendAuthError` answers `DUPLICATE_KEY` with 409 `NAME_TAKEN`.
+2. [user.service.ts](../../features/user/user.service.ts) `createUser` picks its error by `key`: `{ type: 'NAME_TAKEN' }`. [auth.service.ts](../../features/auth/auth.service.ts) `register` passes it up as it is.
+3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response: `sendAuthError` answers `NAME_TAKEN` with 409 `NAME_TAKEN`.
 
-`user` has a single unique key, so the controller doesn't need `key`. On a table with several, it would pick the code by `key`, with a fallback for `undefined`.
+For `key: 'email'` and for the fallback, `key: undefined`, `createUser` looks the name up before it returns `EMAIL_TAKEN`: Postgres reports only one of the keys a row violates, in an order it doesn't promise, and a taken name has to answer `NAME_TAKEN` whatever the email. Its switch over `key` is exhaustive, so a new unique key of `user` stops it from compiling until it has a case.
 
-The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../service-error.ts)). If the repo started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
+The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../service-error.ts)). If the user service started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
 
 ## Transactions
 

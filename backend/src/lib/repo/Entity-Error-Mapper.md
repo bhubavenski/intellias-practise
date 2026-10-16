@@ -30,7 +30,7 @@
 
 ## Why it needs the constraint catalog
 
-On a unique or foreign key violation, Postgres reports which constraint was violated, but not on which column:
+On a unique or foreign key violation, Postgres reports which constraint or unique index was violated, but not on which column:
 
 | Field of the driver error | Example | Usable for the key? |
 |---|---|---|
@@ -82,14 +82,14 @@ The mapper never throws because it can't name a key. It returns the error with `
 | The constraint isn't in the catalog | A migration added or renamed it without `npm run db:types` after it, or it's a primary key, which the catalog leaves out. | `[repo] unique constraint not found in src/db/constraints.ts` |
 | It's in the catalog, but not among the `keys` the caller passed | The method narrowed its keys (`unique: [...]` in `write`, or the list in a `run` handler), and a constraint outside them was violated. | `[repo] unique constraint on 'email', which the repo method doesn't expect` |
 
-Why it doesn't throw: the error is still a correct `DUPLICATE_KEY`, only its detail is missing. The controller can still answer 409, just with a generic message, as `/register` does with `'User already exists'`. The warning tells the developer that the code and the schema disagree.
+Why it doesn't throw: the error is still a correct `DUPLICATE_KEY`, only its detail is missing. The caller still knows that a value is taken, and can find out which: `createUser` in [user.service.ts](../../features/user/user.service.ts) looks the name up. The warning tells the developer that the code and the schema disagree.
 
 ## How the key types are derived
 
 The keys come from the same catalog, as types defined in [constraints.ts](../../db/constraints.ts):
 
 ```ts
-UniqueKeysOf<'user'>;    // 'name'
+UniqueKeysOf<'user'>;    // 'email' | 'name'
 ReferenceKeysOf<'user'>; // never: user has no foreign keys
 ```
 
@@ -102,7 +102,7 @@ toDuplicateKey<K extends UniqueKeysOf<T> = UniqueKeysOf<T>>(error: DatabaseError
 - Without `keys`, `K` is every unique key of the table.
 - With `keys`, `K` is narrowed to them: `toDuplicateKey(e.error, ['name'])` returns `DuplicateKey<'name'>`. A key that isn't a unique key of the table doesn't compile.
 
-`write` passes the table's keys (or its `unique` / `references` option) to these builders, which is how `userRepo.create` ends up returning `DuplicateKey<'name'>`.
+`write` passes the table's keys (or its `unique` / `references` option) to these builders, which is how `userRepo.create` ends up returning `DuplicateKey<'email' | 'name'>`.
 
 `toInUse` isn't derived yet: its `by` can be any table name.
 

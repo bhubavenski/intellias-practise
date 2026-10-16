@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Author } from '../author/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
 
@@ -57,4 +58,17 @@ export const interestsSchema = z.object({
   interests: z.array(tagNameSchema).max(20, 'Choose up to 20 interests.'),
 });
 
-export type Profile = { user: User; interests: Tag[]; socialLinks: SocialLinks };
+/** Above the largest Postgres integer, the insert would fail instead of finding no author. */
+const authorIdSchema = z.number().int().positive().max(2 ** 31 - 1);
+
+export const followedAuthorsSchema = z.object({
+  authorIds: z.array(authorIdSchema).max(50, 'Choose up to 50 authors.'),
+});
+
+export type Profile = {
+  user: User;
+  email: string | null;
+  interests: Tag[];
+  followedAuthors: Author[];
+  socialLinks: SocialLinks;
+};

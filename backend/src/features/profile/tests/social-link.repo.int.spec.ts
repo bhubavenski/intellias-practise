@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { makeNewUser } from '../../../../test/users.ts';
 import { userRepo } from '../../user/index.ts';
 import type { SocialLinks } from '../profile.schemas.ts';
 import { socialLinkRepo } from '../social-link.repo.ts';
@@ -11,7 +12,7 @@ const links: SocialLinks = {
 let userId: number;
 
 beforeEach(async () => {
-  userId = (await userRepo.create({ name: 'ivan', password: 'hash' }))._unsafeUnwrap().id;
+  userId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
 });
 
 describe('findByUser', () => {
@@ -22,7 +23,7 @@ describe('findByUser', () => {
   });
 
   test("returns only this user's links", async () => {
-    const other = (await userRepo.create({ name: 'maria', password: 'hash' }))._unsafeUnwrap();
+    const other = (await userRepo.create(makeNewUser('maria')))._unsafeUnwrap();
     await socialLinkRepo.replaceForUser(other.id, links);
 
     const result = await socialLinkRepo.findByUser(userId);

@@ -1,28 +1,53 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
+import type { Author } from '../author/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
-import type { UserNotFound, UserService } from '../user/index.ts';
+import type { User, UserNotFound, UserService } from '../user/index.ts';
+import type { followedAuthorRepo } from './followed-author.repo.ts';
 import type { interestRepo } from './interest.repo.ts';
 import type { Profile, SocialLinks } from './profile.schemas.ts';
 import type { socialLinkRepo } from './social-link.repo.ts';
 
 export type ProfileDeps = {
-  users: Pick<UserService, 'getUserById'>;
+  users: Pick<UserService, 'getUserById' | 'getAccount'>;
   tags: Pick<TagService, 'findOrCreateTags'>;
   socialLinks: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
   interests: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
+  followedAuthors: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
 };
+
+export type UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
 
 const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
-export function createProfileService({ users, tags, socialLinks, interests }: ProfileDeps) {
+const UNKNOWN_AUTHOR: UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
+
+export function createProfileService({
+  users,
+  tags,
+  socialLinks,
+  interests,
+  followedAuthors,
+}: ProfileDeps) {
   return {
-    async getProfile(userId: number): Promise<Result<Profile, UserNotFound>> {
+    /** The email is shown when the user made it public, or to the user themself. */
+    async getProfile(userId: number, viewerId: number): Promise<Result<Profile, UserNotFound>> {
       return safeTry(async function* () {
-        const user = yield* await users.getUserById(userId);
+        const account = yield* await users.getAccount(userId);
         const userInterests = yield* await interests.findByUser(userId);
+        const authors = yield* await followedAuthors.findByUser(userId);
         const links = yield* await socialLinks.findByUser(userId);
 
-        return ok({ user, interests: userInterests, socialLinks: links });
+        const user: User = { id: account.id, name: account.name };
+        const showsEmail = account.emailIsPublic || viewerId === userId;
+        const email = showsEmail ? account.email : null;
+
+        return ok({
+          user,
+          email,
+          interests: userInterests,
+          followedAuthors: authors,
+          socialLinks: links,
+        });
       });
     },
 
@@ -42,6 +67,27 @@ export function createProfileService({ users, tags, socialLinks, interests }: Pr
         if (replaced.isErr()) return err(USER_NOT_FOUND);
 
         return ok(userTags);
+      });
+    },
+
+    /**
+     * Checks the user first, as replaceSocialLinks does. Ids that repeat are merged into the
+     * first.
+     */
+    async replaceFollowedAuthors(
+      userId: number,
+      authorIds: number[]
+    ): Promise<Result<Author[], UserNotFound | UnknownAuthor>> {
+      return safeTry(async function* () {
+        yield* await users.getUserById(userId);
+
+        const replaced = await followedAuthors.replaceForUser(userId, [...new Set(authorIds)]);
+        if (replaced.isErr()) {
+          // INVALID_REF on userId: the user was deleted after the check.
+          return err(replaced.error.key === 'authorId' ? UNKNOWN_AUTHOR : USER_NOT_FOUND);
+        }
+
+        return followedAuthors.findByUser(userId);
       });
     },
 

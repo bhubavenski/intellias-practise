@@ -2,11 +2,10 @@ import { Navigate } from 'react-router';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
-import { LogOutButton } from '~/features/auth/log-out-button';
-import { DeleteAccountForm } from '~/features/profile/delete-account-form';
-import { ProfileCard } from '~/features/profile/profile-card';
+import { ProfileBanner } from '~/features/profile/profile-banner';
+import { ProfileOverview } from '~/features/profile/profile-overview';
+import { ProfileTabs } from '~/features/profile/profile-tabs';
 import { useProfile } from '~/features/profile/profile.hook';
-import { ProfileSections } from '~/features/profile/profile-sections';
 import type { Route } from './+types/profile';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Your profile · Library Community' }];
@@ -22,25 +21,22 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-white font-display text-ink-950">
       <Navbar />
-      <main
-        aria-busy={isLoading}
-        className="mx-2 mb-2 min-h-[calc(100svh-4.75rem)] rounded-[2rem] border border-line bg-dots px-4 py-12 sm:mx-3 sm:mb-3 sm:py-16"
-      >
-        <div className="mx-auto flex max-w-xl flex-col gap-6">
-          {user && (
-            <>
-              <ProfileCard name={user.name} caption="Signed in as">
-                <LogOutButton alertClassName="left-0 sm:right-0 sm:left-auto" />
-              </ProfileCard>
-              <ProfileSections profileState={profileState} onSaved={setSection} />
-              <DeleteAccountForm />
-            </>
-          )}
-          {isLoading && (
-            <div className="h-44 animate-pulse rounded-3xl bg-white/70 shadow-card sm:h-36">
-              <p className="sr-only">Loading your profile…</p>
-            </div>
-          )}
+      <main aria-busy={isLoading} className="font-sans">
+        <ProfileBanner />
+        <div className="grid gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[20rem_1fr] lg:gap-8 lg:pr-6 lg:pl-20">
+          <div className="-mt-[57px]">
+            {user && <ProfileOverview name={user.name} profileState={profileState} />}
+            {isLoading && (
+              <div className="flex animate-pulse flex-col gap-5">
+                <div className="size-26 rounded-full bg-gray-100 ring-4 ring-white" />
+                <div className="h-60 rounded-[10px] bg-gray-100" />
+                <p className="sr-only">Loading your profile…</p>
+              </div>
+            )}
+          </div>
+          <div className="lg:pt-[68px]">
+            {user && <ProfileTabs profileState={profileState} onSaved={setSection} />}
+          </div>
         </div>
       </main>
     </div>

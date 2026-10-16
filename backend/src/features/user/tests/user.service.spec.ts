@@ -7,6 +7,17 @@ import { createUserService, type UserRepo, type UserService } from '../user.serv
 
 const user = { id: 1, name: 'ivan' };
 const userWithPasswordHash = { ...user, password: 'hash' };
+const account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+const newUser = { name: 'ivan', password: 'secret-1', email: 'Ivan.Petrov@Example.com' };
+
+function duplicateOn<K extends 'name' | 'email'>(key: K | undefined): DuplicateKey<K> {
+  return {
+    type: 'DUPLICATE_KEY',
+    entity: 'user',
+    key,
+    cause: new DatabaseError('duplicate key value violates unique constraint', 0, 'error'),
+  };
+}
 
 let repo: Mocked<UserRepo>;
 let service: UserService;
@@ -15,8 +26,10 @@ beforeEach(() => {
   repo = {
     findByName: vi.fn(),
     findById: vi.fn(),
+    findAccountById: vi.fn(),
     findPasswordHashById: vi.fn(),
     create: vi.fn(),
+    updateEmail: vi.fn(),
     delete: vi.fn(),
   };
   service = createUserService(repo);
@@ -60,31 +73,99 @@ describe('getUserById', () => {
   });
 });
 
+describe('getAccount', () => {
+  test('returns the user with this id, with their email', async () => {
+    repo.findAccountById.mockImplementation(async () => ok(account));
+
+    const result = await service.getAccount(1);
+
+    expect(result.isOk() && result.value).toEqual(account);
+    expect(repo.findAccountById).toHaveBeenCalledWith(1);
+  });
+
+  test('returns USER_NOT_FOUND when there is no such user', async () => {
+    repo.findAccountById.mockImplementation(async () => ok(undefined));
+
+    const result = await service.getAccount(2);
+
+    expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
 describe('createUser', () => {
-  test('saves the user with a bcrypt hash of the password', async () => {
+  test('saves the user, and their email as written, with a bcrypt hash of the password', async () => {
     repo.create.mockImplementation(async ({ name }) => ok({ id: 1, name }));
 
-    const result = await service.createUser({ name: 'ivan', password: 'secret-1' });
+    const result = await service.createUser(newUser);
 
     const saved = repo.create.mock.calls[0]![0];
-    expect(saved.name).toBe('ivan');
+    expect(saved).toMatchObject({ name: 'ivan', email: 'Ivan.Petrov@Example.com' });
     expect(saved.password).not.toBe('secret-1');
     expect(await bcrypt.compare('secret-1', saved.password)).toBe(true);
     expect(result.isOk() && result.value).toEqual(user);
   });
 
-  test("returns the repo's DUPLICATE_KEY for a taken name", async () => {
-    const duplicate: DuplicateKey<'name'> = {
-      type: 'DUPLICATE_KEY',
-      entity: 'user',
-      key: 'name',
-      cause: new DatabaseError('test error', 0, 'error'),
-    };
-    repo.create.mockImplementation(async () => err(duplicate));
+  test('returns NAME_TAKEN for DUPLICATE_KEY on name, without looking the name up', async () => {
+    repo.create.mockImplementation(async () => err(duplicateOn('name')));
 
-    const result = await service.createUser({ name: 'ivan', password: 'secret-1' });
+    const result = await service.createUser(newUser);
 
-    expect(result.isErr() && result.error).toBe(duplicate);
+    expect(result.isErr() && result.error).toEqual({ type: 'NAME_TAKEN' });
+    expect(repo.findByName).not.toHaveBeenCalled();
+  });
+
+  test.each<{ key: DuplicateKey<'email'>['key']; on: string }>([
+    { key: 'email', on: 'email' },
+    { key: undefined, on: 'a constraint missing from the catalog' },
+  ])(
+    'returns EMAIL_TAKEN for DUPLICATE_KEY on $on while the name is free',
+    async ({ key }) => {
+      repo.create.mockImplementation(async () => err(duplicateOn(key)));
+      repo.findByName.mockImplementation(async () => ok(undefined));
+
+      const result = await service.createUser(newUser);
+
+      expect(result.isErr() && result.error).toEqual({ type: 'EMAIL_TAKEN' });
+      expect(repo.findByName).toHaveBeenCalledWith('ivan');
+    }
+  );
+
+  test('returns NAME_TAKEN for DUPLICATE_KEY on email when the name is taken too', async () => {
+    repo.create.mockImplementation(async () => err(duplicateOn('email')));
+    repo.findByName.mockImplementation(async () => ok(userWithPasswordHash));
+
+    const result = await service.createUser(newUser);
+
+    expect(result.isErr() && result.error).toEqual({ type: 'NAME_TAKEN' });
+  });
+});
+
+describe('updateEmail', () => {
+  const setting = { email: 'ivan@example.org', isPublic: true };
+
+  test('stores the email and whether it is public, and returns them', async () => {
+    repo.updateEmail.mockImplementation(async () => ok(true));
+
+    const result = await service.updateEmail(1, setting);
+
+    expect(result.isOk() && result.value).toEqual(setting);
+    expect(repo.updateEmail).toHaveBeenCalledExactlyOnceWith(1, setting);
+  });
+
+  test('returns EMAIL_TAKEN for DUPLICATE_KEY on email', async () => {
+    repo.updateEmail.mockImplementation(async () => err(duplicateOn('email')));
+
+    const result = await service.updateEmail(1, setting);
+
+    expect(result.isErr() && result.error).toEqual({ type: 'EMAIL_TAKEN' });
+  });
+
+  test('returns USER_NOT_FOUND when there is no user with this id', async () => {
+    repo.updateEmail.mockImplementation(async () => ok(false));
+
+    const result = await service.updateEmail(1, setting);
+
+    expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 

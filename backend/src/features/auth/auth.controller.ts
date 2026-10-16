@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createRateLimit, type RateLimit } from '../../lib/middleware/rate-limit.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
-import { authSchema } from './auth.schema.js';
+import { credentialsSchema, registrationSchema } from './auth.schema.js';
 import type { AuthService } from './auth.service.js';
 import { verifyToken, type TokenPayload } from './tokens.js';
 
@@ -29,10 +29,13 @@ function sendAuthError(ctx: Context, error: AuthError) {
       ctx.status = 401;
       ctx.body = { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' };
       return;
-    case 'DUPLICATE_KEY':
-      // `name` is the user's only unique key, also when the catalog is too stale to say so.
+    case 'NAME_TAKEN':
       ctx.status = 409;
       ctx.body = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
+      return;
+    case 'EMAIL_TAKEN':
+      ctx.status = 409;
+      ctx.body = { code: 'EMAIL_TAKEN', message: 'User with this email already exists' };
       return;
     case 'TOKEN_EXPIRED':
       ctx.status = 401;
@@ -93,7 +96,7 @@ export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Ro
 
   router.post('/register', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
-      const body = yield* parseBody(ctx.request.body, authSchema);
+      const body = yield* parseBody(ctx.request.body, registrationSchema);
       return await service.register(body);
     });
 
@@ -112,7 +115,7 @@ export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Ro
 
   router.post('/signin', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
-      const body = yield* parseBody(ctx.request.body, authSchema);
+      const body = yield* parseBody(ctx.request.body, credentialsSchema);
       return await service.signin(body);
     });
 

@@ -1,14 +1,12 @@
 import Router from '@koa/router';
 import Koa from 'koa';
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.js';
 import { logger } from '../../../lib/logger.ts';
-import type { DuplicateKey } from '../../../lib/repo/index.js';
-import type { UserNotFound, WrongPassword } from '../../user/index.ts';
+import type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from '../../user/index.ts';
 import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
 import type { RateLimit } from '../../../lib/middleware/rate-limit.ts';
 import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
@@ -29,7 +27,7 @@ beforeEach(() => {
 });
 
 const body = { name: 'ivan', password: 'secret-1' };
-const cause = new DatabaseError('test error', 0, 'error');
+const registration = { ...body, email: 'Ivan.Petrov@Example.com' };
 const expiresAt = new Date('2026-10-15T12:00:00Z');
 const tokens = { accessToken: 'access-token', refreshToken: { token: 'refresh-token', expiresAt } };
 const refreshTokenCookie = `refreshToken=refresh-token; path=/; expires=${expiresAt.toUTCString()}; samesite=strict; httponly`;
@@ -38,7 +36,7 @@ describe('POST /register', () => {
   test('returns 201 with the user, without its password, and the access token, and sets the refresh token cookie', async () => {
     authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
-    const response = await request(app).post('/register').send(body);
+    const response = await request(app).post('/register').send(registration);
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ user: { id: 1, name: body.name }, accessToken: 'access-token' });
@@ -48,18 +46,21 @@ describe('POST /register', () => {
   test("drops the body fields the schema doesn't define", async () => {
     authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
-    await request(app).post('/register').send({ ...body, role: 'admin' });
+    await request(app).post('/register').send({ ...registration, role: 'admin' });
 
-    expect(authService.register).toHaveBeenCalledExactlyOnceWith(body);
+    expect(authService.register).toHaveBeenCalledExactlyOnceWith(registration);
   });
 
   test.each([
     ['an empty body', {}],
-    ['no name', { password: 'secret-1' }],
-    ['no password', { name: 'ivan' }],
-    ['an empty name', { name: '', password: 'secret-1' }],
-    ['an empty password', { name: 'ivan', password: '' }],
-    ['a name that is not a string', { name: 42, password: 'secret-1' }],
+    ['no name', { password: 'secret-1', email: registration.email }],
+    ['no password', { name: 'ivan', email: registration.email }],
+    ['no email', body],
+    ['an empty name', { ...registration, name: '' }],
+    ['an empty password', { ...registration, password: '' }],
+    ['a name that is not a string', { ...registration, name: 42 }],
+    ['an email that is not an address', { ...registration, email: 'ivan.petrov' }],
+    ['an email over 254 characters', { ...registration, email: `ivan@${'a'.repeat(246)}.com` }],
   ])('returns 400 for %s, without registering', async (_, invalidBody) => {
     const response = await request(app).post('/register').send(invalidBody);
 
@@ -72,21 +73,21 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test.each(['name' as const, undefined])(
-    'returns 409 NAME_TAKEN when a unique key is taken, also when the catalog doesn’t name it (key: %s)',
-    async (key) => {
-      const duplicate: DuplicateKey<'name'> = { type: 'DUPLICATE_KEY', entity: 'user', key, cause };
-      authService.register.mockImplementation(async () => err(duplicate));
+  test.each<{ error: NameTaken | EmailTaken; taken: string; message: string }>([
+    { error: { type: 'NAME_TAKEN' }, taken: 'name', message: 'User with this name already exists' },
+    {
+      error: { type: 'EMAIL_TAKEN' },
+      taken: 'email',
+      message: 'User with this email already exists',
+    },
+  ])('returns 409 $error.type for a taken $taken', async ({ error, message }) => {
+    authService.register.mockImplementation(async () => err(error));
 
-      const response = await request(app).post('/register').send(body);
+    const response = await request(app).post('/register').send(registration);
 
-      expect(response.status).toBe(409);
-      expect(response.body).toEqual({
-        code: 'NAME_TAKEN',
-        message: 'User with this name already exists',
-      });
-    }
-  );
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ code: error.type, message });
+  });
 
   test('returns 400 for a body that is not valid JSON, without registering', async () => {
     const response = await request(app)
@@ -105,7 +106,7 @@ describe('POST /register', () => {
       throw new Error('connection lost');
     });
 
-    const response = await request(app).post('/register').send(body);
+    const response = await request(app).post('/register').send(registration);
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
@@ -283,7 +284,7 @@ describe('rate limit', () => {
   });
 
   function post(path: string) {
-    return request(limitedApp.callback()).post(path).send(body);
+    return request(limitedApp.callback()).post(path).send(registration);
   }
 
   async function postUpToTheLimit(path: string) {

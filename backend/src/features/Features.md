@@ -12,7 +12,7 @@ Registering, signing in and out, and the access and refresh tokens. Its `createA
 
 ### [User](./user/User.md)
 
-Users and their credentials: looking a user up, saving one with the password hashed, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+Users, their credentials and their email: looking a user up, saving one with the password hashed, changing the email, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
 
 ### [Profile](./profile/Profile.md)
 
@@ -21,6 +21,10 @@ What a user shows the other signed-in users about themselves, and how they chang
 ### [Tag](./tag/Tag.md)
 
 The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
+
+### [Author](./author/Author.md)
+
+The shared catalog of authors that users follow, from Open Library: finding authors by name.
 
 ## Inside a module
 

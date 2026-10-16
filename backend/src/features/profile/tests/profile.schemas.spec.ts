@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { interestsSchema, socialLinksSchema, type SocialLinks } from '../profile.schemas.ts';
+import {
+  followedAuthorsSchema,
+  interestsSchema,
+  socialLinksSchema,
+  type SocialLinks,
+} from '../profile.schemas.ts';
 
 type Platform = keyof SocialLinks;
 type AcceptedLink = { url: string; stored: string };
@@ -95,6 +100,18 @@ describe('interestsSchema', () => {
 
     expect(parsed.error?.issues).toMatchObject([
       { path: ['interests'], message: 'Choose up to 20 interests.' },
+    ]);
+  });
+});
+
+describe('followedAuthorsSchema', () => {
+  test('rejects 51 authors, with the limit of 50', () => {
+    const authorIds = Array.from({ length: 51 }, (_, n) => n + 1);
+
+    const parsed = followedAuthorsSchema.safeParse({ authorIds });
+
+    expect(parsed.error?.issues).toMatchObject([
+      { path: ['authorIds'], message: 'Choose up to 50 authors.' },
     ]);
   });
 });

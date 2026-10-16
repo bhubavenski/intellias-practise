@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { interestsSchema, socialLinksSchema } from './profile.schemas.ts';
+import { followedAuthorsSchema, interestsSchema, socialLinksSchema } from './profile.schemas.ts';
 import type { ProfileService } from './profile.service.ts';
 
 /** Above the largest Postgres integer, the query would fail instead of finding no user. */
@@ -15,7 +15,9 @@ type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 
 type OwnProfileError =
   | InvalidBody
-  | ServiceError<Pick<ProfileService, 'replaceInterests' | 'replaceSocialLinks'>>;
+  | ServiceError<
+      Pick<ProfileService, 'replaceInterests' | 'replaceFollowedAuthors' | 'replaceSocialLinks'>
+    >;
 
 function sendProfileError(ctx: Context, error: ProfileError) {
   switch (error.type) {
@@ -41,6 +43,10 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
       ctx.status = 401;
       ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
       return;
+    case 'UNKNOWN_AUTHOR':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_AUTHOR', message: 'One of the authors does not exist' };
+      return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled profile error', { cause: unhandled });
@@ -57,7 +63,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
     // An id that can't be a user's is answered like an id nobody has.
     if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
 
-    const result = await service.getProfile(userId.data);
+    const result = await service.getProfile(userId.data, ctx.state.auth.userId);
 
     result.match(
       (profile) => {
@@ -78,6 +84,21 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
       (tags) => {
         ctx.status = 200;
         ctx.body = { interests: tags };
+      },
+      (error) => sendOwnProfileError(ctx, error)
+    );
+  });
+
+  router.put('/me/followed-authors', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { authorIds } = yield* parseBody(ctx.request.body, followedAuthorsSchema);
+      return await service.replaceFollowedAuthors(ctx.state.auth.userId, authorIds);
+    });
+
+    logicResult.match(
+      (followedAuthors) => {
+        ctx.status = 200;
+        ctx.body = { followedAuthors };
       },
       (error) => sendOwnProfileError(ctx, error)
     );

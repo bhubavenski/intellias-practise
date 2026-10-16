@@ -5,6 +5,9 @@ import { CONFIG } from './config.js';
 import { createAuthRouter } from './features/auth/auth.controller.js';
 import { createAuthService, type AuthService } from './features/auth/auth.service.js';
 import { refreshTokenRepo } from './features/auth/refresh-token.repo.js';
+import { createAuthorRouter } from './features/author/author.controller.ts';
+import { authorRepo, createAuthorService, type AuthorService } from './features/author/index.ts';
+import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
 import { createProfileService, type ProfileService } from './features/profile/profile.service.ts';
@@ -22,6 +25,7 @@ export type Deps = {
   userService: UserService;
   profileService: ProfileService;
   tagService: TagService;
+  authorService: AuthorService;
 };
 
 const userService = createUserService(userRepo);
@@ -35,8 +39,10 @@ const defaultDeps: Deps = {
     tags: tagService,
     socialLinks: socialLinkRepo,
     interests: interestRepo,
+    followedAuthors: followedAuthorRepo,
   }),
   tagService,
+  authorService: createAuthorService(authorRepo),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -64,6 +70,7 @@ export function createApp(
   app.use(createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes());
   app.use(createProfileRouter(dependencies.profileService, CONFIG.JWT_SECRET).routes());
   app.use(createTagRouter(dependencies.tagService, CONFIG.JWT_SECRET).routes());
+  app.use(createAuthorRouter(dependencies.authorService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }

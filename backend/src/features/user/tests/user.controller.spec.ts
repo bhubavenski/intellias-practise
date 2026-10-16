@@ -6,7 +6,7 @@ import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
 import { logger } from '../../../lib/logger.ts';
 import { createAccessToken } from '../../auth/tokens.ts';
-import type { UserNotFound, UserService, WrongPassword } from '../user.service.ts';
+import type { EmailTaken, UserNotFound, UserService, WrongPassword } from '../user.service.ts';
 
 let userService: Mocked<UserService>;
 let app: ReturnType<Koa['callback']>;
@@ -15,7 +15,9 @@ beforeEach(() => {
   userService = {
     getUser: vi.fn(),
     getUserById: vi.fn(),
+    getAccount: vi.fn(),
     createUser: vi.fn(),
+    updateEmail: vi.fn(),
     deleteAccount: vi.fn(),
   };
   app = createApp({ userService }).callback();
@@ -24,18 +26,20 @@ beforeEach(() => {
 const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
 
 describe('GET /me', () => {
-  test('returns 200 with the user the access token was issued to', async () => {
-    userService.getUserById.mockImplementation(async (id) => ok({ id, name: 'ivan' }));
+  const account = { id: 7, name: 'ivan', email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+
+  test('returns 200 with the user the access token was issued to, with their email', async () => {
+    userService.getAccount.mockImplementation(async () => ok(account));
 
     const response = await request(app).get('/me').set('Authorization', `Bearer ${accessToken}`);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ user: { id: 7, name: 'ivan' } });
-    expect(userService.getUserById).toHaveBeenCalledExactlyOnceWith(7);
+    expect(response.body).toEqual({ user: account });
+    expect(userService.getAccount).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
-    userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    userService.getAccount.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const response = await request(app).get('/me').set('Authorization', `Bearer ${accessToken}`);
 
@@ -51,12 +55,12 @@ describe('GET /me', () => {
       code: 'MISSING_ACCESS_TOKEN',
       message: 'Missing or malformed Authorization header',
     });
-    expect(userService.getUserById).not.toHaveBeenCalled();
+    expect(userService.getAccount).not.toHaveBeenCalled();
   });
 
   test('answers an unexpected error with a generic 500', async () => {
     vi.spyOn(logger, 'error').mockImplementation(() => logger);
-    userService.getUserById.mockImplementation(async () => {
+    userService.getAccount.mockImplementation(async () => {
       throw new Error('connection lost');
     });
 
@@ -64,6 +68,83 @@ describe('GET /me', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
+  });
+});
+
+describe('PUT /me/email', () => {
+  const setting = { email: 'Ivan.Petrov@Example.com', isPublic: true };
+
+  function putEmail(body: object) {
+    return request(app).put('/me/email').set('Authorization', `Bearer ${accessToken}`).send(body);
+  }
+
+  beforeEach(() => {
+    userService.updateEmail.mockImplementation(async (_, updated) => ok(updated));
+  });
+
+  test('returns 200 with the email and whether it is public, as stored', async () => {
+    const response = await putEmail(setting);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(setting);
+    expect(userService.updateEmail).toHaveBeenCalledExactlyOnceWith(7, setting);
+  });
+
+  test("drops the body fields the schema doesn't define", async () => {
+    await putEmail({ ...setting, emailIsPublic: false });
+
+    expect(userService.updateEmail).toHaveBeenCalledExactlyOnceWith(7, setting);
+  });
+
+  test.each([
+    ['no email', { isPublic: true }],
+    ['an email that is not an address', { ...setting, email: 'ivan.petrov' }],
+    ['an email over 254 characters', { ...setting, email: `ivan@${'a'.repeat(246)}.com` }],
+    ['no isPublic', { email: setting.email }],
+    ['an isPublic that is not a boolean', { ...setting, isPublic: 'true' }],
+  ])('answers 400 INVALID_BODY for %s, without changing the email', async (_, invalidBody) => {
+    const response = await putEmail(invalidBody);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: [expect.objectContaining({ path: [expect.any(String)] })],
+    });
+    expect(userService.updateEmail).not.toHaveBeenCalled();
+  });
+
+  test('answers 409 EMAIL_TAKEN for an email another user has', async () => {
+    userService.updateEmail.mockImplementation(async () =>
+      err<never, EmailTaken>({ type: 'EMAIL_TAKEN' })
+    );
+
+    const response = await putEmail(setting);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      code: 'EMAIL_TAKEN',
+      message: 'User with this email already exists',
+    });
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    userService.updateEmail.mockImplementation(async () =>
+      err<never, UserNotFound>({ type: 'USER_NOT_FOUND' })
+    );
+
+    const response = await putEmail(setting);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header, without changing the email', async () => {
+    const response = await request(app).put('/me/email').send(setting);
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
+    expect(userService.updateEmail).not.toHaveBeenCalled();
   });
 });
 

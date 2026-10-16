@@ -10,7 +10,10 @@ type Constraint = {
   };
 }[TableName];
 
-/** Keyed by the constraint's name in Postgres, which a driver error reports in `constraint`. */
+/**
+ * Keyed by the name of the constraint or the unique index in Postgres, which a driver error reports
+ * in `constraint`.
+ */
 export const constraints = generated satisfies Record<string, Constraint>;
 
 export function findConstraint(name: string | undefined): Constraint | undefined {

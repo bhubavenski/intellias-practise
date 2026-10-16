@@ -1,19 +1,19 @@
 import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import type { Tag } from '../tag/index.ts';
 
-class InterestRepo extends BaseRepo<'user_interest'> {
+class InterestRepo extends BaseRepo<'user_tag_xref'> {
   constructor() {
-    super('user_interest');
+    super('user_tag_xref');
   }
 
   findByUser(userId: number) {
     return this.read<Tag[]>(() =>
       this.db
-        .selectFrom('user_interest')
-        .innerJoin('tag', 'tag.id', 'user_interest.tagId')
+        .selectFrom('user_tag_xref')
+        .innerJoin('tag', 'tag.id', 'user_tag_xref.tagId')
         .select(['tag.id', 'tag.name'])
-        .where('user_interest.userId', '=', userId)
-        .orderBy('user_interest.position')
+        .where('user_tag_xref.userId', '=', userId)
+        .orderBy('user_tag_xref.position')
         .execute()
     );
   }
@@ -27,8 +27,8 @@ class InterestRepo extends BaseRepo<'user_interest'> {
     const rows = tagIds.map((tagId, position) => ({ userId, tagId, position }));
 
     return this.write(async () => {
-      await this.db.deleteFrom('user_interest').where('userId', '=', userId).execute();
-      if (rows.length > 0) await this.db.insertInto('user_interest').values(rows).execute();
+      await this.db.deleteFrom('user_tag_xref').where('userId', '=', userId).execute();
+      if (rows.length > 0) await this.db.insertInto('user_tag_xref').values(rows).execute();
     });
   }
 }

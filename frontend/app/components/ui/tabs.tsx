@@ -10,15 +10,43 @@ type TabsProps<T extends string> = {
   items: TabItem<T>[];
   value: T;
   onChange: (value: T) => void;
+  variant?: 'segmented' | 'underline';
   className?: string;
 };
 
+const VARIANTS = {
+  segmented: {
+    list: 'grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-line bg-canvas p-1',
+    tab: 'h-9 rounded-lg px-4 text-sm font-medium',
+    active: 'bg-white text-ink-950 shadow-soft ring-1 ring-black/5',
+    inactive: 'text-ink-400 hover:text-ink-950',
+  },
+  underline: {
+    list: 'flex',
+    tab: '-mb-[1.5px] h-11 border-b-2 px-3 text-[15px] sm:px-6',
+    active: 'border-blue-700 font-semibold text-gray-900',
+    inactive: 'border-transparent text-gray-500 hover:text-gray-900',
+  },
+};
+
 /**
- * A segmented tab list. The panel is rendered by the caller, with `id={tabPanelId(value)}` and
- * `aria-labelledby={tabId(value)}`. The arrow keys, Home and End move between the tabs.
+ * A tab list: segmented, on a gray track with the active tab white, or underlined, with the active
+ * tab's line blue. An underlined list sits on a 1.5px line that its container draws, so that the
+ * line can run on under what's next to the tabs. The panel is rendered by the caller, with
+ * `id={tabPanelId(value)}` and `aria-labelledby={tabId(value)}`. The arrow keys, Home and End move
+ * between the tabs.
  */
-export function Tabs<T extends string>({ label, items, value, onChange, className = '' }: TabsProps<T>) {
+export function Tabs<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+  variant = 'segmented',
+  className = '',
+}: TabsProps<T>) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const styles = VARIANTS[variant];
+  const listClassName = `${styles.list} ${className}`;
 
   function select(index: number) {
     const wrapped = (index + items.length) % items.length;
@@ -40,16 +68,11 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
   }
 
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      className={`grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-line bg-canvas p-1 ${className}`}
-    >
+    <div role="tablist" aria-label={label} className={listClassName}>
       {items.map((item, index) => {
         const isActive = item.id === value;
-        const state = isActive
-          ? 'bg-white text-ink-950 shadow-soft ring-1 ring-black/5'
-          : 'text-ink-400 hover:text-ink-950';
+        const state = isActive ? styles.active : styles.inactive;
+        const tabClassName = `cursor-pointer whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-gold-500 ${styles.tab} ${state}`;
 
         return (
           <button
@@ -65,7 +88,7 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`h-9 cursor-pointer rounded-lg px-4 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-gold-500 ${state}`}
+            className={tabClassName}
           >
             {item.label}
           </button>
