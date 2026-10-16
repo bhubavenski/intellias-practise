@@ -13,6 +13,7 @@ import {
   type GetMeError,
   type RefreshError,
   type RegisterError,
+  type Registration,
   type SigninError,
   type SignoutError,
   type User,
@@ -24,9 +25,9 @@ import {
  */
 
 export function registerUser(
-  credentials: Credentials
+  registration: Registration
 ): ResultAsync<AuthSession, RegisterError | CallError> {
-  return send(register({ body: credentials })).andThen(toResult);
+  return send(register({ body: registration })).andThen(toResult);
 }
 
 export function signinUser(

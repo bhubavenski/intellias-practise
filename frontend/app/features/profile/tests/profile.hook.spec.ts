@@ -14,7 +14,13 @@ afterEach(() => {
 });
 
 function profileOf(id: number, name: string): Profile {
-  return { user: { id, name }, interests: [], socialLinks: { linkedin: null, x: null } };
+  return {
+    user: { id, name },
+    email: null,
+    interests: [],
+    socialLinks: { linkedin: null, x: null },
+    followedAuthors: [],
+  };
 }
 
 function renderUseProfile(userId: number | undefined) {

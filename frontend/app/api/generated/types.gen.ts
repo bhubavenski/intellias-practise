@@ -9,6 +9,17 @@ export type Credentials = {
     password: string;
 };
 
+export type Registration = {
+    name: string;
+    password: string;
+    /**
+     * Stored as it's written. Emails that differ only in case are the same one, so another
+     * user can't take it in another case.
+     *
+     */
+    email: string;
+};
+
 /**
  * The signed-in user's password, to confirm the operation.
  */
@@ -22,14 +33,50 @@ export type User = {
 };
 
 /**
+ * The signed-in user, with their email.
+ */
+export type Account = {
+    id: number;
+    name: string;
+    email: string;
+    /**
+     * Whether the user's profile shows the email to the other users.
+     */
+    emailIsPublic: boolean;
+};
+
+/**
+ * The signed-in user's email, and whether their profile shows it to the other users.
+ */
+export type EmailSetting = {
+    /**
+     * Stored as it's written. Emails that differ only in case are the same one, so another
+     * user can't take it in another case.
+     *
+     */
+    email: string;
+    isPublic: boolean;
+};
+
+/**
  * A user's profile, which every signed-in user can see.
  */
 export type Profile = {
     user: User;
     /**
+     * The user's email, when they made it public or the profile is the signed-in user's own;
+     * otherwise `null`.
+     *
+     */
+    email: string | null;
+    /**
      * The user's interests, in the order they put them.
      */
     interests: Array<Tag>;
+    /**
+     * The authors the user follows, in the order they put them.
+     */
+    followedAuthors: Array<Author>;
     socialLinks: SocialLinks;
 };
 
@@ -42,6 +89,25 @@ export type Tag = {
      * The name as it was first written.
      */
     name: string;
+};
+
+/**
+ * An author from the shared catalog, which comes from Open Library.
+ */
+export type Author = {
+    id: number;
+    name: string;
+    /**
+     * The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+     *
+     */
+    openLibraryKey: string;
+    /**
+     * The author's work with the most editions among those the catalog was built from, to
+     * tell apart authors with the same name; `null` when Open Library gives no title.
+     *
+     */
+    topWork: string | null;
 };
 
 /**
@@ -120,6 +186,11 @@ export type NameTakenError = {
     message: string;
 };
 
+export type EmailTakenError = {
+    code: 'EMAIL_TAKEN';
+    message: string;
+};
+
 export type WrongCredentialsError = {
     code: 'WRONG_CREDENTIALS';
     message: string;
@@ -150,6 +221,11 @@ export type UserNotFoundError = {
     message: string;
 };
 
+export type UnknownAuthorError = {
+    code: 'UNKNOWN_AUTHOR';
+    message: string;
+};
+
 export type MissingAccessTokenError = {
     code: 'MISSING_ACCESS_TOKEN';
     message: string;
@@ -176,7 +252,7 @@ export type InternalError = {
 };
 
 export type RegisterData = {
-    body: Credentials;
+    body: Registration;
     path?: never;
     query?: never;
     url: '/register';
@@ -192,9 +268,12 @@ export type RegisterErrors = {
      */
     400: InvalidBodyError | InvalidJsonError;
     /**
-     * The name is taken.
+     * `NAME_TAKEN`: another user has the name.
+     * `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
+     * answer is `NAME_TAKEN`.
+     *
      */
-    409: NameTakenError;
+    409: NameTakenError | EmailTakenError;
     /**
      * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
      * operation than the API allows in a time window, so the request wasn't handled. The window
@@ -411,11 +490,56 @@ export type GetMeResponses = {
      * The signed-in user. Its password is never sent.
      */
     200: {
-        user: User;
+        user: Account;
     };
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type UpdateEmailData = {
+    body: EmailSetting;
+    path?: never;
+    query?: never;
+    url: '/me/email';
+};
+
+export type UpdateEmailErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Another user has the email, in any case. Nothing is changed.
+     */
+    409: EmailTakenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UpdateEmailError = UpdateEmailErrors[keyof UpdateEmailErrors];
+
+export type UpdateEmailResponses = {
+    /**
+     * The email and whether it's public, as they're stored.
+     */
+    200: EmailSetting;
+};
+
+export type UpdateEmailResponse = UpdateEmailResponses[keyof UpdateEmailResponses];
 
 export type GetProfileData = {
     body?: never;
@@ -546,6 +670,55 @@ export type ReplaceInterestsResponses = {
 
 export type ReplaceInterestsResponse = ReplaceInterestsResponses[keyof ReplaceInterestsResponses];
 
+export type ReplaceFollowedAuthorsData = {
+    body: {
+        authorIds: Array<number>;
+    };
+    path?: never;
+    query?: never;
+    url: '/me/followed-authors';
+};
+
+export type ReplaceFollowedAuthorsErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * One of the ids is no author's.
+     */
+    422: UnknownAuthorError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceFollowedAuthorsError = ReplaceFollowedAuthorsErrors[keyof ReplaceFollowedAuthorsErrors];
+
+export type ReplaceFollowedAuthorsResponses = {
+    /**
+     * The followed authors as they're stored, in their order.
+     */
+    200: {
+        followedAuthors: Array<Author>;
+    };
+};
+
+export type ReplaceFollowedAuthorsResponse = ReplaceFollowedAuthorsResponses[keyof ReplaceFollowedAuthorsResponses];
+
 export type SearchTagsData = {
     body?: never;
     path?: never;
@@ -588,3 +761,46 @@ export type SearchTagsResponses = {
 };
 
 export type SearchTagsResponse = SearchTagsResponses[keyof SearchTagsResponses];
+
+export type SearchAuthorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/authors';
+};
+
+export type SearchAuthorsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchAuthorsError = SearchAuthorsErrors[keyof SearchAuthorsErrors];
+
+export type SearchAuthorsResponses = {
+    /**
+     * The authors found, at most `limit`.
+     */
+    200: {
+        authors: Array<Author>;
+    };
+};
+
+export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];

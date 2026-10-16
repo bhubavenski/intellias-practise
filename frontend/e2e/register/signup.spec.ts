@@ -14,7 +14,7 @@ test.beforeEach(async ({ registerPage }) => {
 
 test.describe('Sign up', () => {
   test.describe('validation before sending', () => {
-    test('asks for a name and a password, sends nothing, and puts the cursor in the name', async ({
+    test('asks for a name, an email and a password, sends nothing, and puts the cursor in the name', async ({
       page,
       registerPage,
     }) => {
@@ -23,6 +23,7 @@ test.describe('Sign up', () => {
       await registerPage.signUpButton.click();
 
       await expect(registerPage.name).toHaveAccessibleDescription('Enter a name');
+      await expect(registerPage.email).toHaveAccessibleDescription('Enter an email');
       await expect(registerPage.password).toHaveAccessibleDescription('Enter a password');
       await expect(registerPage.name).toBeFocused();
       expect(requests).toHaveLength(0);
@@ -32,9 +33,10 @@ test.describe('Sign up', () => {
       await registerPage.name.fill('ivan');
       await registerPage.signUpButton.click();
 
+      await expect(registerPage.email).toHaveAccessibleDescription('Enter an email');
       await expect(registerPage.password).toHaveAccessibleDescription('Enter a password');
       await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
-      await expect(registerPage.password).toBeFocused();
+      await expect(registerPage.email).toBeFocused();
     });
 
     for (const [name, why] of [
@@ -51,7 +53,7 @@ test.describe('Sign up', () => {
       }) => {
         const requests = recordApiRequests(page, '/register');
 
-        await registerPage.signUp({ name, password: 'secret-1' });
+        await registerPage.signUp({ name, email: 'ivan@example.com', password: 'secret-1' });
 
         await expect(registerPage.name).toHaveAccessibleDescription(
           'Use only letters, without spaces, digits or symbols'
@@ -64,7 +66,7 @@ test.describe('Sign up', () => {
     test('clears an error as soon as the field is fixed, and brings the hint back', async ({
       registerPage,
     }) => {
-      await registerPage.signUp({ name: 'ivan2', password: '' });
+      await registerPage.signUp({ name: 'ivan2', email: 'ivan@example.com', password: '' });
       await expect(registerPage.name).toHaveAccessibleDescription(
         'Use only letters, without spaces, digits or symbols'
       );
@@ -100,6 +102,7 @@ test.describe('Sign up', () => {
     test('submits with Enter', async ({ page, registerPage }) => {
       const user = newUser();
       await registerPage.name.fill(user.name);
+      await registerPage.email.fill(user.email);
       await registerPage.password.fill(user.password);
 
       await registerPage.password.press('Enter');
@@ -128,13 +131,27 @@ test.describe('Sign up', () => {
     }) => {
       const existing = await createUser(request);
 
-      await registerPage.signUp({ name: existing.name, password: 'another-password' });
+      await registerPage.signUp({ ...newUser(), name: existing.name, password: 'another-password' });
 
       await expect(registerPage.name).toHaveAccessibleDescription(
         'User with this name already exists'
       );
       await expect(registerPage.name).toHaveValue(existing.name);
       await expect(registerPage.password).toHaveValue('another-password');
+      await expect(registerPage.alert).toBeHidden();
+    });
+
+    test('shows an error under the email when it’s taken', async ({
+      request,
+      registerPage,
+    }) => {
+      const existing = await createUser(request);
+
+      await registerPage.signUp({ ...newUser(), email: existing.email.toUpperCase() });
+
+      await expect(registerPage.email).toHaveAccessibleDescription(
+        'User with this email already exists'
+      );
       await expect(registerPage.alert).toBeHidden();
     });
 

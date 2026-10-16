@@ -6,8 +6,10 @@ import { ProfileSections } from '../profile-sections';
 export function profileWith(sections: Partial<Pick<Profile, ProfileSectionName>>): Profile {
   return {
     user: { id: 1, name: 'ivan' },
+    email: null,
     interests: [],
     socialLinks: { linkedin: null, x: null },
+    followedAuthors: [],
     ...sections,
   };
 }

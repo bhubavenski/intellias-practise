@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
+import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -23,7 +23,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  *
  * Creates a user, with its password hashed, and signs it in like `POST /signin`: the access
  * token comes in the body, the refresh token in the `refreshToken` cookie. Fields other than
- * `name` and `password` are dropped.
+ * `name`, `password` and `email` are dropped.
  *
  */
 export const register = <ThrowOnError extends boolean = false>(options: Options<RegisterData, ThrowOnError>): RequestResult<RegisterResponses, RegisterErrors, ThrowOnError> => (options.client ?? client).post<RegisterResponses, RegisterErrors, ThrowOnError>({
@@ -114,14 +114,32 @@ export const deleteAccount = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Get the signed-in user
  *
- * Returns the user the access token was issued to. A valid token whose user no longer exists
- * gets 401 `INVALID_ACCESS_TOKEN`.
+ * Returns the user the access token was issued to, with their email. A valid token whose user
+ * no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
  *
  */
 export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me',
     ...options
+});
+
+/**
+ * Change the signed-in user's email, and whether it's public
+ *
+ * Replaces the signed-in user's email, and sets whether their profile shows it to the other
+ * users. Fields other than `email` and `isPublic` are dropped. A valid token whose user no
+ * longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const updateEmail = <ThrowOnError extends boolean = false>(options: Options<UpdateEmailData, ThrowOnError>): RequestResult<UpdateEmailResponses, UpdateEmailErrors, ThrowOnError> => (options.client ?? client).put<UpdateEmailResponses, UpdateEmailErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/email',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -176,6 +194,24 @@ export const replaceInterests = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Replace the authors the signed-in user follows
+ *
+ * Replaces the authors the signed-in user follows with these, in their order. Ids that repeat
+ * are merged into the first. An id that's no author's gets 422 `UNKNOWN_AUTHOR`, and nothing
+ * changes. A valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceFollowedAuthors = <ThrowOnError extends boolean = false>(options: Options<ReplaceFollowedAuthorsData, ThrowOnError>): RequestResult<ReplaceFollowedAuthorsResponses, ReplaceFollowedAuthorsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceFollowedAuthorsResponses, ReplaceFollowedAuthorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/followed-authors',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * Find tags by name
  *
  * Finds the tags whose name contains the query, or is close to it in spite of a typo. The
@@ -187,5 +223,20 @@ export const replaceInterests = <ThrowOnError extends boolean = false>(options: 
 export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/tags',
+    ...options
+});
+
+/**
+ * Find authors by name
+ *
+ * Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+ * query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+ * without regard to case. The exact match comes first, then the names that start with the
+ * query, then the rest, the closest first; of two equal ones, the first by name.
+ *
+ */
+export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/authors',
     ...options
 });
