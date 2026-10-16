@@ -86,7 +86,7 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 
 The knex CLI reads the connection settings from `.env.local`, which the npm scripts load for it. A plain `npx knex ...` fails without them.
 
-The app doesn't run the migrations on startup: run them before starting it.
+The app doesn't run the migrations on startup: run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
 
 Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
 

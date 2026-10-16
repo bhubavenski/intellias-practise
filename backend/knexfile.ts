@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { CONFIG } from './src/config.ts';
 
-const config: { [key: string]: Knex.Config } = {
+const config = {
   development: {
     client: 'pg',
     connection: {
@@ -15,6 +15,6 @@ const config: { [key: string]: Knex.Config } = {
       directory: './src/db/migrations',
     },
   },
-};
+} satisfies Record<string, Knex.Config>;
 
 export default config;
