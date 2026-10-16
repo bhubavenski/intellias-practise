@@ -32,14 +32,14 @@ test.describe('Profile page', () => {
     await profilePage.goto();
 
     await expect(page).toHaveTitle('Your profile · Library Community');
-    await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
+    await expect(profilePage.heading).toHaveText(user.name);
   });
 
   for (const { screen, width } of [
     { screen: 'a laptop', width: 1280 },
     { screen: 'a phone', width: 390 },
   ]) {
-    test(`keeps a 40-letter name and the Log out button inside the card on ${screen}`, async ({
+    test(`keeps a 40-letter name inside the profile section on ${screen}`, async ({
       page,
       profilePage,
     }) => {
@@ -48,8 +48,7 @@ test.describe('Profile page', () => {
 
       await profilePage.goto();
 
-      await expectInsideHorizontally(profilePage.heading, profilePage.card);
-      await expectInsideHorizontally(profilePage.logOutButton, profilePage.card);
+      await expectInsideHorizontally(profilePage.heading, profilePage.profileSection);
     });
   }
 
@@ -71,7 +70,7 @@ test.describe('Profile page', () => {
     await createSignedInUser(page);
     await profilePage.goto();
 
-    await profilePage.logOutButton.click();
+    await navbar.logOutButton.click();
 
     await expect(page).toHaveURL('/');
     await expect(navbar.signInLink).toBeVisible();
@@ -166,7 +165,7 @@ test.describe('Profile page', () => {
       await expect(profilePage.password).toHaveAccessibleDescription('Password is incorrect');
       await expect(profilePage.password).toHaveAttribute('aria-invalid', 'true');
       await page.reload();
-      await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
+      await expect(profilePage.heading).toHaveText(user.name);
     });
 
     test('shows a connection error above the button when the request fails', async ({
@@ -180,7 +179,7 @@ test.describe('Profile page', () => {
       await profilePage.deleteAccount(user.password);
 
       await expect(profilePage.alert).toHaveText("Can't reach the server. Check your connection.");
-      await expect(page).toHaveURL('/profile');
+      await expect(page).toHaveURL('/profile?tab=settings');
     });
   });
 });

@@ -2,14 +2,23 @@ import { Navigate } from 'react-router';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
-import { LogOutButton } from '~/features/auth/log-out-button';
-import { DeleteAccountForm } from '~/features/profile/delete-account-form';
-import { ProfileCard } from '~/features/profile/profile-card';
+import { ProfileBanner } from '~/features/profile/profile-banner';
+import { COLUMN, COLUMNS, PANEL, TABS_COLUMN } from '~/features/profile/profile-layout';
+import { ProfileOverview } from '~/features/profile/profile-overview';
+import { PROFILE_PLACEHOLDERS } from '~/features/profile/profile-placeholders';
+import { ProfileSkeleton } from '~/features/profile/profile-skeleton';
+import { ProfileTabs } from '~/features/profile/profile-tabs';
 import { useProfile } from '~/features/profile/profile.hook';
-import { ProfileSections } from '~/features/profile/profile-sections';
 import type { Route } from './+types/profile';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Your profile · Library Community' }];
+
+export const links: Route.LinksFunction = () => [
+  {
+    rel: 'stylesheet',
+    href: 'https://fonts.googleapis.com/css2?family=Gantari:wght@400..700&family=Vujahday+Script&display=swap',
+  },
+];
 
 export default function Profile() {
   const { status, user } = useAuth();
@@ -20,27 +29,26 @@ export default function Profile() {
   if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />;
 
   return (
-    <div className="min-h-screen bg-white font-display text-ink-950">
+    <div className="mx-2 min-h-screen bg-white font-display text-ink-950 sm:mx-3">
       <Navbar />
-      <main
-        aria-busy={isLoading}
-        className="mx-2 mb-2 min-h-[calc(100svh-4.75rem)] rounded-[2rem] border border-line bg-dots px-4 py-12 sm:mx-3 sm:mb-3 sm:py-16"
-      >
-        <div className="mx-auto flex max-w-xl flex-col gap-6">
+      <main aria-busy={isLoading} className="mb-2 font-profile sm:mb-3">
+        <div className="rounded-[30px] p-2 sm:rounded-[46px] sm:p-2.5">
           {user && (
             <>
-              <ProfileCard name={user.name} caption="Signed in as">
-                <LogOutButton alertClassName="left-0 sm:right-0 sm:left-auto" />
-              </ProfileCard>
-              <ProfileSections profileState={profileState} onSaved={setSection} />
-              <DeleteAccountForm />
+              <ProfileBanner caption={PROFILE_PLACEHOLDERS.bannerCaption} />
+              <div className={PANEL}>
+                <div className={COLUMNS}>
+                  <div className={COLUMN}>
+                    <ProfileOverview name={user.name} profileState={profileState} />
+                  </div>
+                  <div className={TABS_COLUMN}>
+                    <ProfileTabs profileState={profileState} onSaved={setSection} />
+                  </div>
+                </div>
+              </div>
             </>
           )}
-          {isLoading && (
-            <div className="h-44 animate-pulse rounded-3xl bg-white/70 shadow-card sm:h-36">
-              <p className="sr-only">Loading your profile…</p>
-            </div>
-          )}
+          {isLoading && <ProfileSkeleton />}
         </div>
       </main>
     </div>
