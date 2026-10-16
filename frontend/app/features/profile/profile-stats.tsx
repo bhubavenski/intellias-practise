@@ -1,24 +1,28 @@
+import { Fragment } from 'react';
+
 export type ProfileStat = { label: string; value: string };
 
-const FIRST_ROW = 'flex flex-col-reverse pb-[18px]';
-const SECOND_ROW = 'flex flex-col-reverse border-t-[1.5px] border-gray-200 pt-[18px]';
-
-/** Numbers about a profile, two to a row, in a framed box. */
+/** Numbers about a profile, spread across the width with lines between; two to a row on a phone. */
 export function ProfileStats({ stats }: { stats: ProfileStat[] }) {
-  const items = stats.map((stat, index) => ({ ...stat, className: rowClassName(index) }));
+  const items = stats.map((stat, index) => ({ ...stat, hasLineBefore: index > 0 }));
 
   return (
-    <dl className="grid grid-cols-[10.25rem_1fr] rounded-[10px] border-[1.5px] border-gray-200 px-5 py-[18px]">
+    <div className="grid grid-cols-2 gap-y-4 @xl:flex @xl:items-center @xl:justify-between">
       {items.map((item) => (
-        <div key={item.label} className={item.className}>
-          <dt className="text-sm leading-5 text-gray-500">{item.label}</dt>
-          <dd className="text-lg leading-6 font-semibold text-gray-900">{item.value}</dd>
-        </div>
+        <Fragment key={item.label}>
+          {item.hasLineBefore && (
+            <span aria-hidden="true" className="hidden h-6 w-px bg-profile-line @xl:block" />
+          )}
+          <p className="flex flex-col">
+            <span className="text-xl leading-7 font-semibold text-black">
+              {item.value}
+            </span>
+            <span className="text-sm text-neutral-600">
+              {item.label}
+            </span>
+          </p>
+        </Fragment>
       ))}
-    </dl>
+    </div>
   );
-
-  function rowClassName(index: number) {
-    return index < 2 ? FIRST_ROW : SECOND_ROW;
-  }
 }

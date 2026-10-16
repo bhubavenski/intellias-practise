@@ -19,7 +19,7 @@ const RATINGS_PLACE = `${FLOATING} -right-4 -bottom-12 [animation-delay:-1s] 2xl
 
 export function Hero() {
   return (
-    <section className="relative mx-2 mb-2 overflow-hidden rounded-[2rem] border border-line bg-dots sm:mx-3 sm:mb-3">
+    <section className="relative mb-2 overflow-hidden rounded-[2rem] border border-line bg-dots sm:mb-3">
       <div aria-hidden="true">
         <div className={NOTE_PLACE}>
           <NoteCard note={SAMPLE_NOTE} />

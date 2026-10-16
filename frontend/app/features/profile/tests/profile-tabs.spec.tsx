@@ -56,24 +56,24 @@ describe('ProfileTabs', () => {
     renderTabs(url);
 
     expect(selectedTab()?.textContent).toBe('Posts');
-    within(screen.getByRole('tabpanel')).getByText('No posts yet');
+    screen.getByRole('tabpanel', { name: 'Posts' });
   });
 
   test('opens the tab that the URL names', () => {
     renderTabs('/profile?tab=likes');
 
     expect(selectedTab()?.textContent).toBe('Likes');
-    within(screen.getByRole('tabpanel')).getByText('No likes yet');
+    within(screen.getByRole('tabpanel', { name: 'Likes' })).getByText('No likes yet');
   });
 
   test('puts the chosen tab in the URL', async () => {
     const user = userEvent.setup();
     renderTabs('/profile');
 
-    await user.click(screen.getByRole('tab', { name: 'Photos' }));
+    await user.click(screen.getByRole('tab', { name: 'Media' }));
 
-    expect(selectedTab()?.textContent).toBe('Photos');
-    screen.getByText('Search: ?tab=photos');
+    expect(selectedTab()?.textContent).toBe('Media');
+    screen.getByText('Search: ?tab=media');
   });
 
   test('shows the sections to edit and Delete account in Settings', () => {
@@ -85,11 +85,10 @@ describe('ProfileTabs', () => {
     within(panel).getByRole('region', { name: 'Delete account' });
   });
 
-  test.todo('follows the user on Follow');
-  test.todo('opens a conversation with the user on Message');
-  test.todo('adds the user as a friend on Add friend');
-  test.todo("lists the user's posts in Posts");
-  test.todo("shows the user's photos in Photos");
-  test.todo("shows the user's videos in Videos");
+  test.todo("shows the user's featured project and lists their posts in Posts");
+  test.todo('opens the featured project on View Project');
+  test.todo('shows the photos and the videos that the user shares in Media');
+  test.todo("lists the user's projects in Projects");
+  test.todo('shows the posts that the user highlights in Highlights');
   test.todo('lists the posts that the user likes in Likes');
 });
