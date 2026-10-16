@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
+import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -122,4 +122,35 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me',
     ...options
+});
+
+/**
+ * Get a user's profile
+ *
+ * Returns the profile of the user with this `id`, to any signed-in user. An `id` that isn't a
+ * positive integer gets 404 too.
+ *
+ */
+export const getProfile = <ThrowOnError extends boolean = false>(options: Options<GetProfileData, ThrowOnError>): RequestResult<GetProfileResponses, GetProfileErrors, ThrowOnError> => (options.client ?? client).get<GetProfileResponses, GetProfileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{id}/profile',
+    ...options
+});
+
+/**
+ * Replace the signed-in user's social links
+ *
+ * Replaces both links at once, and `null` removes one. A link is stored and answered in its
+ * canonical form, which the `SocialLinks` schema gives. A valid token whose user no longer
+ * exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceSocialLinks = <ThrowOnError extends boolean = false>(options: Options<ReplaceSocialLinksData, ThrowOnError>): RequestResult<ReplaceSocialLinksResponses, ReplaceSocialLinksErrors, ThrowOnError> => (options.client ?? client).put<ReplaceSocialLinksResponses, ReplaceSocialLinksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/social-links',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

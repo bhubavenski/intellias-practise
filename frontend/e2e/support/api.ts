@@ -36,11 +36,32 @@ export function newUser(): Credentials {
   return { name: uniqueName(), password: 'secret-password-1' };
 }
 
+export type RegisteredUser = Credentials & { id: number; accessToken: string };
+
+export type SocialLinks = { linkedin: string | null; x: string | null };
+
 /** Registers a user straight through the API, to set up a test faster than the form would. */
-export async function createUser(request: APIRequestContext, user: Credentials = newUser()) {
+export async function createUser(
+  request: APIRequestContext,
+  user: Credentials = newUser()
+): Promise<RegisteredUser> {
   const response = await request.post(`${API_URL}/register`, { data: user });
   expect(response.status(), 'registering the test user').toBe(201);
-  return user;
+  const { user: registered, accessToken } = await response.json();
+  return { ...user, id: registered.id, accessToken };
+}
+
+/** Saves a user's social links straight through the API, as the user. */
+export async function saveSocialLinks(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  links: SocialLinks
+) {
+  const response = await request.put(`${API_URL}/me/social-links`, {
+    data: links,
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "saving the test user's social links").toBe(200);
 }
 
 /**

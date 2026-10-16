@@ -22,6 +22,35 @@ export type User = {
 };
 
 /**
+ * A user's profile, which every signed-in user can see.
+ */
+export type Profile = {
+    user: User;
+    socialLinks: SocialLinks;
+};
+
+/**
+ * A user's profile on LinkedIn and on X, as an `http` or `https` URL, or `null` for none. Each
+ * is stored in its canonical form: `https`, without the query, the fragment and a trailing
+ * `/`.
+ *
+ */
+export type SocialLinks = {
+    /**
+     * A profile on `linkedin.com` or a subdomain of it, at `/in/<name>`. Stored as
+     * `https://www.linkedin.com/in/<name>`.
+     *
+     */
+    linkedin: string | null;
+    /**
+     * A profile on `x.com` or `twitter.com`, with or without `www.`, at `/<handle>`: 1 to 15
+     * letters, digits or `_`. Stored as `https://x.com/<handle>`.
+     *
+     */
+    x: string | null;
+};
+
+/**
  * A user that was just signed in, and its access token.
  */
 export type AuthSession = {
@@ -92,6 +121,11 @@ export type InvalidRefreshTokenError = {
 
 export type WrongPasswordError = {
     code: 'WRONG_PASSWORD';
+    message: string;
+};
+
+export type UserNotFoundError = {
+    code: 'USER_NOT_FOUND';
     message: string;
 };
 
@@ -361,3 +395,87 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetProfileData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/users/{id}/profile';
+};
+
+export type GetProfileErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetProfileError = GetProfileErrors[keyof GetProfileErrors];
+
+export type GetProfileResponses = {
+    /**
+     * The user's profile.
+     */
+    200: {
+        profile: Profile;
+    };
+};
+
+export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
+
+export type ReplaceSocialLinksData = {
+    body: SocialLinks;
+    path?: never;
+    query?: never;
+    url: '/me/social-links';
+};
+
+export type ReplaceSocialLinksErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceSocialLinksError = ReplaceSocialLinksErrors[keyof ReplaceSocialLinksErrors];
+
+export type ReplaceSocialLinksResponses = {
+    /**
+     * The links as they're stored.
+     */
+    200: {
+        socialLinks: SocialLinks;
+    };
+};
+
+export type ReplaceSocialLinksResponse = ReplaceSocialLinksResponses[keyof ReplaceSocialLinksResponses];

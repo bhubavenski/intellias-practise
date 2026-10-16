@@ -1,17 +1,22 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { okAsync } from 'neverthrow';
+import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderWithSession } from '~/tests/render-with-session';
 import { signoutUser } from '~/features/auth/auth.data';
-import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
+import { fetchProfile } from '~/features/profile/profile.data';
+import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import Profile from '../profile';
 
 vi.mock('~/features/auth/auth.data');
+vi.mock('~/features/profile/profile.data');
+
+const socialLinks = { linkedin: null, x: 'https://x.com/ivan_petrov' };
 
 beforeEach(() => {
   fakeSignedIn();
+  vi.mocked(fetchProfile).mockReturnValue(okAsync({ user: SIGNED_IN_USER, socialLinks }));
 });
 
 afterEach(() => {
@@ -71,6 +76,26 @@ describe('Profile', () => {
     await screen.findByRole('heading', { level: 1, name: 'Signed in as ivan' });
     expect(within(screen.getByRole('main')).getByRole('button', { name: 'Log out' })).toBeDefined();
     expect(screen.queryByText('Loading your profile…')).toBeNull();
+  });
+
+  test("shows the user's social links, from their profile, to edit", async () => {
+    renderProfile();
+
+    const section = await screen.findByRole('region', { name: 'Social links' });
+    const x = within(section).getByRole('link', { name: 'X' });
+    expect(x.getAttribute('href')).toBe(socialLinks.x);
+    expect(within(section).getByRole('button', { name: 'Edit Social links' })).toBeDefined();
+    expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(SIGNED_IN_USER.id);
+  });
+
+  test('shows an error in place of the sections when the profile fails to load', async () => {
+    vi.mocked(fetchProfile).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
+
+    renderProfile();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe("Can't reach the server. Check your connection.");
+    expect(screen.queryByRole('region', { name: 'Social links' })).toBeNull();
   });
 
   test('offers to delete the account, confirmed with the password', async () => {

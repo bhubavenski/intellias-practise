@@ -33,6 +33,8 @@ tags:
     description: Registering, signing in and out, and refreshing the access token
   - name: user
     description: The signed-in user's account
+  - name: profile
+    description: The users' profiles, and the signed-in user's own
 
 paths:
   /register:
@@ -237,6 +239,83 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /users/{id}/profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: Get a user's profile
+      description: |
+        Returns the profile of the user with this `id`, to any signed-in user. An `id` that isn't a
+        positive integer gets 404 too.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            user:
+              value: 1
+      responses:
+        '200':
+          description: The user's profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/social-links:
+    put:
+      tags: [profile]
+      operationId: replaceSocialLinks
+      summary: Replace the signed-in user's social links
+      description: |
+        Replaces both links at once, and `null` removes one. A link is stored and answered in its
+        canonical form, which the `SocialLinks` schema gives. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialLinks'
+      responses:
+        '200':
+          description: The links as they're stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [socialLinks]
+                properties:
+                  socialLinks:
+                    $ref: '#/components/schemas/SocialLinks'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -357,6 +436,41 @@ components:
         name:
           type: string
           examples: ['ivan']
+
+    Profile:
+      type: object
+      description: A user's profile, which every signed-in user can see.
+      required: [user, socialLinks]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        socialLinks:
+          $ref: '#/components/schemas/SocialLinks'
+
+    SocialLinks:
+      type: object
+      description: |
+        A user's profile on LinkedIn and on X, as an `http` or `https` URL, or `null` for none. Each
+        is stored in its canonical form: `https`, without the query, the fragment and a trailing
+        `/`.
+      required: [linkedin, x]
+      properties:
+        linkedin:
+          type: [string, 'null']
+          format: uri
+          maxLength: 300
+          description: |
+            A profile on `linkedin.com` or a subdomain of it, at `/in/<name>`. Stored as
+            `https://www.linkedin.com/in/<name>`.
+          examples: ['https://www.linkedin.com/in/ivan-petrov']
+        x:
+          type: [string, 'null']
+          format: uri
+          maxLength: 300
+          description: |
+            A profile on `x.com` or `twitter.com`, with or without `www.`, at `/<handle>`: 1 to 15
+            letters, digits or `_`. Stored as `https://x.com/<handle>`.
+          examples: ['https://x.com/ivan_petrov']
 
     AuthSession:
       type: object
@@ -481,6 +595,16 @@ components:
         message:
           type: string
           examples: ['Password is incorrect']
+
+    UserNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: USER_NOT_FOUND
+        message:
+          type: string
+          examples: ['User not found']
 
     MissingAccessTokenError:
       type: object
