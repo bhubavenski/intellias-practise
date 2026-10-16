@@ -9,6 +9,7 @@ let secretsDir: string;
 beforeEach(() => {
   secretsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-'));
   fs.writeFileSync(path.join(secretsDir, 'db_password'), '  s3cret\n');
+  fs.writeFileSync(path.join(secretsDir, 'jwt_secret'), 'jwt-s3cret\n');
 });
 
 afterEach(() => {
@@ -38,6 +39,7 @@ describe('loadConfig', () => {
       DB_NAME: 'app',
       DB_USERNAME: 'postgres',
       DB_PASSWORD: 's3cret',
+      JWT_SECRET: 'jwt-s3cret',
       APP_PORT: 3000,
       LOG_LEVEL: 'info',
       SLOW_QUERY_MS: 500,
@@ -89,6 +91,12 @@ describe('loadConfig', () => {
     fs.rmSync(path.join(secretsDir, 'db_password'));
 
     expect(() => loadConfig(envWith())).toThrow(/Missing secret "db_password"/);
+  });
+
+  test('throws when the JWT secret is missing', () => {
+    fs.rmSync(path.join(secretsDir, 'jwt_secret'));
+
+    expect(() => loadConfig(envWith())).toThrow(/Missing secret "jwt_secret"/);
   });
 
   test('throws when the password secret is a directory', () => {

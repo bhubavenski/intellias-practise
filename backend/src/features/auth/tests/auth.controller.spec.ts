@@ -1,4 +1,5 @@
-import type Koa from 'koa';
+import Router from '@koa/router';
+import Koa from 'koa';
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import request from 'supertest';
@@ -6,7 +7,10 @@ import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { createApp } from '../../../create-app.js';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
 import type { UserNotFound } from '../../user/index.js';
+import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
+import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
 import type { AuthService, WrongPassword } from '../auth.service.js';
+import { createAccessToken, createRefreshToken } from '../tokens.js';
 
 let authService: Mocked<AuthService>;
 let app: ReturnType<Koa['callback']>;
@@ -15,25 +19,31 @@ beforeEach(() => {
   authService = {
     register: vi.fn(),
     signin: vi.fn(),
+    refresh: vi.fn(),
+    signout: vi.fn(),
   };
   app = createApp({ authService }).callback();
 });
 
 const body = { name: 'ivan', password: 'secret-1' };
 const cause = new DatabaseError('test error', 0, 'error');
+const expiresAt = new Date('2026-10-15T12:00:00Z');
+const tokens = { accessToken: 'access-token', refreshToken: { token: 'refresh-token', expiresAt } };
+const refreshTokenCookie = `refreshToken=refresh-token; path=/; expires=${expiresAt.toUTCString()}; samesite=strict; httponly`;
 
 describe('POST /register', () => {
-  test('returns 201 with the created user, without its password', async () => {
-    authService.register.mockImplementation(async (user) => ok({ ...user, id: 1 }));
+  test('returns 201 with the user, without its password, and the access token, and sets the refresh token cookie', async () => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
     const response = await request(app).post('/register').send(body);
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ user: { id: 1, name: body.name } });
+    expect(response.body).toEqual({ user: { id: 1, name: body.name }, accessToken: 'access-token' });
+    expect(response.headers['set-cookie']).toEqual([refreshTokenCookie]);
   });
 
   test("drops the body fields the schema doesn't define", async () => {
-    authService.register.mockImplementation(async (user) => ok({ ...user, id: 1 }));
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
     await request(app).post('/register').send({ ...body, role: 'admin' });
 
@@ -93,13 +103,14 @@ describe('POST /register', () => {
 });
 
 describe('POST /signin', () => {
-  test('returns 200 with the success message for the right credentials', async () => {
-    authService.signin.mockImplementation(async () => ok({ message: 'Signed in successfully' }));
+  test('returns 200 with the access token, and sets the refresh token in an httpOnly cookie', async () => {
+    authService.signin.mockImplementation(async () => ok(tokens));
 
     const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ message: 'Signed in successfully' });
+    expect(response.body).toEqual({ accessToken: 'access-token' });
+    expect(response.headers['set-cookie']).toEqual([refreshTokenCookie]);
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
   });
 
@@ -107,7 +118,7 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin');
 
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: expect.arrayContaining([expect.anything()]) });
+    expect(response.body).toEqual({ error: 'Invalid body' });
     expect(authService.signin).not.toHaveBeenCalled();
   });
 
@@ -120,7 +131,7 @@ describe('POST /signin', () => {
     const response = await request(app).post('/signin').send(body);
 
     expect(response.status).toBe(401);
-    expect(response.body).toEqual({ errorMessage: 'Wrong name or password' });
+    expect(response.body).toEqual({ error: 'Username or password is incorrect' });
   });
 
   test('answers an unexpected error with a generic 500', async () => {
@@ -133,5 +144,132 @@ describe('POST /signin', () => {
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ errorMessage: 'Internal server error' });
+  });
+});
+
+describe('POST /refresh', () => {
+  test('returns 200 with a new access token for the refresh token cookie', async () => {
+    authService.refresh.mockImplementation(async () => ok({ accessToken: 'new-access-token' }));
+
+    const response = await request(app)
+      .post('/refresh')
+      .set('Cookie', 'refreshToken=refresh-token');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ accessToken: 'new-access-token' });
+    expect(authService.refresh).toHaveBeenCalledExactlyOnceWith('refresh-token');
+  });
+
+  test('returns 401 without the refresh token cookie, without refreshing', async () => {
+    const response = await request(app).post('/refresh');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Missing refresh token' });
+    expect(authService.refresh).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['TOKEN_EXPIRED' as const, 'Refresh token expired'],
+    ['TOKEN_INVALID' as const, 'Invalid refresh token'],
+  ])('returns 401 for %s', async (type, errorMessage) => {
+    authService.refresh.mockImplementation(async () => err({ type }));
+
+    const response = await request(app)
+      .post('/refresh')
+      .set('Cookie', 'refreshToken=refresh-token');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage });
+  });
+});
+
+describe('POST /signout', () => {
+  const clearedCookie = 'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly';
+
+  test('revokes the refresh token from the cookie, clears the cookie and returns 204', async () => {
+    authService.signout.mockImplementation(async () => {});
+
+    const response = await request(app)
+      .post('/signout')
+      .set('Cookie', 'refreshToken=refresh-token');
+
+    expect(response.status).toBe(204);
+    expect(response.headers['set-cookie']).toEqual([clearedCookie]);
+    expect(authService.signout).toHaveBeenCalledExactlyOnceWith('refresh-token');
+  });
+
+  test('returns 204 without a cookie, with nothing to revoke', async () => {
+    const response = await request(app).post('/signout');
+
+    expect(response.status).toBe(204);
+    expect(response.headers['set-cookie']).toEqual([clearedCookie]);
+    expect(authService.signout).not.toHaveBeenCalled();
+  });
+});
+
+describe('auth middleware', () => {
+  const SECRET = 'test-jwt-secret';
+
+  function protectedApp() {
+    const router = new Router<AuthState>();
+    router.get('/me', createAuthMiddleware(SECRET), (ctx) => {
+      ctx.body = ctx.state.auth;
+    });
+    const app = new Koa();
+    app.use(globalExceptionHandler);
+    app.use(router.routes());
+    return app.callback();
+  }
+
+  test('sets the user id and the verified token on ctx.state and lets the request through', async () => {
+    const accessToken = createAccessToken(7, SECRET);
+
+    const response = await request(protectedApp())
+      .get('/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      userId: 7,
+      token: expect.objectContaining({ sub: '7', type: 'access', iss: 'my-app' }),
+    });
+  });
+
+  test.each([
+    ['no Authorization header', undefined],
+    ['another scheme', 'Basic dXNlcjpwYXNz'],
+    ['a scheme without a token', 'Bearer'],
+  ])('answers 401 for %s', async (_, header) => {
+    const req = request(protectedApp()).get('/me');
+
+    const response = await (header === undefined ? req : req.set('Authorization', header));
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Missing or malformed Authorization header' });
+  });
+
+  test('answers 401 for a refresh token sent as the access token', async () => {
+    const { token: refreshToken } = createRefreshToken(7, SECRET);
+
+    const response = await request(protectedApp())
+      .get('/me')
+      .set('Authorization', `Bearer ${refreshToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Invalid access token' });
+  });
+
+  test('answers 401 for an expired access token', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const accessToken = createAccessToken(7, SECRET);
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+
+    const response = await request(protectedApp())
+      .get('/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+    vi.useRealTimers();
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ errorMessage: 'Access token expired' });
   });
 });

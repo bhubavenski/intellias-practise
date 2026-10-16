@@ -41,7 +41,7 @@ COMPOSE_FILE=docker/docker-compose.yaml
 
 Without it, pass the file to every command: `docker compose -f docker/docker-compose.yaml ...`.
 
-1. Create `docker/secrets/db-password.txt` with the database password.
+1. Create `docker/secrets/db-password.txt` with the database password, and `docker/secrets/jwt-secret.txt` with the JWT secret.
 2. Start everything:
    ```sh
    docker compose up --build
@@ -50,7 +50,7 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
    ```sh
    docker compose up --build --watch
    ```
-3. Run the migrations from the host, against the database container (port `5433` on the host). They need `backend/.env.local`, copied from [env.example](backend/env.example) as it is, and `backend/secrets/db_password` with the same password as `db-password.txt`:
+3. Run the migrations from the host, against the database container (port `5433` on the host). They need `backend/.env.local`, copied from [env.example](backend/env.example) as it is, and `backend/secrets/db_password` with the same password as `db-password.txt`, next to `backend/secrets/jwt_secret`:
    ```sh
    cd backend
    npm install
@@ -69,7 +69,7 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
 
 ### Backend on the host, database in a container
 
-1. Create `docker/secrets/db-password.txt`, and `backend/secrets/db_password` with the same password.
+1. Create `docker/secrets/db-password.txt`, and `backend/secrets/db_password` with the same password. Create `backend/secrets/jwt_secret` too.
 2. Start only the database:
    ```sh
    docker compose up db
@@ -87,7 +87,7 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
 
 1. Make sure PostgreSQL is running and the database in `DB_NAME` exists.
 2. Copy [env.example](backend/env.example) to `backend/.env.local`, and set `DB_PORT` to the port of your PostgreSQL (usually `5432`) and `DB_USERNAME` to its user.
-3. Create `backend/secrets/db_password` with that user's password.
+3. Create `backend/secrets/db_password` with that user's password, and `backend/secrets/jwt_secret`.
 4. Install, migrate and start, as above.
 
 ### Frontend

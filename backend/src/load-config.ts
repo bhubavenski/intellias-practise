@@ -14,6 +14,7 @@ const ConfigSchema = z.object({
   DB_NAME: z.string(),
   DB_USERNAME: z.string(),
   DB_PASSWORD: z.string(),
+  JWT_SECRET: z.string(),
 
   APP_PORT: z.coerce.number().int().min(1).max(65535),
 
@@ -57,5 +58,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   return ConfigSchema.parse({
     ...env,
     DB_PASSWORD: readSecret('db_password', env.SECRETS_DIR),
+    JWT_SECRET: readSecret('jwt_secret', env.SECRETS_DIR),
   });
 }

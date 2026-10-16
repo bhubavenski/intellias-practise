@@ -11,7 +11,7 @@ The API of Library Community, in Koa and TypeScript. To set up and run the whole
 
 ## Configuration
 
-The backend reads its configuration from environment variables, except the database password, which it reads from a file in a secrets directory. Both are checked at startup (see [config.ts](./src/config.ts)): a missing or invalid value stops the app with an error that names it.
+The backend reads its configuration from environment variables, except the secrets, the database password and the JWT secret, which it reads from files in a secrets directory. Both are checked at startup (see [config.ts](./src/config.ts)): a missing or invalid value stops the app with an error that names it.
 
 ### Environment variables
 
@@ -34,20 +34,21 @@ Env files are ignored by git (`*.env*` in `.gitignore`), so each developer creat
 
 ### Secrets directory
 
-The database password is never an environment variable. The backend reads it from a file named `db_password` in the secrets directory:
+Secrets are never environment variables. The backend reads each one from a file in the secrets directory: `db_password`, the database password, and `jwt_secret`, which signs the access and refresh tokens (any long random string, e.g. from `openssl rand -hex 32`).
 
-- **In a container**, Docker Compose mounts the secret at `/run/secrets/db_password`, the default location, so `SECRETS_DIR` isn't set. Compose takes the value from `docker/secrets/db-password.txt`, and gives the same secret to PostgreSQL as its password.
-- **On the host**, `/run/secrets` doesn't exist, so `SECRETS_DIR` points to a folder of your own that holds a `db_password` file, e.g. `backend/secrets/db_password`. A relative path is resolved from the folder the command runs in, i.e. `backend/`.
+- **In a container**, Docker Compose mounts the secrets in `/run/secrets`, the default location, so `SECRETS_DIR` isn't set. Compose takes `db_password` from `docker/secrets/db-password.txt`, and gives the same secret to PostgreSQL as its password, and `jwt_secret` from `docker/secrets/jwt-secret.txt`.
+- **On the host**, `/run/secrets` doesn't exist, so `SECRETS_DIR` points to a folder of your own that holds the `db_password` and `jwt_secret` files, e.g. `backend/secrets/`. A relative path is resolved from the folder the command runs in, i.e. `backend/`.
 
-The file holds only the password; surrounding whitespace is trimmed. The app stops at startup when the file is missing or empty, or when the path is a directory. Docker creates an empty directory there when the `file:` path in `docker-compose.yaml` doesn't exist; that path is relative to the `docker/` folder.
+Each file holds only its value; surrounding whitespace is trimmed. The app stops at startup when the file is missing or empty, or when the path is a directory. Docker creates an empty directory there when the `file:` path in `docker-compose.yaml` doesn't exist; that path is relative to the `docker/` folder.
 
 Folders named `secrets/` are ignored by git. Files to create:
 
 | File | Used by |
 |---|---|
 | `docker/secrets/db-password.txt` | Docker Compose: PostgreSQL and the backend container |
-| `backend/secrets/db_password` | The backend on the host, with `SECRETS_DIR=./secrets` |
-| `backend/test/secrets/db_password` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
+| `docker/secrets/jwt-secret.txt` | Docker Compose: the backend container |
+| `backend/secrets/db_password`, `backend/secrets/jwt_secret` | The backend on the host, with `SECRETS_DIR=./secrets` |
+| `backend/test/secrets/db_password`, `backend/test/secrets/jwt_secret` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
 | `docker/secrets/db-test-password.txt` | Docker Compose: the test database. The same password as `backend/test/secrets/db_password`. |
 
 ## npm scripts
@@ -83,7 +84,7 @@ Each part of the code keeps its tests in a `tests/` folder next to it.
 
 Once, before the first run:
 
-1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password.
+1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password, and `backend/test/secrets/jwt_secret`.
 2. Copy [env.example](./env.example) to `backend/test/.env` and set the test database in it:
    ```env
    DB_PORT=5434
@@ -103,7 +104,7 @@ The test database is the `db-test` service in [docker-compose.yaml](../docker/do
 
 ## What happens at startup
 
-1. [config.ts](./src/config.ts) reads the environment variables and the `db_password` secret, and checks them. A missing or invalid value stops the app with an error that names it.
+1. [config.ts](./src/config.ts) reads the environment variables and the `db_password` and `jwt_secret` secrets, and checks them. A missing or invalid value stops the app with an error that names it.
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
 3. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
 4. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.

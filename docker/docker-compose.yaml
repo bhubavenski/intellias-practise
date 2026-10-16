@@ -16,6 +16,7 @@ services:
       - IN_CONTAINER=true
     secrets:
       - db_password
+      - jwt_secret
     depends_on:
       db:
         condition: service_healthy
@@ -83,5 +84,7 @@ volumes:
 secrets:
   db_password:
     file: ./secrets/db-password.txt
+  jwt_secret:
+    file: ./secrets/jwt-secret.txt
   db_test_password:
     file: ./secrets/db-test-password.txt
