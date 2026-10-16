@@ -7,10 +7,10 @@ import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { createApp } from '../../../create-app.js';
 import { logger } from '../../../lib/logger.ts';
 import type { DuplicateKey } from '../../../lib/repo/index.js';
-import type { UserNotFound } from '../../user/index.js';
+import type { UserNotFound, WrongPassword } from '../../user/index.ts';
 import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
 import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
-import type { AuthService, WrongPassword } from '../auth.service.js';
+import type { AuthService } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken } from '../tokens.js';
 
 let authService: Mocked<AuthService>;

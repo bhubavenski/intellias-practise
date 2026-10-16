@@ -9,6 +9,13 @@ export type Credentials = {
     password: string;
 };
 
+/**
+ * The signed-in user's password, to confirm the operation.
+ */
+export type PasswordConfirmation = {
+    password: string;
+};
+
 export type User = {
     id: number;
     name: string;
@@ -80,6 +87,11 @@ export type RefreshTokenExpiredError = {
 
 export type InvalidRefreshTokenError = {
     code: 'INVALID_REFRESH_TOKEN';
+    message: string;
+};
+
+export type WrongPasswordError = {
+    code: 'WRONG_PASSWORD';
     message: string;
 };
 
@@ -250,6 +262,51 @@ export type SignoutResponses = {
 };
 
 export type SignoutResponse = SignoutResponses[keyof SignoutResponses];
+
+export type DeleteAccountData = {
+    body: PasswordConfirmation;
+    path?: never;
+    query?: never;
+    url: '/me';
+};
+
+export type DeleteAccountErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The password is wrong. Nothing is deleted.
+     */
+    403: WrongPasswordError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type DeleteAccountError = DeleteAccountErrors[keyof DeleteAccountErrors];
+
+export type DeleteAccountResponses = {
+    /**
+     * The user is deleted.
+     */
+    204: void;
+};
+
+export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
 
 export type GetMeData = {
     body?: never;

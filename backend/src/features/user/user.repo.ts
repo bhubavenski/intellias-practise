@@ -26,6 +26,13 @@ class UserRepo extends BaseRepo<'user'> {
     );
   }
 
+  async findPasswordHashById(id: number) {
+    const found = await this.read(() =>
+      this.db.selectFrom('user').select('password').where('id', '=', id).executeTakeFirst()
+    );
+    return found.map((row) => row?.password);
+  }
+
   async create(user: CreateUser) {
     const query = await this.write(() =>
       this.db
@@ -35,6 +42,17 @@ class UserRepo extends BaseRepo<'user'> {
         .executeTakeFirstOrThrow()
     );
     return query.map(({ id }): User => ({ id, name: user.name }));
+  }
+
+  /**
+   * `false` when there's no user with this id. The user's refresh tokens are deleted with them, by
+   * the foreign key.
+   */
+  async delete(id: number) {
+    const deleted = await this.run(() =>
+      this.db.deleteFrom('user').where('id', '=', id).executeTakeFirst()
+    );
+    return deleted.map(({ numDeletedRows }) => numDeletedRows > 0n);
   }
 }
 

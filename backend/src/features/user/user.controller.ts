@@ -1,20 +1,35 @@
 import Router from '@koa/router';
 import type { Context } from 'koa';
+import { safeTry } from 'neverthrow';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
-import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import {
+  clearRefreshTokenCookie,
+  createAuthMiddleware,
+  type AuthState,
+} from '../auth/index.ts';
+import { passwordConfirmationSchema } from './user.schemas.ts';
 import type { UserService } from './user.service.ts';
 
-type UserError = ServiceError<Pick<UserService, 'getUserById'>>;
+type UserError = InvalidBody | ServiceError<Pick<UserService, 'getUserById' | 'deleteAccount'>>;
 
 function sendUserError(ctx: Context, error: UserError) {
   switch (error.type) {
+    case 'INVALID_BODY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
+      return;
     case 'USER_NOT_FOUND':
       // The access token is valid, but its user was deleted after it was issued.
       ctx.status = 401;
       ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
       return;
+    case 'WRONG_PASSWORD':
+      ctx.status = 403;
+      ctx.body = { code: 'WRONG_PASSWORD', message: 'Password is incorrect' };
+      return;
     default: {
-      const unhandled: never = error.type;
+      const unhandled: never = error;
       throw new Error('Unhandled user error', { cause: unhandled });
     }
   }
@@ -31,6 +46,21 @@ export function createUserRouter(service: UserService, jwtSecret: string): Route
       (user) => {
         ctx.status = 200;
         ctx.body = { user };
+      },
+      (error) => sendUserError(ctx, error)
+    );
+  });
+
+  router.delete('/me', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { password } = yield* parseBody(ctx.request.body, passwordConfirmationSchema);
+      return await service.deleteAccount(ctx.state.auth.userId, password);
+    });
+
+    logicResult.match(
+      () => {
+        clearRefreshTokenCookie(ctx);
+        ctx.status = 204;
       },
       (error) => sendUserError(ctx, error)
     );

@@ -55,3 +55,59 @@ describe('findById', () => {
     expect(result.isOk() && result.value).toBeUndefined();
   });
 });
+
+describe('findPasswordHashById', () => {
+  test('returns the password hash of the user with this id', async () => {
+    await userRepo.create(user);
+
+    const result = await userRepo.findPasswordHashById(1);
+
+    expect(result.isOk() && result.value).toBe(user.password);
+  });
+
+  test('returns undefined for an unknown id', async () => {
+    const result = await userRepo.findPasswordHashById(1);
+
+    expect(result.isOk() && result.value).toBeUndefined();
+  });
+});
+
+describe('delete', () => {
+  const anotherUser = { name: 'maria', password: 'another-hash' };
+  const expiresAt = new Date('2030-01-01T00:00:00Z');
+
+  test('deletes the user with this id and returns true, and keeps the other users', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+    await userRepo.create(anotherUser);
+
+    const result = await userRepo.delete(id);
+
+    expect(result.isOk() && result.value).toBe(true);
+    expect(await db.selectFrom('user').select('name').execute()).toEqual([{ name: 'maria' }]);
+  });
+
+  test('returns false for an unknown id', async () => {
+    const result = await userRepo.delete(1);
+
+    expect(result.isOk() && result.value).toBe(false);
+  });
+
+  test("deletes the user's refresh tokens with them, and keeps the other users' tokens", async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+    const { id: anotherId } = (await userRepo.create(anotherUser))._unsafeUnwrap();
+    await db
+      .insertInto('refresh_token')
+      .values([
+        { id: 'token-1', userId: id, expiresAt },
+        { id: 'token-2', userId: id, expiresAt },
+        { id: 'token-3', userId: anotherId, expiresAt },
+      ])
+      .execute();
+
+    await userRepo.delete(id);
+
+    expect(await db.selectFrom('refresh_token').select(['id', 'userId']).execute()).toEqual([
+      { id: 'token-3', userId: anotherId },
+    ]);
+  });
+});
