@@ -34,8 +34,23 @@ export class ProfilePage {
     return this.page.getByRole('main').getByRole('alert');
   }
 
+  get interests() {
+    return this.page.getByRole('region', { name: 'Interests' });
+  }
+
   get socialLinks() {
     return this.page.getByRole('region', { name: 'Social links' });
+  }
+
+  /** Opens the interests' form, types each query and chooses its option, and saves. */
+  async saveInterests(choices: { query: string; option: string }[]) {
+    await this.page.getByRole('button', { name: 'Edit Interests' }).click();
+    const field = this.page.getByRole('combobox', { name: 'Topics' });
+    for (const { query, option } of choices) {
+      await field.fill(query);
+      await this.page.getByRole('option', { name: option, exact: true }).click();
+    }
+    await this.page.getByRole('button', { name: 'Save' }).click();
   }
 
   /** Opens the social links' form, fills in the given fields and saves. */

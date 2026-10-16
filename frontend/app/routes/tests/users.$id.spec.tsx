@@ -11,11 +11,12 @@ vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/profile/profile.data');
 
 const maria = { id: 8, name: 'maria' };
+const interests = [{ id: 2, name: 'Ethics' }];
 const socialLinks = { linkedin: 'https://www.linkedin.com/in/maria', x: null };
 
 beforeEach(() => {
   fakeSignedIn();
-  vi.mocked(fetchProfile).mockReturnValue(okAsync({ user: maria, socialLinks }));
+  vi.mocked(fetchProfile).mockReturnValue(okAsync({ user: maria, interests, socialLinks }));
 });
 
 afterEach(() => {
@@ -56,10 +57,11 @@ describe('UserProfile', () => {
     expect(fetchProfile).not.toHaveBeenCalled();
   });
 
-  test("shows the reader's name and links, without Edit or Log out", async () => {
+  test("shows the reader's name, interests and links, without Edit or Log out", async () => {
     renderUserProfile(8);
 
     await screen.findByRole('heading', { level: 1, name: 'Reader maria' });
+    within(screen.getByRole('region', { name: 'Interests' })).getByText('Ethics');
     const section = screen.getByRole('region', { name: 'Social links' });
     const linkedin = within(section).getByRole('link', { name: 'LinkedIn' });
     expect(linkedin.getAttribute('href')).toBe(socialLinks.linkedin);

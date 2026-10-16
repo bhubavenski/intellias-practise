@@ -64,6 +64,19 @@ export async function saveSocialLinks(
   expect(response.status(), "saving the test user's social links").toBe(200);
 }
 
+/** Saves a user's interests straight through the API, as the user. */
+export async function saveInterests(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  names: string[]
+) {
+  const response = await request.put(`${API_URL}/me/interests`, {
+    data: { interests: names },
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "saving the test user's interests").toBe(200);
+}
+
 /**
  * Registers a user through the page's own request context, which shares the browser's cookies: the
  * refresh token cookie lands in the browser, so the next page load is signed in.

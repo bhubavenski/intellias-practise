@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), and its tables are deleted with the user, through their foreign keys.
+What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), and turns the names of the interests into tags through the `TagService` of the [tag module](../tag/Tag.md). Its tables are deleted with the user, through their foreign keys.
 
 ## Limitations
 

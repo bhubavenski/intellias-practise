@@ -26,7 +26,22 @@ export type User = {
  */
 export type Profile = {
     user: User;
+    /**
+     * The user's interests, in the order they put them.
+     */
+    interests: Array<Tag>;
     socialLinks: SocialLinks;
+};
+
+/**
+ * A tag from the shared catalog, which every user's interests pick from.
+ */
+export type Tag = {
+    id: number;
+    /**
+     * The name as it was first written.
+     */
+    name: string;
 };
 
 /**
@@ -85,6 +100,12 @@ export type ValidationIssue = {
 
 export type InvalidBodyError = {
     code: 'INVALID_BODY';
+    message: string;
+    issues: Array<ValidationIssue>;
+};
+
+export type InvalidQueryError = {
+    code: 'INVALID_QUERY';
     message: string;
     issues: Array<ValidationIssue>;
 };
@@ -479,3 +500,91 @@ export type ReplaceSocialLinksResponses = {
 };
 
 export type ReplaceSocialLinksResponse = ReplaceSocialLinksResponses[keyof ReplaceSocialLinksResponses];
+
+export type ReplaceInterestsData = {
+    body: {
+        interests: Array<string>;
+    };
+    path?: never;
+    query?: never;
+    url: '/me/interests';
+};
+
+export type ReplaceInterestsErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceInterestsError = ReplaceInterestsErrors[keyof ReplaceInterestsErrors];
+
+export type ReplaceInterestsResponses = {
+    /**
+     * The interests as they're stored, in their order.
+     */
+    200: {
+        interests: Array<Tag>;
+    };
+};
+
+export type ReplaceInterestsResponse = ReplaceInterestsResponses[keyof ReplaceInterestsResponses];
+
+export type SearchTagsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/tags';
+};
+
+export type SearchTagsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchTagsError = SearchTagsErrors[keyof SearchTagsErrors];
+
+export type SearchTagsResponses = {
+    /**
+     * The tags found, at most `limit`.
+     */
+    200: {
+        tags: Array<Tag>;
+    };
+};
+
+export type SearchTagsResponse = SearchTagsResponses[keyof SearchTagsResponses];

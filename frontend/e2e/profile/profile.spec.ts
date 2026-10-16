@@ -5,6 +5,7 @@ import {
   fakeApi,
   newUser,
   refreshTokenCookie,
+  saveInterests,
   uniqueName,
 } from '../support/api';
 import { open } from '../support/open';
@@ -74,6 +75,27 @@ test.describe('Profile page', () => {
 
     await expect(page).toHaveURL('/');
     await expect(navbar.signInLink).toBeVisible();
+  });
+
+  test('saves a found tag and a new one as interests, and shows them after a reload', async ({
+    page,
+    request,
+    profilePage,
+  }) => {
+    const foundTopic = `Ethics of ${uniqueName()}`;
+    const newTopic = `History of ${uniqueName()}`;
+    await saveInterests(request, await createUser(request), [foundTopic]);
+    await createSignedInUser(page);
+    await profilePage.goto();
+
+    await profilePage.saveInterests([
+      { query: foundTopic.toLowerCase(), option: foundTopic },
+      { query: newTopic, option: `Add “${newTopic}”` },
+    ]);
+    await expect(profilePage.interests.getByRole('listitem')).toHaveText([foundTopic, newTopic]);
+    await page.reload();
+
+    await expect(profilePage.interests.getByRole('listitem')).toHaveText([foundTopic, newTopic]);
   });
 
   test('saves the social links, and shows them in their canonical form after a reload', async ({

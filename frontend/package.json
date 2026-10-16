@@ -12,6 +12,7 @@
     "api:generate": "openapi-ts"
   },
   "dependencies": {
+    "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",
     "@react-router/fs-routes": "^8.4.0",
     "@react-router/node": "^8.4.0",

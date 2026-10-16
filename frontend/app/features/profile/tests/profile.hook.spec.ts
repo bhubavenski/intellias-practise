@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function profileOf(id: number, name: string): Profile {
-  return { user: { id, name }, socialLinks: { linkedin: null, x: null } };
+  return { user: { id, name }, interests: [], socialLinks: { linkedin: null, x: null } };
 }
 
 function renderUseProfile(userId: number | undefined) {
@@ -84,14 +84,14 @@ describe('useProfile', () => {
     expect(result.current.profileState).toEqual({ status: 'loaded', profile: maria });
   });
 
-  test('keeps the social links that were just saved', async () => {
+  test('keeps a section that was just saved', async () => {
     const ivan = profileOf(7, 'ivan');
     vi.mocked(fetchProfile).mockReturnValue(okAsync(ivan));
     const { result } = renderUseProfile(7);
     await waitFor(() => expect(result.current.profileState.status).toBe('loaded'));
     const saved = { linkedin: null, x: 'https://x.com/ivan_petrov' };
 
-    act(() => result.current.setSocialLinks(saved));
+    act(() => result.current.setSection('socialLinks', saved));
 
     expect(result.current.profileState).toEqual({
       status: 'loaded',

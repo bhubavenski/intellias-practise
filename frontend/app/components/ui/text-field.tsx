@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { fieldStyles } from './field-styles';
 
 export type TextFieldProps = ComponentProps<'input'> & {
   label: string;
@@ -17,16 +18,13 @@ export function TextField({ label, icon, hint, error, action, ...inputProps }: T
   const message = error ?? hint;
   const isInvalid = error ? true : undefined;
   const describedBy = message ? messageId : undefined;
-  const borderColor = error
-    ? 'border-red-300 focus-within:border-red-400 focus-within:ring-red-100'
-    : 'border-line hover:border-neutral-300 focus-within:border-gold-400 focus-within:ring-gold-300/30';
-  const boxClassName = `flex h-12 items-center gap-3 rounded-xl border bg-white px-4 shadow-soft transition focus-within:ring-4 ${borderColor}`;
-  const messageClassName = `text-xs ${error ? 'text-red-600' : 'text-ink-400'}`;
+  const styles = fieldStyles(error);
+  const boxClassName = `flex h-12 items-center gap-3 px-4 ${styles.box}`;
 
   return (
     // The input is named by the label's text only, so the action doesn't join its name.
     <label className="flex flex-col gap-2">
-      <span id={labelId} className="text-sm font-medium text-ink-950">
+      <span id={labelId} className={styles.label}>
         {label}
       </span>
       <span className={boxClassName}>
@@ -45,7 +43,7 @@ export function TextField({ label, icon, hint, error, action, ...inputProps }: T
         {action}
       </span>
       {message && (
-        <span id={messageId} className={messageClassName}>
+        <span id={messageId} className={styles.message}>
           {message}
         </span>
       )}

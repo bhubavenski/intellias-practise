@@ -1,15 +1,25 @@
-import type { SocialLinks } from '~/api/generated';
+import { useState } from 'react';
+import type { Profile } from '~/api/generated';
 import { ErrorAlert } from '~/components/ui/error-alert';
-import type { ProfileState } from './profile.hook';
+import { InterestsSection } from './interests-section';
+import type { SectionEditing } from './profile-section';
+import type { ProfileSectionName, ProfileState } from './profile.hook';
 import { SocialLinksSection } from './social-links-section';
 
 type ProfileSectionsProps = {
   profileState: ProfileState;
-  /** Makes the sections editable, as on the user's own profile. */
-  onSocialLinksSaved?: (links: SocialLinks) => void;
+  /**
+   * Makes the sections editable, as on the user's own profile. It gets a section as the API stored
+   * it.
+   */
+  onSaved?: <K extends ProfileSectionName>(section: K, saved: Profile[K]) => void;
 };
 
-export function ProfileSections({ profileState, onSocialLinksSaved }: ProfileSectionsProps) {
+export function ProfileSections({ profileState, onSaved }: ProfileSectionsProps) {
+  const [editedSection, setEditedSection] = useState<ProfileSectionName>();
+  const interestsEditing = editingOf('interests');
+  const socialLinksEditing = editingOf('socialLinks');
+
   switch (profileState.status) {
     case 'loading':
       return (
@@ -23,14 +33,40 @@ export function ProfileSections({ profileState, onSocialLinksSaved }: ProfileSec
       return null;
     case 'loaded':
       return (
-        <SocialLinksSection
-          links={profileState.profile.socialLinks}
-          onSaved={onSocialLinksSaved}
-        />
+        <>
+          <InterestsSection interests={profileState.profile.interests} editing={interestsEditing} />
+          <SocialLinksSection
+            links={profileState.profile.socialLinks}
+            editing={socialLinksEditing}
+          />
+        </>
       );
     default: {
       const unhandled: never = profileState;
       throw new Error('Unhandled profile state', { cause: unhandled });
     }
+  }
+
+  function editingOf<K extends ProfileSectionName>(
+    section: K
+  ): SectionEditing<Profile[K]> | undefined {
+    if (onSaved === undefined) return undefined;
+
+    const editing: SectionEditing<Profile[K]> = {
+      isEditing: editedSection === section,
+      cancel: stopEditing,
+      onSaved: (saved) => {
+        onSaved(section, saved);
+        stopEditing();
+      },
+    };
+    if (editedSection === undefined) {
+      editing.start = () => setEditedSection(section);
+    }
+    return editing;
+  }
+
+  function stopEditing() {
+    setEditedSection(undefined);
   }
 }

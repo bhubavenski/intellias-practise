@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
+import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -153,4 +153,39 @@ export const replaceSocialLinks = <ThrowOnError extends boolean = false>(options
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Replace the signed-in user's interests
+ *
+ * Replaces the signed-in user's interests with these names, in their order. A name is the tag
+ * whose name it matches once both are trimmed, lowercased and have their runs of spaces
+ * collapsed, and keeps that tag's first spelling; any other name creates a tag. Names that
+ * match each other are merged into the first. A valid token whose user no longer exists gets
+ * 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceInterests = <ThrowOnError extends boolean = false>(options: Options<ReplaceInterestsData, ThrowOnError>): RequestResult<ReplaceInterestsResponses, ReplaceInterestsErrors, ThrowOnError> => (options.client ?? client).put<ReplaceInterestsResponses, ReplaceInterestsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/interests',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Find tags by name
+ *
+ * Finds the tags whose name contains the query, or is close to it in spite of a typo. The
+ * query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
+ * exact match comes first, then the names that start with the query, then the rest, the
+ * closest first; of two equal ones, the tag that more users have.
+ *
+ */
+export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/tags',
+    ...options
 });

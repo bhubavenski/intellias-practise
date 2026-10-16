@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
 
 const LINK_MAX_LENGTH = 300;
@@ -52,4 +53,8 @@ export type SocialLinks = z.output<typeof socialLinksSchema>;
 
 export type SocialPlatform = keyof SocialLinks;
 
-export type Profile = { user: User; socialLinks: SocialLinks };
+export const interestsSchema = z.object({
+  interests: z.array(tagNameSchema).max(20, 'Choose up to 20 interests.'),
+});
+
+export type Profile = { user: User; interests: Tag[]; socialLinks: SocialLinks };

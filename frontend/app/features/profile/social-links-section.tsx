@@ -1,16 +1,12 @@
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
 import type { SocialLinks } from '~/api/generated';
-import { ProfileSection } from './profile-section';
+import { ProfileSection, type SectionEditing } from './profile-section';
 import { SocialLinksForm } from './social-links-form';
-import { useSocialLinksEditor } from './social-links-editor.hook';
 
 type SocialLinksSectionProps = {
   links: SocialLinks;
-  /**
-   * Makes the section editable, as on the user's own profile. It gets the links as the API stored
-   * them.
-   */
-  onSaved?: (links: SocialLinks) => void;
+  /** Makes the section editable, as on the user's own profile. */
+  editing?: SectionEditing<SocialLinks>;
 };
 
 const PLATFORMS: { platform: keyof SocialLinks; label: string }[] = [
@@ -18,22 +14,21 @@ const PLATFORMS: { platform: keyof SocialLinks; label: string }[] = [
   { platform: 'x', label: 'X' },
 ];
 
-export function SocialLinksSection({ links, onSaved }: SocialLinksSectionProps) {
-  const editor = useSocialLinksEditor(links, onSaved);
+export function SocialLinksSection({ links, editing }: SocialLinksSectionProps) {
   const shownLinks = linksToShow();
   const hasLinks = shownLinks.length > 0;
-  const isEditable = onSaved !== undefined;
-  const isHidden = !hasLinks && !isEditable;
-  const isShowingPrompt = !editor.isEditing && !hasLinks;
-  const isShowingLinks = !editor.isEditing && hasLinks;
-  const onEdit = isEditable && !editor.isEditing ? editor.startEditing : undefined;
+  const isEditing = editing?.isEditing ?? false;
+  const isHidden = !hasLinks && editing === undefined;
+  const isShowingPrompt = !isEditing && !hasLinks;
+  const isShowingLinks = !isEditing && hasLinks;
+  const onEdit = editing?.start;
 
   if (isHidden) return null;
 
   return (
     <ProfileSection title="Social links" onEdit={onEdit}>
-      {editor.isEditing && (
-        <SocialLinksForm form={editor.form} onSubmit={editor.onSubmit} onCancel={editor.cancel} />
+      {editing?.isEditing && (
+        <SocialLinksForm saved={links} onSaved={editing.onSaved} onCancel={editing.cancel} />
       )}
       {isShowingPrompt && (
         <p className="text-sm text-ink-700">

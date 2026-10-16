@@ -18,6 +18,10 @@ Users and their credentials: looking a user up, saving one with the password has
 
 What a user shows the other signed-in users about themselves, and how they change it.
 
+### [Tag](./tag/Tag.md)
+
+The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
+
 ## Inside a module
 
 ```mermaid

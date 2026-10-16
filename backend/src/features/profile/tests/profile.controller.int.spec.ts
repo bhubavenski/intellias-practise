@@ -34,7 +34,7 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
     expect(put.status).toBe(200);
     expect(put.body).toEqual({ socialLinks });
     expect(profile.status).toBe(200);
-    expect(profile.body).toEqual({ profile: { user: ivan.user, socialLinks } });
+    expect(profile.body).toEqual({ profile: { user: ivan.user, interests: [], socialLinks } });
   });
 
   test("shows a user's profile to another signed-in user", async () => {
@@ -53,6 +53,48 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
       linkedin: null,
       x: 'https://x.com/ivan_petrov',
     });
+  });
+});
+
+describe('PUT /me/interests, then GET /users/:id/profile', () => {
+  test('stores the interests in their order, merging names of one tag, and the profile shows them', async () => {
+    const put = await request(app)
+      .put('/me/interests')
+      .set('Authorization', `Bearer ${ivan.accessToken}`)
+      .send({ interests: ['Software Architecture', 'Law', ' software  ARCHITECTURE'] });
+
+    const profile = await request(app)
+      .get(`/users/${ivan.user.id}/profile`)
+      .set('Authorization', `Bearer ${ivan.accessToken}`);
+
+    const interests = [
+      { id: expect.any(Number), name: 'Software Architecture' },
+      { id: expect.any(Number), name: 'Law' },
+    ];
+    expect(put.status).toBe(200);
+    expect(put.body).toEqual({ interests });
+    expect(profile.body.profile.interests).toEqual(interests);
+  });
+
+  test("gives another user the tag that's already there, in its first spelling", async () => {
+    await request(app)
+      .put('/me/interests')
+      .set('Authorization', `Bearer ${ivan.accessToken}`)
+      .send({ interests: ['Domain-Driven Design'] });
+    const maria = await signUp('maria');
+
+    const put = await request(app)
+      .put('/me/interests')
+      .set('Authorization', `Bearer ${maria.accessToken}`)
+      .send({ interests: ['domain-driven design'] });
+
+    const ivansTag = (
+      await request(app)
+        .get(`/users/${ivan.user.id}/profile`)
+        .set('Authorization', `Bearer ${ivan.accessToken}`)
+    ).body.profile.interests[0];
+    expect(put.body).toEqual({ interests: [ivansTag] });
+    expect(ivansTag.name).toBe('Domain-Driven Design');
   });
 });
 
