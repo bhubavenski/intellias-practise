@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -5 540 975" width="540" height="975">
+  <title>Куче, захапало книга</title>
+  <defs>
+    <radialGradient id="headFill" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#C4823F"/>
+      <stop offset="0.7" stop-color="#B57536"/>
+      <stop offset="1" stop-color="#9E6129"/>
+    </radialGradient>
+    <linearGradient id="bodyFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A9692F"/>
+      <stop offset="0.5" stop-color="#BC7B3B"/>
+      <stop offset="1" stop-color="#A9692F"/>
+    </linearGradient>
+    <linearGradient id="hauchLeft" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B07034"/>
+      <stop offset="1" stop-color="#8E5526"/>
+    </linearGradient>
+    <linearGradient id="hauchRight" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#B07034"/>
+      <stop offset="1" stop-color="#8E5526"/>
+    </linearGradient>
+    <linearGradient id="earUp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A2215"/>
+      <stop offset="0.68" stop-color="#3A2215"/>
+      <stop offset="1" stop-color="#9A5E2A"/>
+    </linearGradient>
+    <linearGradient id="earFlop" x1="1" y1="0.2" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A2215"/>
+      <stop offset="0.7" stop-color="#3A2215"/>
+      <stop offset="1" stop-color="#9A5E2A"/>
+    </linearGradient>
+    <linearGradient id="tailFill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A9692F"/>
+      <stop offset="0.55" stop-color="#9A5E2A"/>
+      <stop offset="0.85" stop-color="#3A2215"/>
+      <stop offset="1" stop-color="#3A2215"/>
+    </linearGradient>
+    <linearGradient id="collarFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E0343A"/>
+      <stop offset="1" stop-color="#B8202A"/>
+    </linearGradient>
+    <linearGradient id="pagesFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF7E4"/>
+      <stop offset="1" stop-color="#F3DFB4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- shadow -->
+  <ellipse cx="215" cy="950" rx="185" ry="16" fill="#E2E2E2"/>
+
+  <!-- ears (behind head) -->
+  <path d="M150 238 C118 200 96 140 98 82 C100 32 128 4 160 8 C184 11 182 52 174 100 C166 150 172 196 204 228 Z" fill="url(#earUp)"/>
+  <path d="M266 218 C284 176 305 140 330 134 C354 129 378 168 402 208 C420 238 418 262 396 262 C368 262 340 244 314 236 C300 232 290 238 284 250 Z" fill="url(#earFlop)"/>
+
+  <!-- hind legs -->
+  <path d="M162 690 C115 692 70 745 60 830 C52 895 70 942 116 946 L172 946 Z" fill="url(#hauchLeft)"/>
+  <path d="M288 690 C335 692 380 745 390 830 C398 895 380 942 334 946 L278 946 Z" fill="url(#hauchRight)"/>
+  <ellipse cx="112" cy="934" rx="46" ry="16" fill="#B57536"/>
+
+  <!-- torso + front legs -->
+  <path d="M150 600 L302 600 C308 655 320 700 322 760 C325 830 318 885 314 922 C314 948 270 954 226 945 C182 954 138 948 138 922 C132 885 126 830 128 760 C130 700 142 655 150 600 Z" fill="url(#bodyFill)"/>
+  <path d="M226 818 C224 860 225 905 226 944" stroke="#8E5526" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M168 930 L168 944 M196 934 L196 946 M256 934 L256 946 M284 930 L284 944" stroke="#8E5526" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- belly patch -->
+  <path d="M226 712 C256 712 271 736 269 762 C267 792 246 814 226 814 C206 814 185 792 183 762 C181 736 196 712 226 712 Z" fill="#F6D592"/>
+
+  <!-- tail -->
+  <path d="M212 948 C258 918 330 892 376 902 C402 908 406 940 382 950 C342 962 268 962 212 948 Z" fill="url(#tailFill)"/>
+
+  <!-- collar -->
+  <path d="M110 596 C170 626 282 620 344 568 L342 640 C292 670 170 674 120 662 Z" fill="url(#collarFill)"/>
+
+  <!-- book (held in the mouth, behind the muzzle) -->
+  <g transform="rotate(4 210 545)">
+    <!-- top face of the front cover -->
+    <path d="M-42 508 L-28 494 L448 494 L462 508 Z" fill="#4C8BD1"/>
+    <path d="M-8 501 L428 501" stroke="#F2C14E" stroke-width="3" stroke-linecap="round"/>
+    <!-- front cover edge -->
+    <rect x="-50" y="506" width="520" height="18" rx="7" fill="#2F6DB5"/>
+    <!-- pages -->
+    <path d="M-40 523 L460 523 C453 543 453 563 460 583 L-40 583 C-33 563 -33 543 -40 523 Z" fill="url(#pagesFill)"/>
+    <g stroke="#DCC596" stroke-width="1.8" stroke-linecap="round">
+      <path d="M-35 533 L455 533 M-34 543 L454 543 M-34 553 L454 553 M-34 563 L454 563 M-35 573 L455 573"/>
+    </g>
+    <!-- back cover edge -->
+    <rect x="-50" y="581" width="520" height="18" rx="7" fill="#24578F"/>
+    <!-- bookmark ribbon -->
+    <path d="M-12 596 L-12 656 L-2 645 L8 656 L8 596 Z" fill="#F2C14E"/>
+  </g>
+
+  <!-- head -->
+  <path d="M222 195 C275 195 302 225 307 290 C312 360 336 430 341 505 C347 586 292 630 210 630 C128 630 73 588 79 510 C85 430 118 360 128 290 C134 225 168 195 222 195 Z" fill="url(#headFill)"/>
+
+  <!-- mouth corners gripping the book -->
+  <path d="M86 548 C94 556 100 566 102 578" stroke="#8E5526" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M334 548 C326 556 320 566 318 578" stroke="#8E5526" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+  <!-- brows -->
+  <path d="M146 292 C152 270 186 268 192 290 C180 282 158 282 146 292 Z" fill="#6E3F1E"/>
+  <path d="M232 290 C238 268 272 270 278 292 C266 282 244 282 232 290 Z" fill="#6E3F1E"/>
+
+  <!-- eyes -->
+  <ellipse cx="170" cy="340" rx="13" ry="27" fill="#3A2215"/>
+  <ellipse cx="254" cy="340" rx="13" ry="27" fill="#3A2215"/>
+
+  <!-- nose -->
+  <path d="M126 512 C162 494 248 502 282 532 C294 546 274 560 252 572 C222 590 202 597 186 592 C160 584 130 562 118 538 C113 526 117 517 126 512 Z" fill="#5C381C"/>
+  <ellipse cx="156" cy="556" rx="19" ry="14" transform="rotate(28 156 556)" fill="#3A2215"/>
+  <ellipse cx="242" cy="562" rx="19" ry="14" transform="rotate(-24 242 562)" fill="#3A2215"/>
+  <path d="M150 516 C180 506 228 510 252 522" stroke="#7A4F2C" stroke-width="6" stroke-linecap="round" fill="none"/>
+</svg>
