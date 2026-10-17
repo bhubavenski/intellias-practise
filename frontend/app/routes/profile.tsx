@@ -29,7 +29,7 @@ export default function Profile() {
   if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />;
 
   return (
-    <div className="mx-2 min-h-screen bg-white font-display text-ink-950 sm:mx-3">
+    <div className=" min-h-screen bg-white font-display text-ink-950">
       <Navbar />
       <main aria-busy={isLoading} className="mb-2 font-profile sm:mb-3">
         <div className="rounded-[30px] p-2 sm:rounded-[46px] sm:p-2.5">

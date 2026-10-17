@@ -29,7 +29,7 @@ export default function UserProfile() {
   if (isOwnProfile) return <Navigate to="/profile" replace />;
 
   return (
-    <div className="mx-2 min-h-screen bg-white font-display text-ink-950 sm:mx-3">
+    <div className="min-h-screen bg-white font-display text-ink-950">
       <Navbar />
       <main
         aria-busy={isLoading}
