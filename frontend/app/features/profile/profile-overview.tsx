@@ -21,16 +21,19 @@ type ProfileOverviewProps = {
 export function ProfileOverview({ name, profileState }: ProfileOverviewProps) {
   const headingId = useId();
   const handle = `@${name}`;
-  const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
-  const interestNames = profile?.interests.map((tag) => tag.name).join(' · ') ?? '';
+  const profile =
+    profileState.status === 'loaded' ? profileState.profile : undefined;
+  const interestNames =
+    profile?.interests.map((tag) => tag.name).join(' · ') ?? '';
   const hasInterests = interestNames !== '';
   const socialLinks = profile ? socialLinksToShow(profile.socialLinks) : [];
   const hasSocialLinks = socialLinks.length > 0;
-  const loadError = profileState.status === 'failed' ? profileState.message : undefined;
+  const loadError =
+    profileState.status === 'failed' ? profileState.message : undefined;
 
   return (
     <section aria-labelledby={headingId}>
-      <div className="grid @xl:grid-cols-[auto_1fr] @5xl:grid-cols-[auto_1fr_auto]">
+      <div className="flex flex-wrap">
         <div className={AVATAR_PLACE}>
           <ProfileAvatar />
         </div>
@@ -51,12 +54,10 @@ export function ProfileOverview({ name, profileState }: ProfileOverviewProps) {
             {handle}
           </p>
           {hasInterests && (
-            <p className="mt-1 text-sm text-neutral-500">
-              {interestNames}
-            </p>
+            <p className="mt-1 text-sm text-neutral-500">{interestNames}</p>
           )}
         </div>
-        <div className="mt-4 @xl:col-start-2 @xl:pl-4 @5xl:col-start-3 @5xl:row-start-1 @5xl:mt-0 @5xl:pt-3 @5xl:pl-6">
+        <div className="mt-4 ml-auto @xl:col-start-2 @xl:pl-4 @5xl:col-start-3 @5xl:row-start-1 @5xl:mt-0 @5xl:pt-3 @5xl:pl-6">
           <ProfileActions />
         </div>
       </div>
