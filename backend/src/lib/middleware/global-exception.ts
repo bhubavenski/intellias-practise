@@ -1,6 +1,6 @@
 import type { Middleware } from 'koa';
 import { STATUS_CODES } from 'node:http';
-import { logger } from '../logger.js';
+import { getCurrentLogger } from './global-logger.ts';
 
 /** http-errors set `expose` for a 4xx, but co-body doesn't, and its error holds the raw body. */
 type ClientError = Error & { status: number; expose?: boolean };
@@ -49,7 +49,12 @@ export const globalExceptionHandler: Middleware = async (ctx, next) => {
       return;
     }
 
-    logger.error('[http] unhandled error', { method: ctx.method, path: ctx.path, error });
+    const { logger, logContext } = getCurrentLogger();
+    logger.error('Unhandled error', {
+      source: { file: 'global-exception.ts' },
+      context: { ...logContext, method: ctx.method, path: ctx.path },
+      error,
+    });
     ctx.status = 500;
     ctx.body = { code: 'INTERNAL_ERROR', message: 'Internal server error' };
   }

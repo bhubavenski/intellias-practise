@@ -79,8 +79,11 @@ describe('globalExceptionHandler', () => {
     expect(response.status).toBe(500);
     expect(response.body).toEqual({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
     expect(loggerError).toHaveBeenCalledWith(
-      '[http] unhandled error',
-      expect.objectContaining({ method: 'GET', path: '/posts', error })
+      'Unhandled error',
+      expect.objectContaining({
+        context: expect.objectContaining({ method: 'GET', path: '/posts' }),
+        error,
+      })
     );
   });
 

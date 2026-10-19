@@ -137,8 +137,10 @@ describe('slow queries', () => {
     await testRepo.findSomething(async () => 42);
 
     expect(loggerWarn).toHaveBeenCalledWith(
-      '[repo] slow query',
-      expect.objectContaining({ query: 'user.findSomething', ms: 60_000 })
+      'Slow query',
+      expect.objectContaining({
+        context: expect.objectContaining({ query: 'user.findSomething', ms: 60_000 }),
+      })
     );
   });
 

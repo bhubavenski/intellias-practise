@@ -1,7 +1,7 @@
 import type { DatabaseError } from 'pg';
 import { findConstraint, type ReferenceKeysOf, type UniqueKeysOf } from '../../db/constraints.js';
 import type { TableName } from '../../db/database.js';
-import { logger } from '../logger.js';
+import { getCurrentLogger } from '../middleware/global-logger.ts';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
 
 type CatalogConstraint = {
@@ -50,10 +50,12 @@ export class EntityErrorMapper<T extends TableName> {
     key: string | undefined,
     keys: readonly K[] | undefined
   ): K | undefined {
-    const context = { entity: this.table, constraint: error.constraint };
+    const { logger, logContext } = getCurrentLogger();
+    const source = { file: 'entity-error-mapper.ts' };
+    const context = { ...logContext, entity: this.table, constraint: error.constraint };
 
     if (key === undefined) {
-      logger.warn(`[repo] ${kind} not found in src/db/constraints.ts`, context);
+      logger.warn(`The ${kind} was not found in src/db/constraints.ts`, { source, context });
       return undefined;
     }
 
@@ -61,7 +63,10 @@ export class EntityErrorMapper<T extends TableName> {
 
     const picked = keys.find((k) => k === key);
     if (picked === undefined) {
-      logger.warn(`[repo] ${kind} on '${key}', which the repo method doesn't expect`, { ...context, expected: keys });
+      logger.warn(`A ${kind} on '${key}', which the repo method doesn't expect`, {
+        source,
+        context: { ...context, expected: keys },
+      });
     }
     return picked;
   }

@@ -1,6 +1,7 @@
 import Router from '@koa/router';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
+import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import {
@@ -10,6 +11,8 @@ import {
 } from '../auth/index.ts';
 import { emailSettingSchema, passwordConfirmationSchema } from './user.schemas.ts';
 import type { UserService } from './user.service.ts';
+
+const LOG_SOURCE = { file: 'user.controller.ts' };
 
 type UserError =
   | InvalidBody
@@ -21,11 +24,14 @@ function sendUserError(ctx: Context, error: UserError) {
       ctx.status = 400;
       ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
       return;
-    case 'USER_NOT_FOUND':
+    case 'USER_NOT_FOUND': {
       // The access token is valid, but its user was deleted after it was issued.
+      const { logger, logContext } = getCurrentLogger();
+      logger.warn('A valid access token of a deleted user', { source: LOG_SOURCE, context: logContext });
       ctx.status = 401;
       ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
       return;
+    }
     case 'WRONG_PASSWORD':
       ctx.status = 403;
       ctx.body = { code: 'WRONG_PASSWORD', message: 'Password is incorrect' };
@@ -65,6 +71,11 @@ export function createUserRouter(userService: UserService, jwtSecret: string): R
 
     logicResult.match(
       (setting) => {
+        const { logger, logContext } = getCurrentLogger();
+        logger.info('Email setting changed', {
+          source: LOG_SOURCE,
+          context: { ...logContext, isPublic: setting.isPublic },
+        });
         ctx.status = 200;
         ctx.body = setting;
       },
@@ -80,6 +91,8 @@ export function createUserRouter(userService: UserService, jwtSecret: string): R
 
     logicResult.match(
       () => {
+        const { logger, logContext } = getCurrentLogger();
+        logger.info('Account deleted', { source: LOG_SOURCE, context: logContext });
         clearRefreshTokenCookie(ctx);
         ctx.status = 204;
       },

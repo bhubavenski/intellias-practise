@@ -6,7 +6,7 @@ import { CONFIG } from '../../config.js';
 import { keysOf, type ReferenceKeysOf, type UniqueKeysOf } from '../../db/constraints.js';
 import type { TableName } from '../../db/database.js';
 import { db } from '../../db/db.js';
-import { logger } from '../logger.js';
+import { getCurrentLogger } from '../middleware/global-logger.ts';
 import { toDbError, type DbError } from './db-error.js';
 import { EntityErrorMapper } from './entity-error-mapper.js';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
@@ -153,9 +153,11 @@ export abstract class BaseRepo<Table extends TableName> {
       }
 
       if (label === undefined) {
+        const { logger, logContext } = getCurrentLogger();
         logger.warn(
-          `[repo] ${this.table}: a failed query has no label, since the calling method ` +
-            `couldn't be detected (e.g. an arrow function property). Pass { debugLabel } to the helper.`
+          `A failed query on ${this.table} has no label, since the calling method ` +
+            `couldn't be detected (e.g. an arrow function property). Pass { debugLabel } to the helper.`,
+          { source: { file: 'base-repo.ts' }, context: { ...logContext, table: this.table } }
         );
       }
 
@@ -168,10 +170,15 @@ export abstract class BaseRepo<Table extends TableName> {
     } finally {
       const ms = Math.round(performance.now() - started);
       if (ms > CONFIG.SLOW_QUERY_MS) {
-        logger.warn(`[repo] slow query`, {
-          query: `${this.table}.${label ?? 'unknown'}`,
-          ms,
-          thresholdMs: CONFIG.SLOW_QUERY_MS,
+        const { logger, logContext } = getCurrentLogger();
+        logger.warn('Slow query', {
+          source: { file: 'base-repo.ts' },
+          context: {
+            ...logContext,
+            query: `${this.table}.${label ?? 'unknown'}`,
+            ms,
+            thresholdMs: CONFIG.SLOW_QUERY_MS,
+          },
         });
       }
     }
