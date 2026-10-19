@@ -1,7 +1,7 @@
 import { Kysely, PostgresDialect, type LogEvent } from 'kysely';
 import { Pool } from 'pg';
 import { CONFIG } from '../config.js';
-import { logger } from '../lib/logger.ts';
+import { getCurrentLogger } from '../lib/middleware/global-logger.ts';
 import type { DB } from './schema.generated.js';
 
 export const db = new Kysely<DB>({
@@ -18,7 +18,10 @@ export const db = new Kysely<DB>({
 });
 
 function logQuery(event: LogEvent) {
-  const context = { sql: event.query.sql, ms: event.queryDurationMillis };
-  if (event.level === 'error') logger.debug('[db] query failed', { ...context, error: event.error });
-  else logger.debug('[db] query', context);
+  const { logger, logContext } = getCurrentLogger();
+  const source = { file: 'db.ts' };
+  const context = { ...logContext, sql: event.query.sql, ms: event.queryDurationMillis };
+
+  if (event.level === 'error') logger.debug('Query failed', { source, context, error: event.error });
+  else logger.debug('Query', { source, context });
 }

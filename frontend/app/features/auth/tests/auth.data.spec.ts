@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
+import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
 import {
   fetchCurrentUser,
   refreshAccessToken,
@@ -19,20 +20,8 @@ afterEach(() => {
 });
 
 const credentials = { name: 'ivan', password: 'secret-1' };
+const registration = { ...credentials, email: 'ivan@example.com' };
 const session = { user: { id: 1, name: 'ivan' }, accessToken: 'access-token' };
-
-function fetchAnswering(response: Response) {
-  const fetch = vi.fn<typeof globalThis.fetch>(async () => response);
-  vi.stubGlobal('fetch', fetch);
-  return fetch;
-}
-
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 /** The one request the SDK sent: it passes `fetch` a Request. */
 async function sentRequest(fetch: ReturnType<typeof fetchAnswering>) {
@@ -49,10 +38,10 @@ async function sentRequest(fetch: ReturnType<typeof fetchAnswering>) {
 }
 
 describe('registerUser', () => {
-  test('posts the credentials as JSON to /register, with the cookies', async () => {
-    const fetch = fetchAnswering(json(201, session));
+  test('posts the registration as JSON to /register, with the cookies', async () => {
+    const fetch = fetchAnswering(jsonResponse(201, session));
 
-    await registerUser(credentials);
+    await registerUser(registration);
 
     expect(await sentRequest(fetch)).toEqual({
       url: 'http://localhost:3000/register',
@@ -60,20 +49,21 @@ describe('registerUser', () => {
       credentials: 'include',
       contentType: 'application/json',
       authorization: null,
-      body: JSON.stringify(credentials),
+      body: JSON.stringify(registration),
     });
   });
 
   test('returns the user and the access token for 201', async () => {
-    fetchAnswering(json(201, session));
+    fetchAnswering(jsonResponse(201, session));
 
-    const result = await registerUser(credentials);
+    const result = await registerUser(registration);
 
     expect(result._unsafeUnwrap()).toEqual(session);
   });
 
   test.each([
     [409, { code: 'NAME_TAKEN', message: 'User with this name already exists' }],
+    [409, { code: 'EMAIL_TAKEN', message: 'User with this email already exists' }],
     [
       400,
       {
@@ -85,9 +75,9 @@ describe('registerUser', () => {
     [400, { code: 'INVALID_JSON', message: 'The body is not valid JSON' }],
     [500, { code: 'INTERNAL_ERROR', message: 'Internal server error' }],
   ])('returns the error body of a %i as it is: %j', async (status, body) => {
-    fetchAnswering(json(status, body));
+    fetchAnswering(jsonResponse(status, body));
 
-    const result = await registerUser(credentials);
+    const result = await registerUser(registration);
 
     expect(result._unsafeUnwrapErr()).toEqual(body);
   });
@@ -95,7 +85,7 @@ describe('registerUser', () => {
 
 describe('signinUser', () => {
   test('posts the credentials as JSON to /signin, with the cookies', async () => {
-    const fetch = fetchAnswering(json(200, { accessToken: 'access-token' }));
+    const fetch = fetchAnswering(jsonResponse(200, { accessToken: 'access-token' }));
 
     await signinUser(credentials);
 
@@ -110,7 +100,7 @@ describe('signinUser', () => {
   });
 
   test('returns the access token for 200', async () => {
-    fetchAnswering(json(200, { accessToken: 'access-token' }));
+    fetchAnswering(jsonResponse(200, { accessToken: 'access-token' }));
 
     const result = await signinUser(credentials);
 
@@ -119,7 +109,7 @@ describe('signinUser', () => {
 
   test('returns WRONG_CREDENTIALS for 401', async () => {
     const body = { code: 'WRONG_CREDENTIALS', message: 'Username or password is incorrect' };
-    fetchAnswering(json(401, body));
+    fetchAnswering(jsonResponse(401, body));
 
     const result = await signinUser(credentials);
 
@@ -129,7 +119,7 @@ describe('signinUser', () => {
 
 describe('refreshAccessToken', () => {
   test('posts to /refresh with the cookies and no body', async () => {
-    const fetch = fetchAnswering(json(200, { accessToken: 'access-token' }));
+    const fetch = fetchAnswering(jsonResponse(200, { accessToken: 'access-token' }));
 
     await refreshAccessToken();
 
@@ -142,7 +132,7 @@ describe('refreshAccessToken', () => {
   });
 
   test('returns the new access token for 200', async () => {
-    fetchAnswering(json(200, { accessToken: 'access-token' }));
+    fetchAnswering(jsonResponse(200, { accessToken: 'access-token' }));
 
     const result = await refreshAccessToken();
 
@@ -153,7 +143,7 @@ describe('refreshAccessToken', () => {
     'returns %s for 401',
     async (code) => {
       const body = { code, message: 'Not signed in' };
-      fetchAnswering(json(401, body));
+      fetchAnswering(jsonResponse(401, body));
 
       const result = await refreshAccessToken();
 
@@ -188,7 +178,7 @@ describe('signoutUser', () => {
 describe('fetchCurrentUser', () => {
   test('gets /me with the access token as a bearer token', async () => {
     setAccessToken('access-token');
-    const fetch = fetchAnswering(json(200, { user: session.user }));
+    const fetch = fetchAnswering(jsonResponse(200, { user: session.user }));
 
     await fetchCurrentUser();
 
@@ -201,7 +191,7 @@ describe('fetchCurrentUser', () => {
   });
 
   test('returns the user for 200', async () => {
-    fetchAnswering(json(200, { user: session.user }));
+    fetchAnswering(jsonResponse(200, { user: session.user }));
 
     const result = await fetchCurrentUser();
 
@@ -212,7 +202,7 @@ describe('fetchCurrentUser', () => {
     'returns %s for 401',
     async (code) => {
       const body = { code, message: 'Not signed in' };
-      fetchAnswering(json(401, body));
+      fetchAnswering(jsonResponse(401, body));
 
       const result = await fetchCurrentUser();
 
@@ -223,7 +213,7 @@ describe('fetchCurrentUser', () => {
 
 describe('every call', () => {
   const calls = [
-    ['registerUser', () => registerUser(credentials)],
+    ['registerUser', () => registerUser(registration)],
     ['signinUser', () => signinUser(credentials)],
     ['refreshAccessToken', () => refreshAccessToken()],
     ['signoutUser', () => signoutUser()],
@@ -252,7 +242,7 @@ describe('every call', () => {
 
 describe('every call that reads a JSON body', () => {
   test.each([
-    ['registerUser', 201, () => registerUser(credentials)],
+    ['registerUser', 201, () => registerUser(registration)],
     ['signinUser', 200, () => signinUser(credentials)],
     ['refreshAccessToken', 200, () => refreshAccessToken()],
     ['fetchCurrentUser', 200, () => fetchCurrentUser()],

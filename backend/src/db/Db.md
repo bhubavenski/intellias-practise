@@ -2,13 +2,14 @@
 
 [← Readme](../../Readme.md)
 
-`src/db/` holds the connection to Postgres, the types generated from the database, the constraint catalog and the migrations. The [repo layer](../lib/repo/Repo.md) builds on it.
+`src/db/` holds the connection to Postgres, the types generated from the database, the constraint catalog, the migrations and the seeds. The [repo layer](../lib/repo/Repo.md) builds on it.
 
 1. [Files](#files)
 2. [The database is the source of truth](#the-database-is-the-source-of-truth)
 3. [Constraint catalog](#constraint-catalog)
 4. [Migrations](#migrations)
-5. [After changing the schema](#after-changing-the-schema)
+5. [Seeds](#seeds)
+6. [After changing the schema](#after-changing-the-schema)
 
 ## Files
 
@@ -17,9 +18,11 @@
 | [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
 | [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
 | [schema.generated.ts](./schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
-| [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key constraint, by name. |
+| [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key, by name. |
 | [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
+| [seeds/](./seeds/) | the authors' file, by [fetch-open-library-authors.script.ts](./fetch-open-library-authors.script.ts) | The data that the app needs in the tables, one knex seed per table. |
+| [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since knex runs every file of a seeds directory. |
 
 `db.ts`, knex and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
 
@@ -42,7 +45,7 @@ The generated files are committed. Don't edit them: the next run overwrites them
 
 ## Constraint catalog
 
-[constraints.generated.ts](./constraints.generated.ts) lists every unique and foreign key constraint of the database, keyed by its name in Postgres:
+[constraints.generated.ts](./constraints.generated.ts) lists every unique and foreign key of the database, keyed by its name in Postgres:
 
 ```ts
 export const constraints = {
@@ -51,6 +54,8 @@ export const constraints = {
 ```
 
 A foreign key also has `references`: the table it points to.
+
+Besides the constraints, it lists the unique indexes that no constraint owns, such as one on `lower(email)`, which makes emails unique in any case. Their columns are the ones the index uses, also inside an expression: `['email']`. Postgres reports a violated index by its name, as it does a constraint.
 
 ### Why it exists
 
@@ -63,14 +68,14 @@ Generating the catalog, instead of keeping a hand-written map, keeps it in step 
 | Export of [constraints.ts](./constraints.ts) | Used by | For |
 |---|---|---|
 | `findConstraint(name)` | [entity-error-mapper.ts](../lib/repo/entity-error-mapper.ts) | the constraint a driver error names |
-| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | [base-repo.ts](../lib/repo/base-repo.ts), the mapper | the keys a table's errors can name, as types: `UniqueKeysOf<'user'>` is `'name'` |
-| `keysOf(table, kind)` | [base-repo.ts](../lib/repo/base-repo.ts) | the same keys at runtime: `keysOf('user', 'unique')` is `['name']` |
+| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | [base-repo.ts](../lib/repo/base-repo.ts), the mapper | the keys a table's errors can name, as types: `UniqueKeysOf<'user'>` is `'email' \| 'name'` |
+| `keysOf(table, kind)` | [base-repo.ts](../lib/repo/base-repo.ts) | the same keys at runtime: `keysOf('user', 'unique')` is `['email', 'name']` |
 
 A key is the constraint's column, or for a composite constraint its columns joined with `_` (`'orgId_handle'`).
 
 ### What isn't in it
 
-Primary keys (a duplicate id isn't an expected error), and CHECK and NOT NULL constraints. Violations of these can't be named by key: see the repo layer's [limitations](../lib/repo/Repo.md#limitations).
+Primary keys (a duplicate id isn't an expected error), CHECK and NOT NULL constraints, and partial unique indexes (with a `WHERE`), whose columns would include those of the condition. Violations of these can't be named by key: see the repo layer's [limitations](../lib/repo/Repo.md#limitations).
 
 ## Migrations
 
@@ -86,9 +91,28 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 
 The knex CLI reads the connection settings from `.env.local`, which the npm scripts load for it. A plain `npx knex ...` fails without them.
 
-The app doesn't run the migrations on startup: run them before starting it.
+The app doesn't run the migrations on startup: run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
 
 Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
+
+A table that joins two tables many to many is named after them, with the suffix `_xref`: `user_tag_xref` joins users to tags. A child table with data of its own, such as `user_social_link`, isn't a mapping table, and takes no suffix.
+
+## Seeds
+
+There are two kinds of seeds:
+
+- [seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalog of authors and the tags offered before users add their own. It runs in every environment, production too, after the migrations. A seed can run any number of times: [authors.ts](./seeds/authors.ts) adds the authors whose Open Library key is new and updates the others, and [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet. Nothing deletes a row that a seed no longer has.
+- [demo-seeds/](./demo-seeds/) makes up readers with profiles, posts with covers, reposts, comments and likes, so that a local app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' posts, comments and likes, and keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags and the followed authors, and MinIO, for the covers. They refuse to run with `NODE_ENV=production`, since anyone could sign in as a demo reader.
+
+Knex runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
+
+| Command | What it does |
+|---|---|
+| `npm run db:seed` | Runs the seeds. |
+| `npm run db:seed:demo` | Runs the demo seeds. Not for production. |
+| `npm run db:fetch-authors` | Rewrites the authors' file from Open Library. [Author.md](../features/author/Author.md#where-the-authors-come-from) says which authors it takes. |
+
+Apart from the seeds' own tests, the integration tests don't run the seeds: a test adds the rows it needs.
 
 ## After changing the schema
 

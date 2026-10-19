@@ -3,24 +3,114 @@ import cors from '@koa/cors';
 import Koa from 'koa';
 import { CONFIG } from './config.js';
 import { createAuthRouter } from './features/auth/auth.controller.js';
-import { createAuthService, type AuthService } from './features/auth/auth.service.js';
+import {
+  createAuthService,
+  type AuthService,
+} from './features/auth/auth.service.js';
 import { refreshTokenRepo } from './features/auth/refresh-token.repo.js';
-import { createUserService, userRepo, type UserService } from './features/user/index.ts';
+import { createAuthorRouter } from './features/author/author.controller.ts';
+import {
+  authorRepo,
+  createAuthorService,
+  type AuthorService,
+} from './features/author/index.ts';
+import { createBookRouter } from './features/book/book.controller.ts';
+import {
+  bookRepo,
+  createBookService,
+  createOpenLibrary,
+  type BookService,
+} from './features/book/index.ts';
+import { createCommentRouter } from './features/comment/comment.controller.ts';
+import {
+  commentLikeRepo,
+  commentRepo,
+  createCommentService,
+  type CommentService,
+} from './features/comment/index.ts';
+import { createImageRouter } from './features/image/image.controller.ts';
+import {
+  createImageService,
+  imageRepo,
+  type ImageService,
+} from './features/image/index.ts';
+import { createPostRouter } from './features/post/post.controller.ts';
+import {
+  contentLikeRepo,
+  createPostService,
+  postRepo,
+  type PostService,
+} from './features/post/index.ts';
+import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
+import { interestRepo } from './features/profile/interest.repo.ts';
+import { createProfileRouter } from './features/profile/profile.controller.ts';
+import {
+  createProfileService,
+  type ProfileService,
+} from './features/profile/profile.service.ts';
+import { socialLinkRepo } from './features/profile/social-link.repo.ts';
+import {
+  createTagService,
+  tagRepo,
+  type TagService,
+} from './features/tag/index.ts';
+import { createTagRouter } from './features/tag/tag.controller.ts';
+import {
+  createUserService,
+  userRepo,
+  type UserService,
+} from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
-import { logger } from './lib/logger.ts';
 import { globalExceptionHandler } from './lib/middleware/global-exception.js';
+import { globalLogger } from './lib/middleware/global-logger.ts';
 import type { RateLimit } from './lib/middleware/rate-limit.ts';
+import { objectStorage } from './storage.ts';
 
 export type Deps = {
   authService: AuthService;
   userService: UserService;
+  profileService: ProfileService;
+  tagService: TagService;
+  authorService: AuthorService;
+  imageService: ImageService;
+  postService: PostService;
+  bookService: BookService;
+  commentService: CommentService;
 };
 
 const userService = createUserService(userRepo);
+const tagService = createTagService(tagRepo);
+const imageService = createImageService({ imageRepo, objectStorage });
+const bookService = createBookService({ bookRepo, openLibrary: createOpenLibrary() });
+const postService = createPostService({
+  postRepo,
+  userService,
+  tagService,
+  imageService,
+  bookService,
+  contentLikeRepo,
+});
 
 const defaultDeps: Deps = {
-  authService: createAuthService(userService, refreshTokenRepo, CONFIG.JWT_SECRET),
+  authService: createAuthService(
+    userService,
+    refreshTokenRepo,
+    CONFIG.JWT_SECRET
+  ),
   userService,
+  profileService: createProfileService({
+    userService,
+    tagService,
+    socialLinkRepo,
+    interestRepo,
+    followedAuthorRepo,
+  }),
+  tagService,
+  authorService: createAuthorService(authorRepo),
+  imageService,
+  postService,
+  bookService,
+  commentService: createCommentService({ commentRepo, commentLikeRepo, postService }),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -35,17 +125,45 @@ export function createApp(
   const dependencies: Deps = { ...defaultDeps, ...overrides };
   const app = new Koa();
 
-  app.use(cors({ origin: CONFIG.CORS_ORIGIN, credentials: true, exposeHeaders: ['Retry-After'] }));
+  app.use(
+    cors({
+      origin: CONFIG.CORS_ORIGIN,
+      credentials: true,
+      exposeHeaders: ['Retry-After'],
+    })
+  );
+
+  app.use(globalLogger);
+
   app.use(globalExceptionHandler);
-  app.use(async (ctx, next) => {
-    logger.info('[http] request', { method: ctx.method, path: ctx.path });
-    await next();
-  });
   // The parser skips the body of a method that isn't in the list, and DELETE isn't by default.
   app.use(bodyParser({ parsedMethods: ['POST', 'PUT', 'PATCH', 'DELETE'] }));
 
   app.use(createAuthRouter(dependencies.authService, authRateLimit).routes());
-  app.use(createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes());
+
+  app.use(
+    createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes()
+  );
+
+  app.use(
+    createProfileRouter(dependencies.profileService, CONFIG.JWT_SECRET).routes()
+  );
+
+  app.use(createTagRouter(dependencies.tagService, CONFIG.JWT_SECRET).routes());
+
+  app.use(
+    createAuthorRouter(dependencies.authorService, CONFIG.JWT_SECRET).routes()
+  );
+
+  app.use(
+    createImageRouter(dependencies.imageService, CONFIG.JWT_SECRET).routes()
+  );
+
+  app.use(createPostRouter(dependencies.postService, CONFIG.JWT_SECRET).routes());
+
+  app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_SECRET).routes());
+
+  app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }

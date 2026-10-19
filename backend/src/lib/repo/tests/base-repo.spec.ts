@@ -42,11 +42,11 @@ class TestRepo extends BaseRepo<'user'> {
   }
 }
 
-const repo = new TestRepo();
+const testRepo = new TestRepo();
 
 describe('read', () => {
   test("returns the query's value as ok", async () => {
-    const result = await repo.findSomething(async () => 42);
+    const result = await testRepo.findSomething(async () => 42);
 
     expect(result.isOk() && result.value).toBe(42);
   });
@@ -54,14 +54,14 @@ describe('read', () => {
   test('throws a failure, labeled with the calling repo method', async () => {
     const error = pgError('42601');
 
-    const reading = repo.findSomething(() => Promise.reject(error));
+    const reading = testRepo.findSomething(() => Promise.reject(error));
 
     await expect(reading).rejects.toThrow('user.findSomething failed [QUERY_ERROR]');
     await expect(reading).rejects.toMatchObject({ cause: error });
   });
 
   test('labels the failure with debugLabel when it is given', async () => {
-    await expect(repo.findLabeled(() => Promise.reject(pgError('42601')))).rejects.toThrow(
+    await expect(testRepo.findLabeled(() => Promise.reject(pgError('42601')))).rejects.toThrow(
       'user.byLabel failed'
     );
   });
@@ -71,7 +71,7 @@ describe('write', () => {
   test('returns DUPLICATE_KEY for a violated unique key', async () => {
     const error = pgError('23505', 'user_name_key');
 
-    const result = await repo.save(() => Promise.reject(error));
+    const result = await testRepo.save(() => Promise.reject(error));
 
     expect(result.isErr() && result.error).toEqual({
       type: 'DUPLICATE_KEY',
@@ -82,13 +82,13 @@ describe('write', () => {
   });
 
   test('throws a foreign key violation, since user has no foreign keys', async () => {
-    await expect(repo.save(() => Promise.reject(pgError('23503')))).rejects.toThrow(
+    await expect(testRepo.save(() => Promise.reject(pgError('23503')))).rejects.toThrow(
       '[FOREIGN_KEY_VIOLATION]'
     );
   });
 
   test('throws any other failure', async () => {
-    await expect(repo.save(() => Promise.reject(pgError('23502')))).rejects.toThrow(
+    await expect(testRepo.save(() => Promise.reject(pgError('23502')))).rejects.toThrow(
       '[NOT_NULL_VIOLATION]'
     );
   });
@@ -98,7 +98,7 @@ describe('remove', () => {
   test('returns IN_USE when another row still references the row', async () => {
     vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 
-    const result = await repo.delete(() => Promise.reject(pgError('23503', 'post_author_fkey')));
+    const result = await testRepo.delete(() => Promise.reject(pgError('23503', 'post_author_fkey')));
 
     expect(result.isErr() && result.error).toMatchObject({ type: 'IN_USE', entity: 'user' });
   });
@@ -106,13 +106,13 @@ describe('remove', () => {
 
 describe('run', () => {
   test('returns the errors its handlers map', async () => {
-    const result = await repo.saveWithHandlers(() => Promise.reject(pgError('23502')));
+    const result = await testRepo.saveWithHandlers(() => Promise.reject(pgError('23502')));
 
     expect(result.isErr() && result.error).toEqual({ type: 'MISSING_FIELD' });
   });
 
   test('throws the failures it has no handler for', async () => {
-    await expect(repo.saveWithHandlers(() => Promise.reject(pgError('23505')))).rejects.toThrow(
+    await expect(testRepo.saveWithHandlers(() => Promise.reject(pgError('23505')))).rejects.toThrow(
       '[DUPLICATE_KEY]'
     );
   });
@@ -122,10 +122,10 @@ describe('withDb', () => {
   test('runs the queries through the executor, and leaves the repo as it is', () => {
     const trx = {} as Kysely<DB>;
 
-    const bound = repo.withDb(trx);
+    const bound = testRepo.withDb(trx);
 
     expect(bound.queryBuilder).toBe(trx);
-    expect(repo.queryBuilder).not.toBe(trx);
+    expect(testRepo.queryBuilder).not.toBe(trx);
   });
 });
 
@@ -134,11 +134,13 @@ describe('slow queries', () => {
     const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(60_000);
 
-    await repo.findSomething(async () => 42);
+    await testRepo.findSomething(async () => 42);
 
     expect(loggerWarn).toHaveBeenCalledWith(
-      '[repo] slow query',
-      expect.objectContaining({ query: 'user.findSomething', ms: 60_000 })
+      'Slow query',
+      expect.objectContaining({
+        context: expect.objectContaining({ query: 'user.findSomething', ms: 60_000 }),
+      })
     );
   });
 
@@ -146,7 +148,7 @@ describe('slow queries', () => {
     const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(1);
 
-    await repo.findSomething(async () => 42);
+    await testRepo.findSomething(async () => 42);
 
     expect(loggerWarn).not.toHaveBeenCalled();
   });

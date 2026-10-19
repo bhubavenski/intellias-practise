@@ -1,13 +1,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+import { descriptionOf } from '~/tests/queries';
 import { TextField } from '../text-field';
 
 afterEach(cleanup);
-
-function describedBy(input: HTMLElement) {
-  const id = input.getAttribute('aria-describedby');
-  return id ? document.getElementById(id)?.textContent : undefined;
-}
 
 describe('TextField', () => {
   test('is named by its label only, even with an action', () => {
@@ -21,12 +17,12 @@ describe('TextField', () => {
     const { rerender } = render(<TextField label="Name" hint="Letters only" />);
     const input = screen.getByLabelText('Name');
 
-    expect(describedBy(input)).toBe('Letters only');
+    expect(descriptionOf(input)).toBe('Letters only');
     expect(input.getAttribute('aria-invalid')).toBeNull();
 
     rerender(<TextField label="Name" hint="Letters only" error="Enter a name" />);
 
-    expect(describedBy(input)).toBe('Enter a name');
+    expect(descriptionOf(input)).toBe('Enter a name');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(screen.queryByText('Letters only')).toBeNull();
   });

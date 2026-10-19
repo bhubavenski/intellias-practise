@@ -2,7 +2,7 @@ import { err, ok, type Result } from 'neverthrow';
 import type { Transaction } from 'kysely';
 
 import { db } from '../../db/db.js';
-import { logger } from '../logger.js';
+import { getCurrentLogger } from '../middleware/global-logger.ts';
 import type { DB } from '../../db/schema.generated.ts';
 
 /** Kysely rolls back only on a thrown error, so an err Result is thrown inside it with this. */
@@ -28,8 +28,10 @@ export async function transaction<T, E>(
     return ok(value);
   } catch (caught) {
     if (caught instanceof Rollback) {
-      logger.debug('[transaction] rolled back, the work returned an err', {
-        errorType: errorTypeOf(caught.error),
+      const { logger, logContext } = getCurrentLogger();
+      logger.debug('Transaction rolled back, the work returned an err', {
+        source: { file: 'transaction.ts' },
+        context: { ...logContext, errorType: errorTypeOf(caught.error) },
       });
       return err(caught.error as E);
     }

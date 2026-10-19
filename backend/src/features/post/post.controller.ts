@@ -1,0 +1,251 @@
+import Router from '@koa/router';
+import type { Context } from 'koa';
+import { safeTry } from 'neverthrow';
+import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
+import { rowIdParamSchema } from '../../lib/row-id.ts';
+import type { ServiceError } from '../../lib/service-error.ts';
+import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import {
+  MISSING_TITLE_MESSAGE,
+  newPostSchema,
+  postDraftSchema,
+  wallQuerySchema,
+  type Post,
+} from './post.schemas.ts';
+import type { PostService } from './post.service.ts';
+
+type PostError =
+  | InvalidBody
+  | ServiceError<
+      Pick<
+        PostService,
+        'createPost' | 'getPost' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
+      >
+    >;
+
+type WallError = InvalidQuery | ServiceError<Pick<PostService, 'listUserPosts'>>;
+
+const LOG_SOURCE = { file: 'post.controller.ts' };
+
+function sendPostError(ctx: Context, error: PostError) {
+  switch (error.type) {
+    case 'INVALID_BODY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
+      return;
+    case 'MISSING_TITLE':
+      // The same answer as a new post without a title gets from the schema.
+      ctx.status = 400;
+      ctx.body = {
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        issues: [{ code: 'custom', path: ['title'], message: MISSING_TITLE_MESSAGE }],
+      };
+      return;
+    case 'USER_NOT_FOUND':
+      // The access token is valid, but its user was deleted after it was issued.
+      ctx.status = 401;
+      ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
+      return;
+    case 'NOT_POST_AUTHOR':
+      ctx.status = 403;
+      ctx.body = { code: 'NOT_POST_AUTHOR', message: 'Only the author may change the post' };
+      return;
+    case 'POST_NOT_FOUND':
+      ctx.status = 404;
+      ctx.body = { code: 'POST_NOT_FOUND', message: 'Post not found' };
+      return;
+    case 'IMAGE_IN_USE':
+      ctx.status = 409;
+      ctx.body = { code: 'IMAGE_IN_USE', message: 'The image is the cover of another post' };
+      return;
+    case 'UNKNOWN_IMAGE':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_IMAGE', message: 'The cover is not one of your images' };
+      return;
+    case 'UNKNOWN_POST':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_POST', message: 'There is no such post to repost' };
+      return;
+    case 'NOT_REPOSTABLE':
+      ctx.status = 422;
+      ctx.body = { code: 'NOT_REPOSTABLE', message: 'Only a public post can be reposted' };
+      return;
+    case 'UNKNOWN_BOOK':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_BOOK', message: 'Open Library has no such book' };
+      return;
+    case 'BOOK_CATALOG_UNAVAILABLE':
+      ctx.status = 503;
+      ctx.body = {
+        code: 'BOOK_CATALOG_UNAVAILABLE',
+        message: 'The book catalog can not be reached, try again later',
+      };
+      return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled post error', { cause: unhandled });
+    }
+  }
+}
+
+function sendWallError(ctx: Context, error: WallError) {
+  switch (error.type) {
+    case 'INVALID_QUERY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    case 'USER_NOT_FOUND':
+      ctx.status = 404;
+      ctx.body = { code: 'USER_NOT_FOUND', message: 'User not found' };
+      return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled wall error', { cause: unhandled });
+    }
+  }
+}
+
+/** What the post holds, never its text. */
+function logPostWritten(message: string, post: Post) {
+  const { logger, logContext } = getCurrentLogger();
+  logger.info(message, {
+    source: LOG_SOURCE,
+    context: {
+      ...logContext,
+      postId: post.id,
+      visibility: post.visibility,
+      hasCover: post.coverImage !== null,
+      bookKey: post.book?.openLibraryKey,
+      isRepost: post.isRepost,
+      tagCount: post.tags.length,
+    },
+  });
+}
+
+function logPostDeleted(postId: number) {
+  const { logger, logContext } = getCurrentLogger();
+  logger.info('Post deleted', { source: LOG_SOURCE, context: { ...logContext, postId } });
+}
+
+export function createPostRouter(postService: PostService, jwtSecret: string): Router<AuthState> {
+  const router = new Router<AuthState>();
+  const requireAuth = createAuthMiddleware(jwtSecret);
+
+  router.post('/posts', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const newPost = yield* parseBody(ctx.request.body, newPostSchema);
+      return await postService.createPost(ctx.state.auth.userId, newPost);
+    });
+
+    logicResult.match(
+      (post) => {
+        logPostWritten('Post published', post);
+        ctx.status = 201;
+        ctx.body = { post };
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.get('/posts/:id', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    // An id that can't be a post's is answered like an id nobody has.
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.getPost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      (post) => {
+        ctx.status = 200;
+        ctx.body = { post };
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.put('/posts/:id', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const draft = yield* parseBody(ctx.request.body, postDraftSchema);
+      return await postService.replacePost(id.data, ctx.state.auth.userId, draft);
+    });
+
+    logicResult.match(
+      (post) => {
+        logPostWritten('Post edited', post);
+        ctx.status = 200;
+        ctx.body = { post };
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.delete('/posts/:id', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.deletePost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        logPostDeleted(id.data);
+        ctx.status = 204;
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.put('/posts/:id/like', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.likePost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        ctx.status = 204;
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.delete('/posts/:id/like', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.unlikePost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        ctx.status = 204;
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.get('/users/:id/posts', requireAuth, async (ctx) => {
+    const userId = rowIdParamSchema.safeParse(ctx.params.id);
+    // An id that can't be a user's is answered like an id nobody has.
+    if (!userId.success) return sendWallError(ctx, { type: 'USER_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const page = yield* parseQuery(ctx.query, wallQuerySchema);
+      return await postService.listUserPosts(userId.data, ctx.state.auth.userId, page);
+    });
+
+    logicResult.match(
+      (wall) => {
+        ctx.status = 200;
+        ctx.body = wall;
+      },
+      (error) => sendWallError(ctx, error)
+    );
+  });
+
+  return router;
+}

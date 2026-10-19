@@ -3,6 +3,8 @@ import { API_URL, BASE_URL } from './env';
 
 export type Credentials = { name: string; password: string };
 
+export type Registration = Credentials & { email: string };
+
 /** The calls the tests fake, pause or record, by path: each path's call that changes something. */
 const METHODS = {
   '/register': 'POST',
@@ -32,15 +34,50 @@ export function uniqueName() {
   return `Playwright${toLetters(Date.now(), LATIN)}${toLetters(random, LATIN)}`;
 }
 
-export function newUser(): Credentials {
-  return { name: uniqueName(), password: 'secret-password-1' };
+export function newUser(): Registration {
+  const name = uniqueName();
+  return { name, email: `${name.toLowerCase()}@example.com`, password: 'secret-password-1' };
 }
 
+export type RegisteredUser = Registration & { id: number; accessToken: string };
+
+export type SocialLinks = { linkedin: string | null; x: string | null };
+
 /** Registers a user straight through the API, to set up a test faster than the form would. */
-export async function createUser(request: APIRequestContext, user: Credentials = newUser()) {
+export async function createUser(
+  request: APIRequestContext,
+  user: Registration = newUser()
+): Promise<RegisteredUser> {
   const response = await request.post(`${API_URL}/register`, { data: user });
   expect(response.status(), 'registering the test user').toBe(201);
-  return user;
+  const { user: registered, accessToken } = await response.json();
+  return { ...user, id: registered.id, accessToken };
+}
+
+/** Saves a user's social links straight through the API, as the user. */
+export async function saveSocialLinks(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  links: SocialLinks
+) {
+  const response = await request.put(`${API_URL}/me/social-links`, {
+    data: links,
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "saving the test user's social links").toBe(200);
+}
+
+/** Saves a user's interests straight through the API, as the user. */
+export async function saveInterests(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  names: string[]
+) {
+  const response = await request.put(`${API_URL}/me/interests`, {
+    data: { interests: names },
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "saving the test user's interests").toBe(200);
 }
 
 /**

@@ -27,6 +27,11 @@ const ConfigSchema = z.object({
 
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
+
+  STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).default('http://localhost:9000'),
+  STORAGE_ACCESS_KEY: z.string().min(1).default('library-community'),
+  STORAGE_SECRET_KEY: z.string(),
+  STORAGE_BUCKET: z.string().min(3).default('images'),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;
@@ -66,5 +71,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...env,
     DB_PASSWORD: readSecret('db_password', env.SECRETS_DIR),
     JWT_SECRET: readSecret('jwt_secret', env.SECRETS_DIR),
+    STORAGE_SECRET_KEY: readSecret('storage_secret_key', env.SECRETS_DIR),
   });
 }

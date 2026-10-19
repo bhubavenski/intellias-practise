@@ -11,19 +11,131 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Author {
+  id: Generated<number>;
+  name: string;
+  openLibraryKey: string;
+  topWork: string | null;
+}
+
+export interface Book {
+  authorNames: Generated<string[]>;
+  coverId: number | null;
+  firstPublishYear: number | null;
+  id: Generated<number>;
+  openLibraryKey: string;
+  searchText: string;
+  title: string;
+}
+
+export interface Comment {
+  authorId: number;
+  contentId: number;
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  parentCommentId: number | null;
+  text: string;
+}
+
+export interface CommentLikeXref {
+  commentId: number;
+  createdAt: Generated<Timestamp>;
+  userId: number;
+}
+
+export interface Content {
+  authorId: number;
+  bookId: number | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  kind: string;
+  updatedAt: Generated<Timestamp>;
+  visibility: string;
+}
+
+export interface ContentLikeXref {
+  contentId: number;
+  createdAt: Generated<Timestamp>;
+  userId: number;
+}
+
+export interface ContentTagXref {
+  contentId: number;
+  position: number;
+  tagId: number;
+}
+
+export interface Image {
+  createdAt: Generated<Timestamp>;
+  height: number;
+  id: string;
+  ownerId: number;
+  sizeBytes: number;
+  width: number;
+}
+
+export interface Post {
+  body: string;
+  contentId: number;
+  coverImageId: string | null;
+  isRepost: Generated<boolean>;
+  repostOfId: number | null;
+  summary: string | null;
+  title: string | null;
+}
+
 export interface RefreshToken {
   expiresAt: Timestamp;
   id: string;
   userId: number;
 }
 
+export interface Tag {
+  id: Generated<number>;
+  name: string;
+  normalizedName: Generated<string | null>;
+}
+
 export interface User {
+  email: string;
+  emailIsPublic: Generated<boolean>;
   id: Generated<number>;
   name: string;
   password: string;
 }
 
+export interface UserAuthorXref {
+  authorId: number;
+  position: number;
+  userId: number;
+}
+
+export interface UserSocialLink {
+  platform: string;
+  url: string;
+  userId: number;
+}
+
+export interface UserTagXref {
+  position: number;
+  tagId: number;
+  userId: number;
+}
+
 export interface DB {
+  author: Author;
+  book: Book;
+  comment: Comment;
+  comment_like_xref: CommentLikeXref;
+  content: Content;
+  content_like_xref: ContentLikeXref;
+  content_tag_xref: ContentTagXref;
+  image: Image;
+  post: Post;
   refresh_token: RefreshToken;
+  tag: Tag;
   user: User;
+  user_author_xref: UserAuthorXref;
+  user_social_link: UserSocialLink;
+  user_tag_xref: UserTagXref;
 }

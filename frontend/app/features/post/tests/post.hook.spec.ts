@@ -1,0 +1,123 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type { CallError } from '~/api/errors';
+import type { CreatePostError, GetPostError, Post } from '~/api/generated';
+import { fetchPost, repostPost } from '../post.data';
+import { usePostPage } from '../post.hook';
+import { makePost } from './make-post';
+
+vi.mock('~/features/auth/auth.data');
+vi.mock('../post.data');
+
+afterEach(() => {
+  vi.resetAllMocks();
+});
+
+function renderUsePostPage(postId: number | undefined) {
+  return renderHook(({ id }) => usePostPage(id), { initialProps: { id: postId } });
+}
+
+async function renderLoadedPostPage(postId: number) {
+  vi.mocked(fetchPost).mockReturnValue(okAsync(makePost(postId, 'Finished Clean Code')));
+  const rendered = renderUsePostPage(postId);
+  await waitFor(() => expect(rendered.result.current.postState.status).toBe('loaded'));
+  return rendered;
+}
+
+describe('usePostPage', () => {
+  describe('loading the post', () => {
+    test('waits for the post id, without loading', () => {
+      const { result } = renderUsePostPage(undefined);
+
+      expect(result.current.postState).toEqual({ status: 'loading' });
+      expect(fetchPost).not.toHaveBeenCalled();
+    });
+
+    test('loads the post once the post id is known', async () => {
+      const post = makePost(101, 'Finished Clean Code');
+      vi.mocked(fetchPost).mockReturnValue(okAsync(post));
+      const { result, rerender } = renderUsePostPage(undefined);
+
+      rerender({ id: 101 });
+
+      await waitFor(() => expect(result.current.postState).toEqual({ status: 'loaded', post }));
+      expect(fetchPost).toHaveBeenCalledExactlyOnceWith(101);
+    });
+
+    test('is not found for POST_NOT_FOUND', async () => {
+      vi.mocked(fetchPost).mockReturnValue(
+        errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
+      );
+
+      const { result } = renderUsePostPage(101);
+
+      await waitFor(() => expect(result.current.postState).toEqual({ status: 'not-found' }));
+    });
+
+    test('fails with the session message for an invalid access token', async () => {
+      vi.mocked(fetchPost).mockReturnValue(
+        errAsync({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' })
+      );
+
+      const { result } = renderUsePostPage(101);
+
+      await waitFor(() =>
+        expect(result.current.postState).toEqual({
+          status: 'failed',
+          message: 'Your session has ended. Log out and log in again to see the post.',
+        })
+      );
+    });
+
+    test('drops a post that arrives after the page moved on to another post', async () => {
+      let finishFirstPost!: (result: Result<Post, GetPostError | CallError>) => void;
+      const secondPost = makePost(102, 'Started Refactoring');
+      vi.mocked(fetchPost)
+        .mockReturnValueOnce(new ResultAsync(new Promise((resolve) => (finishFirstPost = resolve))))
+        .mockReturnValueOnce(okAsync(secondPost));
+      const { result, rerender } = renderUsePostPage(101);
+
+      rerender({ id: 102 });
+      await waitFor(() =>
+        expect(result.current.postState).toEqual({ status: 'loaded', post: secondPost })
+      );
+      await act(async () => finishFirstPost(ok(makePost(101, 'Finished Clean Code'))));
+
+      expect(result.current.postState).toEqual({ status: 'loaded', post: secondPost });
+    });
+  });
+
+  describe('reposting', () => {
+    test('is reposting until the API answers', async () => {
+      let finishRepost!: (result: Result<Post, CreatePostError | CallError>) => void;
+      vi.mocked(repostPost).mockReturnValue(
+        new ResultAsync(new Promise((resolve) => (finishRepost = resolve)))
+      );
+      const { result } = await renderLoadedPostPage(101);
+
+      act(() => result.current.repost());
+
+      expect(result.current.repostState).toEqual({ status: 'reposting' });
+      await act(async () => finishRepost(ok(makePost(102, 'Finished Clean Code'))));
+      expect(result.current.repostState).toEqual({ status: 'reposted' });
+      expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
+    });
+
+    test('fails with a message for NOT_REPOSTABLE', async () => {
+      vi.mocked(repostPost).mockReturnValue(
+        errAsync({ code: 'NOT_REPOSTABLE', message: 'Post is not repostable' })
+      );
+      const { result } = await renderLoadedPostPage(101);
+
+      act(() => result.current.repost());
+
+      await waitFor(() =>
+        expect(result.current.repostState).toEqual({
+          status: 'failed',
+          message: "This post can't be reposted.",
+        })
+      );
+    });
+  });
+});

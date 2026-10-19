@@ -48,7 +48,9 @@ describe('toDuplicateKey', () => {
     expect(mapper.toDuplicateKey(violated('user_org_handle_key'), ['name']).key).toBeUndefined();
     expect(loggerWarn).toHaveBeenCalledWith(
       expect.stringContaining("doesn't expect"),
-      expect.objectContaining({ constraint: 'user_org_handle_key' })
+      expect.objectContaining({
+        context: expect.objectContaining({ constraint: 'user_org_handle_key' }),
+      })
     );
   });
 
@@ -56,7 +58,9 @@ describe('toDuplicateKey', () => {
     expect(mapper.toDuplicateKey(violated('user_email_key')).key).toBeUndefined();
     expect(loggerWarn).toHaveBeenCalledWith(
       expect.stringContaining('not found'),
-      expect.objectContaining({ constraint: 'user_email_key' })
+      expect.objectContaining({
+        context: expect.objectContaining({ constraint: 'user_email_key' }),
+      })
     );
   });
 });

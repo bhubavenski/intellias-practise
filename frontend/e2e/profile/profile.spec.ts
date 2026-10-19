@@ -1,6 +1,22 @@
-import { createSignedInUser, fakeApi, refreshTokenCookie } from '../support/api';
+import type { Locator } from '@playwright/test';
+import {
+  createSignedInUser,
+  createUser,
+  fakeApi,
+  newUser,
+  refreshTokenCookie,
+  saveInterests,
+  uniqueName,
+} from '../support/api';
 import { open } from '../support/open';
 import { expect, test } from '../support/test';
+
+async function expectInsideHorizontally(inner: Locator, outer: Locator) {
+  const innerBox = (await inner.boundingBox())!;
+  const outerBox = (await outer.boundingBox())!;
+  expect(innerBox.x).toBeGreaterThanOrEqual(outerBox.x);
+  expect(innerBox.x + innerBox.width).toBeLessThanOrEqual(outerBox.x + outerBox.width);
+}
 
 test.describe('Profile page', () => {
   test('sends a signed-out visitor to the Log in tab', async ({ page, profilePage, registerPage }) => {
@@ -16,8 +32,25 @@ test.describe('Profile page', () => {
     await profilePage.goto();
 
     await expect(page).toHaveTitle('Your profile · Library Community');
-    await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
+    await expect(profilePage.heading).toHaveText(user.name);
   });
+
+  for (const { screen, width } of [
+    { screen: 'a laptop', width: 1280 },
+    { screen: 'a phone', width: 390 },
+  ]) {
+    test(`keeps a 40-letter name inside the profile section on ${screen}`, async ({
+      page,
+      profilePage,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await createUser(page.request, { ...newUser(), name: uniqueName().padEnd(40, 'a') });
+
+      await profilePage.goto();
+
+      await expectInsideHorizontally(profilePage.heading, profilePage.profileSection);
+    });
+  }
 
   test('opens from the avatar in the navbar', async ({ page, navbar, profilePage }) => {
     await createSignedInUser(page);
@@ -37,10 +70,55 @@ test.describe('Profile page', () => {
     await createSignedInUser(page);
     await profilePage.goto();
 
-    await profilePage.logOutButton.click();
+    await navbar.logOutButton.click();
 
     await expect(page).toHaveURL('/');
     await expect(navbar.signInLink).toBeVisible();
+  });
+
+  test('saves a found tag and a new one as interests, and shows them after a reload', async ({
+    page,
+    request,
+    profilePage,
+  }) => {
+    const foundTopic = `Ethics of ${uniqueName()}`;
+    const newTopic = `History of ${uniqueName()}`;
+    await saveInterests(request, await createUser(request), [foundTopic]);
+    await createSignedInUser(page);
+    await profilePage.goto();
+
+    await profilePage.saveInterests([
+      { query: foundTopic.toLowerCase(), option: foundTopic },
+      { query: newTopic, option: `Add “${newTopic}”` },
+    ]);
+    await expect(profilePage.interests.getByRole('listitem')).toHaveText([foundTopic, newTopic]);
+    await page.reload();
+
+    await expect(profilePage.interests.getByRole('listitem')).toHaveText([foundTopic, newTopic]);
+  });
+
+  test('saves the social links, and shows them in their canonical form after a reload', async ({
+    page,
+    profilePage,
+  }) => {
+    await createSignedInUser(page);
+    await profilePage.goto();
+
+    await profilePage.saveSocialLinks({
+      linkedin: 'linkedin.com/in/ivan-petrov/',
+      x: 'https://twitter.com/ivan_petrov',
+    });
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
+    await page.reload();
+
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/in/ivan-petrov'
+    );
+    await expect(profilePage.socialLinks.getByRole('link', { name: 'X' })).toHaveAttribute(
+      'href',
+      'https://x.com/ivan_petrov'
+    );
   });
 
   test.describe('deleting the account', () => {
@@ -87,7 +165,7 @@ test.describe('Profile page', () => {
       await expect(profilePage.password).toHaveAccessibleDescription('Password is incorrect');
       await expect(profilePage.password).toHaveAttribute('aria-invalid', 'true');
       await page.reload();
-      await expect(profilePage.heading).toHaveText(`Signed in as ${user.name}`);
+      await expect(profilePage.heading).toHaveText(user.name);
     });
 
     test('shows a connection error above the button when the request fails', async ({
@@ -101,7 +179,7 @@ test.describe('Profile page', () => {
       await profilePage.deleteAccount(user.password);
 
       await expect(profilePage.alert).toHaveText("Can't reach the server. Check your connection.");
-      await expect(page).toHaveURL('/profile');
+      await expect(page).toHaveURL('/profile?tab=settings');
     });
   });
 });

@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import { err, ok, safeTry } from 'neverthrow';
 import type { UserService, WrongPassword } from '../user/index.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
+import type { Credentials } from './auth.schema.ts';
 import type { refreshTokenRepo } from './refresh-token.repo.js';
 import {
   createAccessToken,
@@ -13,13 +14,13 @@ import {
 export type RefreshTokenStore = Pick<typeof refreshTokenRepo, 'create' | 'exists' | 'delete'>;
 
 export function createAuthService(
-  users: UserService,
-  refreshTokens: RefreshTokenStore,
+  userService: UserService,
+  refreshTokenRepo: RefreshTokenStore,
   jwtSecret: string
 ) {
   async function issueTokens(userId: number) {
     const refreshToken = createRefreshToken(userId, jwtSecret);
-    const saved = await refreshTokens.create({
+    const saved = await refreshTokenRepo.create({
       id: refreshToken.id,
       userId,
       expiresAt: refreshToken.expiresAt,
@@ -37,17 +38,17 @@ export function createAuthService(
   return {
     async register(user: CreateUser) {
       return safeTry(async function* () {
-        const created = yield* await users.createUser(user);
+        const created = yield* await userService.createUser(user);
 
         return ok({ user: created, ...(await issueTokens(created.id)) });
       });
     },
 
-    async signin(user: CreateUser) {
+    async signin(credentials: Credentials) {
       return safeTry(async function* () {
-        const found = yield* await users.getUser(user.name);
+        const found = yield* await userService.getUser(credentials.name);
 
-        const matches = await bcrypt.compare(user.password, found.password);
+        const matches = await bcrypt.compare(credentials.password, found.password);
         if (!matches)
           return err<never, WrongPassword>({ type: 'WRONG_PASSWORD' });
 
@@ -61,7 +62,7 @@ export function createAuthService(
         const payload = yield* verifyToken(refreshToken, 'refresh', jwtSecret);
         if (payload.jti === undefined) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
 
-        const stored = yield* await refreshTokens.exists(payload.jti);
+        const stored = yield* await refreshTokenRepo.exists(payload.jti);
         if (!stored) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
 
         return ok({ accessToken: createAccessToken(Number(payload.sub), jwtSecret) });
@@ -72,7 +73,7 @@ export function createAuthService(
     async signout(refreshToken: string) {
       const verified = verifyToken(refreshToken, 'refresh', jwtSecret);
       if (verified.isOk() && verified.value.jti !== undefined) {
-        await refreshTokens.delete(verified.value.jti);
+        await refreshTokenRepo.delete(verified.value.jti);
       }
     },
   };

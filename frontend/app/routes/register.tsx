@@ -1,4 +1,4 @@
-import { CheckIcon, LockClosedIcon, UserIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, EnvelopeIcon, LockClosedIcon, UserIcon } from '@heroicons/react/24/outline';
 import { useState, type FormEventHandler, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { LogoMark } from '~/components/logo-mark';
@@ -14,6 +14,8 @@ import type { Route } from './+types/register';
 export const meta: Route.MetaFunction = () => [{ title: 'Sign up or log in · Library Community' }];
 
 const NAME_PATTERN = /^\p{L}+$/u;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Tab = 'signup' | 'login';
 
@@ -105,6 +107,18 @@ function SignupForm() {
             value: NAME_PATTERN,
             message: 'Use only letters, without spaces, digits or symbols',
           },
+        })}
+      />
+      <TextField
+        label="Email"
+        type="email"
+        icon={<EnvelopeIcon className="size-4" />}
+        placeholder="e.g. ivan@example.com"
+        autoComplete="email"
+        error={errors.email?.message}
+        {...register('email', {
+          required: 'Enter an email',
+          pattern: { value: EMAIL_PATTERN, message: 'Enter an email address, like ivan@example.com' },
         })}
       />
       <PasswordField

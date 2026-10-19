@@ -12,7 +12,35 @@ Registering, signing in and out, and the access and refresh tokens. Its `createA
 
 ### [User](./user/User.md)
 
-Users and their credentials: looking a user up, saving one with the password hashed, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+Users, their credentials and their email: looking a user up, saving one with the password hashed, changing the email, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+
+### [Profile](./profile/Profile.md)
+
+What a user shows the other signed-in users about themselves, and how they change it.
+
+### [Tag](./tag/Tag.md)
+
+The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
+
+### [Author](./author/Author.md)
+
+The shared catalog of authors that users follow, from Open Library: finding authors by name.
+
+### [Image](./image/Image.md)
+
+The images that users upload, such as a post's cover: checking and storing them in MinIO, and serving them.
+
+### [Post](./post/Post.md)
+
+The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them.
+
+### [Book](./book/Book.md)
+
+The books that posts are about: searching the stored ones and Open Library's, and storing the ones that posts link.
+
+### [Comment](./comment/Comment.md)
+
+The comments under the posts and the replies to them, one level deep, and their likes, for the readers of the post.
 
 ## Inside a module
 

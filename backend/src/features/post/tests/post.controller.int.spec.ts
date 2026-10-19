@@ -1,0 +1,386 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
+import { createFakeOpenLibrary, type FakeOpenLibrary } from '../../../../test/fake-open-library.ts';
+import { makeImageFile } from '../../../../test/images.ts';
+import { makeRegistration } from '../../../../test/users.ts';
+
+type App = ReturnType<typeof createAppWithFakes>;
+type SignedUp = { id: number; accessToken: string };
+
+const cleanCode = {
+  openLibraryKey: 'OL17618370W',
+  title: 'Clean Code',
+  authorNames: ['Robert C. Martin'],
+  firstPublishYear: 2008,
+  coverId: 8065615,
+};
+
+let app: App;
+let openLibrary: FakeOpenLibrary;
+let ivan: SignedUp;
+let maria: SignedUp;
+
+async function signUp(name: string): Promise<SignedUp> {
+  const response = await request(app).post('/register').send(makeRegistration(name));
+  return { id: response.body.user.id, accessToken: response.body.accessToken };
+}
+
+function as(user: SignedUp, test: request.Test) {
+  return test.set('Authorization', `Bearer ${user.accessToken}`);
+}
+
+async function uploadCover(user: SignedUp): Promise<string> {
+  const response = await as(user, request(app).post('/images')).attach(
+    'image',
+    await makeImageFile(800, 600),
+    'cover.jpg'
+  );
+  return response.body.image.id;
+}
+
+async function publish(user: SignedUp, draft: object) {
+  const response = await as(user, request(app).post('/posts')).send(draft);
+  expect(response.status, 'publishing the test post').toBe(201);
+  return response.body.post;
+}
+
+beforeEach(async () => {
+  openLibrary = createFakeOpenLibrary([cleanCode]);
+  app = createAppWithFakes(openLibrary);
+  ivan = await signUp('ivan');
+  maria = await signUp('maria');
+});
+
+describe('publishing', () => {
+  test('publishes a post with a summary, a body, a cover and tags, which another user reads', async () => {
+    const coverImageId = await uploadCover(ivan);
+
+    const published = await publish(ivan, {
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
+      coverImageId,
+      tags: ['Software Craftsmanship', 'software  craftsmanship', 'Refactoring'],
+    });
+    const read = await as(maria, request(app).get(`/posts/${published.id}`));
+
+    expect(read.status).toBe(200);
+    expect(read.body.post).toEqual(published);
+    expect(published).toMatchObject({
+      author: { id: ivan.id, name: 'ivan' },
+      visibility: 'public',
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
+      coverImage: { id: coverImageId, width: 800, height: 600 },
+      tags: [{ name: 'Software Craftsmanship' }, { name: 'Refactoring' }],
+    });
+  });
+
+  test("answers 422 UNKNOWN_IMAGE for another user's image as the cover", async () => {
+    const coverImageId = await uploadCover(maria);
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      title: 'Notes',
+      coverImageId,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('UNKNOWN_IMAGE');
+  });
+
+  test('answers 409 IMAGE_IN_USE for a cover that another post shows', async () => {
+    const coverImageId = await uploadCover(ivan);
+    await publish(ivan, { title: 'First', coverImageId });
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      title: 'Second',
+      coverImageId,
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('IMAGE_IN_USE');
+  });
+});
+
+describe('a post about a book', () => {
+  test("shows the book from Open Library, which a later post links while it's down", async () => {
+    const first = await publish(ivan, { title: 'Started it', bookKey: 'OL17618370W' });
+    openLibrary.isDown = true;
+
+    const second = await publish(maria, { title: 'Me too', bookKey: 'OL17618370W' });
+
+    expect(first.book).toEqual({
+      openLibraryKey: 'OL17618370W',
+      title: 'Clean Code',
+      authorNames: ['Robert C. Martin'],
+      firstPublishYear: 2008,
+      coverUrl: 'https://covers.openlibrary.org/b/id/8065615-M.jpg',
+    });
+    expect(second.book).toEqual(first.book);
+  });
+
+  test('answers 422 UNKNOWN_BOOK for a key that Open Library has no work for', async () => {
+    const response = await as(ivan, request(app).post('/posts')).send({
+      title: 'Notes',
+      bookKey: 'OL1W',
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('UNKNOWN_BOOK');
+  });
+
+  test('answers 503 BOOK_CATALOG_UNAVAILABLE for a new book while Open Library is down', async () => {
+    openLibrary.isDown = true;
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      title: 'Notes',
+      bookKey: 'OL17618370W',
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('BOOK_CATALOG_UNAVAILABLE');
+  });
+});
+
+describe('visibility', () => {
+  test("answers 404 POST_NOT_FOUND for another user's private post, and 200 to its author", async () => {
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
+
+    const asMaria = await as(maria, request(app).get(`/posts/${published.id}`));
+    const asIvan = await as(ivan, request(app).get(`/posts/${published.id}`));
+
+    expect(asMaria.status).toBe(404);
+    expect(asMaria.body.code).toBe('POST_NOT_FOUND');
+    expect(asIvan.status).toBe(200);
+  });
+
+  test("answers 404 POST_NOT_FOUND to an edit of another user's private post", async () => {
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
+
+    const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
+      title: 'x',
+    });
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('editing', () => {
+  test('replaces the title, summary, body, cover, tags and visibility, and deletes the cover it replaces', async () => {
+    const oldCover = await uploadCover(ivan);
+    const published = await publish(ivan, { title: 'Started Clean Code', coverImageId: oldCover });
+    const newCover = await uploadCover(ivan);
+
+    const edited = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
+      coverImageId: newCover,
+      tags: ['Refactoring'],
+      visibility: 'private',
+    });
+
+    expect(edited.status).toBe(200);
+    expect(edited.body.post).toMatchObject({
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
+      coverImage: { id: newCover },
+      tags: [{ name: 'Refactoring' }],
+      visibility: 'private',
+      createdAt: published.createdAt,
+    });
+    expect(edited.body.post.updatedAt > published.updatedAt).toBe(true);
+    expect((await request(app).get(`/images/${oldCover}`)).status).toBe(404);
+    expect((await request(app).get(`/images/${newCover}`)).status).toBe(200);
+  });
+
+  test("answers 403 NOT_POST_AUTHOR to an edit of another user's public post, and keeps it", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+
+    const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
+      title: 'Mine',
+    });
+    const read = await as(maria, request(app).get(`/posts/${published.id}`));
+
+    expect(response.status).toBe(403);
+    expect(read.body.post.title).toBe('Finished Clean Code');
+  });
+});
+
+describe('reposts', () => {
+  test('reposts a post with a body of its own, and a repost of the repost reposts the original', async () => {
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
+
+    const quote = await publish(maria, { body: 'Read this', repostOfId: original.id });
+    const repostOfQuote = await publish(ivan, { repostOfId: quote.id });
+
+    const read = await as(maria, request(app).get(`/posts/${original.id}`));
+    expect(quote).toMatchObject({
+      isRepost: true,
+      title: null,
+      body: 'Read this',
+      repostOf: { id: original.id },
+    });
+    expect(repostOfQuote.repostOf.id).toBe(original.id);
+    expect(read.body.post.repostCount).toBe(2);
+  });
+
+  test("answers 422 NOT_REPOSTABLE to a repost of the user's own private post", async () => {
+    const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      repostOfId: hidden.id,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('NOT_REPOSTABLE');
+  });
+
+  test("answers 422 UNKNOWN_POST to a repost of another user's private post", async () => {
+    const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
+
+    const response = await as(maria, request(app).post('/posts')).send({
+      repostOfId: hidden.id,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('UNKNOWN_POST');
+  });
+
+  test('keeps a repost when its original is deleted, without the original', async () => {
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
+    const repost = await publish(maria, { repostOfId: original.id });
+
+    await as(ivan, request(app).delete(`/posts/${original.id}`));
+
+    const read = await as(maria, request(app).get(`/posts/${repost.id}`));
+    expect(read.body.post).toMatchObject({ isRepost: true, repostOf: null });
+  });
+
+  test('lets an edit leave a repost without a title, and keeps what it reposts', async () => {
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
+    const repost = await publish(maria, { title: 'Read this', repostOfId: original.id });
+
+    const edited = await as(maria, request(app).put(`/posts/${repost.id}`)).send({
+      body: 'Still worth it',
+    });
+
+    expect(edited.status).toBe(200);
+    expect(edited.body.post).toMatchObject({
+      title: null,
+      body: 'Still worth it',
+      repostOf: { id: original.id },
+    });
+  });
+
+  test("answers 400 INVALID_BODY to an edit that leaves a post that isn't a repost without a title", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+
+    const response = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
+      body: 'Notes',
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.issues).toEqual([expect.objectContaining({ path: ['title'] })]);
+  });
+});
+
+describe('likes', () => {
+  test("counts a like once however often it's given, and tells each user whether they like the post", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    const asMaria = await as(maria, request(app).get(`/posts/${published.id}`));
+    const asIvan = await as(ivan, request(app).get(`/posts/${published.id}`));
+    expect(asMaria.body.post).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect(asIvan.body.post).toMatchObject({ likeCount: 1, likedByMe: false });
+  });
+
+  test('takes a like back', async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    const response = await as(maria, request(app).delete(`/posts/${published.id}/like`));
+
+    expect(response.status).toBe(204);
+    const read = await as(maria, request(app).get(`/posts/${published.id}`));
+    expect(read.body.post).toMatchObject({ likeCount: 0, likedByMe: false });
+  });
+
+  test("answers 404 POST_NOT_FOUND to a like of another user's private post", async () => {
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
+
+    const response = await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('deleting', () => {
+  test('deletes the post and its cover', async () => {
+    const coverImageId = await uploadCover(ivan);
+    const published = await publish(ivan, { title: 'Finished Clean Code', coverImageId });
+
+    const deleted = await as(ivan, request(app).delete(`/posts/${published.id}`));
+
+    expect(deleted.status).toBe(204);
+    expect((await as(ivan, request(app).get(`/posts/${published.id}`))).status).toBe(404);
+    expect((await request(app).get(`/images/${coverImageId}`)).status).toBe(404);
+  });
+
+  test("answers 403 NOT_POST_AUTHOR to a delete of another user's post, and keeps it", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+
+    const response = await as(maria, request(app).delete(`/posts/${published.id}`));
+
+    expect(response.status).toBe(403);
+    expect((await as(maria, request(app).get(`/posts/${published.id}`))).status).toBe(200);
+  });
+});
+
+describe('the wall', () => {
+  test("pages through a user's public posts, the newest first, and leaves out the private ones", async () => {
+    const first = await publish(ivan, { title: 'First' });
+    await publish(ivan, { title: 'Private', visibility: 'private' });
+    const second = await publish(ivan, { title: 'Second' });
+    const third = await publish(ivan, { title: 'Third' });
+
+    const firstPage = await as(
+      maria,
+      request(app).get(`/users/${ivan.id}/posts`).query({ limit: 2 })
+    );
+    const secondPage = await as(
+      maria,
+      request(app)
+        .get(`/users/${ivan.id}/posts`)
+        .query({ limit: 2, before: firstPage.body.nextBefore })
+    );
+
+    expect(firstPage.body.posts.map((post: { id: number }) => post.id)).toEqual([
+      third.id,
+      second.id,
+    ]);
+    expect(firstPage.body.nextBefore).toBe(second.id);
+    expect(secondPage.body).toEqual({ posts: [first], nextBefore: null });
+  });
+
+  test('shows the author their own private posts', async () => {
+    const hidden = await publish(ivan, { title: 'Private', visibility: 'private' });
+
+    const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
+
+    expect(wall.body.posts).toEqual([hidden]);
+  });
+
+  test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
+    const response = await as(ivan, request(app).get(`/users/${maria.id + 1}/posts`));
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('USER_NOT_FOUND');
+  });
+});

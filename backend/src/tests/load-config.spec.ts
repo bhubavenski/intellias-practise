@@ -10,6 +10,7 @@ beforeEach(() => {
   secretsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-'));
   fs.writeFileSync(path.join(secretsDir, 'db_password'), '  s3cret\n');
   fs.writeFileSync(path.join(secretsDir, 'jwt_secret'), 'jwt-s3cret\n');
+  fs.writeFileSync(path.join(secretsDir, 'storage_secret_key'), 'storage-s3cret\n');
 });
 
 afterEach(() => {
@@ -31,7 +32,7 @@ function envWith(overrides: Record<string, string | undefined> = {}) {
 }
 
 describe('loadConfig', () => {
-  test('parses the variables and reads the password from the secret', () => {
+  test('parses the variables and reads the secrets, with the defaults of the optional ones', () => {
     expect(loadConfig(envWith())).toEqual({
       IN_CONTAINER: false,
       DB_HOST: 'localhost',
@@ -46,6 +47,26 @@ describe('loadConfig', () => {
       SLOW_QUERY_MS: 500,
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
+      STORAGE_ENDPOINT: 'http://localhost:9000',
+      STORAGE_ACCESS_KEY: 'library-community',
+      STORAGE_SECRET_KEY: 'storage-s3cret',
+      STORAGE_BUCKET: 'images',
+    });
+  });
+
+  test('takes the storage settings when they are set', () => {
+    const config = loadConfig(
+      envWith({
+        STORAGE_ENDPOINT: 'http://storage:9000',
+        STORAGE_ACCESS_KEY: 'backend',
+        STORAGE_BUCKET: 'covers',
+      })
+    );
+
+    expect(config).toMatchObject({
+      STORAGE_ENDPOINT: 'http://storage:9000',
+      STORAGE_ACCESS_KEY: 'backend',
+      STORAGE_BUCKET: 'covers',
     });
   });
 
@@ -103,8 +124,16 @@ describe('loadConfig', () => {
     ['AUTH_RATE_LIMIT_MAX', '2.5'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
+    ['STORAGE_ENDPOINT', 'storage:9000'],
+    ['STORAGE_BUCKET', 'ab'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfig(envWith({ [name]: value }))).toThrow();
+  });
+
+  test('throws when the storage secret key is missing', () => {
+    fs.rmSync(path.join(secretsDir, 'storage_secret_key'));
+
+    expect(() => loadConfig(envWith())).toThrow(/Missing secret "storage_secret_key"/);
   });
 
   test('throws when the password secret is missing', () => {

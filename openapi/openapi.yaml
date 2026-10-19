@@ -33,6 +33,16 @@ tags:
     description: Registering, signing in and out, and refreshing the access token
   - name: user
     description: The signed-in user's account
+  - name: profile
+    description: The users' profiles, and the signed-in user's own
+  - name: catalog
+    description: The shared catalogs that a profile's sections pick from
+  - name: images
+    description: The images that users upload, such as a post's cover
+  - name: posts
+    description: The posts on the users' walls
+  - name: comments
+    description: The comments under the posts, and the replies to them
 
 paths:
   /register:
@@ -43,14 +53,14 @@ paths:
       description: |
         Creates a user, with its password hashed, and signs it in like `POST /signin`: the access
         token comes in the body, the refresh token in the `refreshToken` cookie. Fields other than
-        `name` and `password` are dropped.
+        `name`, `password` and `email` are dropped.
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Credentials'
+              $ref: '#/components/schemas/Registration'
       responses:
         '201':
           description: The user was created and signed in. Its password is never sent back.
@@ -64,11 +74,16 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
-          description: The name is taken.
+          description: |
+            `NAME_TAKEN`: another user has the name.
+            `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
+            answer is `NAME_TAKEN`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NameTakenError'
+                oneOf:
+                  - $ref: '#/components/schemas/NameTakenError'
+                  - $ref: '#/components/schemas/EmailTakenError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -182,8 +197,8 @@ paths:
       operationId: getMe
       summary: Get the signed-in user
       description: |
-        Returns the user the access token was issued to. A valid token whose user no longer exists
-        gets 401 `INVALID_ACCESS_TOKEN`.
+        Returns the user the access token was issued to, with their email. A valid token whose user
+        no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
       security:
         - bearerAuth: []
       responses:
@@ -196,7 +211,7 @@ paths:
                 required: [user]
                 properties:
                   user:
-                    $ref: '#/components/schemas/User'
+                    $ref: '#/components/schemas/Account'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -237,6 +252,889 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/email:
+    put:
+      tags: [user]
+      operationId: updateEmail
+      summary: Change the signed-in user's email, and whether it's public
+      description: |
+        Replaces the signed-in user's email, and sets whether their profile shows it to the other
+        users. Fields other than `email` and `isPublic` are dropped. A valid token whose user no
+        longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSetting'
+      responses:
+        '200':
+          description: The email and whether it's public, as they're stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSetting'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Another user has the email, in any case. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailTakenError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: Get a user's profile
+      description: |
+        Returns the profile of the user with this `id`, to any signed-in user. An `id` that isn't a
+        positive integer gets 404 too.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            user:
+              value: 1
+      responses:
+        '200':
+          description: The user's profile.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/social-links:
+    put:
+      tags: [profile]
+      operationId: replaceSocialLinks
+      summary: Replace the signed-in user's social links
+      description: |
+        Replaces both links at once, and `null` removes one. A link is stored and answered in its
+        canonical form, which the `SocialLinks` schema gives. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SocialLinks'
+      responses:
+        '200':
+          description: The links as they're stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [socialLinks]
+                properties:
+                  socialLinks:
+                    $ref: '#/components/schemas/SocialLinks'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/interests:
+    put:
+      tags: [profile]
+      operationId: replaceInterests
+      summary: Replace the signed-in user's interests
+      description: |
+        Replaces the signed-in user's interests with these names, in their order. A name is the tag
+        whose name it matches once both are trimmed, lowercased and have their runs of spaces
+        collapsed, and keeps that tag's first spelling; any other name creates a tag. Names that
+        match each other are merged into the first. A valid token whose user no longer exists gets
+        401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [interests]
+              properties:
+                interests:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                    description: A tag's name, 1 to 50 characters once trimmed.
+                    minLength: 1
+                    maxLength: 50
+                    examples: ['domain-driven design']
+      responses:
+        '200':
+          description: The interests as they're stored, in their order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [interests]
+                properties:
+                  interests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/followed-authors:
+    put:
+      tags: [profile]
+      operationId: replaceFollowedAuthors
+      summary: Replace the authors the signed-in user follows
+      description: |
+        Replaces the authors the signed-in user follows with these, in their order. Ids that repeat
+        are merged into the first. An id that's no author's gets 422 `UNKNOWN_AUTHOR`, and nothing
+        changes. A valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [authorIds]
+              properties:
+                authorIds:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: integer
+                    description: An author's `id`, from `GET /authors`.
+                    minimum: 1
+                    maximum: 2147483647
+                    examples: [1]
+      responses:
+        '200':
+          description: The followed authors as they're stored, in their order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [followedAuthors]
+                properties:
+                  followedAuthors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Author'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: One of the ids is no author's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownAuthorError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /tags:
+    get:
+      tags: [catalog]
+      operationId: searchTags
+      summary: Find tags by name
+      description: |
+        Finds the tags whose name contains the query, or is close to it in spite of a typo. The
+        query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
+        exact match comes first, then the names that start with the query, then the rest, the
+        closest first; of two equal ones, the tag that more users have.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAWord:
+              value: architec
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The tags found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /authors:
+    get:
+      tags: [catalog]
+      operationId: searchAuthors
+      summary: Find authors by name
+      description: |
+        Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+        query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+        without regard to case. The exact match comes first, then the names that start with the
+        query, then the rest, the closest first; of two equal ones, the first by name.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAName:
+              value: 'martin'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The authors found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authors]
+                properties:
+                  authors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Author'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /posts:
+    post:
+      tags: [posts]
+      operationId: createPost
+      summary: Publish a post, or repost one
+      description: |
+        Publishes a post by the signed-in user. Its tags are found or created like interests are.
+        The cover is one of the user's own images, from `POST /images`, which no other post has. A
+        valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+
+        A post needs a title. With `repostOfId`, it's a repost of a public post that the user may
+        read, which may go without one. A repost of a repost reposts its original.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPost'
+      responses:
+        '201':
+          description: The post as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The cover is another post's cover.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageInUseError'
+        '422':
+          description: |
+            `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+            `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
+            `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
+            gone or private.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownImageError'
+                  - $ref: '#/components/schemas/UnknownBookError'
+                  - $ref: '#/components/schemas/UnknownPostError'
+                  - $ref: '#/components/schemas/NotRepostableError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/BookCatalogUnavailable'
+
+  /posts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [posts]
+      operationId: getPost
+      summary: Get a post
+      description: |
+        Returns a public post to any signed-in user, and a private one to its author only. A private
+        post of another user gets 404, like one that doesn't exist, so that its existence isn't
+        told.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The post.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [posts]
+      operationId: replacePost
+      summary: Edit a post
+      description: |
+        Replaces the post's title, summary, body, cover, book, tags and visibility, and sets
+        `updatedAt`. Only its author may. A cover that the edit removes or replaces is deleted. A
+        repost stays a repost of the same post, and may be left without a title; any other post
+        needs one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostDraft'
+      responses:
+        '200':
+          description: The post as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotPostAuthor'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '409':
+          description: The cover is another post's cover.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageInUseError'
+        '422':
+          description: |
+            `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownImageError'
+                  - $ref: '#/components/schemas/UnknownBookError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/BookCatalogUnavailable'
+    delete:
+      tags: [posts]
+      operationId: deletePost
+      summary: Delete a post
+      description: Deletes the post, with its tags and its cover. Only its author may.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The post is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotPostAuthor'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /posts/{id}/like:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      tags: [posts]
+      operationId: likePost
+      summary: Like a post
+      description: |
+        Adds the signed-in user's like to a post they may read. Liking it again changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user likes the post.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [posts]
+      operationId: unlikePost
+      summary: Take back a like of a post
+      description: Removing a like that isn't there changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user doesn't like the post.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /posts/{id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [comments]
+      operationId: listComments
+      summary: Get the comments on a post
+      description: |
+        Returns the post's comments, without their replies, the oldest first, a page at a time. For
+        the next page, pass the `nextAfter` of this one as `after`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/CommentLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentPage'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [comments]
+      operationId: createComment
+      summary: Comment on a post, or reply to a comment
+      description: |
+        Adds a comment by the signed-in user to a post they may read. With `parentCommentId`, it's
+        a reply to that comment of the post; a reply can't be replied to. A valid token whose user
+        no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentDraft'
+      responses:
+        '201':
+          description: The comment as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comment]
+                properties:
+                  comment:
+                    $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '422':
+          description: |
+            `UNKNOWN_COMMENT`: the post has no comment with the `parentCommentId`.
+            `REPLY_TO_REPLY`: the comment with the `parentCommentId` is a reply itself.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownCommentError'
+                  - $ref: '#/components/schemas/ReplyToReplyError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /comments/{id}/replies:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    get:
+      tags: [comments]
+      operationId: listReplies
+      summary: Get the replies to a comment
+      description: |
+        Returns the replies to the comment, the oldest first, a page at a time, like the comments
+        of a post.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/CommentLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentPage'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /comments/{id}/like:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    put:
+      tags: [comments]
+      operationId: likeComment
+      summary: Like a comment
+      description: Liking it again changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user likes the comment.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [comments]
+      operationId: unlikeComment
+      summary: Take back a like of a comment
+      description: Removing a like that isn't there changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user doesn't like the comment.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/posts:
+    get:
+      tags: [posts]
+      operationId: listUserPosts
+      summary: Get a user's wall
+      description: |
+        Returns the user's posts, the newest first, a page at a time: the user's own wall shows their
+        private posts too, another user's only the public ones. For the next page, pass the
+        `nextBefore` of this one as `before`. An `id` that isn't a positive integer gets 404 too.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            user:
+              value: 1
+        - name: before
+          in: query
+          required: false
+          description: Returns only the posts older than the post with this `id`.
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            secondPage:
+              value: 120
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of the wall.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts, nextBefore]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+                  nextBefore:
+                    type: [integer, 'null']
+                    description: The `before` of the next page, or `null` on the last page.
+                    examples: [101]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books:
+    get:
+      tags: [catalog]
+      operationId: searchBooks
+      summary: Find books by title or author
+      description: |
+        Finds books whose title or authors contain the query's words, the last word also as the
+        start of a longer one, so that `clean cod` finds Clean Code while it's typed. The books that
+        posts already link come first, also in spite of a typo; then the ones from Open Library's
+        search, which needs the words spelled right. When Open Library can't be reached, the answer
+        holds only the first ones. The query is trimmed, lowercased and has its runs of spaces
+        collapsed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfATitle:
+              value: 'clean cod'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The books found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [books]
+                properties:
+                  books:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Book'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /images:
+    post:
+      tags: [images]
+      operationId: uploadImage
+      summary: Upload an image
+      description: |
+        Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
+        `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
+        upright and without the metadata of the file, such as a photo's location. Its `id` is what a
+        post's cover takes. A valid token whose user no longer exists gets 401
+        `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: The image is stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    $ref: '#/components/schemas/Image'
+        '400':
+          description: |
+            `MISSING_IMAGE`: the body has no file in the `image` field.
+            `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MissingImageError'
+                  - $ref: '#/components/schemas/InvalidImageError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: The file is over 5 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageTooLargeError'
+        '415':
+          description: The file isn't a JPEG, PNG or WebP image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedImageTypeError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /images/{id}:
+    get:
+      tags: [images]
+      operationId: getImage
+      summary: Get an image
+      description: |
+        Answers the image's WebP file. It needs no token, since an `<img>` can't send one; an `id` is
+        a random UUID, so it can't be guessed. An image never changes, so it may be cached for good.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          examples:
+            image:
+              value: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01'
+      responses:
+        '200':
+          description: The image.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=31536000, immutable`'
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: There's no image with this `id`, or the `id` isn't a UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -253,6 +1151,51 @@ components:
       description: |
         The refresh token. The API sets the cookie, and the browser sends it by itself to requests
         made with `credentials: 'include'`; JavaScript can't read or set it.
+
+  parameters:
+    PostId:
+      name: id
+      in: path
+      required: true
+      description: The post's `id`. One that isn't a positive integer gets 404.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        post:
+          value: 101
+
+    CommentId:
+      name: id
+      in: path
+      required: true
+      description: The comment's `id`. One that isn't a positive integer gets 404.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        comment:
+          value: 501
+    After:
+      name: after
+      in: query
+      required: false
+      description: Returns only the comments newer than the comment with this `id`.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        secondPage:
+          value: 520
+    CommentLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
 
   headers:
     SetRefreshTokenCookie:
@@ -289,6 +1232,57 @@ components:
             oneOf:
               - $ref: '#/components/schemas/InvalidBodyError'
               - $ref: '#/components/schemas/InvalidJsonError'
+    BadQuery:
+      description: |
+        `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvalidQueryError'
+    PostNotFound:
+      description: |
+        There's no post with this `id`, or it's another user's private post.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PostNotFoundError'
+    NotPostAuthor:
+      description: The post is another user's, so the signed-in user may only read it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotPostAuthorError'
+    BookCatalogUnavailable:
+      description: |
+        The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+        title and authors, can't be reached. Nothing is stored; try again later.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BookCatalogUnavailableError'
+    CommentNotFound:
+      description: |
+        There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CommentNotFoundError'
+    CommentPage:
+      description: A page of comments.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [comments, nextAfter]
+            properties:
+              comments:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+              nextAfter:
+                type: [integer, 'null']
+                description: The `after` of the next page, or `null` on the last page.
+                examples: [520]
     Unauthorized:
       description: |
         `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
@@ -336,6 +1330,28 @@ components:
           format: password
           examples: ['secret-1']
 
+    Registration:
+      type: object
+      required: [name, password, email]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          examples: ['ivan']
+        password:
+          type: string
+          minLength: 1
+          format: password
+          examples: ['secret-1']
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: |
+            Stored as it's written. Emails that differ only in case are the same one, so another
+            user can't take it in another case.
+          examples: ['Ivan.Petrov@example.com']
+
     PasswordConfirmation:
       type: object
       description: The signed-in user's password, to confirm the operation.
@@ -357,6 +1373,131 @@ components:
         name:
           type: string
           examples: ['ivan']
+
+    Account:
+      type: object
+      description: The signed-in user, with their email.
+      required: [id, name, email, emailIsPublic]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['ivan']
+        email:
+          type: string
+          format: email
+          examples: ['Ivan.Petrov@example.com']
+        emailIsPublic:
+          type: boolean
+          description: Whether the user's profile shows the email to the other users.
+          examples: [false]
+
+    EmailSetting:
+      type: object
+      description: The signed-in user's email, and whether their profile shows it to the other users.
+      required: [email, isPublic]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: |
+            Stored as it's written. Emails that differ only in case are the same one, so another
+            user can't take it in another case.
+          examples: ['Ivan.Petrov@example.com']
+        isPublic:
+          type: boolean
+          examples: [false]
+
+    Profile:
+      type: object
+      description: A user's profile, which every signed-in user can see.
+      required: [user, email, interests, followedAuthors, socialLinks]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        email:
+          type: [string, 'null']
+          format: email
+          description: |
+            The user's email, when they made it public or the profile is the signed-in user's own;
+            otherwise `null`.
+          examples: ['Ivan.Petrov@example.com']
+        interests:
+          type: array
+          description: The user's interests, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Tag'
+        followedAuthors:
+          type: array
+          description: The authors the user follows, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Author'
+        socialLinks:
+          $ref: '#/components/schemas/SocialLinks'
+
+    Tag:
+      type: object
+      description: A tag from the shared catalog, which every user's interests pick from.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          description: The name as it was first written.
+          examples: ['Domain-Driven Design']
+
+    Author:
+      type: object
+      description: An author from the shared catalog, which comes from Open Library.
+      required: [id, name, openLibraryKey, topWork]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['Robert C. Martin']
+        openLibraryKey:
+          type: string
+          description: |
+            The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+          examples: ['OL2653686A']
+        topWork:
+          type: [string, 'null']
+          description: |
+            The author's work with the most editions among those the catalog was built from, to
+            tell apart authors with the same name; `null` when Open Library gives no title.
+          examples: ['Clean Code']
+
+    SocialLinks:
+      type: object
+      description: |
+        A user's profile on LinkedIn and on X, as an `http` or `https` URL, or `null` for none. Each
+        is stored in its canonical form: `https`, without the query, the fragment and a trailing
+        `/`.
+      required: [linkedin, x]
+      properties:
+        linkedin:
+          type: [string, 'null']
+          format: uri
+          maxLength: 300
+          description: |
+            A profile on `linkedin.com` or a subdomain of it, at `/in/<name>`. Stored as
+            `https://www.linkedin.com/in/<name>`.
+          examples: ['https://www.linkedin.com/in/ivan-petrov']
+        x:
+          type: [string, 'null']
+          format: uri
+          maxLength: 300
+          description: |
+            A profile on `x.com` or `twitter.com`, with or without `www.`, at `/<handle>`: 1 to 15
+            letters, digits or `_`. Stored as `https://x.com/<handle>`.
+          examples: ['https://x.com/ivan_petrov']
 
     AuthSession:
       type: object
@@ -412,6 +1553,21 @@ components:
           items:
             $ref: '#/components/schemas/ValidationIssue'
 
+    InvalidQueryError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_QUERY
+        message:
+          type: string
+          examples: ['Invalid query']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
     InvalidJsonError:
       type: object
       required: [code, message]
@@ -431,6 +1587,16 @@ components:
         message:
           type: string
           examples: ['User with this name already exists']
+
+    EmailTakenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: EMAIL_TAKEN
+        message:
+          type: string
+          examples: ['User with this email already exists']
 
     WrongCredentialsError:
       type: object
@@ -482,6 +1648,26 @@ components:
           type: string
           examples: ['Password is incorrect']
 
+    UserNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: USER_NOT_FOUND
+        message:
+          type: string
+          examples: ['User not found']
+
+    UnknownAuthorError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_AUTHOR
+        message:
+          type: string
+          examples: ['One of the authors does not exist']
+
     MissingAccessTokenError:
       type: object
       required: [code, message]
@@ -511,6 +1697,429 @@ components:
         message:
           type: string
           examples: ['Invalid access token']
+
+    Visibility:
+      type: string
+      description: |
+        Who sees a post: `public`, every signed-in user; `private`, only its author.
+      enum: [public, private]
+      examples: ['public']
+
+    PostDraft:
+      type: object
+      description: A post as its author writes it.
+      properties:
+        title:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 150
+          default: null
+          description: Trimmed. Only a repost may go without one.
+          examples: ['Finished Clean Code']
+        summary:
+          type: [string, 'null']
+          maxLength: 300
+          default: null
+          description: A short summary that shows under the title. Trimmed; an empty one is null.
+          examples: ['The chapter on names changed how I review code.']
+        body:
+          type: string
+          maxLength: 10000
+          default: ''
+          description: The post's content. Trimmed.
+          examples: ['I started it for the rules, and kept reading for the examples.']
+        coverImageId:
+          type: [string, 'null']
+          format: uuid
+          default: null
+          description: One of the author's images, from `POST /images`.
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        bookKey:
+          type: [string, 'null']
+          pattern: '^OL[0-9]+W$'
+          default: null
+          description: The `openLibraryKey` of the book the post is about, from `GET /books`.
+          examples: ['OL17618370W']
+        tags:
+          type: array
+          maxItems: 5
+          default: []
+          items:
+            type: string
+            description: A tag's name, 1 to 50 characters once trimmed.
+            minLength: 1
+            maxLength: 50
+            examples: ['software craftsmanship']
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: public
+
+    NewPost:
+      description: A new post, which needs a title unless it has `repostOfId`.
+      allOf:
+        - $ref: '#/components/schemas/PostDraft'
+        - type: object
+          properties:
+            repostOfId:
+              type: [integer, 'null']
+              minimum: 1
+              default: null
+              description: The post that this one reposts, from the post's `id`.
+              examples: [101]
+
+    Post:
+      type: object
+      required:
+        - id
+        - author
+        - visibility
+        - title
+        - summary
+        - body
+        - coverImage
+        - book
+        - tags
+        - likeCount
+        - commentCount
+        - likedByMe
+        - isRepost
+        - repostOf
+        - repostCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          examples: [101]
+        author:
+          $ref: '#/components/schemas/User'
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        title:
+          type: [string, 'null']
+          description: Null only for a repost.
+          examples: ['Finished Clean Code']
+        summary:
+          type: [string, 'null']
+          examples: ['The chapter on names changed how I review code.']
+        body:
+          type: string
+          examples: ['I started it for the rules, and kept reading for the examples.']
+        coverImage:
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        book:
+          oneOf:
+            - $ref: '#/components/schemas/Book'
+            - type: 'null'
+        tags:
+          type: array
+          description: In the order the author put them.
+          items:
+            $ref: '#/components/schemas/Tag'
+        likeCount:
+          type: integer
+          examples: [12]
+        commentCount:
+          type: integer
+          description: The comments and the replies.
+          examples: [3]
+        likedByMe:
+          type: boolean
+          description: Whether the signed-in user likes the post.
+          examples: [false]
+        isRepost:
+          type: boolean
+          examples: [false]
+        repostOf:
+          description: |
+            The post this one reposts, which is never a repost itself. `null` for a post that isn't
+            a repost, and for a repost whose post was deleted or made private since.
+          oneOf:
+            - $ref: '#/components/schemas/Post'
+            - type: 'null'
+        repostCount:
+          type: integer
+          examples: [2]
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-19T09:30:00.000Z']
+        updatedAt:
+          type: string
+          format: date-time
+          description: The time of the last edit, or `createdAt` for a post never edited.
+          examples: ['2026-10-19T09:30:00.000Z']
+
+    Book:
+      type: object
+      description: A book, as Open Library's catalog of works has it.
+      required: [openLibraryKey, title, authorNames, firstPublishYear, coverUrl]
+      properties:
+        openLibraryKey:
+          type: string
+          pattern: '^OL[0-9]+W$'
+          description: |
+            The work's key at Open Library, whose page is `https://openlibrary.org/works/<key>`.
+          examples: ['OL17618370W']
+        title:
+          type: string
+          examples: ['Clean Code']
+        authorNames:
+          type: array
+          items:
+            type: string
+          examples: [['Robert C. Martin']]
+        firstPublishYear:
+          type: [integer, 'null']
+          examples: [2008]
+        coverUrl:
+          type: [string, 'null']
+          format: uri
+          description: A medium-sized cover, from Open Library's cover service.
+          examples: ['https://covers.openlibrary.org/b/id/8065615-M.jpg']
+
+    CommentDraft:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed; 1 to 2000 characters.
+          examples: ['The chapter on names is the best one.']
+        parentCommentId:
+          type: [integer, 'null']
+          minimum: 1
+          default: null
+          description: The comment that this one replies to, of the same post.
+          examples: [501]
+
+    Comment:
+      type: object
+      required:
+        - id
+        - postId
+        - author
+        - text
+        - parentCommentId
+        - replyCount
+        - likeCount
+        - likedByMe
+        - createdAt
+      properties:
+        id:
+          type: integer
+          examples: [501]
+        postId:
+          type: integer
+          examples: [101]
+        author:
+          $ref: '#/components/schemas/User'
+        text:
+          type: string
+          examples: ['The chapter on names is the best one.']
+        parentCommentId:
+          type: [integer, 'null']
+          description: The comment that this one replies to, or `null` for a comment on the post.
+          examples: [null]
+        replyCount:
+          type: integer
+          description: Always 0 for a reply, since a reply can't be replied to.
+          examples: [2]
+        likeCount:
+          type: integer
+          examples: [4]
+        likedByMe:
+          type: boolean
+          description: Whether the signed-in user likes the comment.
+          examples: [true]
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-19T10:05:00.000Z']
+
+    Image:
+      type: object
+      description: |
+        An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+        before it loads.
+      required: [id, width, height]
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        width:
+          type: integer
+          description: In pixels.
+          examples: [1600]
+        height:
+          type: integer
+          description: In pixels.
+          examples: [900]
+
+    MissingImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_IMAGE
+        message:
+          type: string
+          examples: ['Send the image in the image field']
+
+    InvalidImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_IMAGE
+        message:
+          type: string
+          examples: ['The image can not be read']
+
+    ImageTooLargeError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_TOO_LARGE
+        message:
+          type: string
+          examples: ['The image is over 5 MB']
+
+    UnsupportedImageTypeError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNSUPPORTED_IMAGE_TYPE
+        message:
+          type: string
+          examples: ['Upload a JPEG, PNG or WebP image']
+
+    ImageNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_NOT_FOUND
+        message:
+          type: string
+          examples: ['Image not found']
+
+    PostNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: POST_NOT_FOUND
+        message:
+          type: string
+          examples: ['Post not found']
+
+    NotPostAuthorError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NOT_POST_AUTHOR
+        message:
+          type: string
+          examples: ['Only the author may change the post']
+
+    UnknownImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_IMAGE
+        message:
+          type: string
+          examples: ['The cover is not one of your images']
+
+    ImageInUseError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_IN_USE
+        message:
+          type: string
+          examples: ['The image is the cover of another post']
+
+    UnknownBookError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_BOOK
+        message:
+          type: string
+          examples: ['Open Library has no such book']
+
+    BookCatalogUnavailableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: BOOK_CATALOG_UNAVAILABLE
+        message:
+          type: string
+          examples: ['The book catalog can not be reached, try again later']
+
+    CommentNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: COMMENT_NOT_FOUND
+        message:
+          type: string
+          examples: ['Comment not found']
+
+    UnknownCommentError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_COMMENT
+        message:
+          type: string
+          examples: ['The post has no such comment']
+
+    ReplyToReplyError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: REPLY_TO_REPLY
+        message:
+          type: string
+          examples: ['A reply can not be replied to']
+
+    UnknownPostError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_POST
+        message:
+          type: string
+          examples: ['There is no such post to repost']
+
+    NotRepostableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NOT_REPOSTABLE
+        message:
+          type: string
+          examples: ['Only a public post can be reposted']
 
     TooManyRequestsError:
       type: object

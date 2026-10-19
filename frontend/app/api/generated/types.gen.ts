@@ -9,6 +9,17 @@ export type Credentials = {
     password: string;
 };
 
+export type Registration = {
+    name: string;
+    password: string;
+    /**
+     * Stored as it's written. Emails that differ only in case are the same one, so another
+     * user can't take it in another case.
+     *
+     */
+    email: string;
+};
+
 /**
  * The signed-in user's password, to confirm the operation.
  */
@@ -19,6 +30,105 @@ export type PasswordConfirmation = {
 export type User = {
     id: number;
     name: string;
+};
+
+/**
+ * The signed-in user, with their email.
+ */
+export type Account = {
+    id: number;
+    name: string;
+    email: string;
+    /**
+     * Whether the user's profile shows the email to the other users.
+     */
+    emailIsPublic: boolean;
+};
+
+/**
+ * The signed-in user's email, and whether their profile shows it to the other users.
+ */
+export type EmailSetting = {
+    /**
+     * Stored as it's written. Emails that differ only in case are the same one, so another
+     * user can't take it in another case.
+     *
+     */
+    email: string;
+    isPublic: boolean;
+};
+
+/**
+ * A user's profile, which every signed-in user can see.
+ */
+export type Profile = {
+    user: User;
+    /**
+     * The user's email, when they made it public or the profile is the signed-in user's own;
+     * otherwise `null`.
+     *
+     */
+    email: string | null;
+    /**
+     * The user's interests, in the order they put them.
+     */
+    interests: Array<Tag>;
+    /**
+     * The authors the user follows, in the order they put them.
+     */
+    followedAuthors: Array<Author>;
+    socialLinks: SocialLinks;
+};
+
+/**
+ * A tag from the shared catalog, which every user's interests pick from.
+ */
+export type Tag = {
+    id: number;
+    /**
+     * The name as it was first written.
+     */
+    name: string;
+};
+
+/**
+ * An author from the shared catalog, which comes from Open Library.
+ */
+export type Author = {
+    id: number;
+    name: string;
+    /**
+     * The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+     *
+     */
+    openLibraryKey: string;
+    /**
+     * The author's work with the most editions among those the catalog was built from, to
+     * tell apart authors with the same name; `null` when Open Library gives no title.
+     *
+     */
+    topWork: string | null;
+};
+
+/**
+ * A user's profile on LinkedIn and on X, as an `http` or `https` URL, or `null` for none. Each
+ * is stored in its canonical form: `https`, without the query, the fragment and a trailing
+ * `/`.
+ *
+ */
+export type SocialLinks = {
+    /**
+     * A profile on `linkedin.com` or a subdomain of it, at `/in/<name>`. Stored as
+     * `https://www.linkedin.com/in/<name>`.
+     *
+     */
+    linkedin: string | null;
+    /**
+     * A profile on `x.com` or `twitter.com`, with or without `www.`, at `/<handle>`: 1 to 15
+     * letters, digits or `_`. Stored as `https://x.com/<handle>`.
+     *
+     */
+    x: string | null;
 };
 
 /**
@@ -60,6 +170,12 @@ export type InvalidBodyError = {
     issues: Array<ValidationIssue>;
 };
 
+export type InvalidQueryError = {
+    code: 'INVALID_QUERY';
+    message: string;
+    issues: Array<ValidationIssue>;
+};
+
 export type InvalidJsonError = {
     code: 'INVALID_JSON';
     message: string;
@@ -67,6 +183,11 @@ export type InvalidJsonError = {
 
 export type NameTakenError = {
     code: 'NAME_TAKEN';
+    message: string;
+};
+
+export type EmailTakenError = {
+    code: 'EMAIL_TAKEN';
     message: string;
 };
 
@@ -95,6 +216,16 @@ export type WrongPasswordError = {
     message: string;
 };
 
+export type UserNotFoundError = {
+    code: 'USER_NOT_FOUND';
+    message: string;
+};
+
+export type UnknownAuthorError = {
+    code: 'UNKNOWN_AUTHOR';
+    message: string;
+};
+
 export type MissingAccessTokenError = {
     code: 'MISSING_ACCESS_TOKEN';
     message: string;
@@ -110,6 +241,237 @@ export type InvalidAccessTokenError = {
     message: string;
 };
 
+/**
+ * Who sees a post: `public`, every signed-in user; `private`, only its author.
+ *
+ */
+export type Visibility = 'public' | 'private';
+
+/**
+ * A post as its author writes it.
+ */
+export type PostDraft = {
+    /**
+     * Trimmed. Only a repost may go without one.
+     */
+    title?: string | null;
+    /**
+     * A short summary that shows under the title. Trimmed; an empty one is null.
+     */
+    summary?: string | null;
+    /**
+     * The post's content. Trimmed.
+     */
+    body?: string;
+    /**
+     * One of the author's images, from `POST /images`.
+     */
+    coverImageId?: string | null;
+    /**
+     * The `openLibraryKey` of the book the post is about, from `GET /books`.
+     */
+    bookKey?: string | null;
+    tags?: Array<string>;
+    visibility?: Visibility;
+};
+
+/**
+ * A new post, which needs a title unless it has `repostOfId`.
+ */
+export type NewPost = PostDraft & {
+    /**
+     * The post that this one reposts, from the post's `id`.
+     */
+    repostOfId?: number | null;
+};
+
+export type Post = {
+    id: number;
+    author: User;
+    visibility: Visibility;
+    /**
+     * Null only for a repost.
+     */
+    title: string | null;
+    summary: string | null;
+    body: string;
+    coverImage: Image | null;
+    book: Book | null;
+    /**
+     * In the order the author put them.
+     */
+    tags: Array<Tag>;
+    likeCount: number;
+    /**
+     * The comments and the replies.
+     */
+    commentCount: number;
+    /**
+     * Whether the signed-in user likes the post.
+     */
+    likedByMe: boolean;
+    isRepost: boolean;
+    /**
+     * The post this one reposts, which is never a repost itself. `null` for a post that isn't
+     * a repost, and for a repost whose post was deleted or made private since.
+     *
+     */
+    repostOf: Post | null;
+    repostCount: number;
+    createdAt: string;
+    /**
+     * The time of the last edit, or `createdAt` for a post never edited.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A book, as Open Library's catalog of works has it.
+ */
+export type Book = {
+    /**
+     * The work's key at Open Library, whose page is `https://openlibrary.org/works/<key>`.
+     *
+     */
+    openLibraryKey: string;
+    title: string;
+    authorNames: Array<string>;
+    firstPublishYear: number | null;
+    /**
+     * A medium-sized cover, from Open Library's cover service.
+     */
+    coverUrl: string | null;
+};
+
+export type CommentDraft = {
+    /**
+     * Trimmed; 1 to 2000 characters.
+     */
+    text: string;
+    /**
+     * The comment that this one replies to, of the same post.
+     */
+    parentCommentId?: number | null;
+};
+
+export type Comment = {
+    id: number;
+    postId: number;
+    author: User;
+    text: string;
+    /**
+     * The comment that this one replies to, or `null` for a comment on the post.
+     */
+    parentCommentId: number | null;
+    /**
+     * Always 0 for a reply, since a reply can't be replied to.
+     */
+    replyCount: number;
+    likeCount: number;
+    /**
+     * Whether the signed-in user likes the comment.
+     */
+    likedByMe: boolean;
+    createdAt: string;
+};
+
+/**
+ * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+ * before it loads.
+ *
+ */
+export type Image = {
+    id: string;
+    /**
+     * In pixels.
+     */
+    width: number;
+    /**
+     * In pixels.
+     */
+    height: number;
+};
+
+export type MissingImageError = {
+    code: 'MISSING_IMAGE';
+    message: string;
+};
+
+export type InvalidImageError = {
+    code: 'INVALID_IMAGE';
+    message: string;
+};
+
+export type ImageTooLargeError = {
+    code: 'IMAGE_TOO_LARGE';
+    message: string;
+};
+
+export type UnsupportedImageTypeError = {
+    code: 'UNSUPPORTED_IMAGE_TYPE';
+    message: string;
+};
+
+export type ImageNotFoundError = {
+    code: 'IMAGE_NOT_FOUND';
+    message: string;
+};
+
+export type PostNotFoundError = {
+    code: 'POST_NOT_FOUND';
+    message: string;
+};
+
+export type NotPostAuthorError = {
+    code: 'NOT_POST_AUTHOR';
+    message: string;
+};
+
+export type UnknownImageError = {
+    code: 'UNKNOWN_IMAGE';
+    message: string;
+};
+
+export type ImageInUseError = {
+    code: 'IMAGE_IN_USE';
+    message: string;
+};
+
+export type UnknownBookError = {
+    code: 'UNKNOWN_BOOK';
+    message: string;
+};
+
+export type BookCatalogUnavailableError = {
+    code: 'BOOK_CATALOG_UNAVAILABLE';
+    message: string;
+};
+
+export type CommentNotFoundError = {
+    code: 'COMMENT_NOT_FOUND';
+    message: string;
+};
+
+export type UnknownCommentError = {
+    code: 'UNKNOWN_COMMENT';
+    message: string;
+};
+
+export type ReplyToReplyError = {
+    code: 'REPLY_TO_REPLY';
+    message: string;
+};
+
+export type UnknownPostError = {
+    code: 'UNKNOWN_POST';
+    message: string;
+};
+
+export type NotRepostableError = {
+    code: 'NOT_REPOSTABLE';
+    message: string;
+};
+
 export type TooManyRequestsError = {
     code: 'TOO_MANY_REQUESTS';
     message: string;
@@ -120,8 +482,25 @@ export type InternalError = {
     message: string;
 };
 
+/**
+ * The post's `id`. One that isn't a positive integer gets 404.
+ */
+export type PostId = number;
+
+/**
+ * The comment's `id`. One that isn't a positive integer gets 404.
+ */
+export type CommentId = number;
+
+/**
+ * Returns only the comments newer than the comment with this `id`.
+ */
+export type After = number;
+
+export type CommentLimit = number;
+
 export type RegisterData = {
-    body: Credentials;
+    body: Registration;
     path?: never;
     query?: never;
     url: '/register';
@@ -137,9 +516,12 @@ export type RegisterErrors = {
      */
     400: InvalidBodyError | InvalidJsonError;
     /**
-     * The name is taken.
+     * `NAME_TAKEN`: another user has the name.
+     * `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
+     * answer is `NAME_TAKEN`.
+     *
      */
-    409: NameTakenError;
+    409: NameTakenError | EmailTakenError;
     /**
      * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
      * operation than the API allows in a time window, so the request wasn't handled. The window
@@ -356,8 +738,1076 @@ export type GetMeResponses = {
      * The signed-in user. Its password is never sent.
      */
     200: {
-        user: User;
+        user: Account;
     };
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type UpdateEmailData = {
+    body: EmailSetting;
+    path?: never;
+    query?: never;
+    url: '/me/email';
+};
+
+export type UpdateEmailErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Another user has the email, in any case. Nothing is changed.
+     */
+    409: EmailTakenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UpdateEmailError = UpdateEmailErrors[keyof UpdateEmailErrors];
+
+export type UpdateEmailResponses = {
+    /**
+     * The email and whether it's public, as they're stored.
+     */
+    200: EmailSetting;
+};
+
+export type UpdateEmailResponse = UpdateEmailResponses[keyof UpdateEmailResponses];
+
+export type GetProfileData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/users/{id}/profile';
+};
+
+export type GetProfileErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetProfileError = GetProfileErrors[keyof GetProfileErrors];
+
+export type GetProfileResponses = {
+    /**
+     * The user's profile.
+     */
+    200: {
+        profile: Profile;
+    };
+};
+
+export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
+
+export type ReplaceSocialLinksData = {
+    body: SocialLinks;
+    path?: never;
+    query?: never;
+    url: '/me/social-links';
+};
+
+export type ReplaceSocialLinksErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceSocialLinksError = ReplaceSocialLinksErrors[keyof ReplaceSocialLinksErrors];
+
+export type ReplaceSocialLinksResponses = {
+    /**
+     * The links as they're stored.
+     */
+    200: {
+        socialLinks: SocialLinks;
+    };
+};
+
+export type ReplaceSocialLinksResponse = ReplaceSocialLinksResponses[keyof ReplaceSocialLinksResponses];
+
+export type ReplaceInterestsData = {
+    body: {
+        interests: Array<string>;
+    };
+    path?: never;
+    query?: never;
+    url: '/me/interests';
+};
+
+export type ReplaceInterestsErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceInterestsError = ReplaceInterestsErrors[keyof ReplaceInterestsErrors];
+
+export type ReplaceInterestsResponses = {
+    /**
+     * The interests as they're stored, in their order.
+     */
+    200: {
+        interests: Array<Tag>;
+    };
+};
+
+export type ReplaceInterestsResponse = ReplaceInterestsResponses[keyof ReplaceInterestsResponses];
+
+export type ReplaceFollowedAuthorsData = {
+    body: {
+        authorIds: Array<number>;
+    };
+    path?: never;
+    query?: never;
+    url: '/me/followed-authors';
+};
+
+export type ReplaceFollowedAuthorsErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * One of the ids is no author's.
+     */
+    422: UnknownAuthorError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceFollowedAuthorsError = ReplaceFollowedAuthorsErrors[keyof ReplaceFollowedAuthorsErrors];
+
+export type ReplaceFollowedAuthorsResponses = {
+    /**
+     * The followed authors as they're stored, in their order.
+     */
+    200: {
+        followedAuthors: Array<Author>;
+    };
+};
+
+export type ReplaceFollowedAuthorsResponse = ReplaceFollowedAuthorsResponses[keyof ReplaceFollowedAuthorsResponses];
+
+export type SearchTagsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/tags';
+};
+
+export type SearchTagsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchTagsError = SearchTagsErrors[keyof SearchTagsErrors];
+
+export type SearchTagsResponses = {
+    /**
+     * The tags found, at most `limit`.
+     */
+    200: {
+        tags: Array<Tag>;
+    };
+};
+
+export type SearchTagsResponse = SearchTagsResponses[keyof SearchTagsResponses];
+
+export type SearchAuthorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/authors';
+};
+
+export type SearchAuthorsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchAuthorsError = SearchAuthorsErrors[keyof SearchAuthorsErrors];
+
+export type SearchAuthorsResponses = {
+    /**
+     * The authors found, at most `limit`.
+     */
+    200: {
+        authors: Array<Author>;
+    };
+};
+
+export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
+
+export type CreatePostData = {
+    body: NewPost;
+    path?: never;
+    query?: never;
+    url: '/posts';
+};
+
+export type CreatePostErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The cover is another post's cover.
+     */
+    409: ImageInUseError;
+    /**
+     * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     * `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
+     * `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
+     * gone or private.
+     *
+     */
+    422: UnknownImageError | UnknownBookError | UnknownPostError | NotRepostableError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+    /**
+     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+     * title and authors, can't be reached. Nothing is stored; try again later.
+     *
+     */
+    503: BookCatalogUnavailableError;
+};
+
+export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
+
+export type CreatePostResponses = {
+    /**
+     * The post as it's stored.
+     */
+    201: {
+        post: Post;
+    };
+};
+
+export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
+
+export type DeletePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type DeletePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The post is another user's, so the signed-in user may only read it.
+     */
+    403: NotPostAuthorError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type DeletePostError = DeletePostErrors[keyof DeletePostErrors];
+
+export type DeletePostResponses = {
+    /**
+     * The post is deleted.
+     */
+    204: void;
+};
+
+export type DeletePostResponse = DeletePostResponses[keyof DeletePostResponses];
+
+export type GetPostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type GetPostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetPostError = GetPostErrors[keyof GetPostErrors];
+
+export type GetPostResponses = {
+    /**
+     * The post.
+     */
+    200: {
+        post: Post;
+    };
+};
+
+export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
+
+export type ReplacePostData = {
+    body: PostDraft;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type ReplacePostErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The post is another user's, so the signed-in user may only read it.
+     */
+    403: NotPostAuthorError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * The cover is another post's cover.
+     */
+    409: ImageInUseError;
+    /**
+     * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     *
+     */
+    422: UnknownImageError | UnknownBookError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+    /**
+     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+     * title and authors, can't be reached. Nothing is stored; try again later.
+     *
+     */
+    503: BookCatalogUnavailableError;
+};
+
+export type ReplacePostError = ReplacePostErrors[keyof ReplacePostErrors];
+
+export type ReplacePostResponses = {
+    /**
+     * The post as it's stored.
+     */
+    200: {
+        post: Post;
+    };
+};
+
+export type ReplacePostResponse = ReplacePostResponses[keyof ReplacePostResponses];
+
+export type UnlikePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/like';
+};
+
+export type UnlikePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UnlikePostError = UnlikePostErrors[keyof UnlikePostErrors];
+
+export type UnlikePostResponses = {
+    /**
+     * The user doesn't like the post.
+     */
+    204: void;
+};
+
+export type UnlikePostResponse = UnlikePostResponses[keyof UnlikePostResponses];
+
+export type LikePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/like';
+};
+
+export type LikePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type LikePostError = LikePostErrors[keyof LikePostErrors];
+
+export type LikePostResponses = {
+    /**
+     * The user likes the post.
+     */
+    204: void;
+};
+
+export type LikePostResponse = LikePostResponses[keyof LikePostResponses];
+
+export type ListCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the comments newer than the comment with this `id`.
+         */
+        after?: number;
+        limit?: number;
+    };
+    url: '/posts/{id}/comments';
+};
+
+export type ListCommentsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListCommentsError = ListCommentsErrors[keyof ListCommentsErrors];
+
+export type ListCommentsResponses = {
+    /**
+     * A page of comments.
+     */
+    200: {
+        comments: Array<Comment>;
+        /**
+         * The `after` of the next page, or `null` on the last page.
+         */
+        nextAfter: number | null;
+    };
+};
+
+export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
+
+export type CreateCommentData = {
+    body: CommentDraft;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/comments';
+};
+
+export type CreateCommentErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * `UNKNOWN_COMMENT`: the post has no comment with the `parentCommentId`.
+     * `REPLY_TO_REPLY`: the comment with the `parentCommentId` is a reply itself.
+     *
+     */
+    422: UnknownCommentError | ReplyToReplyError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type CreateCommentError = CreateCommentErrors[keyof CreateCommentErrors];
+
+export type CreateCommentResponses = {
+    /**
+     * The comment as it's stored.
+     */
+    201: {
+        comment: Comment;
+    };
+};
+
+export type CreateCommentResponse = CreateCommentResponses[keyof CreateCommentResponses];
+
+export type ListRepliesData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the comments newer than the comment with this `id`.
+         */
+        after?: number;
+        limit?: number;
+    };
+    url: '/comments/{id}/replies';
+};
+
+export type ListRepliesErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListRepliesError = ListRepliesErrors[keyof ListRepliesErrors];
+
+export type ListRepliesResponses = {
+    /**
+     * A page of comments.
+     */
+    200: {
+        comments: Array<Comment>;
+        /**
+         * The `after` of the next page, or `null` on the last page.
+         */
+        nextAfter: number | null;
+    };
+};
+
+export type ListRepliesResponse = ListRepliesResponses[keyof ListRepliesResponses];
+
+export type UnlikeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}/like';
+};
+
+export type UnlikeCommentErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UnlikeCommentError = UnlikeCommentErrors[keyof UnlikeCommentErrors];
+
+export type UnlikeCommentResponses = {
+    /**
+     * The user doesn't like the comment.
+     */
+    204: void;
+};
+
+export type UnlikeCommentResponse = UnlikeCommentResponses[keyof UnlikeCommentResponses];
+
+export type LikeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}/like';
+};
+
+export type LikeCommentErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type LikeCommentError = LikeCommentErrors[keyof LikeCommentErrors];
+
+export type LikeCommentResponses = {
+    /**
+     * The user likes the comment.
+     */
+    204: void;
+};
+
+export type LikeCommentResponse = LikeCommentResponses[keyof LikeCommentResponses];
+
+export type ListUserPostsData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the posts older than the post with this `id`.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/users/{id}/posts';
+};
+
+export type ListUserPostsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListUserPostsError = ListUserPostsErrors[keyof ListUserPostsErrors];
+
+export type ListUserPostsResponses = {
+    /**
+     * A page of the wall.
+     */
+    200: {
+        posts: Array<Post>;
+        /**
+         * The `before` of the next page, or `null` on the last page.
+         */
+        nextBefore: number | null;
+    };
+};
+
+export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsResponses];
+
+export type SearchBooksData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/books';
+};
+
+export type SearchBooksErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchBooksError = SearchBooksErrors[keyof SearchBooksErrors];
+
+export type SearchBooksResponses = {
+    /**
+     * The books found, at most `limit`.
+     */
+    200: {
+        books: Array<Book>;
+    };
+};
+
+export type SearchBooksResponse = SearchBooksResponses[keyof SearchBooksResponses];
+
+export type UploadImageData = {
+    body: {
+        image: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/images';
+};
+
+export type UploadImageErrors = {
+    /**
+     * `MISSING_IMAGE`: the body has no file in the `image` field.
+     * `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
+     *
+     */
+    400: MissingImageError | InvalidImageError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The file is over 5 MB.
+     */
+    413: ImageTooLargeError;
+    /**
+     * The file isn't a JPEG, PNG or WebP image.
+     */
+    415: UnsupportedImageTypeError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UploadImageError = UploadImageErrors[keyof UploadImageErrors];
+
+export type UploadImageResponses = {
+    /**
+     * The image is stored.
+     */
+    201: {
+        image: Image;
+    };
+};
+
+export type UploadImageResponse = UploadImageResponses[keyof UploadImageResponses];
+
+export type GetImageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/images/{id}';
+};
+
+export type GetImageErrors = {
+    /**
+     * There's no image with this `id`, or the `id` isn't a UUID.
+     */
+    404: ImageNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetImageError = GetImageErrors[keyof GetImageErrors];
+
+export type GetImageResponses = {
+    /**
+     * The image.
+     */
+    200: Blob | File;
+};
+
+export type GetImageResponse = GetImageResponses[keyof GetImageResponses];

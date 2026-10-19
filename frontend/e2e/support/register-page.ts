@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Credentials } from './api';
+import type { Credentials, Registration } from './api';
 import { open } from './open';
 
 type Tab = 'Sign up' | 'Log in';
@@ -24,6 +24,10 @@ export class RegisterPage {
     return this.page.getByLabel('Name', { exact: true });
   }
 
+  get email() {
+    return this.page.getByLabel('Email', { exact: true });
+  }
+
   get password() {
     return this.page.getByLabel('Password', { exact: true });
   }
@@ -44,8 +48,9 @@ export class RegisterPage {
     return this.page.getByRole('button', { name: 'Log in' });
   }
 
-  async signUp({ name, password }: Credentials) {
+  async signUp({ name, email, password }: Registration) {
     await this.name.fill(name);
+    await this.email.fill(email);
     await this.password.fill(password);
     await this.signUpButton.click();
   }

@@ -1,14 +1,14 @@
 import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { describe, expect, test } from 'vitest';
+import { makeRegistration, uniqueEmail } from '../../../../test/users.ts';
 import { CONFIG } from '../../../config.js';
 import { createApp } from '../../../create-app.js';
 import { db } from '../../../db/db.js';
-import type { CreateUser } from '../../user/user.schemas.js';
 import { verifyToken } from '../tokens.js';
 
 const app = createApp().callback();
-const data: CreateUser = { name: 'ivan', password: 'secret-1' };
+const data = makeRegistration('ivan');
 
 async function expectSignedIn(response: request.Response, userId: number) {
   expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(
@@ -64,16 +64,39 @@ describe('POST /register', () => {
     expect(saved.name).toBe(name);
   });
 
-  test('answers 409 for a name that is already taken', async () => {
+  test('answers 409 NAME_TAKEN for a taken name', async () => {
     await request(app).post('/register').send(data);
 
-    const response = await request(app).post('/register').send(data);
+    const response = await request(app).post('/register').send({ ...data, email: uniqueEmail() });
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
       code: 'NAME_TAKEN',
       message: 'User with this name already exists',
     });
+  });
+
+  test('answers 409 EMAIL_TAKEN for a taken email written in another case', async () => {
+    await request(app).post('/register').send(data);
+
+    const response = await request(app)
+      .post('/register')
+      .send({ ...data, name: 'maria', email: data.email.toUpperCase() });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      code: 'EMAIL_TAKEN',
+      message: 'User with this email already exists',
+    });
+  });
+
+  test('answers 409 NAME_TAKEN when both the name and the email are taken', async () => {
+    await request(app).post('/register').send(data);
+
+    const response = await request(app).post('/register').send(data);
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('NAME_TAKEN');
   });
 });
 
