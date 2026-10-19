@@ -45,6 +45,17 @@ function sendPostError(ctx: Context, error: PostError) {
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_IMAGE', message: 'The cover is not one of your images' };
       return;
+    case 'UNKNOWN_BOOK':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_BOOK', message: 'Open Library has no such book' };
+      return;
+    case 'BOOK_CATALOG_UNAVAILABLE':
+      ctx.status = 503;
+      ctx.body = {
+        code: 'BOOK_CATALOG_UNAVAILABLE',
+        message: 'The book catalog can not be reached, try again later',
+      };
+      return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled post error', { cause: unhandled });
@@ -79,6 +90,7 @@ function logPostWritten(message: string, post: Post) {
       postId: post.id,
       visibility: post.visibility,
       hasCover: post.coverImage !== null,
+      bookKey: post.book?.openLibraryKey,
       tagCount: post.tags.length,
     },
   });

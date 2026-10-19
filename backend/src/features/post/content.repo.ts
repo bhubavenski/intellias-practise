@@ -1,9 +1,11 @@
 import { sql } from 'kysely';
 import { BaseRepo } from '../../lib/repo/index.ts';
 
-type NewContent = { authorId: number; kind: 'post'; visibility: string };
+type NewContent = { authorId: number; kind: 'post'; visibility: string; bookId: number | null };
 
-/** The part that every kind of content shares: its author, visibility and times. */
+type ContentChange = { visibility: string; bookId: number | null };
+
+/** The part that every kind of content shares: its author, visibility, book and times. */
 class ContentRepo extends BaseRepo<'content'> {
   constructor() {
     super('content');
@@ -17,11 +19,11 @@ class ContentRepo extends BaseRepo<'content'> {
   }
 
   /** Sets `updatedAt` too. */
-  changeVisibility(id: number, visibility: string) {
+  change(id: number, { visibility, bookId }: ContentChange) {
     return this.write(async () => {
       await this.db
         .updateTable('content')
-        .set({ visibility, updatedAt: sql`now()` })
+        .set({ visibility, bookId, updatedAt: sql`now()` })
         .where('id', '=', id)
         .execute();
     });

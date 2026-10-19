@@ -16,6 +16,7 @@ const post: Post = {
   visibility: 'public',
   text: 'Finished Clean Code',
   coverImage: null,
+  book: null,
   tags: [{ id: 10, name: 'Law' }],
   createdAt: new Date('2026-10-19T09:30:00.000Z'),
   updatedAt: new Date('2026-10-19T09:30:00.000Z'),
@@ -55,6 +56,7 @@ describe('POST /posts', () => {
     expect(postService.createPost).toHaveBeenCalledExactlyOnceWith(ivanId, {
       text: 'Finished Clean Code',
       coverImageId: null,
+      bookKey: null,
       tags: [],
       visibility: 'public',
     });
@@ -75,6 +77,8 @@ describe('POST /posts', () => {
     { error: 'UNKNOWN_IMAGE', status: 422, code: 'UNKNOWN_IMAGE' },
     { error: 'IMAGE_IN_USE', status: 409, code: 'IMAGE_IN_USE' },
     { error: 'USER_NOT_FOUND', status: 401, code: 'INVALID_ACCESS_TOKEN' },
+    { error: 'UNKNOWN_BOOK', status: 422, code: 'UNKNOWN_BOOK' },
+    { error: 'BOOK_CATALOG_UNAVAILABLE', status: 503, code: 'BOOK_CATALOG_UNAVAILABLE' },
   ] as const)(
     'answers $status $code when the service returns $error',
     async ({ error, status, code }) => {

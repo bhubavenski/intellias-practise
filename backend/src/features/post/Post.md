@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The posts on the users' walls: a text, a cover, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The posts on the users' walls: a text, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)
@@ -19,6 +19,7 @@ erDiagram
   content ||--o{ content_tag_xref : has
   tag ||--o{ content_tag_xref : "is in"
   image |o--o| post : "is the cover of"
+  book |o--o{ content : "is about"
 ```
 
 `content` holds what every kind has, and `post` adds a post's own fields under the same id. Likes, comments and tags point to `content`, so each is written once for every kind, and a feed or a search that mixes the kinds reads one table. A new kind adds its table and a value of `content.kind`.
@@ -33,6 +34,8 @@ Writing a post touches three tables, so [post.repo.ts](./post.repo.ts) does it i
 | Another signed-in user | reads; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
 
 A cover is one of the author's own images, which no other post has: the unique key on `post.coverImageId` answers a second post with 409 `IMAGE_IN_USE`. A cover that an edit replaces or removes, and the cover of a deleted post, are deleted from the [image module](../image/Image.md).
+
+A post may be about a book: its draft takes the work key of a book from `GET /books`, and the [book module](../book/Book.md) stores the book the first time a post links it. The book belongs to `content`, since notes and forum topics will be about books too.
 
 A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page.
 

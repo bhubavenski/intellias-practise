@@ -2,6 +2,7 @@ import { err, ok, safeTry, type Result } from 'neverthrow';
 import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
+import { toBook, type Book } from '../book/index.ts';
 import type { Image } from '../image/index.ts';
 import type { Tag } from '../tag/index.ts';
 import type { Post, Visibility } from './post.schemas.ts';
@@ -10,6 +11,7 @@ export type PostFields = {
   visibility: Visibility;
   text: string;
   coverImageId: string | null;
+  bookId: number | null;
   tagIds: number[];
 };
 
@@ -32,14 +34,14 @@ class PostRepo extends BaseRepo<'post'> {
   }
 
   /** The content's row, the post's row and the tags, in one transaction. Answers the new id. */
-  create(authorId: number, { visibility, text, coverImageId, tagIds }: PostFields) {
+  create(authorId: number, { visibility, text, coverImageId, bookId, tagIds }: PostFields) {
     return transaction(async (trx) => {
       const contents = contentRepo.withDb(trx);
       const posts = this.withDb(trx);
       const contentTags = contentTagRepo.withDb(trx);
 
       return safeTry(async function* () {
-        const id = yield* await contents.create({ authorId, kind: 'post', visibility });
+        const id = yield* await contents.create({ authorId, kind: 'post', visibility, bookId });
         yield* await posts.insertPost(id, text, coverImageId);
         yield* await contentTags.replaceForContent(id, tagIds);
         return ok(id);
@@ -48,14 +50,14 @@ class PostRepo extends BaseRepo<'post'> {
   }
 
   /** Replaces all of the post's fields in one transaction, and sets `updatedAt`. */
-  update(id: number, { visibility, text, coverImageId, tagIds }: PostFields) {
+  update(id: number, { visibility, text, coverImageId, bookId, tagIds }: PostFields) {
     return transaction(async (trx) => {
       const contents = contentRepo.withDb(trx);
       const posts = this.withDb(trx);
       const contentTags = contentTagRepo.withDb(trx);
 
       return safeTry(async function* () {
-        yield* await contents.changeVisibility(id, visibility);
+        yield* await contents.change(id, { visibility, bookId });
         yield* await posts.changePost(id, text, coverImageId);
         yield* await contentTags.replaceForContent(id, tagIds);
         return ok(undefined);
@@ -96,6 +98,7 @@ class PostRepo extends BaseRepo<'post'> {
         .innerJoin('post', 'post.contentId', 'content.id')
         .innerJoin('user', 'user.id', 'content.authorId')
         .leftJoin('image', 'image.id', 'post.coverImageId')
+        .leftJoin('book', 'book.id', 'content.bookId')
         .select([
           'content.id',
           'content.authorId',
@@ -105,6 +108,11 @@ class PostRepo extends BaseRepo<'post'> {
           'image.id as coverId',
           'image.width as coverWidth',
           'image.height as coverHeight',
+          'book.openLibraryKey as bookKey',
+          'book.title as bookTitle',
+          'book.authorNames as bookAuthorNames',
+          'book.firstPublishYear as bookFirstPublishYear',
+          'book.coverId as bookCoverId',
           'content.createdAt',
           'content.updatedAt',
         ])
@@ -158,6 +166,11 @@ type PostRow = {
   coverId: string | null;
   coverWidth: number | null;
   coverHeight: number | null;
+  bookKey: string | null;
+  bookTitle: string | null;
+  bookAuthorNames: string[] | null;
+  bookFirstPublishYear: number | null;
+  bookCoverId: number | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -170,6 +183,7 @@ function toPost(row: PostRow, tags: Tag[]): Post {
     visibility: row.visibility as Visibility,
     text: row.text,
     coverImage: coverOf(row),
+    book: bookOf(row),
     tags,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -180,4 +194,16 @@ function toPost(row: PostRow, tags: Tag[]): Post {
 function coverOf({ coverId, coverWidth, coverHeight }: PostRow): Image | null {
   if (coverId === null || coverWidth === null || coverHeight === null) return null;
   return { id: coverId, width: coverWidth, height: coverHeight };
+}
+
+/** The left join leaves the book's columns null when the post is about no book. */
+function bookOf(row: PostRow): Book | null {
+  if (row.bookKey === null || row.bookTitle === null) return null;
+  return toBook({
+    openLibraryKey: row.bookKey,
+    title: row.bookTitle,
+    authorNames: row.bookAuthorNames ?? [],
+    firstPublishYear: row.bookFirstPublishYear,
+    coverId: row.bookCoverId,
+  });
 }

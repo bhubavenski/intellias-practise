@@ -1,9 +1,11 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createFakeObjectStorage } from '../../../../test/fake-object-storage.ts';
+import { createFakeOpenLibrary, type FakeOpenLibrary } from '../../../../test/fake-open-library.ts';
 import { makeImageFile } from '../../../../test/images.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
+import { bookRepo, createBookService } from '../../book/index.ts';
 import { createImageService, imageRepo } from '../../image/index.ts';
 import { createTagService, tagRepo } from '../../tag/index.ts';
 import { createUserService, userRepo } from '../../user/index.ts';
@@ -13,20 +15,31 @@ import { createPostService } from '../post.service.ts';
 type App = ReturnType<ReturnType<typeof createApp>['callback']>;
 type SignedUp = { id: number; accessToken: string };
 
+const cleanCode = {
+  openLibraryKey: 'OL17618370W',
+  title: 'Clean Code',
+  authorNames: ['Robert C. Martin'],
+  firstPublishYear: 2008,
+  coverId: 8065615,
+};
+
 let app: App;
+let openLibrary: FakeOpenLibrary;
 let ivan: SignedUp;
 let maria: SignedUp;
 
-/** The real services, with the images' files kept in memory. */
-function createAppWithFakeStorage(): App {
+/** The real services, with the images' files in memory and Open Library faked. */
+function createAppWithFakes(): App {
   const imageService = createImageService({ imageRepo, objectStorage: createFakeObjectStorage() });
+  const bookService = createBookService({ bookRepo, openLibrary });
   const postService = createPostService({
     postRepo,
     userService: createUserService(userRepo),
     tagService: createTagService(tagRepo),
     imageService,
+    bookService,
   });
-  return createApp({ imageService, postService }).callback();
+  return createApp({ imageService, bookService, postService }).callback();
 }
 
 async function signUp(name: string): Promise<SignedUp> {
@@ -54,7 +67,8 @@ async function publish(user: SignedUp, draft: object) {
 }
 
 beforeEach(async () => {
-  app = createAppWithFakeStorage();
+  openLibrary = createFakeOpenLibrary([cleanCode]);
+  app = createAppWithFakes();
   ivan = await signUp('ivan');
   maria = await signUp('maria');
 });
@@ -100,6 +114,46 @@ describe('publishing', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('IMAGE_IN_USE');
+  });
+});
+
+describe('a post about a book', () => {
+  test("shows the book from Open Library, which a later post links while it's down", async () => {
+    const first = await publish(ivan, { text: 'Started it', bookKey: 'OL17618370W' });
+    openLibrary.isDown = true;
+
+    const second = await publish(maria, { text: 'Me too', bookKey: 'OL17618370W' });
+
+    expect(first.book).toEqual({
+      openLibraryKey: 'OL17618370W',
+      title: 'Clean Code',
+      authorNames: ['Robert C. Martin'],
+      firstPublishYear: 2008,
+      coverUrl: 'https://covers.openlibrary.org/b/id/8065615-M.jpg',
+    });
+    expect(second.book).toEqual(first.book);
+  });
+
+  test('answers 422 UNKNOWN_BOOK for a key that Open Library has no work for', async () => {
+    const response = await as(ivan, request(app).post('/posts')).send({
+      text: 'Notes',
+      bookKey: 'OL1W',
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('UNKNOWN_BOOK');
+  });
+
+  test('answers 503 BOOK_CATALOG_UNAVAILABLE for a new book while Open Library is down', async () => {
+    openLibrary.isDown = true;
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      text: 'Notes',
+      bookKey: 'OL17618370W',
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('BOOK_CATALOG_UNAVAILABLE');
   });
 });
 

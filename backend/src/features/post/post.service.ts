@@ -1,5 +1,6 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
+import type { BookCatalogUnavailable, BookService, UnknownBook } from '../book/index.ts';
 import type { ImageService } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
@@ -16,11 +17,16 @@ export type ImageInUse = { type: 'IMAGE_IN_USE' };
 
 export type Wall = { posts: Post[]; nextBefore: number | null };
 
+/** What can be wrong with a draft's cover or book, or with its author. */
+export type DraftError =
+  UserNotFound | UnknownImage | ImageInUse | UnknownBook | BookCatalogUnavailable;
+
 export type PostDeps = {
   postRepo: Pick<typeof postRepo, 'create' | 'update' | 'delete' | 'findAccess' | 'findPosts'>;
   userService: Pick<UserService, 'getUserById'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getImage' | 'deleteImage'>;
+  bookService: Pick<BookService, 'findOrStoreBook'>;
 };
 
 const POST_NOT_FOUND: PostNotFound = { type: 'POST_NOT_FOUND' };
@@ -29,17 +35,21 @@ const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
 const IMAGE_IN_USE: ImageInUse = { type: 'IMAGE_IN_USE' };
 const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
-export function createPostService({ postRepo, userService, tagService, imageService }: PostDeps) {
+export function createPostService({
+  postRepo,
+  userService,
+  tagService,
+  imageService,
+  bookService,
+}: PostDeps) {
   return {
-    async createPost(
-      authorId: number,
-      draft: PostDraft
-    ): Promise<Result<Post, UserNotFound | UnknownImage | ImageInUse>> {
+    async createPost(authorId: number, draft: PostDraft): Promise<Result<Post, DraftError>> {
       return safeTry(async function* () {
         yield* await checkCover(draft.coverImageId, authorId);
+        const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
-        const created = await postRepo.create(authorId, fieldsOf(draft, tags));
+        const created = await postRepo.create(authorId, fieldsOf(draft, tags, bookId));
         if (created.isErr()) return err(toWriteError(created.error));
 
         return ok(await readWrittenPost(created.value, authorId));
@@ -58,15 +68,14 @@ export function createPostService({ postRepo, userService, tagService, imageServ
       id: number,
       editorId: number,
       draft: PostDraft
-    ): Promise<
-      Result<Post, PostNotFound | NotPostAuthor | UserNotFound | UnknownImage | ImageInUse>
-    > {
+    ): Promise<Result<Post, PostNotFound | NotPostAuthor | DraftError>> {
       return safeTry(async function* () {
         const access = yield* await findChangeable(id, editorId);
         yield* await checkCover(draft.coverImageId, editorId);
+        const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
-        const updated = await postRepo.update(id, fieldsOf(draft, tags));
+        const updated = await postRepo.update(id, fieldsOf(draft, tags, bookId));
         if (updated.isErr()) return err(toWriteError(updated.error));
 
         const replacedCover =
@@ -87,8 +96,9 @@ export function createPostService({ postRepo, userService, tagService, imageServ
 
         const deleted = await postRepo.delete(id);
         // Nothing keeps a content row from being deleted: what points to it goes with it.
-        if (deleted.isErr())
+        if (deleted.isErr()) {
           throw new Error('A post could not be deleted', { cause: deleted.error });
+        }
 
         if (access.coverImageId !== null) await imageService.deleteImage(access.coverImageId);
         return ok(undefined);
@@ -147,6 +157,14 @@ export function createPostService({ postRepo, userService, tagService, imageServ
     return isAuthors ? ok(undefined) : err(UNKNOWN_IMAGE);
   }
 
+  /** A book is found or stored by its Open Library key. */
+  async function findBookId(
+    bookKey: string | null
+  ): Promise<Result<number | null, UnknownBook | BookCatalogUnavailable>> {
+    if (bookKey === null) return ok(null);
+    return bookService.findOrStoreBook(bookKey);
+  }
+
   /** The author may read their own post, whatever its visibility. */
   async function readWrittenPost(id: number, authorId: number): Promise<Post> {
     const found = await postRepo.findPosts({ viewerId: authorId, ids: [id] });
@@ -158,11 +176,12 @@ export function createPostService({ postRepo, userService, tagService, imageServ
 
 export type PostService = ReturnType<typeof createPostService>;
 
-function fieldsOf(draft: PostDraft, tags: Tag[]): PostFields {
+function fieldsOf(draft: PostDraft, tags: Tag[], bookId: number | null): PostFields {
   return {
     visibility: draft.visibility,
     text: draft.text,
     coverImageId: draft.coverImageId,
+    bookId,
     tagIds: tags.map((tag) => tag.id),
   };
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
+import { bookRepo } from '../../book/index.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { postRepo, type PostFields } from '../post.repo.ts';
@@ -25,6 +26,7 @@ function makeFields(overrides: Partial<PostFields> = {}): PostFields {
     visibility: 'public',
     text: 'Finished Clean Code',
     coverImageId: null,
+    bookId: null,
     tagIds: [],
     ...overrides,
   };
@@ -59,11 +61,35 @@ describe('create, then findPosts', () => {
         visibility: 'public',
         text: 'Finished Clean Code',
         coverImage: { id: cover.id, width: 1600, height: 900 },
+        book: null,
         tags: [ethics, law],
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },
     ]);
+  });
+
+  test('shows the book the post is about, with its cover from Open Library', async () => {
+    const bookId = (
+      await bookRepo.upsert({
+        openLibraryKey: 'OL17618370W',
+        title: 'Clean Code',
+        authorNames: ['Robert C. Martin'],
+        firstPublishYear: 2008,
+        coverId: 8065615,
+      })
+    )._unsafeUnwrap();
+
+    const id = await createPost(ivanId, { bookId });
+
+    const [post] = await findPosts({ viewerId: ivanId, ids: [id] });
+    expect(post?.book).toEqual({
+      openLibraryKey: 'OL17618370W',
+      title: 'Clean Code',
+      authorNames: ['Robert C. Martin'],
+      firstPublishYear: 2008,
+      coverUrl: 'https://covers.openlibrary.org/b/id/8065615-M.jpg',
+    });
   });
 
   test('returns DUPLICATE_KEY on coverImageId for another post’s cover, and writes nothing', async () => {
@@ -139,6 +165,7 @@ describe('update', () => {
       visibility: 'private',
       text: 'Halfway through',
       coverImageId: cover.id,
+      bookId: null,
       tagIds: [ethics.id],
     });
 

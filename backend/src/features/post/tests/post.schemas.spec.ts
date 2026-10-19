@@ -12,6 +12,7 @@ describe('postDraftSchema', () => {
     expect(postDraftSchema.parse({ text: '  Finished Clean Code \n' })).toEqual({
       text: 'Finished Clean Code',
       coverImageId: null,
+      bookKey: null,
       tags: [],
       visibility: 'public',
     });
@@ -49,6 +50,7 @@ describe('postDraftSchema', () => {
     },
     { body: { text: 'Notes', coverImageId: 'cover.jpg' }, why: 'a cover id that is not a UUID' },
     { body: { text: 'Notes', tags: ['  '] }, why: 'a tag that is empty once trimmed' },
+    { body: { text: 'Notes', bookKey: 'OL1A' }, why: "a book key that isn't a work's" },
     { body: {}, why: 'no text' },
   ])('rejects a draft with $why', ({ body }) => {
     expect(postDraftSchema.safeParse(body).success).toBe(false);

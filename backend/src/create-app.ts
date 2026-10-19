@@ -87,7 +87,13 @@ const defaultDeps: Deps = {
   tagService,
   authorService: createAuthorService(authorRepo),
   imageService,
-  postService: createPostService({ postRepo, userService, tagService, imageService }),
+  postService: createPostService({
+    postRepo,
+    userService,
+    tagService,
+    imageService,
+    bookService,
+  }),
   bookService,
 };
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
+import { bookKeySchema, type Book } from '../book/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
@@ -12,6 +13,7 @@ export const postDraftSchema = z
   .object({
     text: z.string().trim().max(5000, 'Write up to 5000 characters.'),
     coverImageId: imageIdSchema.nullable().default(null),
+    bookKey: bookKeySchema.nullable().default(null),
     tags: z.array(tagNameSchema).max(5, 'Add up to 5 tags.').default([]),
     visibility: z.enum(VISIBILITIES).default('public'),
   })
@@ -35,6 +37,7 @@ export type Post = {
   visibility: Visibility;
   text: string;
   coverImage: Image | null;
+  book: Book | null;
   tags: Tag[];
   createdAt: Date;
   updatedAt: Date;
