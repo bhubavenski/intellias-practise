@@ -5,7 +5,9 @@
 
 export const constraints = {
   author_open_library_key_key: { table: 'author', kind: 'unique', columns: ['openLibraryKey'] },
+  book_open_library_key_key: { table: 'book', kind: 'unique', columns: ['openLibraryKey'] },
   content_author_fkey: { table: 'content', kind: 'foreign', columns: ['authorId'], references: 'user' },
+  content_book_fkey: { table: 'content', kind: 'foreign', columns: ['bookId'], references: 'book' },
   content_tag_xref_content_fkey: { table: 'content_tag_xref', kind: 'foreign', columns: ['contentId'], references: 'content' },
   content_tag_xref_tag_fkey: { table: 'content_tag_xref', kind: 'foreign', columns: ['tagId'], references: 'tag' },
   image_owner_fkey: { table: 'image', kind: 'foreign', columns: ['ownerId'], references: 'user' },

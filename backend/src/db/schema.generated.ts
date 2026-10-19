@@ -18,8 +18,19 @@ export interface Author {
   topWork: string | null;
 }
 
+export interface Book {
+  authorNames: Generated<string[]>;
+  coverId: number | null;
+  firstPublishYear: number | null;
+  id: Generated<number>;
+  openLibraryKey: string;
+  searchText: string;
+  title: string;
+}
+
 export interface Content {
   authorId: number;
+  bookId: number | null;
   createdAt: Generated<Timestamp>;
   id: Generated<number>;
   kind: string;
@@ -88,6 +99,7 @@ export interface UserTagXref {
 
 export interface DB {
   author: Author;
+  book: Book;
   content: Content;
   content_tag_xref: ContentTagXref;
   image: Image;
