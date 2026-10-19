@@ -37,7 +37,7 @@ export function PostContent({
   return (
     <>
       <header className="bg-post-night px-4 pt-12 pb-10 text-white sm:px-8 lg:px-15 lg:pt-28">
-        <div className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1fr_minmax(0,33rem)] lg:gap-11">
+        <div className="mx-auto grid max-w-7xl gap-8 wrap-anywhere lg:grid-cols-[1fr_minmax(0,33rem)] lg:gap-11">
           <div>
             <Link
               to={authorPath}
@@ -69,7 +69,7 @@ export function PostContent({
       <div className="bg-post-paper px-4 py-12 sm:px-8 lg:py-28">
         <MarkdownBody
           markdown={body}
-          className="mx-auto max-w-[55rem] leading-loose text-ink-700 prose-headings:font-semibold prose-headings:text-ink-950 prose-a:text-post-accent prose-strong:text-ink-950"
+          className="mx-auto max-w-[55rem] leading-loose wrap-anywhere text-ink-700 prose-headings:font-semibold prose-headings:text-ink-950 prose-a:text-post-accent prose-strong:text-ink-950"
         />
       </div>
     </>

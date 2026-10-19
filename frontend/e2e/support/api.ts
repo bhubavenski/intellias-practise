@@ -67,6 +67,23 @@ export async function saveSocialLinks(
   expect(response.status(), "saving the test user's social links").toBe(200);
 }
 
+export type NewPost = { title: string; summary?: string; body?: string };
+
+/** Publishes a post straight through the API, as the user, and returns its id. */
+export async function createPost(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  post: NewPost
+): Promise<number> {
+  const response = await request.post(`${API_URL}/posts`, {
+    data: post,
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "publishing the test user's post").toBe(201);
+  const { post: created } = await response.json();
+  return created.id;
+}
+
 /** Saves a user's interests straight through the API, as the user. */
 export async function saveInterests(
   request: APIRequestContext,

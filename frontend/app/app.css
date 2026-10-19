@@ -107,18 +107,25 @@ body {
   font-size: 1.1875rem;
   line-height: 1.7;
   color: var(--color-editor-ink);
+  overflow-wrap: anywhere;
 
   & ::selection {
     background: var(--color-editor-selection);
     color: white;
   }
 
+  /* The card reaches as far into the page's side padding as there is: 1rem on a phone. */
   & > * {
     position: relative;
-    margin: 0 -1.25rem 0.5rem;
-    padding: 0.75rem 1.25rem;
+    margin: 0 -1rem 0.5rem;
+    padding: 0.75rem 1rem;
     border-radius: 1.25rem;
     transition: background-color 150ms, opacity 150ms;
+
+    @media (width >= 40rem) {
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+    }
 
     @media (width >= 64rem) {
       padding-right: 12rem;
