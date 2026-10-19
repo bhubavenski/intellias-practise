@@ -39,6 +39,9 @@ export type Post = {
   coverImage: Image | null;
   book: Book | null;
   tags: Tag[];
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
   createdAt: Date;
   updatedAt: Date;
 };

@@ -12,7 +12,12 @@ import type { PostService } from './post.service.ts';
 
 type PostError =
   | InvalidBody
-  | ServiceError<Pick<PostService, 'createPost' | 'getPost' | 'replacePost' | 'deletePost'>>;
+  | ServiceError<
+      Pick<
+        PostService,
+        'createPost' | 'getPost' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
+      >
+    >;
 
 type WallError = InvalidQuery | ServiceError<Pick<PostService, 'listUserPosts'>>;
 
@@ -165,6 +170,34 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
     result.match(
       () => {
         logPostDeleted(id.data);
+        ctx.status = 204;
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.put('/posts/:id/like', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.likePost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        ctx.status = 204;
+      },
+      (error) => sendPostError(ctx, error)
+    );
+  });
+
+  router.delete('/posts/:id/like', requireAuth, async (ctx) => {
+    const id = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+
+    const result = await postService.unlikePost(id.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
         ctx.status = 204;
       },
       (error) => sendPostError(ctx, error)

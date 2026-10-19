@@ -28,7 +28,12 @@ import {
   type ImageService,
 } from './features/image/index.ts';
 import { createPostRouter } from './features/post/post.controller.ts';
-import { createPostService, postRepo, type PostService } from './features/post/index.ts';
+import {
+  contentLikeRepo,
+  createPostService,
+  postRepo,
+  type PostService,
+} from './features/post/index.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
@@ -69,6 +74,14 @@ const userService = createUserService(userRepo);
 const tagService = createTagService(tagRepo);
 const imageService = createImageService({ imageRepo, objectStorage });
 const bookService = createBookService({ bookRepo, openLibrary: createOpenLibrary() });
+const postService = createPostService({
+  postRepo,
+  userService,
+  tagService,
+  imageService,
+  bookService,
+  contentLikeRepo,
+});
 
 const defaultDeps: Deps = {
   authService: createAuthService(
@@ -87,13 +100,7 @@ const defaultDeps: Deps = {
   tagService,
   authorService: createAuthorService(authorRepo),
   imageService,
-  postService: createPostService({
-    postRepo,
-    userService,
-    tagService,
-    imageService,
-    bookService,
-  }),
+  postService,
   bookService,
 };
 

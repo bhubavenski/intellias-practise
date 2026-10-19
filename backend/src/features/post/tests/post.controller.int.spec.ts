@@ -1,18 +1,11 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { createFakeObjectStorage } from '../../../../test/fake-object-storage.ts';
+import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
 import { createFakeOpenLibrary, type FakeOpenLibrary } from '../../../../test/fake-open-library.ts';
 import { makeImageFile } from '../../../../test/images.ts';
 import { makeRegistration } from '../../../../test/users.ts';
-import { createApp } from '../../../create-app.ts';
-import { bookRepo, createBookService } from '../../book/index.ts';
-import { createImageService, imageRepo } from '../../image/index.ts';
-import { createTagService, tagRepo } from '../../tag/index.ts';
-import { createUserService, userRepo } from '../../user/index.ts';
-import { postRepo } from '../post.repo.ts';
-import { createPostService } from '../post.service.ts';
 
-type App = ReturnType<ReturnType<typeof createApp>['callback']>;
+type App = ReturnType<typeof createAppWithFakes>;
 type SignedUp = { id: number; accessToken: string };
 
 const cleanCode = {
@@ -27,20 +20,6 @@ let app: App;
 let openLibrary: FakeOpenLibrary;
 let ivan: SignedUp;
 let maria: SignedUp;
-
-/** The real services, with the images' files in memory and Open Library faked. */
-function createAppWithFakes(): App {
-  const imageService = createImageService({ imageRepo, objectStorage: createFakeObjectStorage() });
-  const bookService = createBookService({ bookRepo, openLibrary });
-  const postService = createPostService({
-    postRepo,
-    userService: createUserService(userRepo),
-    tagService: createTagService(tagRepo),
-    imageService,
-    bookService,
-  });
-  return createApp({ imageService, bookService, postService }).callback();
-}
 
 async function signUp(name: string): Promise<SignedUp> {
   const response = await request(app).post('/register').send(makeRegistration(name));
@@ -68,7 +47,7 @@ async function publish(user: SignedUp, draft: object) {
 
 beforeEach(async () => {
   openLibrary = createFakeOpenLibrary([cleanCode]);
-  app = createAppWithFakes();
+  app = createAppWithFakes(openLibrary);
   ivan = await signUp('ivan');
   maria = await signUp('maria');
 });
@@ -216,6 +195,39 @@ describe('editing', () => {
 
     expect(response.status).toBe(403);
     expect(read.body.post.text).toBe('Finished Clean Code');
+  });
+});
+
+describe('likes', () => {
+  test("counts a like once however often it's given, and tells each user whether they like the post", async () => {
+    const published = await publish(ivan, { text: 'Finished Clean Code' });
+
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    const asMaria = await as(maria, request(app).get(`/posts/${published.id}`));
+    const asIvan = await as(ivan, request(app).get(`/posts/${published.id}`));
+    expect(asMaria.body.post).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect(asIvan.body.post).toMatchObject({ likeCount: 1, likedByMe: false });
+  });
+
+  test('takes a like back', async () => {
+    const published = await publish(ivan, { text: 'Finished Clean Code' });
+    await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    const response = await as(maria, request(app).delete(`/posts/${published.id}/like`));
+
+    expect(response.status).toBe(204);
+    const read = await as(maria, request(app).get(`/posts/${published.id}`));
+    expect(read.body.post).toMatchObject({ likeCount: 0, likedByMe: false });
+  });
+
+  test("answers 404 POST_NOT_FOUND to a like of another user's private post", async () => {
+    const published = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+
+    const response = await as(maria, request(app).put(`/posts/${published.id}/like`));
+
+    expect(response.status).toBe(404);
   });
 });
 

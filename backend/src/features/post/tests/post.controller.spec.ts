@@ -18,6 +18,9 @@ const post: Post = {
   coverImage: null,
   book: null,
   tags: [{ id: 10, name: 'Law' }],
+  likeCount: 3,
+  commentCount: 1,
+  likedByMe: false,
   createdAt: new Date('2026-10-19T09:30:00.000Z'),
   updatedAt: new Date('2026-10-19T09:30:00.000Z'),
 };
@@ -37,6 +40,9 @@ beforeEach(() => {
     replacePost: vi.fn(async () => ok(post)),
     deletePost: vi.fn(async () => ok(undefined)),
     listUserPosts: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+    likePost: vi.fn(async () => ok(undefined)),
+    unlikePost: vi.fn(async () => ok(undefined)),
+    checkPostReadable: vi.fn(),
   };
   app = createApp({ postService }).callback();
 });
@@ -170,6 +176,39 @@ describe('DELETE /posts/:id', () => {
     const response = await asIvan(request(app).delete('/posts/101'));
 
     expect(response.status).toBe(403);
+  });
+});
+
+describe('PUT and DELETE /posts/:id/like', () => {
+  test('PUT answers 204 once the service adds the like', async () => {
+    const response = await asIvan(request(app).put('/posts/101/like'));
+
+    expect(response.status).toBe(204);
+    expect(postService.likePost).toHaveBeenCalledExactlyOnceWith(101, ivanId);
+  });
+
+  test('DELETE answers 204 once the service removes the like', async () => {
+    const response = await asIvan(request(app).delete('/posts/101/like'));
+
+    expect(response.status).toBe(204);
+    expect(postService.unlikePost).toHaveBeenCalledExactlyOnceWith(101, ivanId);
+  });
+
+  test('PUT answers 404 POST_NOT_FOUND for a post the user may not read', async () => {
+    postService.likePost.mockImplementation(async () => err({ type: 'POST_NOT_FOUND' }));
+
+    const response = await asIvan(request(app).put('/posts/101/like'));
+
+    expect(response.status).toBe(404);
+  });
+
+  test('PUT answers 401 INVALID_ACCESS_TOKEN for a valid token whose user no longer exists', async () => {
+    postService.likePost.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await asIvan(request(app).put('/posts/101/like'));
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('INVALID_ACCESS_TOKEN');
   });
 });
 

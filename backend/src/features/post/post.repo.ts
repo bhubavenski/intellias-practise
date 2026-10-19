@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
@@ -113,6 +114,15 @@ class PostRepo extends BaseRepo<'post'> {
           'book.authorNames as bookAuthorNames',
           'book.firstPublishYear as bookFirstPublishYear',
           'book.coverId as bookCoverId',
+          sql<number>`(select count(*)::int from content_like_xref l where l."contentId" = content.id)`.as(
+            'likeCount'
+          ),
+          sql<number>`(select count(*)::int from comment c where c."contentId" = content.id)`.as(
+            'commentCount'
+          ),
+          sql<boolean>`exists(select 1 from content_like_xref l where l."contentId" = content.id and l."userId" = ${viewerId})`.as(
+            'likedByMe'
+          ),
           'content.createdAt',
           'content.updatedAt',
         ])
@@ -171,6 +181,9 @@ type PostRow = {
   bookAuthorNames: string[] | null;
   bookFirstPublishYear: number | null;
   bookCoverId: number | null;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -185,6 +198,9 @@ function toPost(row: PostRow, tags: Tag[]): Post {
     coverImage: coverOf(row),
     book: bookOf(row),
     tags,
+    likeCount: row.likeCount,
+    commentCount: row.commentCount,
+    likedByMe: row.likedByMe,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

@@ -5,6 +5,7 @@ import { db } from '../../../db/db.ts';
 import { bookRepo } from '../../book/index.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
+import { contentLikeRepo } from '../content-like.repo.ts';
 import { postRepo, type PostFields } from '../post.repo.ts';
 
 let ivanId: number;
@@ -63,6 +64,9 @@ describe('create, then findPosts', () => {
         coverImage: { id: cover.id, width: 1600, height: 900 },
         book: null,
         tags: [ethics, law],
+        likeCount: 0,
+        commentCount: 0,
+        likedByMe: false,
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },
@@ -195,6 +199,47 @@ describe('findAccess', () => {
 
   test('finds nothing for an id nobody has', async () => {
     expect((await postRepo.findAccess(1))._unsafeUnwrap()).toBeUndefined();
+  });
+});
+
+describe('likes and comments', () => {
+  test('counts the likes, and tells the viewer whether they like the post', async () => {
+    const id = await createPost(ivanId);
+    await contentLikeRepo.like(mariaId, id);
+    await contentLikeRepo.like(mariaId, id);
+    await contentLikeRepo.like(ivanId, id);
+    await contentLikeRepo.unlike(ivanId, id);
+
+    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [id] });
+    const [asIvan] = await findPosts({ viewerId: ivanId, ids: [id] });
+
+    expect(asMaria).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect(asIvan).toMatchObject({ likeCount: 1, likedByMe: false });
+  });
+
+  test('counts the comments with their replies', async () => {
+    const id = await createPost(ivanId);
+    const { id: commentId } = await db
+      .insertInto('comment')
+      .values({ contentId: id, authorId: mariaId, text: 'Agreed' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('comment')
+      .values({ contentId: id, authorId: ivanId, parentCommentId: commentId, text: 'Thanks' })
+      .execute();
+
+    const [post] = await findPosts({ viewerId: ivanId, ids: [id] });
+
+    expect(post?.commentCount).toBe(2);
+  });
+
+  test('returns INVALID_REF on userId for a like by a user that does not exist', async () => {
+    const id = await createPost(ivanId);
+
+    const result = await contentLikeRepo.like(mariaId + 1, id);
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'userId' });
   });
 });
 

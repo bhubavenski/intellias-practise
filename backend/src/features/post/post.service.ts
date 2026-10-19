@@ -1,9 +1,11 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
+import { toPage } from '../../lib/page.ts';
 import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
 import type { BookCatalogUnavailable, BookService, UnknownBook } from '../book/index.ts';
 import type { ImageService } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
+import type { contentLikeRepo } from './content-like.repo.ts';
 import type { PostAccess, postRepo, PostFields } from './post.repo.ts';
 import type { Post, PostDraft, WallPage } from './post.schemas.ts';
 
@@ -27,6 +29,7 @@ export type PostDeps = {
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getImage' | 'deleteImage'>;
   bookService: Pick<BookService, 'findOrStoreBook'>;
+  contentLikeRepo: Pick<typeof contentLikeRepo, 'like' | 'unlike'>;
 };
 
 const POST_NOT_FOUND: PostNotFound = { type: 'POST_NOT_FOUND' };
@@ -41,6 +44,7 @@ export function createPostService({
   tagService,
   imageService,
   bookService,
+  contentLikeRepo,
 }: PostDeps) {
   return {
     async createPost(authorId: number, draft: PostDraft): Promise<Result<Post, DraftError>> {
@@ -105,6 +109,37 @@ export function createPostService({
       });
     },
 
+    /** Liking again changes nothing. */
+    async likePost(id: number, userId: number): Promise<Result<void, PostNotFound | UserNotFound>> {
+      return safeTry(async function* () {
+        yield* await findReadable(id, userId);
+
+        const liked = await contentLikeRepo.like(userId, id);
+        if (liked.isErr()) return err(toLikeError(liked.error));
+        return ok(undefined);
+      });
+    },
+
+    /** Removing a like that isn't there changes nothing. */
+    async unlikePost(id: number, userId: number): Promise<Result<void, PostNotFound>> {
+      return safeTry(async function* () {
+        yield* await findReadable(id, userId);
+
+        const unliked = await contentLikeRepo.unlike(userId, id);
+        // Nothing references a like.
+        if (unliked.isErr()) {
+          throw new Error('A like could not be removed', { cause: unliked.error });
+        }
+        return ok(undefined);
+      });
+    },
+
+    /** For the rows that belong to a post, such as its comments, which only its readers see. */
+    async checkPostReadable(id: number, viewerId: number): Promise<Result<void, PostNotFound>> {
+      const readable = await findReadable(id, viewerId);
+      return readable.map(() => undefined);
+    },
+
     /** The user's own wall shows their private posts too, another user's only the public ones. */
     async listUserPosts(
       userId: number,
@@ -121,28 +156,34 @@ export function createPostService({
           before,
           limit: limit + 1,
         });
-        const posts = found.slice(0, limit);
-        const lastPost = posts.at(-1);
-        const hasNextPage = found.length > limit && lastPost !== undefined;
-        const nextBefore = hasNextPage ? lastPost.id : null;
+        const page = toPage(found, limit);
 
-        return ok({ posts, nextBefore });
+        return ok({ posts: page.items, nextBefore: page.next });
       });
     },
   };
+
+  /** Another user's private post isn't found, so that its existence isn't told. */
+  async function findReadable(
+    id: number,
+    viewerId: number
+  ): Promise<Result<PostAccess, PostNotFound>> {
+    const found = await postRepo.findAccess(id);
+    const access = found.unwrapOr(undefined);
+    const isReadable =
+      access !== undefined && (access.visibility === 'public' || access.authorId === viewerId);
+    return isReadable ? ok(access) : err(POST_NOT_FOUND);
+  }
 
   async function findChangeable(
     id: number,
     editorId: number
   ): Promise<Result<PostAccess, PostNotFound | NotPostAuthor>> {
-    const found = await postRepo.findAccess(id);
-    const access = found.unwrapOr(undefined);
-    const isReadable =
-      access !== undefined && (access.visibility === 'public' || access.authorId === editorId);
-
-    if (!isReadable) return err(POST_NOT_FOUND);
-    if (access.authorId !== editorId) return err(NOT_POST_AUTHOR);
-    return ok(access);
+    return safeTry(async function* () {
+      const access = yield* await findReadable(id, editorId);
+      if (access.authorId !== editorId) return err(NOT_POST_AUTHOR);
+      return ok(access);
+    });
   }
 
   /** A cover is one of the author's own images. */
@@ -195,4 +236,13 @@ function toWriteError(error: DuplicateKey | InvalidRef): UserNotFound | UnknownI
   // The cover was deleted after it was checked.
   if (error.key === 'coverImageId') return UNKNOWN_IMAGE;
   throw new Error('Unexpected failure to write a post', { cause: error });
+}
+
+/** What a failed like means, by the key that its foreign key is on. */
+function toLikeError(error: InvalidRef): UserNotFound | PostNotFound {
+  // The user was deleted after their token was issued.
+  if (error.key === 'userId') return USER_NOT_FOUND;
+  // The post was deleted after it was read.
+  if (error.key === 'contentId') return POST_NOT_FOUND;
+  throw new Error('Unexpected failure to like a post', { cause: error });
 }

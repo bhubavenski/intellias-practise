@@ -20,6 +20,9 @@ function makePost(overrides: Partial<Post> = {}): Post {
     coverImage: null,
     book: null,
     tags: [],
+    likeCount: 0,
+    commentCount: 0,
+    likedByMe: false,
     createdAt: new Date('2026-10-19T09:30:00Z'),
     updatedAt: new Date('2026-10-19T09:30:00Z'),
     ...overrides,
@@ -66,6 +69,10 @@ beforeEach(() => {
       deleteImage: vi.fn(async () => {}),
     },
     bookService: { findOrStoreBook: vi.fn(async () => ok(5)) },
+    contentLikeRepo: {
+      like: vi.fn(async () => ok(undefined)),
+      unlike: vi.fn(async () => ok(undefined)),
+    },
   };
   postService = createPostService(deps);
 });
@@ -257,6 +264,65 @@ describe('replacePost', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
     expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
+  });
+});
+
+describe('likePost', () => {
+  test("adds the user's like to a post they may read", async () => {
+    const result = await postService.likePost(101, mariaId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.contentLikeRepo.like).toHaveBeenCalledExactlyOnceWith(mariaId, 101);
+  });
+
+  test("returns POST_NOT_FOUND for another user's private post, without liking it", async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'private' }))
+    );
+
+    const result = await postService.likePost(101, mariaId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'POST_NOT_FOUND' });
+    expect(deps.contentLikeRepo.like).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND when the user was deleted after their token was issued', async () => {
+    deps.contentLikeRepo.like.mockImplementation(async () =>
+      err({ type: 'INVALID_REF', entity: 'content_like_xref', key: 'userId', cause: dbError() })
+    );
+
+    const result = await postService.likePost(101, mariaId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
+describe('unlikePost', () => {
+  test("removes the user's like from a post they may read", async () => {
+    const result = await postService.unlikePost(101, mariaId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.contentLikeRepo.unlike).toHaveBeenCalledExactlyOnceWith(mariaId, 101);
+  });
+});
+
+describe('checkPostReadable', () => {
+  test("is ok for another user's public post, and the author's private one", async () => {
+    expect((await postService.checkPostReadable(101, mariaId)).isOk()).toBe(true);
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'private' }))
+    );
+    expect((await postService.checkPostReadable(101, ivanId)).isOk()).toBe(true);
+  });
+
+  test("returns POST_NOT_FOUND for another user's private post", async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'private' }))
+    );
+
+    expect((await postService.checkPostReadable(101, mariaId))._unsafeUnwrapErr()).toEqual({
+      type: 'POST_NOT_FOUND',
+    });
   });
 });
 
