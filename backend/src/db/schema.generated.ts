@@ -75,11 +75,13 @@ export interface Image {
 }
 
 export interface Post {
+  body: string;
   contentId: number;
   coverImageId: string | null;
   isRepost: Generated<boolean>;
   repostOfId: number | null;
-  text: string;
+  summary: string | null;
+  title: string | null;
 }
 
 export interface RefreshToken {
