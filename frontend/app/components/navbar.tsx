@@ -6,8 +6,15 @@ import { Avatar } from './avatar';
 import { LogoMark } from './logo-mark';
 import { ButtonLink } from './ui/button';
 
-/** Placeholders until the app's sections exist: plain text, not links. */
-export const NAV_ITEMS = ['Example', 'Example', 'Example', 'Example'];
+type NavItem = { label: string; to?: string };
+
+/** An item without `to` is a placeholder for a section that doesn't exist: plain text, not a link. */
+export const NAV_ITEMS: NavItem[] = [
+  { label: 'Create Post', to: '/posts/new' },
+  { label: 'Example' },
+  { label: 'Example' },
+  { label: 'Example' },
+];
 
 /**
  * The links on the right depend on the session, which loads after the page: until then there are
@@ -38,7 +45,15 @@ export function Navbar() {
         <nav aria-label="Main" className="hidden md:block">
           <ul className="flex items-center gap-8 text-sm text-ink-700">
             {NAV_ITEMS.map((item, index) => (
-              <li key={index}>{item}</li>
+              <li key={index}>
+                {item.to ? (
+                  <Link to={item.to} className="transition-colors hover:text-ink-950">
+                    {item.label}
+                  </Link>
+                ) : (
+                  item.label
+                )}
+              </li>
             ))}
           </ul>
         </nav>

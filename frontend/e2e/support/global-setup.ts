@@ -9,7 +9,7 @@ export default async function warmUpDevServer(config: FullConfig) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ baseURL });
-    for (const path of ['/', '/register', '/profile']) {
+    for (const path of ['/', '/register', '/profile', '/posts/new']) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
     }

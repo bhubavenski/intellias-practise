@@ -31,7 +31,14 @@ describe('Navbar', () => {
     expect(hrefOf('Library Community home')).toBe('/');
   });
 
-  test.todo('links each item to its section, once the sections exist');
+  test('links "Create Post" to the new post page, also for a signed-out visitor', async () => {
+    renderWithSession(<Navbar />);
+
+    await screen.findByRole('link', { name: 'Sign in' });
+    expect(hrefOf('Create Post')).toBe('/posts/new');
+  });
+
+  test.todo('links each other item to its section, once the sections exist');
 
   describe('signed out', () => {
     test('opens the Log In tab from "Sign in", and the Sign Up tab from "Join the community"', async () => {
@@ -90,7 +97,10 @@ describe('Navbar', () => {
 
       renderWithSession(<Navbar />);
 
-      expect(screen.getAllByRole('link')).toHaveLength(1);
+      expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
+        'Library Community',
+        'Create Post',
+      ]);
       expect(screen.queryByRole('button')).toBeNull();
     });
   });

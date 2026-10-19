@@ -9,6 +9,7 @@ import {
   type CreatePostError,
   type GetPostError,
   type LikePostError,
+  type NewPost,
   type Post,
   type UnlikePostError,
 } from '~/api/generated';
@@ -32,4 +33,10 @@ export function setPostLiked(
   const call = isLiked ? likePost : unlikePost;
 
   return send(call({ path: { id: postId } })).andThen(toResult);
+}
+
+export function publishPost(newPost: NewPost): ResultAsync<Post, CreatePostError | CallError> {
+  return send(createPost({ body: newPost }))
+    .andThen(toResult)
+    .map(({ post }) => post);
 }

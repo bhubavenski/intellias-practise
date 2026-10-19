@@ -5,3 +5,9 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom lays nothing out, so it has none of the geometry that the post editor (ProseMirror) asks
+// for to find the cursor and place its menus. Nothing has a size, so an empty answer is right.
+document.elementFromPoint ??= () => null;
+Range.prototype.getClientRects ??= () => document.createElement('div').getClientRects();
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();

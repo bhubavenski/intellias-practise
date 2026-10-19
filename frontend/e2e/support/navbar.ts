@@ -16,6 +16,10 @@ export class Navbar {
     return this.banner.getByRole('link', { name: 'Join the community' });
   }
 
+  get createPostLink() {
+    return this.banner.getByRole('link', { name: 'Create Post' });
+  }
+
   get profileLink() {
     return this.banner.getByRole('link', { name: 'Profile' });
   }
