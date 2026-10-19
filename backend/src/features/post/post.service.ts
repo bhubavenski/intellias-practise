@@ -7,7 +7,7 @@ import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { contentLikeRepo } from './content-like.repo.ts';
 import type { PostAccess, postRepo, PostFields } from './post.repo.ts';
-import type { Post, PostDraft, WallPage } from './post.schemas.ts';
+import type { NewPost, Post, PostDraft, WallPage } from './post.schemas.ts';
 
 export type PostNotFound = { type: 'POST_NOT_FOUND' };
 
@@ -16,6 +16,13 @@ export type NotPostAuthor = { type: 'NOT_POST_AUTHOR' };
 export type UnknownImage = { type: 'UNKNOWN_IMAGE' };
 
 export type ImageInUse = { type: 'IMAGE_IN_USE' };
+
+export type UnknownPost = { type: 'UNKNOWN_POST' };
+
+export type NotRepostable = { type: 'NOT_REPOSTABLE' };
+
+/** An edit that leaves a post that isn't a repost without a text and a cover. */
+export type EmptyPost = { type: 'EMPTY_POST' };
 
 export type Wall = { posts: Post[]; nextBefore: number | null };
 
@@ -37,6 +44,9 @@ const NOT_POST_AUTHOR: NotPostAuthor = { type: 'NOT_POST_AUTHOR' };
 const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
 const IMAGE_IN_USE: ImageInUse = { type: 'IMAGE_IN_USE' };
 const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
+const UNKNOWN_POST: UnknownPost = { type: 'UNKNOWN_POST' };
+const NOT_REPOSTABLE: NotRepostable = { type: 'NOT_REPOSTABLE' };
+const EMPTY_POST: EmptyPost = { type: 'EMPTY_POST' };
 
 export function createPostService({
   postRepo,
@@ -47,14 +57,26 @@ export function createPostService({
   contentLikeRepo,
 }: PostDeps) {
   return {
-    async createPost(authorId: number, draft: PostDraft): Promise<Result<Post, DraftError>> {
+    /** A repost of a repost reposts its original, so that reposts aren't nested. */
+    async createPost(
+      authorId: number,
+      draft: NewPost
+    ): Promise<Result<Post, DraftError | UnknownPost | NotRepostable>> {
       return safeTry(async function* () {
+        const repostOfId =
+          draft.repostOfId === null ? null : yield* await findOriginal(draft.repostOfId, authorId);
         yield* await checkCover(draft.coverImageId, authorId);
         const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
-        const created = await postRepo.create(authorId, fieldsOf(draft, tags, bookId));
-        if (created.isErr()) return err(toWriteError(created.error));
+        const fields = fieldsOf(draft, tags, bookId);
+        const created = await postRepo.create(authorId, fields, repostOfId);
+        if (created.isErr()) {
+          // The reposted post was deleted after it was checked.
+          const isRepostGone =
+            created.error.type === 'INVALID_REF' && created.error.key === 'repostOfId';
+          return err(isRepostGone ? NOT_REPOSTABLE : toWriteError(created.error));
+        }
 
         return ok(await readWrittenPost(created.value, authorId));
       });
@@ -67,14 +89,19 @@ export function createPostService({
       return post ? ok(post) : err(POST_NOT_FOUND);
     },
 
-    /** A cover that the edit removes or replaces is deleted. */
+    /**
+     * A cover that the edit removes or replaces is deleted. A repost stays a repost of the same
+     * post, and may be left without a text; any other post needs a text or a cover.
+     */
     async replacePost(
       id: number,
       editorId: number,
       draft: PostDraft
-    ): Promise<Result<Post, PostNotFound | NotPostAuthor | DraftError>> {
+    ): Promise<Result<Post, PostNotFound | NotPostAuthor | EmptyPost | DraftError>> {
       return safeTry(async function* () {
         const access = yield* await findChangeable(id, editorId);
+        const isEmpty = draft.text === '' && draft.coverImageId === null;
+        if (isEmpty && !access.isRepost) return err(EMPTY_POST);
         yield* await checkCover(draft.coverImageId, editorId);
         const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
@@ -196,6 +223,26 @@ export function createPostService({
     const image = await imageService.getImage(coverImageId);
     const isAuthors = image.isOk() && image.value.ownerId === authorId;
     return isAuthors ? ok(undefined) : err(UNKNOWN_IMAGE);
+  }
+
+  /**
+   * The id that a repost of the post points to: the post's, or its original's when it's a repost
+   * itself. Only a public post that the author may read is reposted.
+   */
+  async function findOriginal(
+    postId: number,
+    authorId: number
+  ): Promise<Result<number, UnknownPost | NotRepostable>> {
+    const reposted = await findReadable(postId, authorId);
+    if (reposted.isErr()) return err(UNKNOWN_POST);
+    if (!reposted.value.isRepost) {
+      return reposted.value.visibility === 'public' ? ok(postId) : err(NOT_REPOSTABLE);
+    }
+
+    const originalId = reposted.value.repostOfId;
+    if (originalId === null) return err(NOT_REPOSTABLE);
+    const original = (await postRepo.findAccess(originalId)).unwrapOr(undefined);
+    return original?.visibility === 'public' ? ok(originalId) : err(NOT_REPOSTABLE);
   }
 
   /** A book is found or stored by its Open Library key. */

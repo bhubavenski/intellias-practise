@@ -2,7 +2,7 @@ import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { PostAccess } from '../post.repo.ts';
-import type { Post, PostDraft } from '../post.schemas.ts';
+import type { NewPost, Post, PostDraft } from '../post.schemas.ts';
 import { createPostService, type PostDeps, type PostService } from '../post.service.ts';
 
 const ivanId = 1;
@@ -23,6 +23,9 @@ function makePost(overrides: Partial<Post> = {}): Post {
     likeCount: 0,
     commentCount: 0,
     likedByMe: false,
+    isRepost: false,
+    repostOf: null,
+    repostCount: 0,
     createdAt: new Date('2026-10-19T09:30:00Z'),
     updatedAt: new Date('2026-10-19T09:30:00Z'),
     ...overrides,
@@ -40,8 +43,19 @@ function makeDraft(overrides: Partial<PostDraft> = {}): PostDraft {
   };
 }
 
+function makeNewPost(overrides: Partial<NewPost> = {}): NewPost {
+  return { ...makeDraft(), repostOfId: null, ...overrides };
+}
+
 function makeAccess(overrides: Partial<PostAccess> = {}): PostAccess {
-  return { authorId: ivanId, visibility: 'public', coverImageId: null, ...overrides };
+  return {
+    authorId: ivanId,
+    visibility: 'public',
+    coverImageId: null,
+    isRepost: false,
+    repostOfId: null,
+    ...overrides,
+  };
 }
 
 function dbError() {
@@ -79,22 +93,26 @@ beforeEach(() => {
 
 describe('createPost', () => {
   test("stores the draft with its tags' ids, and returns the post as stored", async () => {
-    const result = await postService.createPost(ivanId, makeDraft({ tags: ['law'] }));
+    const result = await postService.createPost(ivanId, makeNewPost({ tags: ['law'] }));
 
     expect(result._unsafeUnwrap()).toEqual(makePost());
     expect(deps.tagService.findOrCreateTags).toHaveBeenCalledWith(['law']);
-    expect(deps.postRepo.create).toHaveBeenCalledWith(ivanId, {
-      visibility: 'public',
-      text: 'Finished Clean Code',
-      coverImageId: null,
-      bookId: null,
-      tagIds: [law.id],
-    });
+    expect(deps.postRepo.create).toHaveBeenCalledWith(
+      ivanId,
+      {
+        visibility: 'public',
+        text: 'Finished Clean Code',
+        coverImageId: null,
+        bookId: null,
+        tagIds: [law.id],
+      },
+      null
+    );
     expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: ivanId, ids: [101] });
   });
 
   test('takes as the cover an image of the author’s', async () => {
-    const result = await postService.createPost(ivanId, makeDraft({ coverImageId: coverId }));
+    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result.isOk()).toBe(true);
     expect(deps.imageService.getImage).toHaveBeenCalledWith(coverId);
@@ -105,7 +123,7 @@ describe('createPost', () => {
       ok({ id: coverId, ownerId: mariaId, width: 1, height: 1, sizeBytes: 1 })
     );
 
-    const result = await postService.createPost(ivanId, makeDraft({ coverImageId: coverId }));
+    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
     expect(deps.postRepo.create).not.toHaveBeenCalled();
@@ -114,18 +132,19 @@ describe('createPost', () => {
   test('returns UNKNOWN_IMAGE for a cover id that no image has', async () => {
     deps.imageService.getImage.mockImplementation(async () => err({ type: 'IMAGE_NOT_FOUND' }));
 
-    const result = await postService.createPost(ivanId, makeDraft({ coverImageId: coverId }));
+    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
   });
 
   test("stores the id of the draft's book, found or stored by its key", async () => {
-    await postService.createPost(ivanId, makeDraft({ bookKey: 'OL17618370W' }));
+    await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL17618370W' }));
 
     expect(deps.bookService.findOrStoreBook).toHaveBeenCalledWith('OL17618370W');
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       ivanId,
-      expect.objectContaining({ bookId: 5 })
+      expect.objectContaining({ bookId: 5 }),
+      null
     );
   });
 
@@ -134,7 +153,7 @@ describe('createPost', () => {
     async (error) => {
       deps.bookService.findOrStoreBook.mockImplementation(async () => err({ type: error }));
 
-      const result = await postService.createPost(ivanId, makeDraft({ bookKey: 'OL1W' }));
+      const result = await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL1W' }));
 
       expect(result._unsafeUnwrapErr()).toEqual({ type: error });
       expect(deps.postRepo.create).not.toHaveBeenCalled();
@@ -146,7 +165,7 @@ describe('createPost', () => {
       err({ type: 'DUPLICATE_KEY', entity: 'post', key: 'coverImageId', cause: dbError() })
     );
 
-    const result = await postService.createPost(ivanId, makeDraft({ coverImageId: coverId }));
+    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
   });
@@ -156,7 +175,7 @@ describe('createPost', () => {
       err({ type: 'INVALID_REF', entity: 'content', key: 'authorId', cause: dbError() })
     );
 
-    const result = await postService.createPost(ivanId, makeDraft());
+    const result = await postService.createPost(ivanId, makeNewPost());
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
@@ -179,7 +198,93 @@ describe('getPost', () => {
   });
 });
 
+describe('createPost, reposting', () => {
+  const originalId = 90;
+
+  test('reposts a public post that the author may read, with or without a text', async () => {
+    await postService.createPost(mariaId, makeNewPost({ text: '', repostOfId: originalId }));
+
+    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId);
+    expect(deps.postRepo.create).toHaveBeenCalledWith(
+      mariaId,
+      expect.objectContaining({ text: '' }),
+      originalId
+    );
+  });
+
+  test('reposts the original of a repost', async () => {
+    deps.postRepo.findAccess.mockImplementation(async (id) =>
+      ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : makeAccess())
+    );
+
+    await postService.createPost(mariaId, makeNewPost({ repostOfId: 91 }));
+
+    expect(deps.postRepo.create).toHaveBeenCalledWith(mariaId, expect.anything(), originalId);
+  });
+
+  test('returns UNKNOWN_POST for a post the author may not read, without storing', async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'private' }))
+    );
+
+    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_POST' });
+    expect(deps.postRepo.create).not.toHaveBeenCalled();
+  });
+
+  test('returns NOT_REPOSTABLE for the author’s own private post', async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'private' }))
+    );
+
+    const result = await postService.createPost(ivanId, makeNewPost({ repostOfId: originalId }));
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
+  });
+
+  test.each([
+    { original: undefined, what: 'whose original is gone' },
+    { original: makeAccess({ visibility: 'private' }), what: 'whose original is private now' },
+  ])('returns NOT_REPOSTABLE for a repost $what', async ({ original }) => {
+    deps.postRepo.findAccess.mockImplementation(async (id) =>
+      ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : original)
+    );
+
+    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: 91 }));
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
+  });
+
+  test('returns NOT_REPOSTABLE when the original is deleted after it was checked', async () => {
+    deps.postRepo.create.mockImplementation(async () =>
+      err({ type: 'INVALID_REF', entity: 'post', key: 'repostOfId', cause: dbError() })
+    );
+
+    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
+  });
+});
+
 describe('replacePost', () => {
+  test('returns EMPTY_POST for an edit that leaves a post without a text and a cover', async () => {
+    const result = await postService.replacePost(101, ivanId, makeDraft({ text: '' }));
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'EMPTY_POST' });
+    expect(deps.postRepo.update).not.toHaveBeenCalled();
+  });
+
+  test('lets an edit leave a repost without a text', async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ isRepost: true, repostOfId: 90 }))
+    );
+
+    const result = await postService.replacePost(101, ivanId, makeDraft({ text: '' }));
+
+    expect(result.isOk()).toBe(true);
+  });
+
   test('replaces the fields of the author’s post, and returns it as stored', async () => {
     const result = await postService.replacePost(101, ivanId, makeDraft({ visibility: 'private' }));
 

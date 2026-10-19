@@ -7,7 +7,13 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { postDraftSchema, wallQuerySchema, type Post } from './post.schemas.ts';
+import {
+  EMPTY_POST_MESSAGE,
+  newPostSchema,
+  postDraftSchema,
+  wallQuerySchema,
+  type Post,
+} from './post.schemas.ts';
 import type { PostService } from './post.service.ts';
 
 type PostError =
@@ -29,6 +35,15 @@ function sendPostError(ctx: Context, error: PostError) {
       ctx.status = 400;
       ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
       return;
+    case 'EMPTY_POST':
+      // The same answer as a new post's empty draft gets from the schema.
+      ctx.status = 400;
+      ctx.body = {
+        code: 'INVALID_BODY',
+        message: 'Invalid body',
+        issues: [{ code: 'custom', path: ['text'], message: EMPTY_POST_MESSAGE }],
+      };
+      return;
     case 'USER_NOT_FOUND':
       // The access token is valid, but its user was deleted after it was issued.
       ctx.status = 401;
@@ -49,6 +64,14 @@ function sendPostError(ctx: Context, error: PostError) {
     case 'UNKNOWN_IMAGE':
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_IMAGE', message: 'The cover is not one of your images' };
+      return;
+    case 'UNKNOWN_POST':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_POST', message: 'There is no such post to repost' };
+      return;
+    case 'NOT_REPOSTABLE':
+      ctx.status = 422;
+      ctx.body = { code: 'NOT_REPOSTABLE', message: 'Only a public post can be reposted' };
       return;
     case 'UNKNOWN_BOOK':
       ctx.status = 422;
@@ -96,6 +119,7 @@ function logPostWritten(message: string, post: Post) {
       visibility: post.visibility,
       hasCover: post.coverImage !== null,
       bookKey: post.book?.openLibraryKey,
+      isRepost: post.isRepost,
       tagCount: post.tags.length,
     },
   });
@@ -112,8 +136,8 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.post('/posts', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
-      const draft = yield* parseBody(ctx.request.body, postDraftSchema);
-      return await postService.createPost(ctx.state.auth.userId, draft);
+      const newPost = yield* parseBody(ctx.request.body, newPostSchema);
+      return await postService.createPost(ctx.state.auth.userId, newPost);
     });
 
     logicResult.match(

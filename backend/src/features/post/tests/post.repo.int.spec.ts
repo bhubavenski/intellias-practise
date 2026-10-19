@@ -67,6 +67,9 @@ describe('create, then findPosts', () => {
         likeCount: 0,
         commentCount: 0,
         likedByMe: false,
+        isRepost: false,
+        repostOf: null,
+        repostCount: 0,
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },
@@ -186,19 +189,73 @@ describe('update', () => {
 });
 
 describe('findAccess', () => {
-  test("returns the post's author, visibility and cover", async () => {
+  test("returns the post's author, visibility, cover and what it reposts", async () => {
     const cover = await insertImageRow(ivanId);
-    const id = await createPost(ivanId, { visibility: 'private', coverImageId: cover.id });
+    const originalId = await createPost(mariaId);
+    const id = (
+      await postRepo.create(
+        ivanId,
+        makeFields({ visibility: 'private', coverImageId: cover.id }),
+        originalId
+      )
+    )._unsafeUnwrap();
 
     expect((await postRepo.findAccess(id))._unsafeUnwrap()).toEqual({
       authorId: ivanId,
       visibility: 'private',
       coverImageId: cover.id,
+      isRepost: true,
+      repostOfId: originalId,
     });
   });
 
   test('finds nothing for an id nobody has', async () => {
     expect((await postRepo.findAccess(1))._unsafeUnwrap()).toBeUndefined();
+  });
+});
+
+describe('reposts', () => {
+  test('shows the reposted post inside the repost, and counts the original’s reposts', async () => {
+    const originalId = await createPost(ivanId);
+
+    const repostId = (
+      await postRepo.create(mariaId, makeFields({ text: 'Read this' }), originalId)
+    )._unsafeUnwrap();
+
+    const [repost] = await findPosts({ viewerId: mariaId, ids: [repostId] });
+    const [original] = await findPosts({ viewerId: mariaId, ids: [originalId] });
+    expect(repost).toMatchObject({
+      isRepost: true,
+      text: 'Read this',
+      repostOf: { id: originalId, author: { id: ivanId }, isRepost: false, repostCount: 1 },
+    });
+    expect(original?.repostCount).toBe(1);
+  });
+
+  test('keeps a repost whose original is deleted, as a repost without its original', async () => {
+    const originalId = await createPost(ivanId);
+    const repostId = (
+      await postRepo.create(mariaId, makeFields({ text: '' }), originalId)
+    )._unsafeUnwrap();
+
+    await postRepo.delete(originalId);
+
+    expect((await findPosts({ viewerId: mariaId, ids: [repostId] }))[0]).toMatchObject({
+      isRepost: true,
+      repostOf: null,
+    });
+  });
+
+  test('hides from the viewer an original made private since', async () => {
+    const originalId = await createPost(ivanId);
+    const repostId = (await postRepo.create(mariaId, makeFields(), originalId))._unsafeUnwrap();
+
+    await postRepo.update(originalId, makeFields({ visibility: 'private' }));
+
+    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [repostId] });
+    const [asIvan] = await findPosts({ viewerId: ivanId, ids: [repostId] });
+    expect(asMaria?.repostOf).toBeNull();
+    expect(asIvan?.repostOf?.id).toBe(originalId);
   });
 });
 

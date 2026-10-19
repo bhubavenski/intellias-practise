@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { postDraftSchema, wallQuerySchema } from '../post.schemas.ts';
+import { newPostSchema, postDraftSchema, wallQuerySchema } from '../post.schemas.ts';
 
 const coverImageId = '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01';
 
@@ -22,10 +22,8 @@ describe('postDraftSchema', () => {
     expect(postDraftSchema.parse({ text: '', coverImageId }).coverImageId).toBe(coverImageId);
   });
 
-  test('rejects a draft with neither a text nor a cover, with an issue on the text', () => {
-    expect(issuesOf({ text: '   ' })).toMatchObject([
-      { path: ['text'], message: 'Write a text or add a cover.' },
-    ]);
+  test('takes a draft with neither a text nor a cover, which the post service checks', () => {
+    expect(postDraftSchema.safeParse({ text: '   ' }).success).toBe(true);
   });
 
   test('takes 5000 characters, and rejects 5001', () => {
@@ -54,6 +52,22 @@ describe('postDraftSchema', () => {
     { body: {}, why: 'no text' },
   ])('rejects a draft with $why', ({ body }) => {
     expect(postDraftSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('newPostSchema', () => {
+  test('makes a post that reposts nothing by default', () => {
+    expect(newPostSchema.parse({ text: 'Notes' }).repostOfId).toBeNull();
+  });
+
+  test('takes a repost without a text or a cover', () => {
+    expect(newPostSchema.parse({ text: '', repostOfId: 101 }).repostOfId).toBe(101);
+  });
+
+  test('rejects a new post with neither a text, a cover nor a repost, with an issue on the text', () => {
+    expect(newPostSchema.safeParse({ text: '   ' }).error?.issues).toMatchObject([
+      { path: ['text'], message: 'Write a text or add a cover.' },
+    ]);
   });
 });
 

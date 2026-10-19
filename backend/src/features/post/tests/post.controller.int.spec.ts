@@ -198,6 +198,77 @@ describe('editing', () => {
   });
 });
 
+describe('reposts', () => {
+  test('reposts a post with a text, and a repost of the repost reposts the original', async () => {
+    const original = await publish(ivan, { text: 'Finished Clean Code' });
+
+    const quote = await publish(maria, { text: 'Read this', repostOfId: original.id });
+    const repostOfQuote = await publish(ivan, { text: '', repostOfId: quote.id });
+
+    const read = await as(maria, request(app).get(`/posts/${original.id}`));
+    expect(quote).toMatchObject({
+      isRepost: true,
+      text: 'Read this',
+      repostOf: { id: original.id },
+    });
+    expect(repostOfQuote.repostOf.id).toBe(original.id);
+    expect(read.body.post.repostCount).toBe(2);
+  });
+
+  test("answers 422 NOT_REPOSTABLE to a repost of the user's own private post", async () => {
+    const hidden = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+
+    const response = await as(ivan, request(app).post('/posts')).send({
+      text: '',
+      repostOfId: hidden.id,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('NOT_REPOSTABLE');
+  });
+
+  test("answers 422 UNKNOWN_POST to a repost of another user's private post", async () => {
+    const hidden = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+
+    const response = await as(maria, request(app).post('/posts')).send({
+      text: '',
+      repostOfId: hidden.id,
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('UNKNOWN_POST');
+  });
+
+  test('keeps a repost when its original is deleted, without the original', async () => {
+    const original = await publish(ivan, { text: 'Finished Clean Code' });
+    const repost = await publish(maria, { text: '', repostOfId: original.id });
+
+    await as(ivan, request(app).delete(`/posts/${original.id}`));
+
+    const read = await as(maria, request(app).get(`/posts/${repost.id}`));
+    expect(read.body.post).toMatchObject({ isRepost: true, repostOf: null });
+  });
+
+  test('lets an edit leave a repost without a text, and keeps what it reposts', async () => {
+    const original = await publish(ivan, { text: 'Finished Clean Code' });
+    const repost = await publish(maria, { text: 'Read this', repostOfId: original.id });
+
+    const edited = await as(maria, request(app).put(`/posts/${repost.id}`)).send({ text: '' });
+
+    expect(edited.status).toBe(200);
+    expect(edited.body.post).toMatchObject({ text: '', repostOf: { id: original.id } });
+  });
+
+  test("answers 400 INVALID_BODY to an edit that leaves a post that isn't a repost empty", async () => {
+    const published = await publish(ivan, { text: 'Finished Clean Code' });
+
+    const response = await as(ivan, request(app).put(`/posts/${published.id}`)).send({ text: '' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.issues).toEqual([expect.objectContaining({ path: ['text'] })]);
+  });
+});
+
 describe('likes', () => {
   test("counts a like once however often it's given, and tells each user whether they like the post", async () => {
     const published = await publish(ivan, { text: 'Finished Clean Code' });

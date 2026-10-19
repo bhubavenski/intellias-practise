@@ -17,7 +17,13 @@ export type PostFields = {
 };
 
 /** Who may read and change a post, and the cover that an edit or a delete lets go of. */
-export type PostAccess = { authorId: number; visibility: Visibility; coverImageId: string | null };
+export type PostAccess = {
+  authorId: number;
+  visibility: Visibility;
+  coverImageId: string | null;
+  isRepost: boolean;
+  repostOfId: number | null;
+};
 
 /** The posts that `viewerId` may read: public ones, and their own private ones. */
 export type PostFilter = {
@@ -29,13 +35,27 @@ export type PostFilter = {
   limit?: number | undefined;
 };
 
+type NewPostRow = {
+  contentId: number;
+  text: string;
+  coverImageId: string | null;
+  repostOfId: number | null;
+};
+
 class PostRepo extends BaseRepo<'post'> {
   constructor() {
     super('post');
   }
 
-  /** The content's row, the post's row and the tags, in one transaction. Answers the new id. */
-  create(authorId: number, { visibility, text, coverImageId, bookId, tagIds }: PostFields) {
+  /**
+   * The content's row, the post's row and the tags, in one transaction. Answers the new id.
+   * `repostOfId` makes it a repost of that post.
+   */
+  create(
+    authorId: number,
+    { visibility, text, coverImageId, bookId, tagIds }: PostFields,
+    repostOfId: number | null = null
+  ) {
     return transaction(async (trx) => {
       const contents = contentRepo.withDb(trx);
       const posts = this.withDb(trx);
@@ -43,7 +63,7 @@ class PostRepo extends BaseRepo<'post'> {
 
       return safeTry(async function* () {
         const id = yield* await contents.create({ authorId, kind: 'post', visibility, bookId });
-        yield* await posts.insertPost(id, text, coverImageId);
+        yield* await posts.insertPost({ contentId: id, text, coverImageId, repostOfId });
         yield* await contentTags.replaceForContent(id, tagIds);
         return ok(id);
       });
@@ -76,7 +96,13 @@ class PostRepo extends BaseRepo<'post'> {
       const found = await this.db
         .selectFrom('content')
         .innerJoin('post', 'post.contentId', 'content.id')
-        .select(['content.authorId', 'content.visibility', 'post.coverImageId'])
+        .select([
+          'content.authorId',
+          'content.visibility',
+          'post.coverImageId',
+          'post.isRepost',
+          'post.repostOfId',
+        ])
         .where('content.id', '=', id)
         .executeTakeFirst();
       return found && { ...found, visibility: found.visibility as Visibility };
@@ -106,6 +132,8 @@ class PostRepo extends BaseRepo<'post'> {
           'user.name as authorName',
           'content.visibility',
           'post.text',
+          'post.isRepost',
+          'post.repostOfId',
           'image.id as coverId',
           'image.width as coverWidth',
           'image.height as coverHeight',
@@ -122,6 +150,9 @@ class PostRepo extends BaseRepo<'post'> {
           ),
           sql<boolean>`exists(select 1 from content_like_xref l where l."contentId" = content.id and l."userId" = ${viewerId})`.as(
             'likedByMe'
+          ),
+          sql<number>`(select count(*)::int from post r where r."repostOfId" = content.id)`.as(
+            'repostCount'
           ),
           'content.createdAt',
           'content.updatedAt',
@@ -142,15 +173,27 @@ class PostRepo extends BaseRepo<'post'> {
 
     const found = rows.value;
     const tags = await contentTagRepo.findByContents(found.map((row) => row.id));
+    // The originals are never reposts, so this reads one level. The viewer's filter applies to
+    // them too: an original made private since is left out.
+    const originals = await this.findPosts({ viewerId, ids: originalIdsOf(found) });
+    if (originals.isErr()) return err(originals.error);
+    const originalsById = new Map(originals.value.map((original) => [original.id, original]));
 
     return tags.map((tagsByContent) =>
-      found.map((row) => toPost(row, tagsByContent.get(row.id) ?? []))
+      found.map((row) => {
+        const repostOf =
+          row.repostOfId === null ? null : (originalsById.get(row.repostOfId) ?? null);
+        return toPost(row, tagsByContent.get(row.id) ?? [], repostOf);
+      })
     );
   }
 
-  private insertPost(contentId: number, text: string, coverImageId: string | null) {
+  private insertPost({ contentId, text, coverImageId, repostOfId }: NewPostRow) {
     return this.write(async () => {
-      await this.db.insertInto('post').values({ contentId, text, coverImageId }).execute();
+      await this.db
+        .insertInto('post')
+        .values({ contentId, text, coverImageId, repostOfId, isRepost: repostOfId !== null })
+        .execute();
     });
   }
 
@@ -184,11 +227,14 @@ type PostRow = {
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
+  isRepost: boolean;
+  repostOfId: number | null;
+  repostCount: number;
   createdAt: Date;
   updatedAt: Date;
 };
 
-function toPost(row: PostRow, tags: Tag[]): Post {
+function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
   return {
     id: row.id,
     author: { id: row.authorId, name: row.authorName },
@@ -201,6 +247,9 @@ function toPost(row: PostRow, tags: Tag[]): Post {
     likeCount: row.likeCount,
     commentCount: row.commentCount,
     likedByMe: row.likedByMe,
+    isRepost: row.isRepost,
+    repostOf,
+    repostCount: row.repostCount,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -222,4 +271,8 @@ function bookOf(row: PostRow): Book | null {
     firstPublishYear: row.bookFirstPublishYear,
     coverId: row.bookCoverId,
   });
+}
+
+function originalIdsOf(rows: { repostOfId: number | null }[]): number[] {
+  return rows.flatMap((row) => (row.repostOfId === null ? [] : [row.repostOfId]));
 }

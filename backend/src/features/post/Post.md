@@ -6,7 +6,8 @@ The posts on the users' walls: a text, a cover, the book it's about, tags and a 
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)
-3. [Limitations](#limitations)
+3. [Reposts](#reposts)
+4. [Limitations](#limitations)
 
 ## The content model
 
@@ -20,6 +21,7 @@ erDiagram
   tag ||--o{ content_tag_xref : "is in"
   image |o--o| post : "is the cover of"
   book |o--o{ content : "is about"
+  content |o--o{ post : "is reposted by"
 ```
 
 `content` holds what every kind has, and `post` adds a post's own fields under the same id. Likes, comments and tags point to `content`, so each is written once for every kind, and a feed or a search that mixes the kinds reads one table. A new kind adds its table and a value of `content.kind`.
@@ -40,6 +42,25 @@ A cover is one of the author's own images, which no other post has: the unique k
 A post may be about a book: its draft takes the work key of a book from `GET /books`, and the [book module](../book/Book.md) stores the book the first time a post links it. The book belongs to `content`, since notes and forum topics will be about books too.
 
 A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page.
+
+## Reposts
+
+A repost is a post with `isRepost` and the `repostOfId` of the post it reposts, with a text of its own or none. It always points to the first original: a repost of a repost reposts its original, so that reposts are never nested and a post shows at most one level inside it.
+
+```mermaid
+flowchart LR
+  repost(["POST /posts with repostOfId"]) --> readable{"may the user read it?"}
+  readable -->|no| unknown([422 UNKNOWN_POST])
+  readable -->|yes| isRepost{"is it a repost?"}
+  isRepost -->|no| public{"public?"}
+  isRepost -->|"yes: its original"| originalPublic{"still there, and public?"}
+  public -->|no| notRepostable([422 NOT_REPOSTABLE])
+  originalPublic -->|no| notRepostable
+  public -->|yes| stored([201])
+  originalPublic -->|yes| stored
+```
+
+A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who can't read an original made private since. An edit keeps what a post reposts, and lets a repost go without a text; any other post needs a text or a cover, which the service checks, since the schema can't tell a repost from its body.
 
 ## Limitations
 

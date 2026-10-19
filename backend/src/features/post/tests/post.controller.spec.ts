@@ -21,6 +21,9 @@ const post: Post = {
   likeCount: 3,
   commentCount: 1,
   likedByMe: false,
+  isRepost: false,
+  repostOf: null,
+  repostCount: 0,
   createdAt: new Date('2026-10-19T09:30:00.000Z'),
   updatedAt: new Date('2026-10-19T09:30:00.000Z'),
 };
@@ -65,6 +68,7 @@ describe('POST /posts', () => {
       bookKey: null,
       tags: [],
       visibility: 'public',
+      repostOfId: null,
     });
   });
 
@@ -134,7 +138,44 @@ describe('GET /posts/:id', () => {
   );
 });
 
+describe('POST /posts, reposting', () => {
+  test('passes repostOfId on to the service, and takes a repost without a text', async () => {
+    const response = await asIvan(request(app).post('/posts')).send({ text: '', repostOfId: 90 });
+
+    expect(response.status).toBe(201);
+    expect(postService.createPost).toHaveBeenCalledWith(
+      ivanId,
+      expect.objectContaining({ text: '', repostOfId: 90 })
+    );
+  });
+
+  test.each(['UNKNOWN_POST', 'NOT_REPOSTABLE'] as const)(
+    'answers 422 %s when the service returns it',
+    async (error) => {
+      postService.createPost.mockImplementation(async () => err({ type: error }));
+
+      const response = await asIvan(request(app).post('/posts')).send({ text: '', repostOfId: 90 });
+
+      expect(response.status).toBe(422);
+      expect(response.body.code).toBe(error);
+    }
+  );
+});
+
 describe('PUT /posts/:id', () => {
+  test('answers 400 INVALID_BODY with an issue on the text when the edit leaves the post empty', async () => {
+    postService.replacePost.mockImplementation(async () => err({ type: 'EMPTY_POST' }));
+
+    const response = await asIvan(request(app).put('/posts/101')).send({ text: '' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      code: 'INVALID_BODY',
+      message: 'Invalid body',
+      issues: [{ code: 'custom', path: ['text'], message: 'Write a text or add a cover.' }],
+    });
+  });
+
   test('answers 200 with the post, edited from the draft', async () => {
     const response = await asIvan(request(app).put('/posts/101')).send({
       text: 'Halfway through',
