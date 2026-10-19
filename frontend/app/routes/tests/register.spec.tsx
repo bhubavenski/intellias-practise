@@ -293,7 +293,7 @@ describe('Log In', () => {
 
   test('goes back to the page in redirectTo after signing in', async () => {
     vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
-    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync({ ...registered.user, avatar: null }));
 
     await logInAs(credentials, '/register?tab=login&redirectTo=%2Fposts%2Fnew');
 
@@ -302,7 +302,7 @@ describe('Log In', () => {
 
   test('goes to the landing page instead of a redirectTo on another site', async () => {
     vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
-    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync({ ...registered.user, avatar: null }));
 
     await logInAs(credentials, '/register?tab=login&redirectTo=%2F%2Fevil.example%2Fposts%2Fnew');
 
