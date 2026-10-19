@@ -1,3 +1,3 @@
 export { imageRepo } from './image.repo.ts';
-export type { Image } from './image.schemas.ts';
-export { createImageService, type ImageService } from './image.service.ts';
+export { imageIdSchema, type Image, type StoredImage } from './image.schemas.ts';
+export { createImageService, type ImageNotFound, type ImageService } from './image.service.ts';

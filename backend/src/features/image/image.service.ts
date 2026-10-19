@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
 import { err, ok, type Result } from 'neverthrow';
 import sharp from 'sharp';
+import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import type { ObjectStorage, StoredObject } from '../../lib/object-storage.ts';
 import type { UserNotFound } from '../user/index.ts';
 import type { imageRepo } from './image.repo.ts';
@@ -13,7 +14,7 @@ export type InvalidImage = { type: 'INVALID_IMAGE' };
 
 export type ImageNotFound = { type: 'IMAGE_NOT_FOUND' };
 
-export type ImageRepo = Pick<typeof imageRepo, 'create' | 'findById'>;
+export type ImageRepo = Pick<typeof imageRepo, 'create' | 'findById' | 'delete'>;
 
 export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
 
@@ -61,6 +62,31 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
       }
 
       return ok({ id: image.id, width: image.width, height: image.height });
+    },
+
+    /** The image's row, with its owner. */
+    async getImage(id: string): Promise<Result<StoredImage, ImageNotFound>> {
+      const found = await imageRepo.findById(id);
+      const image = found.unwrapOr(undefined);
+      return image ? ok(image) : err({ type: 'IMAGE_NOT_FOUND' });
+    },
+
+    /**
+     * Deletes the row, then the file. An image that a post still shows is kept, and the attempt
+     * logged: the caller deletes an image only once no post shows it.
+     */
+    async deleteImage(id: string): Promise<void> {
+      const deleted = await imageRepo.delete(id);
+      if (deleted.isErr()) {
+        const { logger, logContext } = getCurrentLogger();
+        logger.warn('An image that a post shows was not deleted', {
+          source: { file: 'image.service.ts' },
+          context: { ...logContext, imageId: id },
+        });
+        return;
+      }
+
+      await objectStorage.delete(objectKeyOf(id));
     },
 
     /** Only an image that has a row: a file whose row went with its owner isn't served. */

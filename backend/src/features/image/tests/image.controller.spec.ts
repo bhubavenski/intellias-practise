@@ -18,6 +18,8 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   imageService = {
     uploadImage: vi.fn(async () => ok(image)),
+    getImage: vi.fn(),
+    deleteImage: vi.fn(),
     getImageFile: vi.fn(async () =>
       ok({ body: Readable.from(Buffer.from('webp bytes')), contentType: 'image/webp', size: 10 })
     ),

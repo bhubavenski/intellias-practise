@@ -17,7 +17,11 @@ let objectStorage: FakeObjectStorage;
 let imageService: ImageService;
 
 beforeEach(() => {
-  imageRepo = { create: vi.fn(async () => ok(undefined)), findById: vi.fn() };
+  imageRepo = {
+    create: vi.fn(async () => ok(undefined)),
+    findById: vi.fn(),
+    delete: vi.fn(async () => ok(undefined)),
+  };
   objectStorage = createFakeObjectStorage();
   imageService = createImageService({ imageRepo, objectStorage });
 });
@@ -104,6 +108,51 @@ describe('uploadImage', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(objectStorage.objects.size).toBe(0);
+  });
+});
+
+describe('getImage', () => {
+  test('returns the row of an image, with its owner', async () => {
+    const row = { id: 'image-id', ownerId, width: 40, height: 30, sizeBytes: 100 };
+    imageRepo.findById.mockImplementation(async () => ok(row));
+
+    expect((await imageService.getImage('image-id'))._unsafeUnwrap()).toEqual(row);
+  });
+
+  test('returns IMAGE_NOT_FOUND for an id nobody has', async () => {
+    imageRepo.findById.mockImplementation(async () => ok(undefined));
+
+    expect((await imageService.getImage('image-id'))._unsafeUnwrapErr()).toEqual({
+      type: 'IMAGE_NOT_FOUND',
+    });
+  });
+});
+
+describe('deleteImage', () => {
+  test('deletes the row and the stored file', async () => {
+    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
+    const { id } = uploaded._unsafeUnwrap();
+
+    await imageService.deleteImage(id);
+
+    expect(imageRepo.delete).toHaveBeenCalledExactlyOnceWith(id);
+    expect(objectStorage.objects.size).toBe(0);
+  });
+
+  test('keeps the stored file of an image that a post still shows', async () => {
+    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
+    imageRepo.delete.mockImplementation(async () =>
+      err({
+        type: 'IN_USE',
+        entity: 'image',
+        by: 'post',
+        cause: new DatabaseError('delete violates foreign key constraint', 0, 'error'),
+      })
+    );
+
+    await imageService.deleteImage(uploaded._unsafeUnwrap().id);
+
+    expect(objectStorage.objects.size).toBe(1);
   });
 });
 
