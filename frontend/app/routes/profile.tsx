@@ -42,7 +42,11 @@ export default function Profile() {
                     <ProfileOverview name={user.name} profileState={profileState} />
                   </div>
                   <div className={TABS_COLUMN}>
-                    <ProfileTabs profileState={profileState} onSaved={setSection} />
+                    <ProfileTabs
+                      userId={user.id}
+                      profileState={profileState}
+                      onSaved={setSection}
+                    />
                   </div>
                 </div>
               </div>

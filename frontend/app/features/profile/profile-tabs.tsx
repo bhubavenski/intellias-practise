@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { EmptyState } from '~/components/ui/empty-state';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
+import { ProfilePosts } from './profile-posts';
 import { ProfileSettings, type ProfileSettingsProps } from './profile-settings';
 
 type ProfileTab =
@@ -55,8 +56,10 @@ const EMPTY_TABS: Record<
   },
 };
 
+type ProfileTabsProps = ProfileSettingsProps & { userId: number };
+
 /** The content of the user's own profile, a tab at a time. The URL's `?tab=` keeps the open tab. */
-export function ProfileTabs({ profileState, onSaved }: ProfileSettingsProps) {
+export function ProfileTabs({ userId, profileState, onSaved }: ProfileTabsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = toProfileTab(searchParams.get('tab'));
   const isPosts = activeTab === 'posts';
@@ -83,6 +86,7 @@ export function ProfileTabs({ profileState, onSaved }: ProfileSettingsProps) {
             {emptyTab.text}
           </EmptyState>
         )}
+        {isPosts && <ProfilePosts userId={userId} />}
         {isSettings && (
           <ProfileSettings profileState={profileState} onSaved={onSaved} />
         )}

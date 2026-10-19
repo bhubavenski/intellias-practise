@@ -1,16 +1,20 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn } from '~/tests/session';
+import { fetchUserPosts } from '../profile-posts.data';
 import { ProfileTabs } from '../profile-tabs';
 import { profileWith } from './own-profile-sections';
 
 vi.mock('~/features/auth/auth.data');
+vi.mock('../profile-posts.data');
 
 beforeEach(() => {
   fakeSignedIn();
+  vi.mocked(fetchUserPosts).mockReturnValue(okAsync([]));
 });
 
 afterEach(() => {
@@ -32,6 +36,7 @@ function renderTabs(url: string) {
         element={
           <>
             <ProfileTabs
+              userId={7}
               profileState={{ status: 'loaded', profile: profileWith({}) }}
               onSaved={vi.fn()}
             />
