@@ -582,8 +582,8 @@ paths:
         The cover is one of the user's own images, from `POST /images`, which no other post has. A
         valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
 
-        With `repostOfId`, it's a repost of a public post that the user may read, with an optional
-        text of its own. A repost of a repost reposts its original.
+        A post needs a title. With `repostOfId`, it's a repost of a public post that the user may
+        read, which may go without one. A repost of a repost reposts its original.
       security:
         - bearerAuth: []
       requestBody:
@@ -668,9 +668,10 @@ paths:
       operationId: replacePost
       summary: Edit a post
       description: |
-        Replaces the post's text, cover, book, tags and visibility, and sets `updatedAt`. Only its
-        author may. A cover that the edit removes or replaces is deleted. A repost stays a repost of
-        the same post, and may be left without a text; any other post needs a text or a cover.
+        Replaces the post's title, summary, body, cover, book, tags and visibility, and sets
+        `updatedAt`. Only its author may. A cover that the edit removes or replaces is deleted. A
+        repost stays a repost of the same post, and may be left without a title; any other post
+        needs one.
       security:
         - bearerAuth: []
       requestBody:
@@ -1707,13 +1708,26 @@ components:
     PostDraft:
       type: object
       description: A post as its author writes it.
-      required: [text]
       properties:
-        text:
+        title:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 150
+          default: null
+          description: Trimmed. Only a repost may go without one.
+          examples: ['Finished Clean Code']
+        summary:
+          type: [string, 'null']
+          maxLength: 300
+          default: null
+          description: A short summary that shows under the title. Trimmed; an empty one is null.
+          examples: ['The chapter on names changed how I review code.']
+        body:
           type: string
-          maxLength: 5000
-          description: Trimmed. It may be empty when the post has a cover, or is a repost.
-          examples: ['Finished Clean Code: the chapter on names changed how I review code.']
+          maxLength: 10000
+          default: ''
+          description: The post's content. Trimmed.
+          examples: ['I started it for the rules, and kept reading for the examples.']
         coverImageId:
           type: [string, 'null']
           format: uuid
@@ -1741,7 +1755,7 @@ components:
           default: public
 
     NewPost:
-      description: A new post, which needs a text, a cover or `repostOfId`.
+      description: A new post, which needs a title unless it has `repostOfId`.
       allOf:
         - $ref: '#/components/schemas/PostDraft'
         - type: object
@@ -1759,7 +1773,9 @@ components:
         - id
         - author
         - visibility
-        - text
+        - title
+        - summary
+        - body
         - coverImage
         - book
         - tags
@@ -1779,9 +1795,16 @@ components:
           $ref: '#/components/schemas/User'
         visibility:
           $ref: '#/components/schemas/Visibility'
-        text:
+        title:
+          type: [string, 'null']
+          description: Null only for a repost.
+          examples: ['Finished Clean Code']
+        summary:
+          type: [string, 'null']
+          examples: ['The chapter on names changed how I review code.']
+        body:
           type: string
-          examples: ['Finished Clean Code: the chapter on names changed how I review code.']
+          examples: ['I started it for the rules, and kept reading for the examples.']
         coverImage:
           oneOf:
             - $ref: '#/components/schemas/Image'

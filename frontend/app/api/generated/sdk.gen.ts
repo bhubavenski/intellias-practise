@@ -248,8 +248,8 @@ export const searchAuthors = <ThrowOnError extends boolean = false>(options: Opt
  * The cover is one of the user's own images, from `POST /images`, which no other post has. A
  * valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
  *
- * With `repostOfId`, it's a repost of a public post that the user may read, with an optional
- * text of its own. A repost of a repost reposts its original.
+ * A post needs a title. With `repostOfId`, it's a repost of a public post that the user may
+ * read, which may go without one. A repost of a repost reposts its original.
  *
  */
 export const createPost = <ThrowOnError extends boolean = false>(options: Options<CreatePostData, ThrowOnError>): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError> => (options.client ?? client).post<CreatePostResponses, CreatePostErrors, ThrowOnError>({
@@ -290,9 +290,10 @@ export const getPost = <ThrowOnError extends boolean = false>(options: Options<G
 /**
  * Edit a post
  *
- * Replaces the post's text, cover, book, tags and visibility, and sets `updatedAt`. Only its
- * author may. A cover that the edit removes or replaces is deleted. A repost stays a repost of
- * the same post, and may be left without a text; any other post needs a text or a cover.
+ * Replaces the post's title, summary, body, cover, book, tags and visibility, and sets
+ * `updatedAt`. Only its author may. A cover that the edit removes or replaces is deleted. A
+ * repost stays a repost of the same post, and may be left without a title; any other post
+ * needs one.
  *
  */
 export const replacePost = <ThrowOnError extends boolean = false>(options: Options<ReplacePostData, ThrowOnError>): RequestResult<ReplacePostResponses, ReplacePostErrors, ThrowOnError> => (options.client ?? client).put<ReplacePostResponses, ReplacePostErrors, ThrowOnError>({

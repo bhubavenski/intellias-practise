@@ -252,9 +252,17 @@ export type Visibility = 'public' | 'private';
  */
 export type PostDraft = {
     /**
-     * Trimmed. It may be empty when the post has a cover, or is a repost.
+     * Trimmed. Only a repost may go without one.
      */
-    text: string;
+    title?: string | null;
+    /**
+     * A short summary that shows under the title. Trimmed; an empty one is null.
+     */
+    summary?: string | null;
+    /**
+     * The post's content. Trimmed.
+     */
+    body?: string;
     /**
      * One of the author's images, from `POST /images`.
      */
@@ -268,7 +276,7 @@ export type PostDraft = {
 };
 
 /**
- * A new post, which needs a text, a cover or `repostOfId`.
+ * A new post, which needs a title unless it has `repostOfId`.
  */
 export type NewPost = PostDraft & {
     /**
@@ -281,7 +289,12 @@ export type Post = {
     id: number;
     author: User;
     visibility: Visibility;
-    text: string;
+    /**
+     * Null only for a repost.
+     */
+    title: string | null;
+    summary: string | null;
+    body: string;
     coverImage: Image | null;
     book: Book | null;
     /**
