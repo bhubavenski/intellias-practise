@@ -9,6 +9,8 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { QueryProvider } from "./api/query-provider";
+import { Notifications } from "./components/notify";
 import { AuthProvider } from "./features/auth/auth-provider";
 
 export const links: Route.LinksFunction = () => [
@@ -38,7 +40,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <QueryProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryProvider>
+        <Notifications />
         <ScrollRestoration />
         <Scripts />
       </body>

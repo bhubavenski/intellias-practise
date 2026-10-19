@@ -1,10 +1,11 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { SignoutError } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn } from '~/tests/session';
 import { signoutUser } from '../auth.data';
@@ -12,6 +13,7 @@ import { useAuth } from '../auth-provider';
 import { LogOutButton } from '../log-out-button';
 
 vi.mock('../auth.data');
+vi.mock('~/components/notify');
 
 beforeEach(() => {
   fakeSignedIn();
@@ -33,7 +35,7 @@ async function renderOnProfileAndLogOut() {
   renderWithSession(
     <>
       <Routes>
-        <Route path="/profile" element={<LogOutButton alertClassName="right-0" />} />
+        <Route path="/profile" element={<LogOutButton />} />
         <Route path="/" element={<h1>Landing page</h1>} />
       </Routes>
       <SessionStatus />
@@ -79,12 +81,12 @@ describe('LogOutButton', () => {
       signoutError: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
       message: 'Something went wrong. Please try again.',
     },
-  ])('stays signed in, on the page, and shows $name', async ({ signoutError, message }) => {
+  ])('stays signed in, on the page, and notifies $name', async ({ signoutError, message }) => {
     vi.mocked(signoutUser).mockReturnValue(errAsync(signoutError));
 
     await renderOnProfileAndLogOut();
 
-    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    await waitFor(() => expect(notify.error).toHaveBeenCalledExactlyOnceWith(message));
     expect(screen.getByText('Session: signed-in')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Log out' })).toHaveProperty('disabled', false);
   });

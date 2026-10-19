@@ -1,8 +1,10 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { notify } from '~/components/notify';
+import { fetchComments } from '~/features/post/comment.data';
 import { fetchPost, repostPost } from '~/features/post/post.data';
 import { makePost } from '~/features/post/tests/make-post';
 import { renderWithSession } from '~/tests/render-with-session';
@@ -10,6 +12,8 @@ import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session
 import PostPage from '../posts.$id';
 
 vi.mock('~/features/auth/auth.data');
+vi.mock('~/components/notify');
+vi.mock('~/features/post/comment.data');
 vi.mock('~/features/post/post.data');
 
 const post = makePost(101, 'Finished Clean Code');
@@ -17,6 +21,7 @@ const post = makePost(101, 'Finished Clean Code');
 beforeEach(() => {
   fakeSignedIn();
   vi.mocked(fetchPost).mockReturnValue(okAsync(post));
+  vi.mocked(fetchComments).mockReturnValue(okAsync({ comments: [], nextAfter: null }));
 });
 
 afterEach(() => {
@@ -92,7 +97,7 @@ describe('PostPage', () => {
     expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
   });
 
-  test('shows why a repost failed for NOT_REPOSTABLE', async () => {
+  test('notifies why a repost failed for NOT_REPOSTABLE', async () => {
     vi.mocked(repostPost).mockReturnValue(
       errAsync({ code: 'NOT_REPOSTABLE', message: 'Post is not repostable' })
     );
@@ -100,8 +105,10 @@ describe('PostPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Repost' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe("This post can't be reposted.");
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith("This post can't be reposted.")
+    );
+    expect(screen.getByRole('button', { name: 'Repost' })).toHaveProperty('disabled', false);
   });
 
   test("shows that the post doesn't exist for POST_NOT_FOUND", async () => {

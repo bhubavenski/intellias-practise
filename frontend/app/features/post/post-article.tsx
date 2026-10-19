@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { Post } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
 import { CONFIG } from '~/config';
+import { PostComments } from './post-comments';
 import { RepostButton } from './repost-button';
 import type { RepostState } from './post.hook';
 
@@ -60,6 +61,9 @@ export function PostArticle({ post, repostState, onRepost }: PostArticleProps) {
         <p className="mx-auto max-w-[55rem] text-lg leading-loose whitespace-pre-line text-ink-700">
           {body}
         </p>
+      </div>
+      <div className="bg-post-paper px-4 pb-16 sm:px-8 lg:pb-28">
+        <PostComments key={post.id} postId={post.id} commentCount={post.commentCount} />
       </div>
     </article>
   );

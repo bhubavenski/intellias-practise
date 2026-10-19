@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type { ListUserPostsError, Post, RefreshError } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchUserPosts } from './profile-posts.data';
 
 export type PostsState =
   | { status: 'loading' }
   | { status: 'loaded'; posts: Post[] }
-  | { status: 'failed'; message: string };
+  | { status: 'failed' };
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the posts.';
 
@@ -29,7 +30,10 @@ export function useUserPosts(userId: number): PostsState {
         if (isCurrent) setPostsState({ status: 'loaded', posts });
       },
       (error) => {
-        if (isCurrent) setPostsState({ status: 'failed', message: postsErrorMessage(error) });
+        if (!isCurrent) return;
+
+        setPostsState({ status: 'failed' });
+        notify.error(postsErrorMessage(error));
       }
     );
 

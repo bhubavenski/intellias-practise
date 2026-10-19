@@ -1,13 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { errAsync, okAsync } from "neverthrow";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Post } from "~/api/generated";
+import { notify } from "~/components/notify";
 import { fetchUserPosts } from "../profile-posts.data";
 import { ProfilePosts } from "../profile-posts";
 
 vi.mock("~/features/auth/auth.data");
 vi.mock("../profile-posts.data");
+vi.mock("~/components/notify");
 
 afterEach(() => {
   cleanup();
@@ -134,15 +136,17 @@ describe("ProfilePosts", () => {
     await screen.findByText("No posts yet");
   });
 
-  test("shows an alert when the API answers INTERNAL_ERROR", async () => {
+  test("notifies that something went wrong when the API answers INTERNAL_ERROR", async () => {
     vi.mocked(fetchUserPosts).mockReturnValue(
       errAsync({ code: "INTERNAL_ERROR", message: "Internal error" }),
     );
 
     renderPosts();
 
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "Something went wrong",
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+        "Something went wrong. Please try again.",
+      ),
     );
   });
 });

@@ -1,6 +1,5 @@
 import { DocumentTextIcon } from '@heroicons/react/24/outline';
 import { EmptyState } from '~/components/ui/empty-state';
-import { ErrorAlert } from '~/components/ui/error-alert';
 import { ProfilePostCard } from './profile-post-card';
 import { useUserPosts } from './profile-posts.hook';
 
@@ -11,11 +10,9 @@ export function ProfilePosts({ userId }: ProfilePostsProps) {
   const isLoading = postsState.status === 'loading';
   const posts = postsState.status === 'loaded' ? postsState.posts : [];
   const hasNoPosts = postsState.status === 'loaded' && posts.length === 0;
-  const errorMessage = postsState.status === 'failed' ? postsState.message : undefined;
 
   return (
     <div aria-busy={isLoading}>
-      {errorMessage && <ErrorAlert>{errorMessage}</ErrorAlert>}
       {hasNoPosts && (
         <EmptyState icon={<DocumentTextIcon />} title="No posts yet">
           The posts you write will show here.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type { CreatePostError, GetPostError, Post, RefreshError } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchPost, repostPost } from './post.data';
 
@@ -11,11 +12,7 @@ export type PostState =
   | { status: 'not-found' }
   | { status: 'failed'; message: string };
 
-export type RepostState =
-  | { status: 'idle' }
-  | { status: 'reposting' }
-  | { status: 'reposted' }
-  | { status: 'failed'; message: string };
+export type RepostState = { status: 'idle' } | { status: 'reposting' } | { status: 'reposted' };
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the post.';
 
@@ -57,11 +54,10 @@ export function usePostPage(postId: number | undefined) {
     setRepostState({ status: 'reposting' });
     withFreshAccessToken(() => repostPost(postId)).match(
       () => setRepostState({ status: 'reposted' }),
-      (error) =>
-        setRepostState({
-          status: 'failed',
-          message: repostErrorMessage(error),
-        })
+      (error) => {
+        setRepostState({ status: 'idle' });
+        notify.error(repostErrorMessage(error));
+      }
     );
   }
 }

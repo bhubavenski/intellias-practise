@@ -3,12 +3,14 @@ import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { CreatePostError, GetPostError, Post } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { fetchPost, repostPost } from '../post.data';
 import { usePostPage } from '../post.hook';
 import { makePost } from './make-post';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('../post.data');
+vi.mock('~/components/notify');
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -104,7 +106,7 @@ describe('usePostPage', () => {
       expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
     });
 
-    test('fails with a message for NOT_REPOSTABLE', async () => {
+    test('notifies why it failed for NOT_REPOSTABLE, and can be tried again', async () => {
       vi.mocked(repostPost).mockReturnValue(
         errAsync({ code: 'NOT_REPOSTABLE', message: 'Post is not repostable' })
       );
@@ -113,11 +115,9 @@ describe('usePostPage', () => {
       act(() => result.current.repost());
 
       await waitFor(() =>
-        expect(result.current.repostState).toEqual({
-          status: 'failed',
-          message: "This post can't be reposted.",
-        })
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith("This post can't be reposted.")
       );
+      expect(result.current.repostState).toEqual({ status: 'idle' });
     });
   });
 });

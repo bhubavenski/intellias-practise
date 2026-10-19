@@ -14,6 +14,7 @@ import type {
   User,
   ValidationIssue,
 } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { registerUser, signinUser } from './auth.data';
 import { useAuth } from './auth-provider';
 
@@ -128,16 +129,14 @@ export function useSigninForm() {
 export function useLogOut() {
   const { signOut } = useAuth();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [error, setError] = useState<string>();
 
-  return { logOut, isLoggingOut, error };
+  return { logOut, isLoggingOut };
 
   async function logOut() {
     setIsLoggingOut(true);
-    setError(undefined);
     const result = await signOut();
     setIsLoggingOut(false);
-    if (result.isErr()) setError(signOutErrorMessage(result.error));
+    if (result.isErr()) notify.error(signOutErrorMessage(result.error));
   }
 
   function signOutErrorMessage(error: SignoutError | CallError) {

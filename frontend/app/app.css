@@ -43,6 +43,21 @@
   --color-post-night: #1c1b1b;
   --color-post-paper: #f6f5f3;
   --color-post-accent: #c9773a;
+  --color-comment-accent: #4a35d8;
+  --color-comment-box: #f7f8fc;
+  --color-comment-box-line: #e4e6ee;
+  --color-comment-muted: #8a8d9a;
+
+  /* Notifications: a tinted box with a border and an icon of one color for each kind. */
+  --color-notice-info: #3a45f0;
+  --color-notice-info-border: #5b6bff;
+  --color-notice-info-bg: #d9e6ff;
+  --color-notice-warning: #b8601a;
+  --color-notice-warning-border: #d9822b;
+  --color-notice-warning-bg: #fdebd8;
+  --color-notice-error: #dc2626;
+  --color-notice-error-border: #ef4444;
+  --color-notice-error-bg: #fee1e1;
   --color-profile-verified: #1486fc;
   --shadow-profile-button: 0 3px 6px rgb(0 0 0 / 0.06);
 
