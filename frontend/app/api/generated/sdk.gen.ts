@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -312,6 +312,23 @@ export const replacePost = <ThrowOnError extends boolean = false>(options: Optio
 export const listUserPosts = <ThrowOnError extends boolean = false>(options: Options<ListUserPostsData, ThrowOnError>): RequestResult<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/users/{id}/posts',
+    ...options
+});
+
+/**
+ * Find books by title or author
+ *
+ * Finds books whose title or authors contain the query's words, the last word also as the
+ * start of a longer one, so that `clean cod` finds Clean Code while it's typed. The books that
+ * posts already link come first, also in spite of a typo; then the ones from Open Library's
+ * search, which needs the words spelled right. When Open Library can't be reached, the answer
+ * holds only the first ones. The query is trimmed, lowercased and has its runs of spaces
+ * collapsed.
+ *
+ */
+export const searchBooks = <ThrowOnError extends boolean = false>(options: Options<SearchBooksData, ThrowOnError>): RequestResult<SearchBooksResponses, SearchBooksErrors, ThrowOnError> => (options.client ?? client).get<SearchBooksResponses, SearchBooksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books',
     ...options
 });
 

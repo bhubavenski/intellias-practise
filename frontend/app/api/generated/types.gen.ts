@@ -259,6 +259,10 @@ export type PostDraft = {
      * One of the author's images, from `POST /images`.
      */
     coverImageId?: string | null;
+    /**
+     * The `openLibraryKey` of the book the post is about, from `GET /books`.
+     */
+    bookKey?: string | null;
     tags?: Array<string>;
     visibility?: Visibility;
 };
@@ -269,6 +273,7 @@ export type Post = {
     visibility: Visibility;
     text: string;
     coverImage: Image | null;
+    book: Book | null;
     /**
      * In the order the author put them.
      */
@@ -278,6 +283,24 @@ export type Post = {
      * The time of the last edit, or `createdAt` for a post never edited.
      */
     updatedAt: string;
+};
+
+/**
+ * A book, as Open Library's catalog of works has it.
+ */
+export type Book = {
+    /**
+     * The work's key at Open Library, whose page is `https://openlibrary.org/works/<key>`.
+     *
+     */
+    openLibraryKey: string;
+    title: string;
+    authorNames: Array<string>;
+    firstPublishYear: number | null;
+    /**
+     * A medium-sized cover, from Open Library's cover service.
+     */
+    coverUrl: string | null;
 };
 
 /**
@@ -339,6 +362,16 @@ export type UnknownImageError = {
 
 export type ImageInUseError = {
     code: 'IMAGE_IN_USE';
+    message: string;
+};
+
+export type UnknownBookError = {
+    code: 'UNKNOWN_BOOK';
+    message: string;
+};
+
+export type BookCatalogUnavailableError = {
+    code: 'BOOK_CATALOG_UNAVAILABLE';
     message: string;
 };
 
@@ -940,13 +973,21 @@ export type CreatePostErrors = {
      */
     409: ImageInUseError;
     /**
-     * The cover is no image of the signed-in user's.
+     * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     *
      */
-    422: UnknownImageError;
+    422: UnknownImageError | UnknownBookError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+     * title and authors, can't be reached. Nothing is stored; try again later.
+     *
+     */
+    503: BookCatalogUnavailableError;
 };
 
 export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
@@ -1097,13 +1138,21 @@ export type ReplacePostErrors = {
      */
     409: ImageInUseError;
     /**
-     * The cover is no image of the signed-in user's.
+     * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     *
      */
-    422: UnknownImageError;
+    422: UnknownImageError | UnknownBookError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+     * title and authors, can't be reached. Nothing is stored; try again later.
+     *
+     */
+    503: BookCatalogUnavailableError;
 };
 
 export type ReplacePostError = ReplacePostErrors[keyof ReplacePostErrors];
@@ -1174,6 +1223,49 @@ export type ListUserPostsResponses = {
 };
 
 export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsResponses];
+
+export type SearchBooksData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/books';
+};
+
+export type SearchBooksErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchBooksError = SearchBooksErrors[keyof SearchBooksErrors];
+
+export type SearchBooksResponses = {
+    /**
+     * The books found, at most `limit`.
+     */
+    200: {
+        books: Array<Book>;
+    };
+};
+
+export type SearchBooksResponse = SearchBooksResponses[keyof SearchBooksResponses];
 
 export type UploadImageData = {
     body: {

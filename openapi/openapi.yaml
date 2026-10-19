@@ -609,13 +609,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImageInUseError'
         '422':
-          description: The cover is no image of the signed-in user's.
+          description: |
+            `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnknownImageError'
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownImageError'
+                  - $ref: '#/components/schemas/UnknownBookError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/BookCatalogUnavailable'
 
   /posts/{id}:
     parameters:
@@ -688,13 +694,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ImageInUseError'
         '422':
-          description: The cover is no image of the signed-in user's.
+          description: |
+            `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
+            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnknownImageError'
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownImageError'
+                  - $ref: '#/components/schemas/UnknownBookError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/BookCatalogUnavailable'
     delete:
       tags: [posts]
       operationId: deletePost
@@ -780,6 +792,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books:
+    get:
+      tags: [catalog]
+      operationId: searchBooks
+      summary: Find books by title or author
+      description: |
+        Finds books whose title or authors contain the query's words, the last word also as the
+        start of a longer one, so that `clean cod` finds Clean Code while it's typed. The books that
+        posts already link come first, also in spite of a typo; then the ones from Open Library's
+        search, which needs the words spelled right. When Open Library can't be reached, the answer
+        holds only the first ones. The query is trimmed, lowercased and has its runs of spaces
+        collapsed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfATitle:
+              value: 'clean cod'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The books found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [books]
+                properties:
+                  books:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Book'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -971,6 +1036,14 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/NotPostAuthorError'
+    BookCatalogUnavailable:
+      description: |
+        The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
+        title and authors, can't be reached. Nothing is stored; try again later.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BookCatalogUnavailableError'
     Unauthorized:
       description: |
         `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
@@ -1409,6 +1482,12 @@ components:
           default: null
           description: One of the author's images, from `POST /images`.
           examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        bookKey:
+          type: [string, 'null']
+          pattern: '^OL[0-9]+W$'
+          default: null
+          description: The `openLibraryKey` of the book the post is about, from `GET /books`.
+          examples: ['OL17618370W']
         tags:
           type: array
           maxItems: 5
@@ -1425,7 +1504,7 @@ components:
 
     Post:
       type: object
-      required: [id, author, visibility, text, coverImage, tags, createdAt, updatedAt]
+      required: [id, author, visibility, text, coverImage, book, tags, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -1441,6 +1520,10 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Image'
             - type: 'null'
+        book:
+          oneOf:
+            - $ref: '#/components/schemas/Book'
+            - type: 'null'
         tags:
           type: array
           description: In the order the author put them.
@@ -1455,6 +1538,34 @@ components:
           format: date-time
           description: The time of the last edit, or `createdAt` for a post never edited.
           examples: ['2026-10-19T09:30:00.000Z']
+
+    Book:
+      type: object
+      description: A book, as Open Library's catalog of works has it.
+      required: [openLibraryKey, title, authorNames, firstPublishYear, coverUrl]
+      properties:
+        openLibraryKey:
+          type: string
+          pattern: '^OL[0-9]+W$'
+          description: |
+            The work's key at Open Library, whose page is `https://openlibrary.org/works/<key>`.
+          examples: ['OL17618370W']
+        title:
+          type: string
+          examples: ['Clean Code']
+        authorNames:
+          type: array
+          items:
+            type: string
+          examples: [['Robert C. Martin']]
+        firstPublishYear:
+          type: [integer, 'null']
+          examples: [2008]
+        coverUrl:
+          type: [string, 'null']
+          format: uri
+          description: A medium-sized cover, from Open Library's cover service.
+          examples: ['https://covers.openlibrary.org/b/id/8065615-M.jpg']
 
     Image:
       type: object
@@ -1565,6 +1676,26 @@ components:
         message:
           type: string
           examples: ['The image is the cover of another post']
+
+    UnknownBookError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_BOOK
+        message:
+          type: string
+          examples: ['Open Library has no such book']
+
+    BookCatalogUnavailableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: BOOK_CATALOG_UNAVAILABLE
+        message:
+          type: string
+          examples: ['The book catalog can not be reached, try again later']
 
     TooManyRequestsError:
       type: object
