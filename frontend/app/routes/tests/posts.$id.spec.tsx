@@ -47,12 +47,12 @@ function renderPostPage(id: string | number) {
 }
 
 describe('PostPage', () => {
-  test('sends a signed-out visitor to the Log In tab', async () => {
+  test('sends a signed-out visitor to the Log In tab, to come back after logging in', async () => {
     fakeSignedOut();
 
     renderPostPage(101);
 
-    await screen.findByText('At /register?tab=login');
+    await screen.findByText('At /register?tab=login&redirectTo=%2Fposts%2F101');
   });
 
   test('waits for the session before loading the post', () => {

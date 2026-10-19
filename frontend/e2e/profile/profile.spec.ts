@@ -22,7 +22,7 @@ test.describe('Profile page', () => {
   test('sends a signed-out visitor to the Log in tab', async ({ page, profilePage, registerPage }) => {
     await profilePage.goto();
 
-    await expect(page).toHaveURL('/register?tab=login');
+    await expect(page).toHaveURL('/register?tab=login&redirectTo=%2Fprofile');
     await expect(registerPage.tab('Log in')).toHaveAttribute('aria-selected', 'true');
   });
 

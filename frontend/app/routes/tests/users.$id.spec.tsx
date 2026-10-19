@@ -52,12 +52,12 @@ function renderUserProfile(id: string | number) {
 }
 
 describe('UserProfile', () => {
-  test('sends a signed-out visitor to the Log In tab', async () => {
+  test('sends a signed-out visitor to the Log In tab, to come back after logging in', async () => {
     fakeSignedOut();
 
     renderUserProfile(8);
 
-    await screen.findByText('At /register?tab=login');
+    await screen.findByText('At /register?tab=login&redirectTo=%2Fusers%2F8');
   });
 
   test('sends the signed-in user to their own profile for their id', async () => {

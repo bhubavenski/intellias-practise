@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm, type FieldPath, type FieldValues, type UseFormReturn } from 'react-hook-form';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
@@ -88,6 +88,8 @@ export function useSigninForm() {
   const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
   const { startSessionWithToken } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get('redirectTo');
   const onSubmit = form.handleSubmit(signIn);
 
   return { form, onSubmit };
@@ -97,7 +99,16 @@ export function useSigninForm() {
       startSessionWithToken(accessToken)
     );
 
-    await result.match(() => navigate('/'), showSigninError);
+    await result.match(() => navigate(pageAfterSignIn()), showSigninError);
+  }
+
+  /** The page that sent the user to log in, unless it's on another site, e.g. `//evil.example`. */
+  function pageAfterSignIn() {
+    if (!redirectTo) return '/';
+
+    const url = new URL(redirectTo, window.location.origin);
+    const isOnThisSite = url.origin === window.location.origin;
+    return isOnThisSite ? `${url.pathname}${url.search}` : '/';
   }
 
   function showSigninError(error: SigninError | GetMeError | CallError) {
@@ -145,11 +156,12 @@ export function useLogOut() {
 }
 
 /**
- * Where a page for signed-in users sends a signed-out visitor: to log in, or to the landing page
- * when they signed out on the page itself, where signing out goes anyway.
+ * Where a page for signed-in users sends a signed-out visitor: to log in and back to the page, or
+ * to the landing page when they signed out on the page itself, where signing out goes anyway.
  */
 export function useSignedOutRedirect(): string | undefined {
   const { status } = useAuth();
+  const { pathname, search } = useLocation();
   const [wasSignedIn, setWasSignedIn] = useState(false);
   if (status === 'signed-in' && !wasSignedIn) setWasSignedIn(true);
   const redirect = status === 'signed-out' ? signedOutDestination() : undefined;
@@ -157,6 +169,9 @@ export function useSignedOutRedirect(): string | undefined {
   return redirect;
 
   function signedOutDestination() {
-    return wasSignedIn ? '/' : '/register?tab=login';
+    if (wasSignedIn) return '/';
+
+    const params = new URLSearchParams({ tab: 'login', redirectTo: `${pathname}${search}` });
+    return `/register?${params}`;
   }
 }

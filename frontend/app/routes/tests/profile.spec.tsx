@@ -53,12 +53,12 @@ function renderProfile(url = '/profile') {
 }
 
 describe('Profile', () => {
-  test('sends a signed-out visitor to the Log In tab', async () => {
+  test('sends a signed-out visitor to the Log In tab, to come back after logging in', async () => {
     fakeSignedOut();
 
     renderProfile();
 
-    await screen.findByText('At /register?tab=login');
+    await screen.findByText('At /register?tab=login&redirectTo=%2Fprofile');
   });
 
   test('sends a user who logs out on the page to the landing page, not to log in', async () => {

@@ -39,6 +39,7 @@ function renderRegister(url = '/register') {
       <Routes>
         <Route path="/register" element={<Register />} />
         <Route path="/" element={<h1>Landing page</h1>} />
+        <Route path="/posts/new" element={<h1>New post page</h1>} />
       </Routes>
       <SessionStatus />
     </>,
@@ -269,9 +270,9 @@ describe('Register tabs', () => {
 });
 
 describe('Log In', () => {
-  async function logInAs({ name, password }: Credentials) {
+  async function logInAs({ name, password }: Credentials, url = '/register') {
     const user = userEvent.setup();
-    renderRegister();
+    renderRegister(url);
     await user.click(screen.getByRole('tab', { name: 'Log in' }));
     await user.type(screen.getByLabelText('Name'), name);
     await user.type(screen.getByLabelText('Password'), password);
@@ -288,6 +289,24 @@ describe('Log In', () => {
     expect(screen.getByText('Signed in as ivan')).toBeDefined();
     expect(signinUser).toHaveBeenCalledExactlyOnceWith(credentials);
     expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  test('goes back to the page in redirectTo after signing in', async () => {
+    vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+
+    await logInAs(credentials, '/register?tab=login&redirectTo=%2Fposts%2Fnew');
+
+    await screen.findByRole('heading', { name: 'New post page' });
+  });
+
+  test('goes to the landing page instead of a redirectTo on another site', async () => {
+    vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+
+    await logInAs(credentials, '/register?tab=login&redirectTo=%2F%2Fevil.example%2Fposts%2Fnew');
+
+    await screen.findByRole('heading', { name: 'Landing page' });
   });
 
   test('stays on the form, signed out, when the user can’t be loaded after signing in', async () => {
