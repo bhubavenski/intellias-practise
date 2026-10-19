@@ -18,6 +18,21 @@ export interface Author {
   topWork: string | null;
 }
 
+export interface Content {
+  authorId: number;
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  kind: string;
+  updatedAt: Generated<Timestamp>;
+  visibility: string;
+}
+
+export interface ContentTagXref {
+  contentId: number;
+  position: number;
+  tagId: number;
+}
+
 export interface Image {
   createdAt: Generated<Timestamp>;
   height: number;
@@ -25,6 +40,12 @@ export interface Image {
   ownerId: number;
   sizeBytes: number;
   width: number;
+}
+
+export interface Post {
+  contentId: number;
+  coverImageId: string | null;
+  text: string;
 }
 
 export interface RefreshToken {
@@ -67,7 +88,10 @@ export interface UserTagXref {
 
 export interface DB {
   author: Author;
+  content: Content;
+  content_tag_xref: ContentTagXref;
   image: Image;
+  post: Post;
   refresh_token: RefreshToken;
   tag: Tag;
   user: User;

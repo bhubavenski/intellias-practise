@@ -5,7 +5,13 @@
 
 export const constraints = {
   author_open_library_key_key: { table: 'author', kind: 'unique', columns: ['openLibraryKey'] },
+  content_author_fkey: { table: 'content', kind: 'foreign', columns: ['authorId'], references: 'user' },
+  content_tag_xref_content_fkey: { table: 'content_tag_xref', kind: 'foreign', columns: ['contentId'], references: 'content' },
+  content_tag_xref_tag_fkey: { table: 'content_tag_xref', kind: 'foreign', columns: ['tagId'], references: 'tag' },
   image_owner_fkey: { table: 'image', kind: 'foreign', columns: ['ownerId'], references: 'user' },
+  post_content_fkey: { table: 'post', kind: 'foreign', columns: ['contentId'], references: 'content' },
+  post_cover_image_fkey: { table: 'post', kind: 'foreign', columns: ['coverImageId'], references: 'image' },
+  post_cover_image_key: { table: 'post', kind: 'unique', columns: ['coverImageId'] },
   refresh_token_user_fkey: { table: 'refresh_token', kind: 'foreign', columns: ['userId'], references: 'user' },
   tag_normalized_name_key: { table: 'tag', kind: 'unique', columns: ['normalizedName'] },
   user_email_key: { table: 'user', kind: 'unique', columns: ['email'] },
