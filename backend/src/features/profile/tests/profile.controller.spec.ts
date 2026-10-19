@@ -6,7 +6,7 @@ import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
 import { logger } from '../../../lib/logger.ts';
 import { createAccessToken } from '../../auth/tokens.ts';
-import type { SocialLinks } from '../profile.schemas.ts';
+import type { ProfileImageSlot, SocialLinks } from '../profile.schemas.ts';
 import type { ProfileService } from '../profile.service.ts';
 
 const user = { id: 7, name: 'ivan' };
@@ -18,7 +18,16 @@ const interests = [{ id: 10, name: 'Law' }];
 const followedAuthors = [
   { id: 20, name: 'Robert C. Martin', openLibraryKey: 'OL2653686A', topWork: 'Clean Code' },
 ];
-const profile = { user, email: null, interests, followedAuthors, socialLinks: links };
+const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+const profile = {
+  user,
+  email: null,
+  avatar: portrait,
+  cover: null,
+  interests,
+  followedAuthors,
+  socialLinks: links,
+};
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 
 let profileService: Mocked<ProfileService>;
@@ -30,6 +39,7 @@ beforeEach(() => {
     replaceInterests: vi.fn(async () => ok(interests)),
     replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
+    replaceProfileImage: vi.fn(async () => ok(portrait)),
   };
   app = createApp({ profileService }).callback();
 });
@@ -242,5 +252,80 @@ describe('PUT /me/social-links', () => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
     expect(profileService.replaceSocialLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe.each<ProfileImageSlot>(['avatar', 'cover'])('PUT /me/%s', (slot) => {
+  function putProfileImage(body: unknown) {
+    return request(app)
+      .put(`/me/${slot}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(body as object);
+  }
+
+  test(`replaces the signed-in user's ${slot} with one of their images, and returns it`, async () => {
+    const response = await putProfileImage({ imageId: portrait.id });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ [slot]: portrait });
+    expect(profileService.replaceProfileImage).toHaveBeenCalledExactlyOnceWith(
+      user.id,
+      slot,
+      portrait.id
+    );
+  });
+
+  test(`removes the ${slot} for a null imageId, and returns null`, async () => {
+    profileService.replaceProfileImage.mockImplementation(async () => ok(null));
+
+    const response = await putProfileImage({ imageId: null });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ [slot]: null });
+    expect(profileService.replaceProfileImage).toHaveBeenCalledExactlyOnceWith(user.id, slot, null);
+  });
+
+  test.each([
+    { body: {}, why: 'without an imageId' },
+    { body: { imageId: 'portrait.webp' }, why: 'with an imageId that is not a UUID' },
+  ])('answers 400 INVALID_BODY $why, without replacing', async ({ body }) => {
+    const response = await putProfileImage(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_BODY');
+    expect(profileService.replaceProfileImage).not.toHaveBeenCalled();
+  });
+
+  test("answers 422 UNKNOWN_IMAGE for an image that isn't the signed-in user's", async () => {
+    profileService.replaceProfileImage.mockImplementation(async () =>
+      err({ type: 'UNKNOWN_IMAGE' })
+    );
+
+    const response = await putProfileImage({ imageId: portrait.id });
+
+    expect(response.status).toBe(422);
+    expect(response.body).toEqual({
+      code: 'UNKNOWN_IMAGE',
+      message: 'The image is not one of your images',
+    });
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    profileService.replaceProfileImage.mockImplementation(async () =>
+      err({ type: 'USER_NOT_FOUND' })
+    );
+
+    const response = await putProfileImage({ imageId: portrait.id });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header, without replacing', async () => {
+    const response = await request(app).put(`/me/${slot}`).send({ imageId: portrait.id });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
+    expect(profileService.replaceProfileImage).not.toHaveBeenCalled();
   });
 });

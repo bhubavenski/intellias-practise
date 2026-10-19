@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { rowIdSchema } from '../../lib/row-id.ts';
 import type { Author } from '../author/index.ts';
+import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
 
@@ -63,10 +64,20 @@ export const followedAuthorsSchema = z.object({
   authorIds: z.array(rowIdSchema).max(50, 'Choose up to 50 authors.'),
 });
 
+export const profileImageChoiceSchema = z.object({
+  imageId: imageIdSchema.nullable(),
+});
+
 export type Profile = {
   user: User;
   email: string | null;
+  avatar: Image | null;
+  cover: Image | null;
   interests: Tag[];
   followedAuthors: Author[];
   socialLinks: SocialLinks;
 };
+
+export type ProfileImages = Pick<Profile, 'avatar' | 'cover'>;
+
+export type ProfileImageSlot = keyof ProfileImages;

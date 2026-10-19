@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The images that users upload, such as a post's cover. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The images that users upload, such as a post's cover or a user's avatar. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [Uploading](#uploading)
 2. [Limitations](#limitations)
@@ -26,7 +26,7 @@ The file goes to MinIO under `<id>.webp` before the row is inserted, and is dele
 
 ## Limitations
 
-- An uploaded image that no post uses stays. A cleanup of the old ones will come if the storage grows.
+- An uploaded image that nothing shows stays. A cleanup of the old ones will come if the storage grows.
 - A deleted user's rows go with them, so their files are no longer served, but the files stay in MinIO until such a cleanup.
 - `GET /images/{id}` needs no token, so the cover of a private post shows to whoever has its URL. The id is a random UUID, which can't be guessed; that's acceptable until a private post's cover needs more.
 - Uploads have no rate limit of their own.

@@ -97,6 +97,8 @@ export interface Tag {
 }
 
 export interface User {
+  avatarImageId: string | null;
+  coverImageId: string | null;
   email: string;
   emailIsPublic: Generated<boolean>;
   id: Generated<number>;

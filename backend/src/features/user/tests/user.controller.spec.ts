@@ -26,7 +26,13 @@ beforeEach(() => {
 const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
 
 describe('GET /me', () => {
-  const account = { id: 7, name: 'ivan', email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+  const account = {
+    id: 7,
+    name: 'ivan',
+    email: 'Ivan.Petrov@Example.com',
+    emailIsPublic: false,
+    avatar: { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 },
+  };
 
   test('returns 200 with the user the access token was issued to, with their email', async () => {
     userService.getAccount.mockImplementation(async () => ok(account));

@@ -24,7 +24,7 @@ describe('GET /me', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
-      user: { ...registered, email: credentials.email, emailIsPublic: false },
+      user: { ...registered, email: credentials.email, emailIsPublic: false, avatar: null },
     });
   });
 

@@ -22,7 +22,7 @@ class ImageRepo extends BaseRepo<'image'> {
     );
   }
 
-  /** `IN_USE` while a post shows the image. */
+  /** `IN_USE` while a post or a user shows the image. */
   delete(id: string) {
     return this.remove(async () => {
       await this.db.deleteFrom('image').where('id', '=', id).execute();

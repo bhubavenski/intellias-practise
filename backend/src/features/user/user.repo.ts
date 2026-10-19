@@ -1,4 +1,5 @@
 import { BaseRepo } from '../../lib/repo/index.js';
+import { imageFromJoin } from '../image/index.ts';
 import type {
   Account,
   CreateUser,
@@ -33,13 +34,26 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findAccountById(id: number) {
-    return this.read<Account | undefined>(() =>
-      this.db
+    return this.read<Account | undefined>(async () => {
+      const row = await this.db
         .selectFrom('user')
-        .select(['id', 'name', 'email', 'emailIsPublic'])
-        .where('id', '=', id)
-        .executeTakeFirst()
-    );
+        .leftJoin('image', 'image.id', 'user.avatarImageId')
+        .select([
+          'user.id',
+          'user.name',
+          'user.email',
+          'user.emailIsPublic',
+          'image.id as avatarId',
+          'image.width as avatarWidth',
+          'image.height as avatarHeight',
+        ])
+        .where('user.id', '=', id)
+        .executeTakeFirst();
+      if (row === undefined) return undefined;
+
+      const { avatarId, avatarWidth, avatarHeight, ...account } = row;
+      return { ...account, avatar: imageFromJoin(avatarId, avatarWidth, avatarHeight) };
+    });
   }
 
   async findPasswordHashById(id: number) {
@@ -50,12 +64,14 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   async create(user: CreateUser) {
-    const query = await this.write(() =>
-      this.db
-        .insertInto('user')
-        .values({ name: user.name, password: user.password, email: user.email })
-        .returning('id')
-        .executeTakeFirstOrThrow()
+    const query = await this.write(
+      () =>
+        this.db
+          .insertInto('user')
+          .values({ name: user.name, password: user.password, email: user.email })
+          .returning('id')
+          .executeTakeFirstOrThrow(),
+      { references: [] }
     );
     return query.map(({ id }): User => ({ id, name: user.name }));
   }
@@ -69,7 +85,7 @@ class UserRepo extends BaseRepo<'user'> {
           .set({ email, emailIsPublic: isPublic })
           .where('id', '=', id)
           .executeTakeFirst(),
-      { unique: ['email'] }
+      { unique: ['email'], references: [] }
     );
     return updated.map(({ numUpdatedRows }) => numUpdatedRows > 0n);
   }

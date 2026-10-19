@@ -43,6 +43,7 @@ import {
 } from './features/post/index.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
+import { profileImageRepo } from './features/profile/profile-image.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
 import {
   createProfileService,
@@ -101,6 +102,8 @@ const defaultDeps: Deps = {
   profileService: createProfileService({
     userService,
     tagService,
+    imageService,
+    profileImageRepo,
     socialLinkRepo,
     interestRepo,
     followedAuthorRepo,

@@ -34,11 +34,11 @@ describe('keysOf', () => {
   });
 
   test('gives an empty list when the table has no such constraint', () => {
-    expect(keysOf('user', 'foreign')).toEqual([]);
+    expect(keysOf('tag', 'foreign')).toEqual([]);
   });
 
   test('types the keys from the catalog', () => {
     expectTypeOf<UniqueKeysOf<'user'>>().toEqualTypeOf<'email' | 'name'>();
-    expectTypeOf<ReferenceKeysOf<'user'>>().toBeNever();
+    expectTypeOf<ReferenceKeysOf<'tag'>>().toBeNever();
   });
 });

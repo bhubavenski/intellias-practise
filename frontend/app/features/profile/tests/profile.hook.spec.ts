@@ -17,6 +17,8 @@ function profileOf(id: number, name: string): Profile {
   return {
     user: { id, name },
     email: null,
+    avatar: null,
+    cover: null,
     interests: [],
     socialLinks: { linkedin: null, x: null },
     followedAuthors: [],

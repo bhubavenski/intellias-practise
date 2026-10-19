@@ -16,7 +16,7 @@ Users, their credentials and their email: looking a user up, saving one with the
 
 ### [Profile](./profile/Profile.md)
 
-What a user shows the other signed-in users about themselves, and how they change it.
+What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it.
 
 ### [Tag](./tag/Tag.md)
 
@@ -28,7 +28,7 @@ The shared catalog of authors that users follow, from Open Library: finding auth
 
 ### [Image](./image/Image.md)
 
-The images that users upload, such as a post's cover: checking and storing them in MinIO, and serving them.
+The images that users upload, such as a post's cover or a user's avatar: checking and storing them in MinIO, and serving them.
 
 ### [Post](./post/Post.md)
 

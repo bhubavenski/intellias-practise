@@ -81,9 +81,7 @@ beforeEach(() => {
     userService: { getUserById: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law])) },
     imageService: {
-      getImage: vi.fn(async () =>
-        ok({ id: coverId, ownerId: ivanId, width: 1600, height: 900, sizeBytes: 1 })
-      ),
+      getOwnImage: vi.fn(async () => ok({ id: coverId, width: 1600, height: 900 })),
       deleteImage: vi.fn(async () => {}),
     },
     bookService: { findOrStoreBook: vi.fn(async () => ok(5)) },
@@ -121,26 +119,16 @@ describe('createPost', () => {
     const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result.isOk()).toBe(true);
-    expect(deps.imageService.getImage).toHaveBeenCalledWith(coverId);
+    expect(deps.imageService.getOwnImage).toHaveBeenCalledWith(coverId, ivanId);
   });
 
-  test("returns UNKNOWN_IMAGE for another user's image as the cover, without storing", async () => {
-    deps.imageService.getImage.mockImplementation(async () =>
-      ok({ id: coverId, ownerId: mariaId, width: 1, height: 1, sizeBytes: 1 })
-    );
+  test("returns UNKNOWN_IMAGE for a cover that isn't the author's image, without storing", async () => {
+    deps.imageService.getOwnImage.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
 
     const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
     expect(deps.postRepo.create).not.toHaveBeenCalled();
-  });
-
-  test('returns UNKNOWN_IMAGE for a cover id that no image has', async () => {
-    deps.imageService.getImage.mockImplementation(async () => err({ type: 'IMAGE_NOT_FOUND' }));
-
-    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
   });
 
   test("stores the id of the draft's book, found or stored by its key", async () => {

@@ -38,7 +38,7 @@ tags:
   - name: catalog
     description: The shared catalogs that a profile's sections pick from
   - name: images
-    description: The images that users upload, such as a post's cover
+    description: The images that users upload, such as a post's cover or an avatar
   - name: posts
     description: The posts on the users' walls
   - name: comments
@@ -328,6 +328,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/avatar:
+    put:
+      tags: [profile]
+      operationId: replaceAvatar
+      summary: Replace the signed-in user's avatar
+      description: |
+        Makes one of the signed-in user's images, from `POST /images`, their avatar, and `null`
+        removes it. The image keeps the shape it was uploaded in, so a client crops it to a square
+        or a circle. The image it replaces is deleted, unless it's still shown elsewhere, e.g. as a
+        post's cover. Fields other than `imageId` are dropped. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileImageChoice'
+      responses:
+        '200':
+          description: The avatar as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatar]
+                properties:
+                  avatar:
+                    oneOf:
+                      - $ref: '#/components/schemas/Image'
+                      - type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: The `imageId` is no image of the signed-in user's. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownImageError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /me/cover:
+    put:
+      tags: [profile]
+      operationId: replaceCover
+      summary: Replace the signed-in user's profile cover
+      description: |
+        Makes one of the signed-in user's images, from `POST /images`, their profile cover, and
+        `null` removes it. The image it replaces is deleted, unless it's still shown elsewhere,
+        e.g. as a post's cover. Fields other than `imageId` are dropped. A valid token whose user
+        no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileImageChoice'
+      responses:
+        '200':
+          description: The profile cover as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cover]
+                properties:
+                  cover:
+                    oneOf:
+                      - $ref: '#/components/schemas/Image'
+                      - type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: The `imageId` is no image of the signed-in user's. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownImageError'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1041,7 +1130,7 @@ paths:
         Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
         `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
         upright and without the metadata of the file, such as a photo's location. Its `id` is what a
-        post's cover takes. A valid token whose user no longer exists gets 401
+        post's cover, an avatar and a profile cover take. A valid token whose user no longer exists gets 401
         `INVALID_ACCESS_TOKEN`.
       security:
         - bearerAuth: []
@@ -1376,8 +1465,8 @@ components:
 
     Account:
       type: object
-      description: The signed-in user, with their email.
-      required: [id, name, email, emailIsPublic]
+      description: The signed-in user, with their email and avatar.
+      required: [id, name, email, emailIsPublic, avatar]
       properties:
         id:
           type: integer
@@ -1393,6 +1482,11 @@ components:
           type: boolean
           description: Whether the user's profile shows the email to the other users.
           examples: [false]
+        avatar:
+          description: The user's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
 
     EmailSetting:
       type: object
@@ -1414,10 +1508,20 @@ components:
     Profile:
       type: object
       description: A user's profile, which every signed-in user can see.
-      required: [user, email, interests, followedAuthors, socialLinks]
+      required: [user, email, avatar, cover, interests, followedAuthors, socialLinks]
       properties:
         user:
           $ref: '#/components/schemas/User'
+        avatar:
+          description: The user's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        cover:
+          description: The wide picture at the top of the profile, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
         email:
           type: [string, 'null']
           format: email
@@ -1473,6 +1577,16 @@ components:
             The author's work with the most editions among those the catalog was built from, to
             tell apart authors with the same name; `null` when Open Library gives no title.
           examples: ['Clean Code']
+
+    ProfileImageChoice:
+      type: object
+      required: [imageId]
+      properties:
+        imageId:
+          type: [string, 'null']
+          format: uuid
+          description: One of the signed-in user's images, from `POST /images`, or `null` for none.
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
 
     SocialLinks:
       type: object

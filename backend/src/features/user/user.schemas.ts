@@ -1,4 +1,5 @@
 import z from 'zod';
+import type { Image } from '../image/index.ts';
 
 export const userSchema = z.object({
   id: z.number(),
@@ -16,6 +17,7 @@ export interface UserWithPasswordHash extends User {
 export interface Account extends User {
   email: string;
   emailIsPublic: boolean;
+  avatar: Image | null;
 }
 
 /** 254 characters: the longest address that mail servers deliver to (RFC 5321). */

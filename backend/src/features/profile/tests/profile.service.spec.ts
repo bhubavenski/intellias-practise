@@ -4,10 +4,15 @@ import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { InvalidRef } from '../../../lib/repo/index.ts';
 import type { Account } from '../../user/index.ts';
 import { createProfileService, type ProfileDeps, type ProfileService } from '../profile.service.ts';
-import type { SocialLinks } from '../profile.schemas.ts';
+import type { ProfileImageSlot, SocialLinks } from '../profile.schemas.ts';
 
 const user = { id: 1, name: 'ivan' };
-const privateAccount: Account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+const privateAccount: Account = {
+  ...user,
+  email: 'Ivan.Petrov@Example.com',
+  emailIsPublic: false,
+  avatar: null,
+};
 const anotherUserId = 2;
 const law = { id: 10, name: 'Law' };
 const ethics = { id: 11, name: 'Ethics' };
@@ -17,6 +22,8 @@ const links: SocialLinks = {
   linkedin: 'https://www.linkedin.com/in/ivan-petrov',
   x: null,
 };
+const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+const shelfPhoto = { id: '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e', width: 2048, height: 683 };
 
 function invalidUserRef(): InvalidRef<'userId'> {
   return {
@@ -24,6 +31,15 @@ function invalidUserRef(): InvalidRef<'userId'> {
     entity: 'user_social_link',
     key: 'userId',
     cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
+  };
+}
+
+function invalidImageRef(): InvalidRef<'avatarImageId'> {
+  return {
+    type: 'INVALID_REF',
+    entity: 'user',
+    key: 'avatarImageId',
+    cause: new DatabaseError('update violates foreign key constraint', 0, 'error'),
   };
 }
 
@@ -46,6 +62,14 @@ beforeEach(() => {
       getAccount: vi.fn(async () => ok(privateAccount)),
     },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law, ethics])) },
+    imageService: {
+      getOwnImage: vi.fn(async () => ok(portrait)),
+      deleteImage: vi.fn(async () => {}),
+    },
+    profileImageRepo: {
+      findByUser: vi.fn(async () => ok({ avatar: portrait, cover: null })),
+      replaceForUser: vi.fn(async () => ok({ replacedImageId: null })),
+    },
     socialLinkRepo: {
       findByUser: vi.fn(async () => ok(links)),
       replaceForUser: vi.fn(async () => ok(undefined)),
@@ -69,11 +93,14 @@ describe('getProfile', () => {
     expect(result._unsafeUnwrap()).toEqual({
       user,
       email: null,
+      avatar: portrait,
+      cover: null,
       interests: [law],
       followedAuthors: [martin],
       socialLinks: links,
     });
     expect(deps.userService.getAccount).toHaveBeenCalledWith(1);
+    expect(deps.profileImageRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.interestRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.followedAuthorRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.socialLinkRepo.findByUser).toHaveBeenCalledWith(1);
@@ -97,9 +124,18 @@ describe('getProfile', () => {
     const result = await profileService.getProfile(2, 1);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+    expect(deps.profileImageRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.interestRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.followedAuthorRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.socialLinkRepo.findByUser).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND when the user is deleted after their account is read', async () => {
+    deps.profileImageRepo.findByUser.mockImplementation(async () => ok(undefined));
+
+    const result = await profileService.getProfile(1, anotherUserId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 
@@ -188,6 +224,82 @@ describe('replaceSocialLinks', () => {
     deps.socialLinkRepo.replaceForUser.mockImplementation(async () => err(invalidUserRef()));
 
     const result = await profileService.replaceSocialLinks(1, links);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
+describe('replaceProfileImage', () => {
+  test.each<ProfileImageSlot>(['avatar', 'cover'])(
+    "makes one of the user's images their %s, and returns it",
+    async (slot) => {
+      const result = await profileService.replaceProfileImage(1, slot, portrait.id);
+
+      expect(result._unsafeUnwrap()).toEqual(portrait);
+      expect(deps.imageService.getOwnImage).toHaveBeenCalledWith(portrait.id, 1);
+      expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, slot, portrait.id);
+    }
+  );
+
+  test('removes the image for a null id, without looking an image up', async () => {
+    const result = await profileService.replaceProfileImage(1, 'avatar', null);
+
+    expect(result._unsafeUnwrap()).toBeNull();
+    expect(deps.imageService.getOwnImage).not.toHaveBeenCalled();
+    expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, 'avatar', null);
+  });
+
+  test('deletes the image it replaced', async () => {
+    deps.profileImageRepo.replaceForUser.mockImplementation(async () =>
+      ok({ replacedImageId: shelfPhoto.id })
+    );
+
+    await profileService.replaceProfileImage(1, 'avatar', portrait.id);
+
+    expect(deps.imageService.deleteImage).toHaveBeenCalledExactlyOnceWith(shelfPhoto.id);
+  });
+
+  test('keeps the image when the same one is set again', async () => {
+    deps.profileImageRepo.replaceForUser.mockImplementation(async () =>
+      ok({ replacedImageId: portrait.id })
+    );
+
+    await profileService.replaceProfileImage(1, 'avatar', portrait.id);
+
+    expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
+  });
+
+  test("returns UNKNOWN_IMAGE for an image that isn't the user's, without writing", async () => {
+    deps.imageService.getOwnImage.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
+
+    const result = await profileService.replaceProfileImage(1, 'avatar', shelfPhoto.id);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+    expect(deps.profileImageRepo.replaceForUser).not.toHaveBeenCalled();
+  });
+
+  test('returns UNKNOWN_IMAGE when the image is deleted after the check', async () => {
+    deps.profileImageRepo.replaceForUser.mockImplementation(async () => err(invalidImageRef()));
+
+    const result = await profileService.replaceProfileImage(1, 'avatar', portrait.id);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+    expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND for a user that does not exist, without writing', async () => {
+    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const result = await profileService.replaceProfileImage(2, 'avatar', portrait.id);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+    expect(deps.profileImageRepo.replaceForUser).not.toHaveBeenCalled();
+  });
+
+  test('returns USER_NOT_FOUND when the user is deleted after the check', async () => {
+    deps.profileImageRepo.replaceForUser.mockImplementation(async () => ok(undefined));
+
+    const result = await profileService.replaceProfileImage(1, 'avatar', null);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });

@@ -7,7 +7,7 @@ import { createUserService, type UserRepo, type UserService } from '../user.serv
 
 const user = { id: 1, name: 'ivan' };
 const userWithPasswordHash = { ...user, password: 'hash' };
-const account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false };
+const account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false, avatar: null };
 const newUser = { name: 'ivan', password: 'secret-1', email: 'Ivan.Petrov@Example.com' };
 
 function duplicateOn<K extends 'name' | 'email'>(key: K | undefined): DuplicateKey<K> {

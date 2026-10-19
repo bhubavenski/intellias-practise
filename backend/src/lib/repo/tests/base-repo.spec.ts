@@ -31,6 +31,10 @@ class TestRepo extends BaseRepo<'user'> {
     return this.write(operation);
   }
 
+  saveWithoutReferences<T>(operation: () => Promise<T>) {
+    return this.write(operation, { references: [] });
+  }
+
   delete<T>(operation: () => Promise<T>) {
     return this.remove(operation);
   }
@@ -81,10 +85,25 @@ describe('write', () => {
     });
   });
 
-  test('throws a foreign key violation, since user has no foreign keys', async () => {
-    await expect(testRepo.save(() => Promise.reject(pgError('23503')))).rejects.toThrow(
-      '[FOREIGN_KEY_VIOLATION]'
+  test('returns INVALID_REF for a violated foreign key', async () => {
+    const error = pgError('23503', 'user_avatar_image_fkey');
+
+    const result = await testRepo.save(() => Promise.reject(error));
+
+    expect(result.isErr() && result.error).toEqual({
+      type: 'INVALID_REF',
+      entity: 'user',
+      key: 'avatarImageId',
+      cause: error,
+    });
+  });
+
+  test('throws a foreign key violation when the write is given no references', async () => {
+    const saving = testRepo.saveWithoutReferences(() =>
+      Promise.reject(pgError('23503', 'user_avatar_image_fkey'))
     );
+
+    await expect(saving).rejects.toThrow('[FOREIGN_KEY_VIOLATION]');
   });
 
   test('throws any other failure', async () => {

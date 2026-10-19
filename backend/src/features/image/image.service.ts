@@ -4,7 +4,6 @@ import { err, ok, type Result } from 'neverthrow';
 import sharp from 'sharp';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import type { ObjectStorage, StoredObject } from '../../lib/object-storage.ts';
-import type { UserNotFound } from '../user/index.ts';
 import type { imageRepo } from './image.repo.ts';
 import type { Image, StoredImage } from './image.schemas.ts';
 
@@ -13,6 +12,11 @@ export type UnsupportedImageType = { type: 'UNSUPPORTED_IMAGE_TYPE' };
 export type InvalidImage = { type: 'INVALID_IMAGE' };
 
 export type ImageNotFound = { type: 'IMAGE_NOT_FOUND' };
+
+export type UnknownImage = { type: 'UNKNOWN_IMAGE' };
+
+/** The uploader was deleted after their access token was issued. */
+export type OwnerNotFound = { type: 'OWNER_NOT_FOUND' };
 
 export type ImageRepo = Pick<typeof imageRepo, 'create' | 'findById' | 'delete'>;
 
@@ -25,7 +29,9 @@ const MAX_SIDE = 2048;
 
 export const STORED_TYPE = 'image/webp';
 
-const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
+const OWNER_NOT_FOUND: OwnerNotFound = { type: 'OWNER_NOT_FOUND' };
+
+const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
 
 export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
   return {
@@ -36,7 +42,7 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
     async uploadImage(
       ownerId: number,
       file: Buffer
-    ): Promise<Result<Image, UnsupportedImageType | InvalidImage | UserNotFound>> {
+    ): Promise<Result<Image, UnsupportedImageType | InvalidImage | OwnerNotFound>> {
       const detected = await fileTypeFromBuffer(file);
       if (detected === undefined || !ACCEPTED_TYPES.has(detected.mime)) {
         return err({ type: 'UNSUPPORTED_IMAGE_TYPE' });
@@ -56,30 +62,31 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
 
       const created = await imageRepo.create(image);
       if (created.isErr()) {
-        // INVALID_REF on ownerId: the user was deleted after the token was issued.
         await objectStorage.delete(objectKeyOf(image.id));
-        return err(USER_NOT_FOUND);
+        return err(OWNER_NOT_FOUND);
       }
 
       return ok({ id: image.id, width: image.width, height: image.height });
     },
 
-    /** The image's row, with its owner. */
-    async getImage(id: string): Promise<Result<StoredImage, ImageNotFound>> {
+    /** UNKNOWN_IMAGE also for another user's image, so that its owner isn't revealed. */
+    async getOwnImage(id: string, ownerId: number): Promise<Result<Image, UnknownImage>> {
       const found = await imageRepo.findById(id);
       const image = found.unwrapOr(undefined);
-      return image ? ok(image) : err({ type: 'IMAGE_NOT_FOUND' });
+      if (image?.ownerId !== ownerId) return err(UNKNOWN_IMAGE);
+
+      return ok({ id: image.id, width: image.width, height: image.height });
     },
 
     /**
-     * Deletes the row, then the file. An image that a post still shows is kept, and the attempt
-     * logged: the caller deletes an image only once no post shows it.
+     * Deletes the row, then the file. An image that is still shown, e.g. as a post's cover or a
+     * user's avatar, is kept, and the attempt logged.
      */
     async deleteImage(id: string): Promise<void> {
       const deleted = await imageRepo.delete(id);
       if (deleted.isErr()) {
         const { logger, logContext } = getCurrentLogger();
-        logger.warn('An image that a post shows was not deleted', {
+        logger.warn('An image that is still shown was not deleted', {
           source: { file: 'image.service.ts' },
           context: { ...logContext, imageId: id },
         });

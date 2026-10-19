@@ -33,7 +33,7 @@ export type User = {
 };
 
 /**
- * The signed-in user, with their email.
+ * The signed-in user, with their email and avatar.
  */
 export type Account = {
     id: number;
@@ -43,6 +43,10 @@ export type Account = {
      * Whether the user's profile shows the email to the other users.
      */
     emailIsPublic: boolean;
+    /**
+     * The user's picture, or `null` when they have none.
+     */
+    avatar: Image | null;
 };
 
 /**
@@ -63,6 +67,14 @@ export type EmailSetting = {
  */
 export type Profile = {
     user: User;
+    /**
+     * The user's picture, or `null` when they have none.
+     */
+    avatar: Image | null;
+    /**
+     * The wide picture at the top of the profile, or `null` when they have none.
+     */
+    cover: Image | null;
     /**
      * The user's email, when they made it public or the profile is the signed-in user's own;
      * otherwise `null`.
@@ -108,6 +120,13 @@ export type Author = {
      *
      */
     topWork: string | null;
+};
+
+export type ProfileImageChoice = {
+    /**
+     * One of the signed-in user's images, from `POST /images`, or `null` for none.
+     */
+    imageId: string | null;
 };
 
 /**
@@ -829,6 +848,100 @@ export type GetProfileResponses = {
 };
 
 export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
+
+export type ReplaceAvatarData = {
+    body: ProfileImageChoice;
+    path?: never;
+    query?: never;
+    url: '/me/avatar';
+};
+
+export type ReplaceAvatarErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The `imageId` is no image of the signed-in user's. Nothing is changed.
+     */
+    422: UnknownImageError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceAvatarError = ReplaceAvatarErrors[keyof ReplaceAvatarErrors];
+
+export type ReplaceAvatarResponses = {
+    /**
+     * The avatar as it's stored.
+     */
+    200: {
+        avatar: Image | null;
+    };
+};
+
+export type ReplaceAvatarResponse = ReplaceAvatarResponses[keyof ReplaceAvatarResponses];
+
+export type ReplaceCoverData = {
+    body: ProfileImageChoice;
+    path?: never;
+    query?: never;
+    url: '/me/cover';
+};
+
+export type ReplaceCoverErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The `imageId` is no image of the signed-in user's. Nothing is changed.
+     */
+    422: UnknownImageError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceCoverError = ReplaceCoverErrors[keyof ReplaceCoverErrors];
+
+export type ReplaceCoverResponses = {
+    /**
+     * The profile cover as it's stored.
+     */
+    200: {
+        cover: Image | null;
+    };
+};
+
+export type ReplaceCoverResponse = ReplaceCoverResponses[keyof ReplaceCoverResponses];
 
 export type ReplaceSocialLinksData = {
     body: SocialLinks;

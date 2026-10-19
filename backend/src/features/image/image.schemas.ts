@@ -7,5 +7,15 @@ export type StoredImage = Image & { ownerId: number; sizeBytes: number };
 
 export const imageIdSchema = z.uuid();
 
+/** An image from a left join, whose columns are null when there's no image. */
+export function imageFromJoin(
+  id: string | null,
+  width: number | null,
+  height: number | null
+): Image | null {
+  if (id === null || width === null || height === null) return null;
+  return { id, width, height };
+}
+
 /** The most an upload may weigh, before it's processed. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

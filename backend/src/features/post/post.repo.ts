@@ -4,7 +4,7 @@ import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
 import { toBook, type Book } from '../book/index.ts';
-import type { Image } from '../image/index.ts';
+import { imageFromJoin } from '../image/index.ts';
 import type { Tag } from '../tag/index.ts';
 import type { Post, Visibility } from './post.schemas.ts';
 
@@ -257,7 +257,7 @@ function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
     title: row.title,
     summary: row.summary,
     body: row.body,
-    coverImage: coverOf(row),
+    coverImage: imageFromJoin(row.coverId, row.coverWidth, row.coverHeight),
     book: bookOf(row),
     tags,
     likeCount: row.likeCount,
@@ -269,12 +269,6 @@ function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
-}
-
-/** The left join leaves the image's columns null when the post has no cover. */
-function coverOf({ coverId, coverWidth, coverHeight }: PostRow): Image | null {
-  if (coverId === null || coverWidth === null || coverHeight === null) return null;
-  return { id: coverId, width: coverWidth, height: coverHeight };
 }
 
 /** The left join leaves the book's columns null when the post is about no book. */

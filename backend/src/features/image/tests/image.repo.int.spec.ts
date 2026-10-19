@@ -70,3 +70,32 @@ test("deleting a user deletes their images' rows", async () => {
 
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toBeUndefined();
 });
+
+test("returns IN_USE by user for a user's avatar, and keeps it", async () => {
+  const image = makeStoredImage(ownerId);
+  await imageRepo.create(image);
+  await db.updateTable('user').set('avatarImageId', image.id).where('id', '=', ownerId).execute();
+
+  const result = await imageRepo.delete(image.id);
+
+  expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'IN_USE', by: 'user' });
+  expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toEqual(image);
+});
+
+test('deleting a user deletes the rows of the images that are their avatar and cover', async () => {
+  const avatar = makeStoredImage(ownerId);
+  const cover = makeStoredImage(ownerId);
+  await imageRepo.create(avatar);
+  await imageRepo.create(cover);
+  await db
+    .updateTable('user')
+    .set({ avatarImageId: avatar.id, coverImageId: cover.id })
+    .where('id', '=', ownerId)
+    .execute();
+
+  const deleted = await userRepo.delete(ownerId);
+
+  expect(deleted._unsafeUnwrap()).toBe(true);
+  expect((await imageRepo.findById(avatar.id))._unsafeUnwrap()).toBeUndefined();
+  expect((await imageRepo.findById(cover.id))._unsafeUnwrap()).toBeUndefined();
+});

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser, uniqueEmail } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
 import { userRepo } from '../user.repo.js';
@@ -88,6 +89,21 @@ describe('findAccountById', () => {
       name: user.name,
       email: 'Ivan.Petrov@Example.com',
       emailIsPublic: false,
+      avatar: null,
+    });
+  });
+
+  test('returns the avatar with its size', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+    const avatar = await insertImageRow(id);
+    await db.updateTable('user').set('avatarImageId', avatar.id).where('id', '=', id).execute();
+
+    const result = await userRepo.findAccountById(id);
+
+    expect(result._unsafeUnwrap()?.avatar).toEqual({
+      id: avatar.id,
+      width: avatar.width,
+      height: avatar.height,
     });
   });
 

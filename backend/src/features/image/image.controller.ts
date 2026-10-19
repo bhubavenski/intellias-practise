@@ -39,8 +39,7 @@ function sendImageError(ctx: Context, error: ImageError) {
       ctx.status = 400;
       ctx.body = { code: 'INVALID_IMAGE', message: 'The image can not be read' };
       return;
-    case 'USER_NOT_FOUND':
-      // The access token is valid, but its user was deleted after it was issued.
+    case 'OWNER_NOT_FOUND':
       ctx.status = 401;
       ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
       return;

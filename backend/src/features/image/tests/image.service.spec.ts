@@ -94,7 +94,7 @@ describe('uploadImage', () => {
     expect(objectStorage.objects.size).toBe(0);
   });
 
-  test('returns USER_NOT_FOUND for a deleted owner, and deletes the stored file', async () => {
+  test('returns OWNER_NOT_FOUND for a deleted owner, and deletes the stored file', async () => {
     imageRepo.create.mockImplementation(async () =>
       err({
         type: 'INVALID_REF',
@@ -106,25 +106,36 @@ describe('uploadImage', () => {
 
     const result = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'OWNER_NOT_FOUND' });
     expect(objectStorage.objects.size).toBe(0);
   });
 });
 
-describe('getImage', () => {
-  test('returns the row of an image, with its owner', async () => {
+describe('getOwnImage', () => {
+  test("returns the owner's image without its owner and size in bytes", async () => {
     const row = { id: 'image-id', ownerId, width: 40, height: 30, sizeBytes: 100 };
     imageRepo.findById.mockImplementation(async () => ok(row));
 
-    expect((await imageService.getImage('image-id'))._unsafeUnwrap()).toEqual(row);
+    const result = await imageService.getOwnImage('image-id', ownerId);
+
+    expect(result._unsafeUnwrap()).toEqual({ id: 'image-id', width: 40, height: 30 });
   });
 
-  test('returns IMAGE_NOT_FOUND for an id nobody has', async () => {
+  test("returns UNKNOWN_IMAGE for another user's image", async () => {
+    const row = { id: 'image-id', ownerId: ownerId + 1, width: 40, height: 30, sizeBytes: 100 };
+    imageRepo.findById.mockImplementation(async () => ok(row));
+
+    const result = await imageService.getOwnImage('image-id', ownerId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+  });
+
+  test('returns UNKNOWN_IMAGE for an id nobody has', async () => {
     imageRepo.findById.mockImplementation(async () => ok(undefined));
 
-    expect((await imageService.getImage('image-id'))._unsafeUnwrapErr()).toEqual({
-      type: 'IMAGE_NOT_FOUND',
-    });
+    const result = await imageService.getOwnImage('image-id', ownerId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
   });
 });
 
@@ -139,7 +150,7 @@ describe('deleteImage', () => {
     expect(objectStorage.objects.size).toBe(0);
   });
 
-  test('keeps the stored file of an image that a post still shows', async () => {
+  test('keeps the stored file of an image that is still shown', async () => {
     const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
     imageRepo.delete.mockImplementation(async () =>
       err({

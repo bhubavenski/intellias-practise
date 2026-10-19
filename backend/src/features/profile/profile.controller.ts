@@ -1,23 +1,34 @@
 import Router from '@koa/router';
-import type { Context } from 'koa';
+import type { Context, ParameterizedContext } from 'koa';
 import { safeTry } from 'neverthrow';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { followedAuthorsSchema, interestsSchema, socialLinksSchema } from './profile.schemas.ts';
+import {
+  followedAuthorsSchema,
+  interestsSchema,
+  profileImageChoiceSchema,
+  socialLinksSchema,
+  type ProfileImageSlot,
+} from './profile.schemas.ts';
 import type { ProfileService } from './profile.service.ts';
 
 const LOG_SOURCE = { file: 'profile.controller.ts' };
-
 
 type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 
 type OwnProfileError =
   | InvalidBody
   | ServiceError<
-      Pick<ProfileService, 'replaceInterests' | 'replaceFollowedAuthors' | 'replaceSocialLinks'>
+      Pick<
+        ProfileService,
+        | 'replaceInterests'
+        | 'replaceFollowedAuthors'
+        | 'replaceSocialLinks'
+        | 'replaceProfileImage'
+      >
     >;
 
 function sendProfileError(ctx: Context, error: ProfileError) {
@@ -50,6 +61,10 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
     case 'UNKNOWN_AUTHOR':
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_AUTHOR', message: 'One of the authors does not exist' };
+      return;
+    case 'UNKNOWN_IMAGE':
+      ctx.status = 422;
+      ctx.body = { code: 'UNKNOWN_IMAGE', message: 'The image is not one of your images' };
       return;
     default: {
       const unhandled: never = error;
@@ -129,7 +144,27 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
     );
   });
 
+  router.put('/me/avatar', requireAuth, (ctx) => replaceProfileImage(ctx, 'avatar'));
+
+  router.put('/me/cover', requireAuth, (ctx) => replaceProfileImage(ctx, 'cover'));
+
   return router;
+
+  async function replaceProfileImage(ctx: ParameterizedContext<AuthState>, slot: ProfileImageSlot) {
+    const logicResult = await safeTry(async function* () {
+      const { imageId } = yield* parseBody(ctx.request.body, profileImageChoiceSchema);
+      return await profileService.replaceProfileImage(ctx.state.auth.userId, slot, imageId);
+    });
+
+    logicResult.match(
+      (image) => {
+        logSectionReplaced(slot, { imageId: image?.id ?? null });
+        ctx.status = 200;
+        ctx.body = { [slot]: image };
+      },
+      (error) => sendOwnProfileError(ctx, error)
+    );
+  }
 }
 
 /** What a PUT stored: the section and how much of it, never its content. */

@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -153,6 +153,45 @@ export const getProfile = <ThrowOnError extends boolean = false>(options: Option
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/users/{id}/profile',
     ...options
+});
+
+/**
+ * Replace the signed-in user's avatar
+ *
+ * Makes one of the signed-in user's images, from `POST /images`, their avatar, and `null`
+ * removes it. The image keeps the shape it was uploaded in, so a client crops it to a square
+ * or a circle. The image it replaces is deleted, unless it's still shown elsewhere, e.g. as a
+ * post's cover. Fields other than `imageId` are dropped. A valid token whose user no longer
+ * exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceAvatar = <ThrowOnError extends boolean = false>(options: Options<ReplaceAvatarData, ThrowOnError>): RequestResult<ReplaceAvatarResponses, ReplaceAvatarErrors, ThrowOnError> => (options.client ?? client).put<ReplaceAvatarResponses, ReplaceAvatarErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/avatar',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace the signed-in user's profile cover
+ *
+ * Makes one of the signed-in user's images, from `POST /images`, their profile cover, and
+ * `null` removes it. The image it replaces is deleted, unless it's still shown elsewhere,
+ * e.g. as a post's cover. Fields other than `imageId` are dropped. A valid token whose user
+ * no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceCover = <ThrowOnError extends boolean = false>(options: Options<ReplaceCoverData, ThrowOnError>): RequestResult<ReplaceCoverResponses, ReplaceCoverErrors, ThrowOnError> => (options.client ?? client).put<ReplaceCoverResponses, ReplaceCoverErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/cover',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -432,7 +471,7 @@ export const searchBooks = <ThrowOnError extends boolean = false>(options: Optio
  * Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
  * `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
  * upright and without the metadata of the file, such as a photo's location. Its `id` is what a
- * post's cover takes. A valid token whose user no longer exists gets 401
+ * post's cover, an avatar and a profile cover take. A valid token whose user no longer exists gets 401
  * `INVALID_ACCESS_TOKEN`.
  *
  */

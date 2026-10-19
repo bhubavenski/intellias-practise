@@ -2,7 +2,7 @@ import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toPage } from '../../lib/page.ts';
 import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
 import type { BookCatalogUnavailable, BookService, UnknownBook } from '../book/index.ts';
-import type { ImageService } from '../image/index.ts';
+import type { ImageService, UnknownImage } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { contentLikeRepo } from './content-like.repo.ts';
@@ -12,8 +12,6 @@ import type { NewPost, Post, PostDraft, WallPage } from './post.schemas.ts';
 export type PostNotFound = { type: 'POST_NOT_FOUND' };
 
 export type NotPostAuthor = { type: 'NOT_POST_AUTHOR' };
-
-export type UnknownImage = { type: 'UNKNOWN_IMAGE' };
 
 export type ImageInUse = { type: 'IMAGE_IN_USE' };
 
@@ -34,7 +32,7 @@ export type PostDeps = {
   postRepo: Pick<typeof postRepo, 'create' | 'update' | 'delete' | 'findAccess' | 'findPosts'>;
   userService: Pick<UserService, 'getUserById'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
-  imageService: Pick<ImageService, 'getImage' | 'deleteImage'>;
+  imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
   bookService: Pick<BookService, 'findOrStoreBook'>;
   contentLikeRepo: Pick<typeof contentLikeRepo, 'like' | 'unlike'>;
 };
@@ -219,9 +217,8 @@ export function createPostService({
   ): Promise<Result<void, UnknownImage>> {
     if (coverImageId === null) return ok(undefined);
 
-    const image = await imageService.getImage(coverImageId);
-    const isAuthors = image.isOk() && image.value.ownerId === authorId;
-    return isAuthors ? ok(undefined) : err(UNKNOWN_IMAGE);
+    const image = await imageService.getOwnImage(coverImageId, authorId);
+    return image.map(() => undefined);
   }
 
   /**

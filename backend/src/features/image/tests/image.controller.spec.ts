@@ -18,7 +18,7 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   imageService = {
     uploadImage: vi.fn(async () => ok(image)),
-    getImage: vi.fn(),
+    getOwnImage: vi.fn(),
     deleteImage: vi.fn(),
     getImageFile: vi.fn(async () =>
       ok({ body: Readable.from(Buffer.from('webp bytes')), contentType: 'image/webp', size: 10 })
@@ -90,7 +90,7 @@ describe('POST /images', () => {
   });
 
   test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
-    imageService.uploadImage.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    imageService.uploadImage.mockImplementation(async () => err({ type: 'OWNER_NOT_FOUND' }));
 
     const response = await uploadFile('image', Buffer.from('bytes'));
 
