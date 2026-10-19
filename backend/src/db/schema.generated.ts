@@ -28,6 +28,21 @@ export interface Book {
   title: string;
 }
 
+export interface Comment {
+  authorId: number;
+  contentId: number;
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  parentCommentId: number | null;
+  text: string;
+}
+
+export interface CommentLikeXref {
+  commentId: number;
+  createdAt: Generated<Timestamp>;
+  userId: number;
+}
+
 export interface Content {
   authorId: number;
   bookId: number | null;
@@ -36,6 +51,12 @@ export interface Content {
   kind: string;
   updatedAt: Generated<Timestamp>;
   visibility: string;
+}
+
+export interface ContentLikeXref {
+  contentId: number;
+  createdAt: Generated<Timestamp>;
+  userId: number;
 }
 
 export interface ContentTagXref {
@@ -100,7 +121,10 @@ export interface UserTagXref {
 export interface DB {
   author: Author;
   book: Book;
+  comment: Comment;
+  comment_like_xref: CommentLikeXref;
   content: Content;
+  content_like_xref: ContentLikeXref;
   content_tag_xref: ContentTagXref;
   image: Image;
   post: Post;
