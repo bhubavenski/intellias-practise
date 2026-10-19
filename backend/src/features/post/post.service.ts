@@ -1,0 +1,179 @@
+import { err, ok, safeTry, type Result } from 'neverthrow';
+import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
+import type { ImageService } from '../image/index.ts';
+import type { Tag, TagService } from '../tag/index.ts';
+import type { UserNotFound, UserService } from '../user/index.ts';
+import type { PostAccess, postRepo, PostFields } from './post.repo.ts';
+import type { Post, PostDraft, WallPage } from './post.schemas.ts';
+
+export type PostNotFound = { type: 'POST_NOT_FOUND' };
+
+export type NotPostAuthor = { type: 'NOT_POST_AUTHOR' };
+
+export type UnknownImage = { type: 'UNKNOWN_IMAGE' };
+
+export type ImageInUse = { type: 'IMAGE_IN_USE' };
+
+export type Wall = { posts: Post[]; nextBefore: number | null };
+
+export type PostDeps = {
+  postRepo: Pick<typeof postRepo, 'create' | 'update' | 'delete' | 'findAccess' | 'findPosts'>;
+  userService: Pick<UserService, 'getUserById'>;
+  tagService: Pick<TagService, 'findOrCreateTags'>;
+  imageService: Pick<ImageService, 'getImage' | 'deleteImage'>;
+};
+
+const POST_NOT_FOUND: PostNotFound = { type: 'POST_NOT_FOUND' };
+const NOT_POST_AUTHOR: NotPostAuthor = { type: 'NOT_POST_AUTHOR' };
+const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
+const IMAGE_IN_USE: ImageInUse = { type: 'IMAGE_IN_USE' };
+const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
+
+export function createPostService({ postRepo, userService, tagService, imageService }: PostDeps) {
+  return {
+    async createPost(
+      authorId: number,
+      draft: PostDraft
+    ): Promise<Result<Post, UserNotFound | UnknownImage | ImageInUse>> {
+      return safeTry(async function* () {
+        yield* await checkCover(draft.coverImageId, authorId);
+        const tags = yield* await tagService.findOrCreateTags(draft.tags);
+
+        const created = await postRepo.create(authorId, fieldsOf(draft, tags));
+        if (created.isErr()) return err(toWriteError(created.error));
+
+        return ok(await readWrittenPost(created.value, authorId));
+      });
+    },
+
+    /** Another user's private post isn't found, so that its existence isn't told. */
+    async getPost(id: number, viewerId: number): Promise<Result<Post, PostNotFound>> {
+      const found = await postRepo.findPosts({ viewerId, ids: [id] });
+      const post = found.unwrapOr([]).at(0);
+      return post ? ok(post) : err(POST_NOT_FOUND);
+    },
+
+    /** A cover that the edit removes or replaces is deleted. */
+    async replacePost(
+      id: number,
+      editorId: number,
+      draft: PostDraft
+    ): Promise<
+      Result<Post, PostNotFound | NotPostAuthor | UserNotFound | UnknownImage | ImageInUse>
+    > {
+      return safeTry(async function* () {
+        const access = yield* await findChangeable(id, editorId);
+        yield* await checkCover(draft.coverImageId, editorId);
+        const tags = yield* await tagService.findOrCreateTags(draft.tags);
+
+        const updated = await postRepo.update(id, fieldsOf(draft, tags));
+        if (updated.isErr()) return err(toWriteError(updated.error));
+
+        const replacedCover =
+          access.coverImageId !== draft.coverImageId ? access.coverImageId : null;
+        if (replacedCover !== null) await imageService.deleteImage(replacedCover);
+
+        return ok(await readWrittenPost(id, editorId));
+      });
+    },
+
+    /** Its cover is deleted too. */
+    async deletePost(
+      id: number,
+      editorId: number
+    ): Promise<Result<void, PostNotFound | NotPostAuthor>> {
+      return safeTry(async function* () {
+        const access = yield* await findChangeable(id, editorId);
+
+        const deleted = await postRepo.delete(id);
+        // Nothing keeps a content row from being deleted: what points to it goes with it.
+        if (deleted.isErr())
+          throw new Error('A post could not be deleted', { cause: deleted.error });
+
+        if (access.coverImageId !== null) await imageService.deleteImage(access.coverImageId);
+        return ok(undefined);
+      });
+    },
+
+    /** The user's own wall shows their private posts too, another user's only the public ones. */
+    async listUserPosts(
+      userId: number,
+      viewerId: number,
+      { before, limit }: WallPage
+    ): Promise<Result<Wall, UserNotFound>> {
+      return safeTry(async function* () {
+        yield* await userService.getUserById(userId);
+
+        // One more than the page, to tell whether there's a next one.
+        const found = yield* await postRepo.findPosts({
+          viewerId,
+          authorId: userId,
+          before,
+          limit: limit + 1,
+        });
+        const posts = found.slice(0, limit);
+        const lastPost = posts.at(-1);
+        const hasNextPage = found.length > limit && lastPost !== undefined;
+        const nextBefore = hasNextPage ? lastPost.id : null;
+
+        return ok({ posts, nextBefore });
+      });
+    },
+  };
+
+  async function findChangeable(
+    id: number,
+    editorId: number
+  ): Promise<Result<PostAccess, PostNotFound | NotPostAuthor>> {
+    const found = await postRepo.findAccess(id);
+    const access = found.unwrapOr(undefined);
+    const isReadable =
+      access !== undefined && (access.visibility === 'public' || access.authorId === editorId);
+
+    if (!isReadable) return err(POST_NOT_FOUND);
+    if (access.authorId !== editorId) return err(NOT_POST_AUTHOR);
+    return ok(access);
+  }
+
+  /** A cover is one of the author's own images. */
+  async function checkCover(
+    coverImageId: string | null,
+    authorId: number
+  ): Promise<Result<void, UnknownImage>> {
+    if (coverImageId === null) return ok(undefined);
+
+    const image = await imageService.getImage(coverImageId);
+    const isAuthors = image.isOk() && image.value.ownerId === authorId;
+    return isAuthors ? ok(undefined) : err(UNKNOWN_IMAGE);
+  }
+
+  /** The author may read their own post, whatever its visibility. */
+  async function readWrittenPost(id: number, authorId: number): Promise<Post> {
+    const found = await postRepo.findPosts({ viewerId: authorId, ids: [id] });
+    const post = found.unwrapOr([]).at(0);
+    if (post === undefined) throw new Error(`Post ${id} is gone right after it was written`);
+    return post;
+  }
+}
+
+export type PostService = ReturnType<typeof createPostService>;
+
+function fieldsOf(draft: PostDraft, tags: Tag[]): PostFields {
+  return {
+    visibility: draft.visibility,
+    text: draft.text,
+    coverImageId: draft.coverImageId,
+    tagIds: tags.map((tag) => tag.id),
+  };
+}
+
+/** What a failed write of a post means, by the key that its constraint is on. */
+function toWriteError(error: DuplicateKey | InvalidRef): UserNotFound | UnknownImage | ImageInUse {
+  // The post's only unique key is its cover.
+  if (error.type === 'DUPLICATE_KEY') return IMAGE_IN_USE;
+  // The author was deleted after their token was issued.
+  if (error.key === 'authorId') return USER_NOT_FOUND;
+  // The cover was deleted after it was checked.
+  if (error.key === 'coverImageId') return UNKNOWN_IMAGE;
+  throw new Error('Unexpected failure to write a post', { cause: error });
+}

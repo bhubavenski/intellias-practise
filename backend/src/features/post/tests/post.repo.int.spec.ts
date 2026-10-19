@@ -1,0 +1,193 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { insertImageRow } from '../../../../test/images-db.ts';
+import { makeNewUser } from '../../../../test/users.ts';
+import { db } from '../../../db/db.ts';
+import { tagRepo, type Tag } from '../../tag/index.ts';
+import { userRepo } from '../../user/index.ts';
+import { postRepo, type PostFields } from '../post.repo.ts';
+
+let ivanId: number;
+let mariaId: number;
+let law: Tag;
+let ethics: Tag;
+
+beforeEach(async () => {
+  ivanId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
+  mariaId = (await userRepo.create(makeNewUser('maria')))._unsafeUnwrap().id;
+  [law, ethics] = (await tagRepo.findOrCreateByNames(['Law', 'Ethics']))._unsafeUnwrap() as [
+    Tag,
+    Tag,
+  ];
+});
+
+function makeFields(overrides: Partial<PostFields> = {}): PostFields {
+  return {
+    visibility: 'public',
+    text: 'Finished Clean Code',
+    coverImageId: null,
+    tagIds: [],
+    ...overrides,
+  };
+}
+
+async function createPost(authorId: number, overrides: Partial<PostFields> = {}) {
+  return (await postRepo.create(authorId, makeFields(overrides)))._unsafeUnwrap();
+}
+
+async function findPosts(...args: Parameters<typeof postRepo.findPosts>) {
+  return (await postRepo.findPosts(...args))._unsafeUnwrap();
+}
+
+async function countRows(table: 'content' | 'post' | 'content_tag_xref') {
+  const { count } = await db
+    .selectFrom(table)
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .executeTakeFirstOrThrow();
+  return Number(count);
+}
+
+describe('create, then findPosts', () => {
+  test('stores the post with its author, cover and tags in their order', async () => {
+    const cover = await insertImageRow(ivanId);
+
+    const id = await createPost(ivanId, { coverImageId: cover.id, tagIds: [ethics.id, law.id] });
+
+    expect(await findPosts({ viewerId: ivanId, ids: [id] })).toEqual([
+      {
+        id,
+        author: { id: ivanId, name: 'ivan' },
+        visibility: 'public',
+        text: 'Finished Clean Code',
+        coverImage: { id: cover.id, width: 1600, height: 900 },
+        tags: [ethics, law],
+        createdAt: expect.any(Date),
+        updatedAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  test('returns DUPLICATE_KEY on coverImageId for another post’s cover, and writes nothing', async () => {
+    const cover = await insertImageRow(ivanId);
+    await createPost(ivanId, { coverImageId: cover.id });
+
+    const result = await postRepo.create(ivanId, makeFields({ coverImageId: cover.id }));
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'DUPLICATE_KEY', key: 'coverImageId' });
+    expect(await countRows('content')).toBe(1);
+  });
+
+  test('returns INVALID_REF on authorId for an author that does not exist, and writes nothing', async () => {
+    const result = await postRepo.create(mariaId + 1, makeFields({ tagIds: [law.id] }));
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'authorId' });
+    expect(await countRows('content')).toBe(0);
+    expect(await countRows('content_tag_xref')).toBe(0);
+  });
+});
+
+describe('findPosts', () => {
+  test("shows another user's public post, and hides their private one", async () => {
+    const publicId = await createPost(ivanId);
+    await createPost(ivanId, { visibility: 'private' });
+
+    const found = await findPosts({ viewerId: mariaId, authorId: ivanId });
+
+    expect(found.map((post) => post.id)).toEqual([publicId]);
+  });
+
+  test('shows the author their own private post', async () => {
+    const privateId = await createPost(ivanId, { visibility: 'private' });
+
+    const found = await findPosts({ viewerId: ivanId, authorId: ivanId });
+
+    expect(found.map((post) => post.id)).toEqual([privateId]);
+  });
+
+  test("lists one author's posts, the newest first", async () => {
+    const first = await createPost(ivanId);
+    await createPost(mariaId);
+    const second = await createPost(ivanId);
+
+    const found = await findPosts({ viewerId: mariaId, authorId: ivanId });
+
+    expect(found.map((post) => post.id)).toEqual([second, first]);
+  });
+
+  test('returns only the posts older than `before`, at most `limit`', async () => {
+    const ids = [];
+    for (let n = 0; n < 4; n++) ids.push(await createPost(ivanId));
+
+    const found = await findPosts({ viewerId: ivanId, authorId: ivanId, before: ids[3], limit: 2 });
+
+    expect(found.map((post) => post.id)).toEqual([ids[2], ids[1]]);
+  });
+
+  test('finds nothing for no ids, without a query', async () => {
+    await createPost(ivanId);
+
+    expect(await findPosts({ viewerId: ivanId, ids: [] })).toEqual([]);
+  });
+});
+
+describe('update', () => {
+  test("replaces the post's text, cover, tags and visibility, and moves updatedAt", async () => {
+    const id = await createPost(ivanId, { tagIds: [law.id] });
+    const [before] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const cover = await insertImageRow(ivanId);
+
+    await postRepo.update(id, {
+      visibility: 'private',
+      text: 'Halfway through',
+      coverImageId: cover.id,
+      tagIds: [ethics.id],
+    });
+
+    const [after] = await findPosts({ viewerId: ivanId, ids: [id] });
+    expect(after).toMatchObject({
+      visibility: 'private',
+      text: 'Halfway through',
+      coverImage: { id: cover.id },
+      tags: [ethics],
+      createdAt: before!.createdAt,
+    });
+    expect(after!.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
+  });
+});
+
+describe('findAccess', () => {
+  test("returns the post's author, visibility and cover", async () => {
+    const cover = await insertImageRow(ivanId);
+    const id = await createPost(ivanId, { visibility: 'private', coverImageId: cover.id });
+
+    expect((await postRepo.findAccess(id))._unsafeUnwrap()).toEqual({
+      authorId: ivanId,
+      visibility: 'private',
+      coverImageId: cover.id,
+    });
+  });
+
+  test('finds nothing for an id nobody has', async () => {
+    expect((await postRepo.findAccess(1))._unsafeUnwrap()).toBeUndefined();
+  });
+});
+
+describe('deleting', () => {
+  test('delete removes the post and its tags, and keeps the tags in the catalog', async () => {
+    const id = await createPost(ivanId, { tagIds: [law.id] });
+
+    await postRepo.delete(id);
+
+    expect(await countRows('post')).toBe(0);
+    expect(await countRows('content_tag_xref')).toBe(0);
+    expect((await tagRepo.search('law', 10))._unsafeUnwrap()).toEqual([law]);
+  });
+
+  test('deleting a user deletes their posts', async () => {
+    await createPost(ivanId, { tagIds: [law.id] });
+
+    await userRepo.delete(ivanId);
+
+    expect(await countRows('content')).toBe(0);
+    expect(await countRows('post')).toBe(0);
+  });
+});

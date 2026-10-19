@@ -1,0 +1,206 @@
+import type Koa from 'koa';
+import { err, ok } from 'neverthrow';
+import request from 'supertest';
+import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { CONFIG } from '../../../config.ts';
+import { createApp } from '../../../create-app.ts';
+import { createAccessToken } from '../../auth/tokens.ts';
+import type { Post } from '../post.schemas.ts';
+import type { PostService } from '../post.service.ts';
+
+const ivanId = 7;
+const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
+const post: Post = {
+  id: 101,
+  author: { id: ivanId, name: 'ivan' },
+  visibility: 'public',
+  text: 'Finished Clean Code',
+  coverImage: null,
+  tags: [{ id: 10, name: 'Law' }],
+  createdAt: new Date('2026-10-19T09:30:00.000Z'),
+  updatedAt: new Date('2026-10-19T09:30:00.000Z'),
+};
+const postJson = {
+  ...post,
+  createdAt: '2026-10-19T09:30:00.000Z',
+  updatedAt: '2026-10-19T09:30:00.000Z',
+};
+
+let postService: Mocked<PostService>;
+let app: ReturnType<Koa['callback']>;
+
+beforeEach(() => {
+  postService = {
+    createPost: vi.fn(async () => ok(post)),
+    getPost: vi.fn(async () => ok(post)),
+    replacePost: vi.fn(async () => ok(post)),
+    deletePost: vi.fn(async () => ok(undefined)),
+    listUserPosts: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+  };
+  app = createApp({ postService }).callback();
+});
+
+function asIvan(test: request.Test) {
+  return test.set('Authorization', `Bearer ${accessToken}`);
+}
+
+describe('POST /posts', () => {
+  test('answers 201 with the post, published from the draft with its defaults', async () => {
+    const response = await asIvan(request(app).post('/posts')).send({
+      text: ' Finished Clean Code ',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ post: postJson });
+    expect(postService.createPost).toHaveBeenCalledExactlyOnceWith(ivanId, {
+      text: 'Finished Clean Code',
+      coverImageId: null,
+      tags: [],
+      visibility: 'public',
+    });
+  });
+
+  test('answers 400 INVALID_BODY for a draft without a text or a cover, without publishing', async () => {
+    const response = await asIvan(request(app).post('/posts')).send({ text: '' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_BODY',
+      issues: [expect.objectContaining({ path: ['text'] })],
+    });
+    expect(postService.createPost).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { error: 'UNKNOWN_IMAGE', status: 422, code: 'UNKNOWN_IMAGE' },
+    { error: 'IMAGE_IN_USE', status: 409, code: 'IMAGE_IN_USE' },
+    { error: 'USER_NOT_FOUND', status: 401, code: 'INVALID_ACCESS_TOKEN' },
+  ] as const)(
+    'answers $status $code when the service returns $error',
+    async ({ error, status, code }) => {
+      postService.createPost.mockImplementation(async () => err({ type: error }));
+
+      const response = await asIvan(request(app).post('/posts')).send({ text: 'Notes' });
+
+      expect(response.status).toBe(status);
+      expect(response.body.code).toBe(code);
+    }
+  );
+
+  test('answers 401 MISSING_ACCESS_TOKEN without a token, without publishing', async () => {
+    const response = await request(app).post('/posts').send({ text: 'Notes' });
+
+    expect(response.status).toBe(401);
+    expect(postService.createPost).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /posts/:id', () => {
+  test('answers 200 with the post, as the signed-in user may read it', async () => {
+    const response = await asIvan(request(app).get('/posts/101'));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ post: postJson });
+    expect(postService.getPost).toHaveBeenCalledExactlyOnceWith(101, ivanId);
+  });
+
+  test('answers 404 POST_NOT_FOUND when the service finds no post', async () => {
+    postService.getPost.mockImplementation(async () => err({ type: 'POST_NOT_FOUND' }));
+
+    const response = await asIvan(request(app).get('/posts/101'));
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'POST_NOT_FOUND', message: 'Post not found' });
+  });
+
+  test.each(['first', '0', '2147483648'])(
+    'answers 404 POST_NOT_FOUND for the id %s, without looking it up',
+    async (id) => {
+      const response = await asIvan(request(app).get(`/posts/${id}`));
+
+      expect(response.status).toBe(404);
+      expect(postService.getPost).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe('PUT /posts/:id', () => {
+  test('answers 200 with the post, edited from the draft', async () => {
+    const response = await asIvan(request(app).put('/posts/101')).send({
+      text: 'Halfway through',
+      visibility: 'private',
+    });
+
+    expect(response.status).toBe(200);
+    expect(postService.replacePost).toHaveBeenCalledExactlyOnceWith(
+      101,
+      ivanId,
+      expect.objectContaining({ text: 'Halfway through', visibility: 'private' })
+    );
+  });
+
+  test("answers 403 NOT_POST_AUTHOR for another user's post", async () => {
+    postService.replacePost.mockImplementation(async () => err({ type: 'NOT_POST_AUTHOR' }));
+
+    const response = await asIvan(request(app).put('/posts/101')).send({ text: 'Mine now' });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({
+      code: 'NOT_POST_AUTHOR',
+      message: 'Only the author may change the post',
+    });
+  });
+});
+
+describe('DELETE /posts/:id', () => {
+  test('answers 204 once the service deletes the post', async () => {
+    const response = await asIvan(request(app).delete('/posts/101'));
+
+    expect(response.status).toBe(204);
+    expect(postService.deletePost).toHaveBeenCalledExactlyOnceWith(101, ivanId);
+  });
+
+  test("answers 403 NOT_POST_AUTHOR for another user's post", async () => {
+    postService.deletePost.mockImplementation(async () => err({ type: 'NOT_POST_AUTHOR' }));
+
+    const response = await asIvan(request(app).delete('/posts/101'));
+
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('GET /users/:id/posts', () => {
+  test('answers 200 with a page of the wall, 20 posts from the newest by default', async () => {
+    const response = await asIvan(request(app).get('/users/8/posts'));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ posts: [postJson], nextBefore: null });
+    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, { limit: 20 });
+  });
+
+  test('passes before and limit from the query string', async () => {
+    await asIvan(request(app).get('/users/8/posts').query({ before: '120', limit: '5' }));
+
+    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+      before: 120,
+      limit: 5,
+    });
+  });
+
+  test('answers 400 INVALID_QUERY for a limit over 50, without listing', async () => {
+    const response = await asIvan(request(app).get('/users/8/posts').query({ limit: '51' }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_QUERY');
+    expect(postService.listUserPosts).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
+    postService.listUserPosts.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await asIvan(request(app).get('/users/8/posts'));
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+  });
+});

@@ -30,6 +30,10 @@ The shared catalog of authors that users follow, from Open Library: finding auth
 
 The images that users upload, such as a post's cover: checking and storing them in MinIO, and serving them.
 
+### [Post](./post/Post.md)
+
+The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them.
+
 ## Inside a module
 
 ```mermaid

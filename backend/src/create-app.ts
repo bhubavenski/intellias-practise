@@ -20,6 +20,8 @@ import {
   imageRepo,
   type ImageService,
 } from './features/image/index.ts';
+import { createPostRouter } from './features/post/post.controller.ts';
+import { createPostService, postRepo, type PostService } from './features/post/index.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
@@ -52,10 +54,12 @@ export type Deps = {
   tagService: TagService;
   authorService: AuthorService;
   imageService: ImageService;
+  postService: PostService;
 };
 
 const userService = createUserService(userRepo);
 const tagService = createTagService(tagRepo);
+const imageService = createImageService({ imageRepo, objectStorage });
 
 const defaultDeps: Deps = {
   authService: createAuthService(
@@ -73,7 +77,8 @@ const defaultDeps: Deps = {
   }),
   tagService,
   authorService: createAuthorService(authorRepo),
-  imageService: createImageService({ imageRepo, objectStorage }),
+  imageService,
+  postService: createPostService({ postRepo, userService, tagService, imageService }),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -121,6 +126,8 @@ export function createApp(
   app.use(
     createImageRouter(dependencies.imageService, CONFIG.JWT_SECRET).routes()
   );
+
+  app.use(createPostRouter(dependencies.postService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }
