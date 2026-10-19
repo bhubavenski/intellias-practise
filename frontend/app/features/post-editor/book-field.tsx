@@ -2,6 +2,7 @@ import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Field, Label 
 import { BookOpenIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import type { ResultAsync } from 'neverthrow';
 import { useState, type ChangeEvent } from 'react';
+import { Spinner } from '~/components/ui/spinner';
 import type { Book } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { findBooks } from '~/features/catalog/catalog.data';
@@ -16,12 +17,12 @@ type BookFieldProps = {
 /** The book the post is about, found by its title or authors while they're typed. */
 export function BookField({ book, onChange, error }: BookFieldProps) {
   const [query, setQuery] = useState('');
-  const foundBooks = useSearchResults(searchBooks, query);
+  const { results: foundBooks, isSearching } = useSearchResults(searchBooks, query);
   const options = foundBooks.map((found) => ({
     book: found,
     byline: bylineOf(found),
   }));
-  const hasOptions = options.length > 0;
+  const showsOptions = options.length > 0 || isSearching;
   const chosenByline = book ? bylineOf(book) : undefined;
 
   return (
@@ -52,7 +53,7 @@ export function BookField({ book, onChange, error }: BookFieldProps) {
                 placeholder="A book's title or author"
                 className="h-9 w-64 border-b border-line bg-transparent text-sm text-editor-ink outline-none placeholder:text-editor-label focus:border-editor-accent"
               />
-              {hasOptions && (
+              {showsOptions && (
                 <ComboboxOptions
                   static
                   className="absolute right-0 bottom-full z-10 mb-2 max-h-80 w-96 overflow-auto rounded-xl border border-line bg-white p-1 shadow-card"
@@ -84,6 +85,9 @@ export function BookField({ book, onChange, error }: BookFieldProps) {
                       </span>
                     </ComboboxOption>
                   ))}
+                  {isSearching && (
+                    <Spinner className="px-3 py-2 text-sm text-ink-400">Searching for books…</Spinner>
+                  )}
                 </ComboboxOptions>
               )}
             </div>

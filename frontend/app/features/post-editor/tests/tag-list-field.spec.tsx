@@ -1,8 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { okAsync } from 'neverthrow';
+import { ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { CallError } from '~/api/errors';
+import type { SearchTagsError, Tag } from '~/api/generated';
 import { findTags } from '~/features/catalog/catalog.data';
 import { TagListField } from '../tag-list-field';
 
@@ -34,11 +36,17 @@ function renderTags(initialTags: string[] = []) {
 }
 
 function listedTags() {
-  const items = screen.getByRole('list', { name: 'Tags' }).querySelectorAll('li');
+  const items = screen.getByRole('list', { name: 'Tags:' }).querySelectorAll('li');
   return Array.from(items, (item) => item.textContent);
 }
 
 describe('TagListField', () => {
+  test('labels the tags "Tags:"', () => {
+    renderTags(['Clean code']);
+
+    screen.getByRole('list', { name: 'Tags:' });
+  });
+
   test('opens an empty tag with the focus in it on "+"', async () => {
     renderTags();
 
@@ -58,6 +66,21 @@ describe('TagListField', () => {
     await screen.findByRole('option', { name: 'Software engineering' });
     screen.getByRole('option', { name: 'Software architecture' });
     expect(findTags).toHaveBeenLastCalledWith('soft');
+  });
+
+  test('shows that tags are being searched for until they arrive', async () => {
+    let finish!: (result: Result<Tag[], SearchTagsError | CallError>) => void;
+    vi.mocked(findTags).mockReturnValue(new ResultAsync(new Promise((resolve) => (finish = resolve))));
+    renderTags();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tag' }));
+
+    await userEvent.keyboard('soft');
+
+    expect((await screen.findByRole('status')).textContent).toBe('Searching for tags…');
+    await waitFor(() => expect(findTags).toHaveBeenCalled());
+    await act(async () => finish(ok([{ id: 1, name: 'Software engineering' }])));
+    screen.getByRole('option', { name: 'Software engineering' });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   test('adds what is typed on Enter, and closes the new tag', async () => {

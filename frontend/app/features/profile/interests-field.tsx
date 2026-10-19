@@ -17,7 +17,7 @@ type InterestsFieldProps = {
 
 export function InterestsField({ names, onChange, error }: InterestsFieldProps) {
   const [query, setQuery] = useState('');
-  const foundNames = useSearchResults(searchTagNames, query);
+  const { results: foundNames } = useSearchResults(searchTagNames, query);
   const typedName = cleanTagName(query);
   const isTypedNameNew =
     typedName !== '' && !includesTagName(foundNames, typedName) && !includesTagName(names, typedName);

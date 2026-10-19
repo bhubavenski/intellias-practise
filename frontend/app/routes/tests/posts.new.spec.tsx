@@ -113,7 +113,7 @@ describe('NewPostPage', () => {
 
       renderNewPostPage();
 
-      const tags = await screen.findByRole('list', { name: 'Tags' });
+      const tags = await screen.findByRole('list', { name: 'Tags:' });
       within(tags).getByText('Software engineering');
       screen.getByText('Clean Code');
       expect(screen.getByRole('switch', { name: 'Only me' }).getAttribute('aria-checked')).toBe(

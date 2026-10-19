@@ -1,6 +1,7 @@
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from '@headlessui/react';
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react';
+import { useId, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react';
+import { Spinner } from '~/components/ui/spinner';
 import { useSearchResults } from '~/features/catalog/search-results.hook';
 import {
   cleanTagName,
@@ -26,18 +27,22 @@ const TAG_BOX = 'flex h-8 items-center bg-editor-tag px-3 text-sm text-editor-ta
 export function TagListField({ tags, onChange }: TagListFieldProps) {
   const [isAdding, setIsAdding] = useState(false);
   const [query, setQuery] = useState('');
-  const foundNames = useSearchResults(searchTagNames, query);
+  const { results: foundNames, isSearching } = useSearchResults(searchTagNames, query);
+  const labelId = useId();
   const typedName = cleanTagName(query);
   const isTypedNameNew = typedName !== '' && !includesTagName(foundNames, typedName);
   const suggestions = foundNames.filter((name) => !includesTagName(tags, name));
   const options = isTypedNameNew ? [typedName, ...suggestions] : suggestions;
-  const hasOptions = isAdding && options.length > 0;
+  const showsOptions = isAdding && (options.length > 0 || isSearching);
   const canAddMore = tags.length < MAX_TAGS;
   const showsAddButton = canAddMore && !isAdding;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <ul aria-label="Tags" className="contents">
+      <span id={labelId} className="mr-1 text-sm text-editor-muted">
+        Tags:
+      </span>
+      <ul aria-labelledby={labelId} className="contents">
         {tags.map((tag) => (
           <li key={normalizeTagName(tag)} className={`group gap-1.5 ${TAG_BOX}`}>
             {tag}
@@ -66,7 +71,7 @@ export function TagListField({ tags, onChange }: TagListFieldProps) {
               placeholder="Tag"
               className={`w-40 outline-none placeholder:text-editor-tag-ink/50 ${TAG_BOX}`}
             />
-            {hasOptions && (
+            {showsOptions && (
               <ComboboxOptions
                 static
                 className="absolute bottom-full left-0 z-10 mb-2 max-h-64 w-64 overflow-auto rounded-xl border border-line bg-white p-1 font-sans shadow-card"
@@ -80,6 +85,9 @@ export function TagListField({ tags, onChange }: TagListFieldProps) {
                     {optionLabel(name)}
                   </ComboboxOption>
                 ))}
+                {isSearching && (
+                  <Spinner className="px-3 py-2 text-sm text-ink-400">Searching for tags…</Spinner>
+                )}
               </ComboboxOptions>
             )}
           </div>
