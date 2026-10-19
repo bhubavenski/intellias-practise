@@ -5,6 +5,7 @@
 
 export const constraints = {
   author_open_library_key_key: { table: 'author', kind: 'unique', columns: ['openLibraryKey'] },
+  image_owner_fkey: { table: 'image', kind: 'foreign', columns: ['ownerId'], references: 'user' },
   refresh_token_user_fkey: { table: 'refresh_token', kind: 'foreign', columns: ['userId'], references: 'user' },
   tag_normalized_name_key: { table: 'tag', kind: 'unique', columns: ['normalizedName'] },
   user_email_key: { table: 'user', kind: 'unique', columns: ['email'] },

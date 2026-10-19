@@ -18,6 +18,15 @@ export interface Author {
   topWork: string | null;
 }
 
+export interface Image {
+  createdAt: Generated<Timestamp>;
+  height: number;
+  id: string;
+  ownerId: number;
+  sizeBytes: number;
+  width: number;
+}
+
 export interface RefreshToken {
   expiresAt: Timestamp;
   id: string;
@@ -58,6 +67,7 @@ export interface UserTagXref {
 
 export interface DB {
   author: Author;
+  image: Image;
   refresh_token: RefreshToken;
   tag: Tag;
   user: User;
