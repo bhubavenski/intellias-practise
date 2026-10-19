@@ -49,9 +49,9 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `docker/secrets/jwt-secret.txt` | Docker Compose: the backend container |
 | `docker/secrets/storage-secret-key.txt` | Docker Compose: MinIO and the backend container |
 | `backend/secrets/db_password`, `backend/secrets/jwt_secret`, `backend/secrets/storage_secret_key` | The backend on the host, with `SECRETS_DIR=./secrets` |
-| `backend/test/secrets/db_password`, `backend/test/secrets/jwt_secret`, `backend/test/secrets/storage_secret_key` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
-| `docker/secrets/db-test-password.txt` | Docker Compose: the test database. The same password as `backend/test/secrets/db_password`. |
-| `docker/secrets/storage-test-secret-key.txt` | Docker Compose: the tests' MinIO. The same key as `backend/test/secrets/storage_secret_key`. |
+| `backend/test/secrets/db_password`, `backend/test/secrets/jwt_secret`, `backend/test/secrets/storage_secret_key` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env`. The tests and `npm run test:db` create them. |
+| `docker/secrets/db-test-password.txt` | Docker Compose: the test database. The same password as `backend/test/secrets/db_password`, created with it. |
+| `docker/secrets/storage-test-secret-key.txt` | Docker Compose: the tests' MinIO. The same key as `backend/test/secrets/storage_secret_key`, created with it. |
 
 ## npm scripts
 
@@ -70,7 +70,7 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `npm run db:fetch-authors` | Rewrites the authors' seed file from Open Library. |
 | `npm test` | Runs the unit and the integration tests. |
 | `npm run test:unit` / `npm run test:int` | Runs only the unit or only the integration tests. |
-| `npm run test:db` | Starts the test database and the tests' MinIO, and waits until they're ready. |
+| `npm run test:db` | Creates the tests' secrets that don't exist yet, then starts the test database and the tests' MinIO, and waits until they're ready. |
 
 ## Migrations and generated types
 
@@ -87,16 +87,14 @@ The tests run with Vitest, in two projects:
 
 Each part of the code keeps its tests in a `tests/` folder next to it.
 
-Once, before the first run:
+Once, before the first run, copy [env.example](./env.example) to `backend/test/.env` and set the test database and the tests' MinIO in it:
 
-1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password, `backend/test/secrets/storage_secret_key` and `docker/secrets/storage-test-secret-key.txt`, with the same key, and `backend/test/secrets/jwt_secret`.
-2. Copy [env.example](./env.example) to `backend/test/.env` and set the test database and the tests' MinIO in it:
-   ```env
-   DB_PORT=5434
-   DB_NAME=library_community_test
-   SECRETS_DIR=./test/secrets
-   STORAGE_ENDPOINT=http://localhost:9002
-   ```
+```env
+DB_PORT=5434
+DB_NAME=library_community_test
+SECRETS_DIR=./test/secrets
+STORAGE_ENDPOINT=http://localhost:9002
+```
 
 Then:
 
@@ -106,7 +104,7 @@ npm run test:db
 npm test
 ```
 
-The test database is the `db-test` service in [docker-compose.yaml](../docker/docker-compose.yaml): port `5434`, data kept in memory, so it starts empty every time. `docker compose up` doesn't start it. Before the integration tests, Vitest runs the migrations on it ([test/global-setup.ts](./test/global-setup.ts)), and [test/setup-integration.ts](./test/setup-integration.ts) runs around every integration test file: each test starts from empty tables ([test/reset-db.ts](./test/reset-db.ts)), and the file's database connections are closed at its end. A new integration test file needs neither. The integration test files run one at a time, since they share the database. The unit tests don't need it.
+The test database is the `db-test` service in [docker-compose.yaml](../docker/docker-compose.yaml): port `5434`, data kept in memory, so it starts empty every time. `docker compose up` doesn't start it. Before any test, Vitest creates the tests' secrets that don't exist yet, each with a random value, as `npm run test:db` does ([test/test-secrets.ts](./test/test-secrets.ts)). Before the integration tests, it also runs the migrations on the test database ([test/global-setup.ts](./test/global-setup.ts)), and [test/setup-integration.ts](./test/setup-integration.ts) runs around every integration test file: each test starts from empty tables ([test/reset-db.ts](./test/reset-db.ts)), and the file's database connections are closed at its end. A new integration test file needs neither. The integration test files run one at a time, since they share the database. The unit tests don't need it.
 
 ## What happens at startup
 

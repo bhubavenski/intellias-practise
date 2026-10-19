@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
         test: {
           name: 'unit',
           include: ['src/**/*.spec.ts'],
+          globalSetup: ['./test/secrets-setup.ts'],
           exclude: [...configDefaults.exclude, 'src/**/*.int.spec.ts'],
         },
       },
@@ -24,7 +25,7 @@ export default defineConfig(({ mode }) => ({
         test: {
           name: 'integration',
           include: ['src/**/*.int.spec.ts'],
-          globalSetup: ['./test/global-setup.ts'],
+          globalSetup: ['./test/secrets-setup.ts', './test/global-setup.ts'],
           setupFiles: ['./test/setup-integration.ts'],
           fileParallelism: false,
         },

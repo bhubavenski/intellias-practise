@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
-    "test:db": "docker compose -f ../docker/docker-compose.yaml up -d --wait db-test storage-test"
+    "test:db": "node test/create-test-secrets.script.ts && docker compose -f ../docker/docker-compose.yaml up -d --wait db-test storage-test"
   },
   "type": "module",
   "dependencies": {
