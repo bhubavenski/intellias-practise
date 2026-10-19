@@ -18,7 +18,7 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
   const bookUrl = book ? openLibraryUrl(book.openLibraryKey) : undefined;
 
   return (
-    <article className="relative">
+    <article className="relative wrap-anywhere">
       <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-profile-featured">
         {coverUrl ? (
           <img src={coverUrl} alt="" className="size-full object-cover" />
