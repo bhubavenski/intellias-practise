@@ -10,6 +10,7 @@ describe('toDbError', () => {
   test.each([
     ['23505', 'DUPLICATE_KEY'],
     ['23503', 'FOREIGN_KEY_VIOLATION'],
+    ['23001', 'FOREIGN_KEY_VIOLATION'],
     ['23502', 'NOT_NULL_VIOLATION'],
     ['40P01', 'DEADLOCK'],
     ['57014', 'TIMEOUT_ERROR'],

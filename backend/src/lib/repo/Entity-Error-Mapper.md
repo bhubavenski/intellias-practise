@@ -51,7 +51,7 @@ So the design doesn't depend on how constraints are named. It depends on the cat
 |---|---|---|---|---|
 | `toDuplicateKey` | INSERT / UPDATE | 23505 unique violation | `kind: 'unique'`, on this table | `key`: its columns |
 | `toInvalidRef` | INSERT / UPDATE | 23503 foreign key violation | `kind: 'foreign'`, on this table | `key`: its columns |
-| `toInUse` | DELETE | 23503 foreign key violation | `kind: 'foreign'`, **pointing to** this table | `by`: the table that holds it |
+| `toInUse` | DELETE | 23503 foreign key violation, or 23001 for `ON DELETE RESTRICT` | `kind: 'foreign'`, **pointing to** this table | `by`: the table that holds it |
 
 The two foreign key builders read the same Postgres error from opposite sides. Take a `session` table whose `userId` points to `user`:
 

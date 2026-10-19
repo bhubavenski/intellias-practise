@@ -20,6 +20,8 @@ export function toDbError(error: unknown): DbError {
       case '23505':
         return { type: 'DUPLICATE_KEY', error: pgError };
       case '23503':
+      // restrict_violation: a delete that a foreign key with ON DELETE RESTRICT stops.
+      case '23001':
         return { type: 'FOREIGN_KEY_VIOLATION', error: pgError };
       case '23502':
         return { type: 'NOT_NULL_VIOLATION', error: pgError };

@@ -53,7 +53,7 @@ Every failure is first classified by `toDbError` in [db-error.ts](./db-error.ts)
 | `DbError` | From | Today | Why |
 |---|---|---|---|
 | `DUPLICATE_KEY` | 23505 unique violation | returned by `write` | Caused by the data. Only the database can check uniqueness reliably: a `SELECT` before the `INSERT` races with other requests. |
-| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation | returned by `write` and `remove` | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write. |
+| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation, or 23001 when the key is `ON DELETE RESTRICT` | returned by `write` and `remove` | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write. |
 | `NOT_NULL_VIOLATION` | 23502 | thrown | Validation should have caught it before the query, so it means a bug. |
 | `DEADLOCK` | 40P01 | thrown | Infrastructure. |
 | `TIMEOUT_ERROR` | 57014 | thrown | Infrastructure. |
@@ -145,7 +145,7 @@ The errors a service can get back:
 |---|---|---|---|
 | `DUPLICATE_KEY` | 23505 unique violation | a unique value is taken | `key`: the unique key, e.g. `'name'` |
 | `INVALID_REF` | 23503 on INSERT / UPDATE | a foreign key points to a missing row | `key`: the foreign key column |
-| `IN_USE` | 23503 on DELETE | another row still references this one | `by`: the referencing table |
+| `IN_USE` | 23503 or 23001 on DELETE | another row still references this one | `by`: the referencing table |
 
 `DUPLICATE_KEY` keeps its Postgres name because it means the same thing everywhere. The foreign key error is renamed because its meaning depends on the operation.
 
