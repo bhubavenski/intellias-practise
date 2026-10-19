@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
 
 /* Design tokens: the components in app/components/ui/ are built from these. */
 @theme {

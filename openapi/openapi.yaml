@@ -1840,8 +1840,8 @@ components:
           type: string
           maxLength: 10000
           default: ''
-          description: The post's content. Trimmed.
-          examples: ['I started it for the rules, and kept reading for the examples.']
+          description: The post's content, in GitHub Flavored Markdown. Trimmed.
+          examples: ['I started it for the **rules**, and kept reading for the examples.']
         coverImageId:
           type: [string, 'null']
           format: uuid
@@ -1918,7 +1918,8 @@ components:
           examples: ['The chapter on names changed how I review code.']
         body:
           type: string
-          examples: ['I started it for the rules, and kept reading for the examples.']
+          description: In GitHub Flavored Markdown.
+          examples: ['I started it for the **rules**, and kept reading for the examples.']
         coverImage:
           oneOf:
             - $ref: '#/components/schemas/Image'

@@ -78,6 +78,23 @@ describe('PostPage', () => {
     expect(fetchPost).toHaveBeenCalledExactlyOnceWith(101);
   });
 
+  test("shows the body's Markdown, with its headings a level under the post's title", async () => {
+    const body = '# Names\n\nThey take **time**.\n\n- Say why\n- Say what\n\n<script>alert(1)</script>';
+    vi.mocked(fetchPost).mockReturnValue(okAsync({ ...post, body }));
+
+    renderPostPage(101);
+
+    await screen.findByRole('heading', { level: 2, name: 'Names' });
+    const article = screen.getByRole('article');
+    expect(within(article).getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(within(article).getByText('time').tagName).toBe('STRONG');
+    expect(within(article).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Say why',
+      'Say what',
+    ]);
+    expect(article.querySelector('script')).toBeNull();
+  });
+
   test("links the author's name to their profile", async () => {
     renderPostPage(101);
 

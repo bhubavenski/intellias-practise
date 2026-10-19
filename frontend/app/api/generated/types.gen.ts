@@ -279,7 +279,7 @@ export type PostDraft = {
      */
     summary?: string | null;
     /**
-     * The post's content. Trimmed.
+     * The post's content, in GitHub Flavored Markdown. Trimmed.
      */
     body?: string;
     /**
@@ -313,6 +313,9 @@ export type Post = {
      */
     title: string | null;
     summary: string | null;
+    /**
+     * In GitHub Flavored Markdown.
+     */
     body: string;
     coverImage: Image | null;
     book: Book | null;

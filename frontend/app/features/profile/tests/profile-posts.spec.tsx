@@ -116,6 +116,17 @@ describe("ProfilePosts", () => {
     ).toBeNull();
   });
 
+  test("shows a body without its Markdown for a post without a summary", async () => {
+    vi.mocked(fetchUserPosts).mockReturnValue(
+      okAsync([makePost({ body: "## Slow at first\n\nThen **hard** to put down." })]),
+    );
+
+    renderPosts();
+
+    const preview = await screen.findByText("Slow at first Then hard to put down.");
+    expect(preview.querySelector("h2, strong")).toBeNull();
+  });
+
   test("shows the reposted post's title and book for a repost", async () => {
     const original = makePost({ id: 90, title: "Read this", book: cleanCode });
     vi.mocked(fetchUserPosts).mockReturnValue(

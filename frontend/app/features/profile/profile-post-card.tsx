@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, BookOpenIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import type { Post } from "~/api/generated";
 import { imageUrl } from "~/features/image/image.data";
+import { MarkdownText } from "~/features/post/markdown-text";
 
 type ProfilePostCardProps = { post: Post };
 
@@ -9,7 +10,7 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
   // A repost shows what it reposts.
   const shown = post.repostOf ?? post;
   const title = shown.title;
-  const preview = shown.summary ?? shown.body;
+  const preview = shown.summary ?? <MarkdownText markdown={shown.body} />;
   const coverUrl = shown.coverImage ? imageUrl(shown.coverImage.id) : undefined;
   const postPath = `/posts/${post.id}`;
   const stretchedLinkClass = "after:absolute after:inset-0 after:content-['']";
