@@ -22,14 +22,14 @@ function sendAuthorError(ctx: Context, error: AuthorError) {
   }
 }
 
-export function createAuthorRouter(service: AuthorService, jwtSecret: string): Router<AuthState> {
+export function createAuthorRouter(authorService: AuthorService, jwtSecret: string): Router<AuthState> {
   const router = new Router<AuthState>();
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/authors', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { query, limit } = yield* parseQuery(ctx.query, searchQuerySchema);
-      return await service.searchAuthors(query, limit);
+      return await authorService.searchAuthors(query, limit);
     });
 
     logicResult.match(

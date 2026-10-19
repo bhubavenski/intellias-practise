@@ -9,19 +9,19 @@ const evans = {
   topWork: 'Domain-Driven Design',
 };
 
-let repo: Mocked<AuthorRepo>;
-let service: AuthorService;
+let authorRepo: Mocked<AuthorRepo>;
+let authorService: AuthorService;
 
 beforeEach(() => {
-  repo = { search: vi.fn(async () => ok([evans])) };
-  service = createAuthorService(repo);
+  authorRepo = { search: vi.fn(async () => ok([evans])) };
+  authorService = createAuthorService(authorRepo);
 });
 
 describe('searchAuthors', () => {
   test('searches with the query and the limit', async () => {
-    const result = await service.searchAuthors('evans', 5);
+    const result = await authorService.searchAuthors('evans', 5);
 
     expect(result._unsafeUnwrap()).toEqual([evans]);
-    expect(repo.search).toHaveBeenCalledExactlyOnceWith('evans', 5);
+    expect(authorRepo.search).toHaveBeenCalledExactlyOnceWith('evans', 5);
   });
 });

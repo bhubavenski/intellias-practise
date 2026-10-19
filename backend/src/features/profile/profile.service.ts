@@ -8,11 +8,11 @@ import type { Profile, SocialLinks } from './profile.schemas.ts';
 import type { socialLinkRepo } from './social-link.repo.ts';
 
 export type ProfileDeps = {
-  users: Pick<UserService, 'getUserById' | 'getAccount'>;
-  tags: Pick<TagService, 'findOrCreateTags'>;
-  socialLinks: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
-  interests: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
-  followedAuthors: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
+  userService: Pick<UserService, 'getUserById' | 'getAccount'>;
+  tagService: Pick<TagService, 'findOrCreateTags'>;
+  socialLinkRepo: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
+  interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
+  followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
 };
 
 export type UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
@@ -22,20 +22,20 @@ const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 const UNKNOWN_AUTHOR: UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
 
 export function createProfileService({
-  users,
-  tags,
-  socialLinks,
-  interests,
-  followedAuthors,
+  userService,
+  tagService,
+  socialLinkRepo,
+  interestRepo,
+  followedAuthorRepo,
 }: ProfileDeps) {
   return {
     /** The email is shown when the user made it public, or to the user themself. */
     async getProfile(userId: number, viewerId: number): Promise<Result<Profile, UserNotFound>> {
       return safeTry(async function* () {
-        const account = yield* await users.getAccount(userId);
-        const userInterests = yield* await interests.findByUser(userId);
-        const authors = yield* await followedAuthors.findByUser(userId);
-        const links = yield* await socialLinks.findByUser(userId);
+        const account = yield* await userService.getAccount(userId);
+        const userInterests = yield* await interestRepo.findByUser(userId);
+        const authors = yield* await followedAuthorRepo.findByUser(userId);
+        const links = yield* await socialLinkRepo.findByUser(userId);
 
         const user: User = { id: account.id, name: account.name };
         const showsEmail = account.emailIsPublic || viewerId === userId;
@@ -57,11 +57,11 @@ export function createProfileService({
      */
     async replaceInterests(userId: number, names: string[]): Promise<Result<Tag[], UserNotFound>> {
       return safeTry(async function* () {
-        yield* await users.getUserById(userId);
-        const userTags = yield* await tags.findOrCreateTags(names);
+        yield* await userService.getUserById(userId);
+        const userTags = yield* await tagService.findOrCreateTags(names);
 
         const tagIds = userTags.map((tag) => tag.id);
-        const replaced = await interests.replaceForUser(userId, tagIds);
+        const replaced = await interestRepo.replaceForUser(userId, tagIds);
         // INVALID_REF on userId: the user was deleted after the check. The tags can't be gone,
         // since nothing deletes tags.
         if (replaced.isErr()) return err(USER_NOT_FOUND);
@@ -79,15 +79,15 @@ export function createProfileService({
       authorIds: number[]
     ): Promise<Result<Author[], UserNotFound | UnknownAuthor>> {
       return safeTry(async function* () {
-        yield* await users.getUserById(userId);
+        yield* await userService.getUserById(userId);
 
-        const replaced = await followedAuthors.replaceForUser(userId, [...new Set(authorIds)]);
+        const replaced = await followedAuthorRepo.replaceForUser(userId, [...new Set(authorIds)]);
         if (replaced.isErr()) {
           // INVALID_REF on userId: the user was deleted after the check.
           return err(replaced.error.key === 'authorId' ? UNKNOWN_AUTHOR : USER_NOT_FOUND);
         }
 
-        return followedAuthors.findByUser(userId);
+        return followedAuthorRepo.findByUser(userId);
       });
     },
 
@@ -100,9 +100,9 @@ export function createProfileService({
       links: SocialLinks
     ): Promise<Result<SocialLinks, UserNotFound>> {
       return safeTry(async function* () {
-        yield* await users.getUserById(userId);
+        yield* await userService.getUserById(userId);
 
-        const replaced = await socialLinks.replaceForUser(userId, links);
+        const replaced = await socialLinkRepo.replaceForUser(userId, links);
         // INVALID_REF on userId: the user was deleted after the check.
         if (replaced.isErr()) return err(USER_NOT_FOUND);
 

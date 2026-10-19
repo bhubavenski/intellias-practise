@@ -22,14 +22,14 @@ function sendTagError(ctx: Context, error: TagError) {
   }
 }
 
-export function createTagRouter(service: TagService, jwtSecret: string): Router<AuthState> {
+export function createTagRouter(tagService: TagService, jwtSecret: string): Router<AuthState> {
   const router = new Router<AuthState>();
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/tags', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { query, limit } = yield* parseQuery(ctx.query, searchQuerySchema);
-      return await service.searchTags(query, limit);
+      return await tagService.searchTags(query, limit);
     });
 
     logicResult.match(

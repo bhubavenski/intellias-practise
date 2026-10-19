@@ -41,12 +41,12 @@ function sendUserError(ctx: Context, error: UserError) {
   }
 }
 
-export function createUserRouter(service: UserService, jwtSecret: string): Router<AuthState> {
+export function createUserRouter(userService: UserService, jwtSecret: string): Router<AuthState> {
   const router = new Router<AuthState>();
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/me', requireAuth, async (ctx) => {
-    const result = await service.getAccount(ctx.state.auth.userId);
+    const result = await userService.getAccount(ctx.state.auth.userId);
 
     result.match(
       (account) => {
@@ -60,7 +60,7 @@ export function createUserRouter(service: UserService, jwtSecret: string): Route
   router.put('/me/email', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const setting = yield* parseBody(ctx.request.body, emailSettingSchema);
-      return await service.updateEmail(ctx.state.auth.userId, setting);
+      return await userService.updateEmail(ctx.state.auth.userId, setting);
     });
 
     logicResult.match(
@@ -75,7 +75,7 @@ export function createUserRouter(service: UserService, jwtSecret: string): Route
   router.delete('/me', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { password } = yield* parseBody(ctx.request.body, passwordConfirmationSchema);
-      return await service.deleteAccount(ctx.state.auth.userId, password);
+      return await userService.deleteAccount(ctx.state.auth.userId, password);
     });
 
     logicResult.match(

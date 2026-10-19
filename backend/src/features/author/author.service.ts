@@ -4,11 +4,11 @@ import type { Author } from './author.schemas.ts';
 
 export type AuthorRepo = Pick<typeof authorRepo, 'search'>;
 
-export function createAuthorService(authors: AuthorRepo) {
+export function createAuthorService(authorRepo: AuthorRepo) {
   return {
     /** `query` is normalized as searchQuerySchema leaves it. */
     async searchAuthors(query: string, limit: number): Promise<Result<Author[], never>> {
-      return authors.search(query, limit);
+      return authorRepo.search(query, limit);
     },
   };
 }

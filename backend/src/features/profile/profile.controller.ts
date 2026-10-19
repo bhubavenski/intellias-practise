@@ -54,7 +54,7 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
   }
 }
 
-export function createProfileRouter(service: ProfileService, jwtSecret: string): Router<AuthState> {
+export function createProfileRouter(profileService: ProfileService, jwtSecret: string): Router<AuthState> {
   const router = new Router<AuthState>();
   const requireAuth = createAuthMiddleware(jwtSecret);
 
@@ -63,7 +63,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
     // An id that can't be a user's is answered like an id nobody has.
     if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
 
-    const result = await service.getProfile(userId.data, ctx.state.auth.userId);
+    const result = await profileService.getProfile(userId.data, ctx.state.auth.userId);
 
     result.match(
       (profile) => {
@@ -77,7 +77,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
   router.put('/me/interests', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { interests } = yield* parseBody(ctx.request.body, interestsSchema);
-      return await service.replaceInterests(ctx.state.auth.userId, interests);
+      return await profileService.replaceInterests(ctx.state.auth.userId, interests);
     });
 
     logicResult.match(
@@ -92,7 +92,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
   router.put('/me/followed-authors', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { authorIds } = yield* parseBody(ctx.request.body, followedAuthorsSchema);
-      return await service.replaceFollowedAuthors(ctx.state.auth.userId, authorIds);
+      return await profileService.replaceFollowedAuthors(ctx.state.auth.userId, authorIds);
     });
 
     logicResult.match(
@@ -107,7 +107,7 @@ export function createProfileRouter(service: ProfileService, jwtSecret: string):
   router.put('/me/social-links', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const links = yield* parseBody(ctx.request.body, socialLinksSchema);
-      return await service.replaceSocialLinks(ctx.state.auth.userId, links);
+      return await profileService.replaceSocialLinks(ctx.state.auth.userId, links);
     });
 
     logicResult.match(

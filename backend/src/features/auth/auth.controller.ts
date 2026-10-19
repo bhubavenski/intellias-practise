@@ -91,13 +91,13 @@ export function createAuthMiddleware(jwtSecret: string): RouterMiddleware<AuthSt
   };
 }
 
-export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Router {
+export function createAuthRouter(authService: AuthService, rateLimit: RateLimit): Router {
   const router = new Router();
 
   router.post('/register', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, registrationSchema);
-      return await service.register(body);
+      return await authService.register(body);
     });
 
     logicResult.match(
@@ -116,7 +116,7 @@ export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Ro
   router.post('/signin', createRateLimit(rateLimit), async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, credentialsSchema);
-      return await service.signin(body);
+      return await authService.signin(body);
     });
 
     logicResult.match(
@@ -140,7 +140,7 @@ export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Ro
       return;
     }
 
-    const result = await service.refresh(refreshToken);
+    const result = await authService.refresh(refreshToken);
 
     result.match(
       (tokens) => {
@@ -156,7 +156,7 @@ export function createAuthRouter(service: AuthService, rateLimit: RateLimit): Ro
     if (body.isErr()) return sendAuthError(ctx, body.error);
 
     const refreshToken = ctx.cookies.get(REFRESH_TOKEN_COOKIE);
-    if (refreshToken) await service.signout(refreshToken);
+    if (refreshToken) await authService.signout(refreshToken);
 
     clearRefreshTokenCookie(ctx);
     ctx.status = 204;

@@ -31,7 +31,7 @@ export type UserRepo = Pick<
   | 'delete'
 >;
 
-export function createUserService(repo: UserRepo) {
+export function createUserService(userRepo: UserRepo) {
   /**
    * Postgres reports one of the unique keys a row violates, in an order it doesn't promise, so the
    * name is looked up when it reports another one. `key` is undefined when the constraint catalog
@@ -46,7 +46,7 @@ export function createUserService(repo: UserRepo) {
         return { type: 'NAME_TAKEN' };
       case 'email':
       case undefined: {
-        const sameName = await repo.findByName(name);
+        const sameName = await userRepo.findByName(name);
         const nameIsTaken = sameName.map((user) => user !== undefined).unwrapOr(false);
         return nameIsTaken ? { type: 'NAME_TAKEN' } : { type: 'EMAIL_TAKEN' };
       }
@@ -59,7 +59,7 @@ export function createUserService(repo: UserRepo) {
 
   return {
     async getUser(name: string): Promise<Result<UserWithPasswordHash, UserNotFound>> {
-      const found = await repo.findByName(name);
+      const found = await userRepo.findByName(name);
 
       return found.andThen((user) =>
         user ? ok(user) : err<never, UserNotFound>({ type: 'USER_NOT_FOUND' })
@@ -67,7 +67,7 @@ export function createUserService(repo: UserRepo) {
     },
 
     async getUserById(id: number): Promise<Result<User, UserNotFound>> {
-      const found = await repo.findById(id);
+      const found = await userRepo.findById(id);
 
       return found.andThen((user) =>
         user ? ok(user) : err<never, UserNotFound>({ type: 'USER_NOT_FOUND' })
@@ -75,7 +75,7 @@ export function createUserService(repo: UserRepo) {
     },
 
     async getAccount(id: number): Promise<Result<Account, UserNotFound>> {
-      const found = await repo.findAccountById(id);
+      const found = await userRepo.findAccountById(id);
 
       return found.andThen((account) =>
         account ? ok(account) : err<never, UserNotFound>({ type: 'USER_NOT_FOUND' })
@@ -86,7 +86,7 @@ export function createUserService(repo: UserRepo) {
     async createUser(user: CreateUser): Promise<Result<User, NameTaken | EmailTaken>> {
       const passwordHash = await bcrypt.hash(user.password, PASSWORD_SALT_ROUNDS);
 
-      const created = await repo.create({ ...user, password: passwordHash });
+      const created = await userRepo.create({ ...user, password: passwordHash });
       if (created.isOk()) return ok(created.value);
 
       return err(await toTakenError(created.error, user.name));
@@ -96,7 +96,7 @@ export function createUserService(repo: UserRepo) {
       id: number,
       setting: EmailSetting
     ): Promise<Result<EmailSetting, UserNotFound | EmailTaken>> {
-      const updated = await repo.updateEmail(id, setting);
+      const updated = await userRepo.updateEmail(id, setting);
       if (updated.isErr()) return err<never, EmailTaken>({ type: 'EMAIL_TAKEN' });
 
       return updated.value ? ok(setting) : err<never, UserNotFound>({ type: 'USER_NOT_FOUND' });
@@ -107,7 +107,7 @@ export function createUserService(repo: UserRepo) {
       password: string
     ): Promise<Result<void, UserNotFound | WrongPassword>> {
       return safeTry(async function* () {
-        const passwordHash = yield* await repo.findPasswordHashById(id);
+        const passwordHash = yield* await userRepo.findPasswordHashById(id);
         if (passwordHash === undefined) {
           return err<never, UserNotFound>({ type: 'USER_NOT_FOUND' });
         }
@@ -115,7 +115,7 @@ export function createUserService(repo: UserRepo) {
         const matches = await bcrypt.compare(password, passwordHash);
         if (!matches) return err<never, WrongPassword>({ type: 'WRONG_PASSWORD' });
 
-        const deleted = yield* await repo.delete(id);
+        const deleted = yield* await userRepo.delete(id);
         return deleted ? ok(undefined) : err<never, UserNotFound>({ type: 'USER_NOT_FOUND' });
       });
     },
