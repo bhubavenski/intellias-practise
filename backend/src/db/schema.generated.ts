@@ -77,6 +77,8 @@ export interface Image {
 export interface Post {
   contentId: number;
   coverImageId: string | null;
+  isRepost: Generated<boolean>;
+  repostOfId: number | null;
   text: string;
 }
 

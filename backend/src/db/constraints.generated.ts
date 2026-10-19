@@ -21,6 +21,7 @@ export const constraints = {
   post_content_fkey: { table: 'post', kind: 'foreign', columns: ['contentId'], references: 'content' },
   post_cover_image_fkey: { table: 'post', kind: 'foreign', columns: ['coverImageId'], references: 'image' },
   post_cover_image_key: { table: 'post', kind: 'unique', columns: ['coverImageId'] },
+  post_repost_of_fkey: { table: 'post', kind: 'foreign', columns: ['repostOfId'], references: 'content' },
   refresh_token_user_fkey: { table: 'refresh_token', kind: 'foreign', columns: ['userId'], references: 'user' },
   tag_normalized_name_key: { table: 'tag', kind: 'unique', columns: ['normalizedName'] },
   user_email_key: { table: 'user', kind: 'unique', columns: ['email'] },
