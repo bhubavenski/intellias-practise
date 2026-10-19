@@ -37,6 +37,8 @@ tags:
     description: The users' profiles, and the signed-in user's own
   - name: catalog
     description: The shared catalogs that a profile's sections pick from
+  - name: images
+    description: The images that users upload, such as a post's cover
 
 paths:
   /register:
@@ -566,6 +568,109 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /images:
+    post:
+      tags: [images]
+      operationId: uploadImage
+      summary: Upload an image
+      description: |
+        Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
+        `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
+        upright and without the metadata of the file, such as a photo's location. Its `id` is what a
+        post's cover takes. A valid token whose user no longer exists gets 401
+        `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: The image is stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    $ref: '#/components/schemas/Image'
+        '400':
+          description: |
+            `MISSING_IMAGE`: the body has no file in the `image` field.
+            `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MissingImageError'
+                  - $ref: '#/components/schemas/InvalidImageError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: The file is over 5 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageTooLargeError'
+        '415':
+          description: The file isn't a JPEG, PNG or WebP image.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsupportedImageTypeError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /images/{id}:
+    get:
+      tags: [images]
+      operationId: getImage
+      summary: Get an image
+      description: |
+        Answers the image's WebP file. It needs no token, since an `<img>` can't send one; an `id` is
+        a random UUID, so it can't be guessed. An image never changes, so it may be cached for good.
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          examples:
+            image:
+              value: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01'
+      responses:
+        '200':
+          description: The image.
+          headers:
+            Cache-Control:
+              description: '`public, max-age=31536000, immutable`'
+              schema:
+                type: string
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: There's no image with this `id`, or the `id` isn't a UUID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1039,6 +1144,76 @@ components:
         message:
           type: string
           examples: ['Invalid access token']
+
+    Image:
+      type: object
+      description: |
+        An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+        before it loads.
+      required: [id, width, height]
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        width:
+          type: integer
+          description: In pixels.
+          examples: [1600]
+        height:
+          type: integer
+          description: In pixels.
+          examples: [900]
+
+    MissingImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_IMAGE
+        message:
+          type: string
+          examples: ['Send the image in the image field']
+
+    InvalidImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_IMAGE
+        message:
+          type: string
+          examples: ['The image can not be read']
+
+    ImageTooLargeError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_TOO_LARGE
+        message:
+          type: string
+          examples: ['The image is over 5 MB']
+
+    UnsupportedImageTypeError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNSUPPORTED_IMAGE_TYPE
+        message:
+          type: string
+          examples: ['Upload a JPEG, PNG or WebP image']
+
+    ImageNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_NOT_FOUND
+        message:
+          type: string
+          examples: ['Image not found']
 
     TooManyRequestsError:
       type: object

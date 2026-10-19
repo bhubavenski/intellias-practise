@@ -241,6 +241,48 @@ export type InvalidAccessTokenError = {
     message: string;
 };
 
+/**
+ * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+ * before it loads.
+ *
+ */
+export type Image = {
+    id: string;
+    /**
+     * In pixels.
+     */
+    width: number;
+    /**
+     * In pixels.
+     */
+    height: number;
+};
+
+export type MissingImageError = {
+    code: 'MISSING_IMAGE';
+    message: string;
+};
+
+export type InvalidImageError = {
+    code: 'INVALID_IMAGE';
+    message: string;
+};
+
+export type ImageTooLargeError = {
+    code: 'IMAGE_TOO_LARGE';
+    message: string;
+};
+
+export type UnsupportedImageTypeError = {
+    code: 'UNSUPPORTED_IMAGE_TYPE';
+    message: string;
+};
+
+export type ImageNotFoundError = {
+    code: 'IMAGE_NOT_FOUND';
+    message: string;
+};
+
 export type TooManyRequestsError = {
     code: 'TOO_MANY_REQUESTS';
     message: string;
@@ -804,3 +846,85 @@ export type SearchAuthorsResponses = {
 };
 
 export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
+
+export type UploadImageData = {
+    body: {
+        image: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/images';
+};
+
+export type UploadImageErrors = {
+    /**
+     * `MISSING_IMAGE`: the body has no file in the `image` field.
+     * `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
+     *
+     */
+    400: MissingImageError | InvalidImageError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The file is over 5 MB.
+     */
+    413: ImageTooLargeError;
+    /**
+     * The file isn't a JPEG, PNG or WebP image.
+     */
+    415: UnsupportedImageTypeError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UploadImageError = UploadImageErrors[keyof UploadImageErrors];
+
+export type UploadImageResponses = {
+    /**
+     * The image is stored.
+     */
+    201: {
+        image: Image;
+    };
+};
+
+export type UploadImageResponse = UploadImageResponses[keyof UploadImageResponses];
+
+export type GetImageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/images/{id}';
+};
+
+export type GetImageErrors = {
+    /**
+     * There's no image with this `id`, or the `id` isn't a UUID.
+     */
+    404: ImageNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetImageError = GetImageErrors[keyof GetImageErrors];
+
+export type GetImageResponses = {
+    /**
+     * The image.
+     */
+    200: Blob | File;
+};
+
+export type GetImageResponse = GetImageResponses[keyof GetImageResponses];
