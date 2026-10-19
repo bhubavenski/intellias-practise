@@ -42,7 +42,7 @@ COMPOSE_FILE=docker/docker-compose.yaml
 
 Without it, pass the file to every command: `docker compose -f docker/docker-compose.yaml ...`.
 
-1. Create `docker/secrets/db-password.txt` with the database password, and `docker/secrets/jwt-secret.txt` with the JWT secret.
+1. Create `docker/secrets/db-password.txt` with the database password, `docker/secrets/jwt-secret.txt` with the JWT secret, and `docker/secrets/storage-secret-key.txt` with MinIO's password. The first `docker compose up` builds MinIO from source, which takes a minute.
 2. Start everything:
    ```sh
    docker compose up --build
@@ -51,7 +51,7 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
    ```sh
    docker compose up --build --watch
    ```
-3. Run the migrations and the seeds from the host, against the database container (port `5433` on the host). They need `backend/.env.local`, copied from [env.example](backend/env.example) as it is, and `backend/secrets/db_password` with the same password as `db-password.txt`, next to `backend/secrets/jwt_secret`:
+3. Run the migrations and the seeds from the host, against the database container (port `5433` on the host). They need `backend/.env.local`, copied from [env.example](backend/env.example) as it is, `backend/secrets/db_password` with the same password as `db-password.txt`, and `backend/secrets/storage_secret_key` with the same key as `storage-secret-key.txt`, next to `backend/secrets/jwt_secret`:
    ```sh
    cd backend
    npm install
@@ -64,6 +64,7 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
 | API | http://localhost:3000 |
 | Frontend | http://localhost:5173 |
 | PostgreSQL | `localhost:5433` (`5432` inside Compose) |
+| MinIO | S3 API on http://localhost:9000, web console on http://localhost:9001 (user `library-community`, the password of `storage-secret-key.txt`) |
 
 The frontend container runs the Vite dev server. With `--watch`, Compose copies every changed file from `frontend/` into it, and the page updates in the browser without a restart; a change to `package.json` or `package-lock.json` rebuilds the image instead, to install the dependencies. Without `--watch`, the container keeps the files it was built with. The container and `npm run dev` on the host both use port `5173`, so stop one before starting the other: with both running, `localhost:5173` reaches the dev server on the host.
 
@@ -75,10 +76,10 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
 
 ### Backend on the host, database in a container
 
-1. Create `docker/secrets/db-password.txt`, and `backend/secrets/db_password` with the same password. Create `backend/secrets/jwt_secret` too.
-2. Start only the database:
+1. Create `docker/secrets/db-password.txt`, and `backend/secrets/db_password` with the same password. Do the same for MinIO's password, with `docker/secrets/storage-secret-key.txt` and `backend/secrets/storage_secret_key`. Create `backend/secrets/jwt_secret` too.
+2. Start only the database and MinIO:
    ```sh
-   docker compose up db
+   docker compose up db storage
    ```
 3. Copy [env.example](backend/env.example) to `backend/.env.local`. Its values are for this setup: `DB_HOST=localhost`, `DB_PORT=5433`.
 4. Install, migrate, seed and start:
@@ -92,9 +93,9 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
 
 ### Everything on the host
 
-1. Make sure PostgreSQL is running and the database in `DB_NAME` exists.
+1. Make sure PostgreSQL is running and the database in `DB_NAME` exists. The images still need MinIO: start it with `docker compose up storage`, after creating `docker/secrets/storage-secret-key.txt`.
 2. Copy [env.example](backend/env.example) to `backend/.env.local`, and set `DB_PORT` to the port of your PostgreSQL (usually `5432`) and `DB_USERNAME` to its user.
-3. Create `backend/secrets/db_password` with that user's password, and `backend/secrets/jwt_secret`.
+3. Create `backend/secrets/db_password` with that user's password, `backend/secrets/storage_secret_key` with the same key as `storage-secret-key.txt`, and `backend/secrets/jwt_secret`.
 4. Install, migrate, seed and start, as above.
 
 ### Frontend

@@ -34,10 +34,10 @@ Env files are ignored by git (`*.env*` in `.gitignore`), so each developer creat
 
 ### Secrets directory
 
-Secrets are never environment variables. The backend reads each one from a file in the secrets directory: `db_password`, the database password, and `jwt_secret`, which signs the access and refresh tokens (any long random string, e.g. from `openssl rand -hex 32`).
+Secrets are never environment variables. The backend reads each one from a file in the secrets directory: `db_password`, the database password, `jwt_secret`, which signs the access and refresh tokens, and `storage_secret_key`, MinIO's password, which the backend uses as its S3 secret key. The last two are any long random strings, e.g. from `openssl rand -hex 32`.
 
-- **In a container**, Docker Compose mounts the secrets in `/run/secrets`, the default location, so `SECRETS_DIR` isn't set. Compose takes `db_password` from `docker/secrets/db-password.txt`, and gives the same secret to PostgreSQL as its password, and `jwt_secret` from `docker/secrets/jwt-secret.txt`.
-- **On the host**, `/run/secrets` doesn't exist, so `SECRETS_DIR` points to a folder of your own that holds the `db_password` and `jwt_secret` files, e.g. `backend/secrets/`. A relative path is resolved from the folder the command runs in, i.e. `backend/`.
+- **In a container**, Docker Compose mounts the secrets in `/run/secrets`, the default location, so `SECRETS_DIR` isn't set. Compose takes `db_password` from `docker/secrets/db-password.txt`, and gives the same secret to PostgreSQL as its password, `jwt_secret` from `docker/secrets/jwt-secret.txt`, and `storage_secret_key` from `docker/secrets/storage-secret-key.txt`, which it gives to MinIO too.
+- **On the host**, `/run/secrets` doesn't exist, so `SECRETS_DIR` points to a folder of your own that holds the secrets' files, e.g. `backend/secrets/`. A relative path is resolved from the folder the command runs in, i.e. `backend/`.
 
 Each file holds only its value; surrounding whitespace is trimmed. The app stops at startup when the file is missing or empty, or when the path is a directory. Docker creates an empty directory there when the `file:` path in `docker-compose.yaml` doesn't exist; that path is relative to the `docker/` folder.
 
@@ -47,9 +47,11 @@ Folders named `secrets/` are ignored by git. Files to create:
 |---|---|
 | `docker/secrets/db-password.txt` | Docker Compose: PostgreSQL and the backend container |
 | `docker/secrets/jwt-secret.txt` | Docker Compose: the backend container |
-| `backend/secrets/db_password`, `backend/secrets/jwt_secret` | The backend on the host, with `SECRETS_DIR=./secrets` |
-| `backend/test/secrets/db_password`, `backend/test/secrets/jwt_secret` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
+| `docker/secrets/storage-secret-key.txt` | Docker Compose: MinIO and the backend container |
+| `backend/secrets/db_password`, `backend/secrets/jwt_secret`, `backend/secrets/storage_secret_key` | The backend on the host, with `SECRETS_DIR=./secrets` |
+| `backend/test/secrets/db_password`, `backend/test/secrets/jwt_secret`, `backend/test/secrets/storage_secret_key` | The tests, with `SECRETS_DIR=./test/secrets` in `backend/test/.env` |
 | `docker/secrets/db-test-password.txt` | Docker Compose: the test database. The same password as `backend/test/secrets/db_password`. |
+| `docker/secrets/storage-test-secret-key.txt` | Docker Compose: the tests' MinIO. The same key as `backend/test/secrets/storage_secret_key`. |
 
 ## npm scripts
 
@@ -67,7 +69,7 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `npm run db:fetch-authors` | Rewrites the authors' seed file from Open Library. |
 | `npm test` | Runs the unit and the integration tests. |
 | `npm run test:unit` / `npm run test:int` | Runs only the unit or only the integration tests. |
-| `npm run test:db` | Starts the test database and waits until it's ready. |
+| `npm run test:db` | Starts the test database and the tests' MinIO, and waits until they're ready. |
 
 ## Migrations and generated types
 
@@ -86,12 +88,13 @@ Each part of the code keeps its tests in a `tests/` folder next to it.
 
 Once, before the first run:
 
-1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password, and `backend/test/secrets/jwt_secret`.
-2. Copy [env.example](./env.example) to `backend/test/.env` and set the test database in it:
+1. Create `backend/test/secrets/db_password` and `docker/secrets/db-test-password.txt`, with the same password, `backend/test/secrets/storage_secret_key` and `docker/secrets/storage-test-secret-key.txt`, with the same key, and `backend/test/secrets/jwt_secret`.
+2. Copy [env.example](./env.example) to `backend/test/.env` and set the test database and the tests' MinIO in it:
    ```env
    DB_PORT=5434
    DB_NAME=library_community_test
    SECRETS_DIR=./test/secrets
+   STORAGE_ENDPOINT=http://localhost:9002
    ```
 
 Then:
@@ -106,10 +109,11 @@ The test database is the `db-test` service in [docker-compose.yaml](../docker/do
 
 ## What happens at startup
 
-1. [config.ts](./src/config.ts) reads the environment variables and the `db_password` and `jwt_secret` secrets, and checks them. A missing or invalid value stops the app with an error that names it.
+1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the app with an error that names it.
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
-3. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
-4. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.
+3. It creates the images' bucket in MinIO when it doesn't exist yet. A MinIO that can't be reached stops it too.
+4. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
+5. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.
 
 ## Architecture guide
 

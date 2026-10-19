@@ -5,11 +5,13 @@ import { createApp } from './create-app.js';
 import { db } from './db/db.js';
 import { findPendingMigrations } from './db/pending-migrations.ts';
 import { logger } from './lib/logger.ts';
+import { objectStorage } from './storage.ts';
 
 logger.info('[app] starting', { inContainer: CONFIG.IN_CONTAINER });
 
 await setupDbConnection();
 await checkPendingMigrations();
+await setupObjectStorage();
 setupServer();
 
 /** Checks the connection at startup; the pool alone would only connect on the first request. */
@@ -30,6 +32,17 @@ async function checkPendingMigrations() {
 
   logger.error('[db] migrations are pending: run npm run db:migrate', { pending });
   process.exit(1);
+}
+
+/** Creates the bucket on the first start, and fails at startup when the storage can't be reached. */
+async function setupObjectStorage() {
+  try {
+    await objectStorage.ensureBucket();
+    logger.info('[storage] bucket ready', { bucket: CONFIG.STORAGE_BUCKET });
+  } catch (error) {
+    logger.error('[storage] connection failed', { endpoint: CONFIG.STORAGE_ENDPOINT, error });
+    throw error;
+  }
 }
 
 function setupServer() {
