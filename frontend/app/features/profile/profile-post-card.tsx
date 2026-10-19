@@ -1,6 +1,7 @@
-import { ArrowUpRightIcon, BookOpenIcon } from '@heroicons/react/24/outline';
-import type { Post } from '~/api/generated';
-import { CONFIG } from '~/config';
+import { ArrowUpRightIcon, BookOpenIcon } from "@heroicons/react/24/outline";
+import { Link } from "react-router";
+import type { Post } from "~/api/generated";
+import { CONFIG } from "~/config";
 
 type ProfilePostCardProps = { post: Post };
 
@@ -10,11 +11,13 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
   const title = shown.title;
   const preview = shown.summary ?? shown.body;
   const coverUrl = shown.coverImage ? imageUrl(shown.coverImage.id) : undefined;
+  const postPath = `/posts/${post.id}`;
+  const stretchedLinkClass = "after:absolute after:inset-0 after:content-['']";
   const book = shown.book;
   const bookUrl = book ? openLibraryUrl(book.openLibraryKey) : undefined;
 
   return (
-    <article>
+    <article className="relative">
       <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-profile-featured">
         {coverUrl ? (
           <img src={coverUrl} alt="" className="size-full object-cover" />
@@ -26,18 +29,28 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
       </div>
       {title && (
         <h3 className="mt-4 text-xl font-medium tracking-tight text-black">
-          {title}
+          <Link to={postPath} className={stretchedLinkClass}>
+            {title}
+          </Link>
         </h3>
       )}
-      <p className="mt-2 line-clamp-3 text-base text-neutral-500">{preview}</p>
+      <p className="mt-2 line-clamp-3 text-base text-neutral-500">
+        {title ? (
+          preview
+        ) : (
+          <Link to={postPath} className={stretchedLinkClass}>
+            {preview}
+          </Link>
+        )}
+      </p>
       {book && (
         <p className="mt-3 text-sm text-black">
-          Book:{' '}
+          Book:{" "}
           <a
             href={bookUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
+            className="relative z-10 inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
           >
             {book.title}
             <ArrowUpRightIcon className="size-3.5" />
