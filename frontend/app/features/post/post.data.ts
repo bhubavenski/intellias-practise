@@ -4,9 +4,13 @@ import type { CallError } from '~/api/errors';
 import {
   createPost,
   getPost,
+  likePost,
+  unlikePost,
   type CreatePostError,
   type GetPostError,
+  type LikePostError,
   type Post,
+  type UnlikePostError,
 } from '~/api/generated';
 
 export function fetchPost(postId: number): ResultAsync<Post, GetPostError | CallError> {
@@ -19,4 +23,13 @@ export function repostPost(postId: number): ResultAsync<Post, CreatePostError | 
   return send(createPost({ body: { repostOfId: postId } }))
     .andThen(toResult)
     .map(({ post }) => post);
+}
+
+export function setPostLiked(
+  postId: number,
+  isLiked: boolean
+): ResultAsync<void, LikePostError | UnlikePostError | CallError> {
+  const call = isLiked ? likePost : unlikePost;
+
+  return send(call({ path: { id: postId } })).andThen(toResult);
 }

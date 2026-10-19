@@ -1,10 +1,19 @@
+import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
-import type { CreatePostError, GetPostError, Post, RefreshError } from '~/api/generated';
+import type {
+  CreatePostError,
+  GetPostError,
+  LikePostError,
+  Post,
+  RefreshError,
+  UnlikePostError,
+} from '~/api/generated';
+import { unwrapOrThrow } from '~/api/query';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
-import { fetchPost, repostPost } from './post.data';
+import { fetchPost, repostPost, setPostLiked } from './post.data';
 
 export type PostState =
   | { status: 'loading' }
@@ -16,16 +25,31 @@ export type RepostState = { status: 'idle' } | { status: 'reposting' } | { statu
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the post.';
 
-/** Loads the post of `postId` once it's known, and reposts it. */
+type LikeError = LikePostError | UnlikePostError | RefreshError | CallError;
+
+type LikeChange = { postId: number; isLiked: boolean };
+
+/** Loads the post of `postId` once it's known, and likes and reposts it. */
 export function usePostPage(postId: number | undefined) {
   const [postState, setPostState] = useState<PostState>({ status: 'loading' });
   const [repostState, setRepostState] = useState<RepostState>({
     status: 'idle',
   });
+  const likeMutation = useMutation<void, LikeError, LikeChange>({
+    mutationFn: ({ postId, isLiked }) =>
+      unwrapOrThrow(withFreshAccessToken(() => setPostLiked(postId, isLiked))),
+    // A second click waits for the first, so that the API ends up as the last click left it.
+    scope: { id: `post-like-${postId}` },
+    onMutate: ({ postId, isLiked }) => showLike(postId, isLiked),
+    onError: (error, { postId, isLiked }) => {
+      showLike(postId, !isLiked);
+      notify.error(likeErrorMessage(error));
+    },
+  });
 
   useEffect(loadPost, [postId]);
 
-  return { postState, repostState, repost };
+  return { postState, repostState, repost, setLiked };
 
   function loadPost() {
     if (postId === undefined) return;
@@ -46,6 +70,24 @@ export function usePostPage(postId: number | undefined) {
     return () => {
       isCurrent = false;
     };
+  }
+
+  /** Shows the like at once; the API is told after. */
+  function setLiked(isLiked: boolean) {
+    if (postId === undefined) return;
+
+    likeMutation.mutate({ postId, isLiked });
+  }
+
+  /** Changes nothing once the page shows another post. */
+  function showLike(likedPostId: number, isLiked: boolean) {
+    setPostState((state) => {
+      if (state.status !== 'loaded' || state.post.id !== likedPostId) return state;
+      if (state.post.likedByMe === isLiked) return state;
+
+      const likeCount = state.post.likeCount + (isLiked ? 1 : -1);
+      return { status: 'loaded', post: { ...state.post, likedByMe: isLiked, likeCount } };
+    });
   }
 
   function repost() {
@@ -105,6 +147,28 @@ function repostErrorMessage(error: CreatePostError | RefreshError | CallError): 
     case 'UNKNOWN_IMAGE':
     case 'UNKNOWN_BOOK':
     case 'BOOK_CATALOG_UNAVAILABLE':
+    case 'INTERNAL_ERROR':
+      return SOMETHING_WENT_WRONG;
+    default:
+      return unknownErrorMessage(error);
+  }
+}
+
+function likeErrorMessage(error: LikeError): string {
+  if ('type' in error) return callErrorMessage(error);
+
+  switch (error.code) {
+    case 'POST_NOT_FOUND':
+      return 'This post is gone.';
+    case 'MISSING_ACCESS_TOKEN':
+    case 'ACCESS_TOKEN_EXPIRED':
+    case 'INVALID_ACCESS_TOKEN':
+    case 'MISSING_REFRESH_TOKEN':
+    case 'REFRESH_TOKEN_EXPIRED':
+    case 'INVALID_REFRESH_TOKEN':
+      return 'Your session has ended. Log out and log in again to like the post.';
+    case 'INVALID_BODY':
+    case 'INVALID_JSON':
     case 'INTERNAL_ERROR':
       return SOMETHING_WENT_WRONG;
     default:

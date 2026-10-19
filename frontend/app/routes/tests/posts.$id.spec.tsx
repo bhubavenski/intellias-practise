@@ -5,7 +5,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { notify } from '~/components/notify';
 import { fetchComments } from '~/features/post/comment.data';
-import { fetchPost, repostPost } from '~/features/post/post.data';
+import { fetchPost, repostPost, setPostLiked } from '~/features/post/post.data';
 import { makePost } from '~/features/post/tests/make-post';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
@@ -84,6 +84,29 @@ describe('PostPage', () => {
     const author = await screen.findByRole('link', { name: 'maria' });
 
     expect(author.getAttribute('href')).toBe('/users/8');
+  });
+
+  test('likes the post, and shows the like with one more in the count', async () => {
+    vi.mocked(setPostLiked).mockReturnValue(okAsync(undefined));
+    renderPostPage(101);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Like', pressed: false }));
+
+    const liked = screen.getByRole('button', { name: 'Like', pressed: true });
+    expect(liked.textContent).toBe('1');
+    expect(setPostLiked).toHaveBeenCalledExactlyOnceWith(101, true);
+  });
+
+  test('takes back the like of a post you like', async () => {
+    vi.mocked(fetchPost).mockReturnValue(okAsync({ ...post, likedByMe: true, likeCount: 3 }));
+    vi.mocked(setPostLiked).mockReturnValue(okAsync(undefined));
+    renderPostPage(101);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Like', pressed: true }));
+
+    const unliked = screen.getByRole('button', { name: 'Like', pressed: false });
+    expect(unliked.textContent).toBe('2');
+    expect(setPostLiked).toHaveBeenCalledExactlyOnceWith(101, false);
   });
 
   test('reposts the post, and turns the button into a disabled Reposted', async () => {

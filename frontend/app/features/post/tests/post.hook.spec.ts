@@ -3,8 +3,9 @@ import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { CreatePostError, GetPostError, Post } from '~/api/generated';
+import { QueryProvider } from '~/api/query-provider';
 import { notify } from '~/components/notify';
-import { fetchPost, repostPost } from '../post.data';
+import { fetchPost, repostPost, setPostLiked } from '../post.data';
 import { usePostPage } from '../post.hook';
 import { makePost } from './make-post';
 
@@ -17,7 +18,10 @@ afterEach(() => {
 });
 
 function renderUsePostPage(postId: number | undefined) {
-  return renderHook(({ id }) => usePostPage(id), { initialProps: { id: postId } });
+  return renderHook(({ id }) => usePostPage(id), {
+    initialProps: { id: postId },
+    wrapper: QueryProvider,
+  });
 }
 
 async function renderLoadedPostPage(postId: number) {
@@ -118,6 +122,38 @@ describe('usePostPage', () => {
         expect(notify.error).toHaveBeenCalledExactlyOnceWith("This post can't be reposted.")
       );
       expect(result.current.repostState).toEqual({ status: 'idle' });
+    });
+  });
+
+  describe('liking', () => {
+    test('shows the like at once, before the API has answered', async () => {
+      vi.mocked(setPostLiked).mockReturnValue(new ResultAsync(new Promise(() => {})));
+      const { result } = await renderLoadedPostPage(101);
+
+      act(() => result.current.setLiked(true));
+
+      expect(result.current.postState).toMatchObject({
+        status: 'loaded',
+        post: { likedByMe: true, likeCount: 1 },
+      });
+      await waitFor(() => expect(setPostLiked).toHaveBeenCalledExactlyOnceWith(101, true));
+    });
+
+    test('takes the like back and notifies when the API answers POST_NOT_FOUND', async () => {
+      vi.mocked(setPostLiked).mockReturnValue(
+        errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
+      );
+      const { result } = await renderLoadedPostPage(101);
+
+      act(() => result.current.setLiked(true));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith('This post is gone.')
+      );
+      expect(result.current.postState).toMatchObject({
+        status: 'loaded',
+        post: { likedByMe: false, likeCount: 0 },
+      });
     });
   });
 });

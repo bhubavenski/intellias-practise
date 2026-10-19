@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { Post } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
 import { imageUrl } from '~/features/image/image.data';
+import { LikePostButton } from './like-post-button';
 import { PostComments } from './post-comments';
 import { RepostButton } from './repost-button';
 import type { RepostState } from './post.hook';
@@ -16,11 +17,12 @@ type PostArticleProps = {
   post: Post;
   repostState: RepostState;
   onRepost: () => void;
+  onSetLiked: (isLiked: boolean) => void;
 };
 
 /** A post on its own page: a dark header with the title and the summary, the cover across both. */
-export function PostArticle({ post, repostState, onRepost }: PostArticleProps) {
-  const { author, title, summary, body, coverImage, createdAt } = post;
+export function PostArticle({ post, repostState, onRepost, onSetLiked }: PostArticleProps) {
+  const { author, title, summary, body, coverImage, createdAt, likeCount, likedByMe } = post;
   const authorPath = `/users/${author.id}`;
   const publishedOn = DATE_FORMAT.format(new Date(createdAt));
   const coverUrl = coverImage ? imageUrl(coverImage.id) : undefined;
@@ -45,7 +47,10 @@ export function PostArticle({ post, repostState, onRepost }: PostArticleProps) {
             </p>
           </div>
           <div className="flex flex-col gap-6 lg:gap-14">
-            <RepostButton repostState={repostState} onRepost={onRepost} />
+            <div className="flex items-center gap-8 lg:justify-end">
+              <LikePostButton likeCount={likeCount} likedByMe={likedByMe} onSetLiked={onSetLiked} />
+              <RepostButton repostState={repostState} onRepost={onRepost} />
+            </div>
             {summary && <p className="text-lg leading-loose text-white/85">{summary}</p>}
           </div>
         </div>
