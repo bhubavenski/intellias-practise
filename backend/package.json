@@ -11,6 +11,7 @@
     "db:types": "node --env-file-if-exists=.env.local node_modules/.bin/kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node --env-file-if-exists=.env.local src/db/generate-constraints.script.ts",
     "db:update": "npm run db:migrate && npm run db:types",
     "db:seed": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run",
+    "db:seed:demo": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run --env demo",
     "db:fetch-authors": "node --env-file-if-exists=.env.local src/db/fetch-open-library-authors.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",

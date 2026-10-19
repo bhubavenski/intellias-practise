@@ -65,7 +65,8 @@ Folders named `secrets/` are ignored by git. Files to create:
 | `npm run db:rollback` | Undoes the last batch of migrations. |
 | `npm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `npm run db:update` | `db:migrate`, then `db:types`. |
-| `npm run db:seed` | Loads the seeds, the catalog of authors, into the database. It can run again. |
+| `npm run db:seed` | Loads the seeds, the data the app needs such as the catalog of authors, into the database. It can run again. |
+| `npm run db:seed:demo` | Adds made-up readers, posts and comments to work with locally. Not for production. It can run again. |
 | `npm run db:fetch-authors` | Rewrites the authors' seed file from Open Library. |
 | `npm test` | Runs the unit and the integration tests. |
 | `npm run test:unit` / `npm run test:int` | Runs only the unit or only the integration tests. |
@@ -73,7 +74,7 @@ Folders named `secrets/` are ignored by git. Files to create:
 
 ## Migrations and generated types
 
-The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) and `src/db/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalog of authors. [Db.md](./src/db/Db.md) covers the details.
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) and `src/db/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalog of authors, and locally `npm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
 
 ## Tests
 

@@ -30,7 +30,7 @@ The backend and the database can each run on the host or in a container. Pick a 
 | [Backend on the host, database in a container](#backend-on-the-host-database-in-a-container) | host | container | Day-to-day development: fast restarts and the debugger, without installing PostgreSQL. |
 | [Everything on the host](#everything-on-the-host) | host | host | When PostgreSQL is already installed. |
 
-The app doesn't run the migrations on startup: run them once the database is up, and after pulling new ones. Then load the seeds, the catalog of authors, with `npm run db:seed`, which can run again after pulling a new one (see [Migrations and generated types](backend/Readme.md#migrations-and-generated-types)).
+The app doesn't run the migrations on startup: run them once the database is up, and after pulling new ones. Then load the seeds, the data the app needs such as the catalog of authors, with `npm run db:seed`, which can run again after pulling a new one. To have readers and posts to work with, add the demo data with `npm run db:seed:demo` (see [Seeds](backend/src/db/Db.md#seeds)).
 
 ### Everything in containers
 
@@ -57,6 +57,7 @@ Without it, pass the file to every command: `docker compose -f docker/docker-com
    npm install
    npm run db:migrate
    npm run db:seed
+   npm run db:seed:demo
    ```
 
 | Service | Address on the host |
@@ -88,6 +89,7 @@ PostgreSQL sets the password from `db-password.txt` only when it creates the vol
    npm install
    npm run db:migrate
    npm run db:seed
+   npm run db:seed:demo
    npm run dev
    ```
 

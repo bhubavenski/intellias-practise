@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { BaseRepo, escapeLike } from '../../lib/repo/index.ts';
-import type { CatalogBook } from './book.schemas.ts';
+import { searchTextOf, type CatalogBook } from './book.schemas.ts';
 
 const CATALOG_COLUMNS = [
   'openLibraryKey',
@@ -76,8 +76,3 @@ class BookRepo extends BaseRepo<'book'> {
 }
 
 export const bookRepo = new BookRepo();
-
-/** The title and the authors, lowercased and with their runs of whitespace collapsed. */
-function searchTextOf({ title, authorNames }: CatalogBook): string {
-  return [title, ...authorNames].join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
-}

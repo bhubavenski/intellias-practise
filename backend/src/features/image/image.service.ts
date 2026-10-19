@@ -23,7 +23,7 @@ const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 /** The longer side of a stored image, at most. */
 const MAX_SIDE = 2048;
 
-const STORED_TYPE = 'image/webp';
+export const STORED_TYPE = 'image/webp';
 
 const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
@@ -102,7 +102,7 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
 
 export type ImageService = ReturnType<typeof createImageService>;
 
-function objectKeyOf(id: string): string {
+export function objectKeyOf(id: string): string {
   return `${id}.webp`;
 }
 

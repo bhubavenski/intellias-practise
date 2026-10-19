@@ -22,6 +22,7 @@
 | [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
 | [seeds/](./seeds/) | the authors' file, by [fetch-open-library-authors.script.ts](./fetch-open-library-authors.script.ts) | The data that the app needs in the tables, one knex seed per table. |
+| [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since knex runs every file of a seeds directory. |
 
 `db.ts`, knex and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
 
@@ -98,14 +99,20 @@ A table that joins two tables many to many is named after them, with the suffix 
 
 ## Seeds
 
-[seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalog of authors. `npm run db:seed` runs every seed after the migrations, and a seed can run any number of times: [authors.ts](./seeds/authors.ts) adds the authors whose Open Library key is new, and updates the others. Nothing deletes a row that a seed no longer has.
+There are two kinds of seeds:
+
+- [seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalog of authors and the tags offered before users add their own. It runs in every environment, production too, after the migrations. A seed can run any number of times: [authors.ts](./seeds/authors.ts) adds the authors whose Open Library key is new and updates the others, and [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet. Nothing deletes a row that a seed no longer has.
+- [demo-seeds/](./demo-seeds/) makes up readers with profiles, posts with covers, reposts, comments and likes, so that a local app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' posts, comments and likes, and keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags and the followed authors, and MinIO, for the covers. They refuse to run with `NODE_ENV=production`, since anyone could sign in as a demo reader.
+
+Knex runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
 
 | Command | What it does |
 |---|---|
 | `npm run db:seed` | Runs the seeds. |
+| `npm run db:seed:demo` | Runs the demo seeds. Not for production. |
 | `npm run db:fetch-authors` | Rewrites the authors' file from Open Library. [Author.md](../features/author/Author.md#where-the-authors-come-from) says which authors it takes. |
 
-The integration tests don't run the seeds: a test adds the rows it needs.
+Apart from the seeds' own tests, the integration tests don't run the seeds: a test adds the rows it needs.
 
 ## After changing the schema
 

@@ -10,7 +10,7 @@ import type {
   UserWithPasswordHash,
 } from './user.schemas.ts';
 
-const PASSWORD_SALT_ROUNDS = 10;
+export const PASSWORD_SALT_ROUNDS = 10;
 
 export type UserNotFound = { type: 'USER_NOT_FOUND' };
 

@@ -25,3 +25,8 @@ export function toBook({ coverId, ...book }: CatalogBook): Book {
   const coverUrl = coverId === null ? null : `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
   return { ...book, coverUrl };
 }
+
+/** The title and the authors, lowercased and with their runs of whitespace collapsed. */
+export function searchTextOf({ title, authorNames }: CatalogBook): string {
+  return [title, ...authorNames].join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
