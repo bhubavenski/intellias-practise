@@ -1,0 +1,126 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { errAsync, okAsync } from 'neverthrow';
+import { Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { fetchPost, repostPost } from '~/features/post/post.data';
+import { makePost } from '~/features/post/tests/make-post';
+import { renderWithSession } from '~/tests/render-with-session';
+import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
+import PostPage from '../posts.$id';
+
+vi.mock('~/features/auth/auth.data');
+vi.mock('~/features/post/post.data');
+
+const post = makePost(101, 'Finished Clean Code');
+
+beforeEach(() => {
+  fakeSignedIn();
+  vi.mocked(fetchPost).mockReturnValue(okAsync(post));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+function CurrentAddress() {
+  const { pathname, search } = useLocation();
+  const address = `${pathname}${search}`;
+
+  return <p>At {address}</p>;
+}
+
+function renderPostPage(id: string | number) {
+  renderWithSession(
+    <Routes>
+      <Route path="/posts/:id" element={<PostPage />} />
+      <Route path="*" element={<CurrentAddress />} />
+    </Routes>,
+    `/posts/${id}`
+  );
+}
+
+describe('PostPage', () => {
+  test('sends a signed-out visitor to the Log In tab', async () => {
+    fakeSignedOut();
+
+    renderPostPage(101);
+
+    await screen.findByText('At /register?tab=login');
+  });
+
+  test('waits for the session before loading the post', () => {
+    fakeSessionLoading();
+
+    renderPostPage(101);
+
+    expect(fetchPost).not.toHaveBeenCalled();
+  });
+
+  test("shows the post's title, date, summary, cover and body", async () => {
+    renderPostPage(101);
+
+    await screen.findByRole('heading', { level: 1, name: 'Finished Clean Code' });
+    const article = screen.getByRole('article');
+    within(article).getByText('Jun 07, 2022');
+    within(article).getByText(post.summary!);
+    within(article).getByText(post.body);
+    const cover = article.querySelector('img[src$="/images/3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b"]');
+    expect(cover?.getAttribute('src')).toBe(
+      'http://localhost:3000/images/3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b'
+    );
+    expect(fetchPost).toHaveBeenCalledExactlyOnceWith(101);
+  });
+
+  test("links the author's name to their profile", async () => {
+    renderPostPage(101);
+
+    const author = await screen.findByRole('link', { name: 'maria' });
+
+    expect(author.getAttribute('href')).toBe('/users/8');
+  });
+
+  test('reposts the post, and turns the button into a disabled Reposted', async () => {
+    vi.mocked(repostPost).mockReturnValue(okAsync(makePost(102, 'Finished Clean Code')));
+    renderPostPage(101);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Repost' }));
+
+    const reposted = await screen.findByRole('button', { name: 'Reposted' });
+    expect(reposted).toHaveProperty('disabled', true);
+    expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
+  });
+
+  test('shows why a repost failed for NOT_REPOSTABLE', async () => {
+    vi.mocked(repostPost).mockReturnValue(
+      errAsync({ code: 'NOT_REPOSTABLE', message: 'Post is not repostable' })
+    );
+    renderPostPage(101);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Repost' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe("This post can't be reposted.");
+  });
+
+  test("shows that the post doesn't exist for POST_NOT_FOUND", async () => {
+    vi.mocked(fetchPost).mockReturnValue(
+      errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
+    );
+
+    renderPostPage(999);
+
+    await screen.findByText("This post doesn't exist, or it's private.");
+  });
+
+  test.each(['clean-code', '1.5', '0'])(
+    "shows that the post doesn't exist for the id %s, without loading a post",
+    async (id) => {
+      renderPostPage(id);
+
+      await screen.findByText("This post doesn't exist, or it's private.");
+      expect(fetchPost).not.toHaveBeenCalled();
+    }
+  );
+});

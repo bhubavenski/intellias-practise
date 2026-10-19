@@ -38,6 +38,11 @@
   --color-profile-featured: #ebebf8;
   --color-profile-link: #0b27a3;
   --color-profile-online: #31c34f;
+
+  /* A post's page (/posts/:id) follows its own reference design: a dark header over a light page. */
+  --color-post-night: #1c1b1b;
+  --color-post-paper: #f6f5f3;
+  --color-post-accent: #c9773a;
   --color-profile-verified: #1486fc;
   --shadow-profile-button: 0 3px 6px rgb(0 0 0 / 0.06);
 
