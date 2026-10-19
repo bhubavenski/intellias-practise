@@ -36,7 +36,7 @@ beforeEach(async () => {
 
 describe('commenting', () => {
   test('stores a comment and a reply, lists each in its place, and counts both on the post', async () => {
-    const postId = await publish(ivan, { text: 'Finished Clean Code' });
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
 
     const comment = await commentOn(maria, postId, {
       text: 'The chapter on names is the best one.',
@@ -63,7 +63,7 @@ describe('commenting', () => {
   });
 
   test('answers 422 REPLY_TO_REPLY to a reply to a reply', async () => {
-    const postId = await publish(ivan, { text: 'Finished Clean Code' });
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
     const comment = await commentOn(maria, postId, { text: 'First' });
     const reply = await commentOn(ivan, postId, {
       text: 'A reply',
@@ -80,8 +80,8 @@ describe('commenting', () => {
   });
 
   test("answers 422 UNKNOWN_COMMENT to a reply to another post's comment", async () => {
-    const firstPost = await publish(ivan, { text: 'First' });
-    const secondPost = await publish(ivan, { text: 'Second' });
+    const firstPost = await publish(ivan, { title: 'First' });
+    const secondPost = await publish(ivan, { title: 'Second' });
     const comment = await commentOn(maria, firstPost, { text: 'On the first' });
 
     const response = await commentOn(maria, secondPost, {
@@ -94,7 +94,7 @@ describe('commenting', () => {
   });
 
   test('pages through the comments, the oldest first', async () => {
-    const postId = await publish(ivan, { text: 'Finished Clean Code' });
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
     const ids = [];
     for (const text of ['a', 'b', 'c']) {
       ids.push((await commentOn(maria, postId, { text })).body.comment.id);
@@ -122,7 +122,7 @@ describe('commenting', () => {
 
 describe("another user's private post", () => {
   test('answers 404 to listing, writing and replying to its comments, and to liking them', async () => {
-    const postId = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const postId = await publish(ivan, { title: 'Only for me', visibility: 'private' });
     const ownComment = await commentOn(ivan, postId, { text: 'A note to myself' });
     const commentId = ownComment.body.comment.id;
 
@@ -142,7 +142,7 @@ describe("another user's private post", () => {
 
 describe('liking a comment', () => {
   test("counts a like once however often it's given, and takes it back", async () => {
-    const postId = await publish(ivan, { text: 'Finished Clean Code' });
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
     const comment = await commentOn(maria, postId, { text: 'Agreed' });
     const commentId = comment.body.comment.id;
 

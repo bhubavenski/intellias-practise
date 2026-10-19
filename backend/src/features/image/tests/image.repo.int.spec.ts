@@ -51,7 +51,10 @@ test("returns IN_USE by post for a post's cover, and keeps it", async () => {
     .values({ authorId: ownerId, kind: 'post', visibility: 'public' })
     .returning('id')
     .executeTakeFirstOrThrow();
-  await db.insertInto('post').values({ contentId, text: '', coverImageId: image.id }).execute();
+  await db
+    .insertInto('post')
+    .values({ contentId, title: 'Finished Clean Code', body: '', coverImageId: image.id })
+    .execute();
 
   const result = await imageRepo.delete(image.id);
 

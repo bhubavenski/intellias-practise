@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The posts on the users' walls: a text, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The posts on the users' walls: a title, a summary under it, a body, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)
@@ -45,7 +45,7 @@ A wall pages by the posts' ids, the newest first: `before` is the id of the last
 
 ## Reposts
 
-A repost is a post with `isRepost` and the `repostOfId` of the post it reposts, with a text of its own or none. It always points to the first original: a repost of a repost reposts its original, so that reposts are never nested and a post shows at most one level inside it.
+A repost is a post with `isRepost` and the `repostOfId` of the post it reposts, with a title and a body of its own, or none. It always points to the first original: a repost of a repost reposts its original, so that reposts are never nested and a post shows at most one level inside it.
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,7 @@ flowchart LR
   originalPublic -->|yes| stored
 ```
 
-A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who can't read an original made private since. An edit keeps what a post reposts, and lets a repost go without a text; any other post needs a text or a cover, which the service checks, since the schema can't tell a repost from its body.
+A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who can't read an original made private since. An edit keeps what a post reposts, and lets a repost go without a title; any other post needs one, which the service checks, since the schema can't tell a repost from its body.
 
 ## Limitations
 

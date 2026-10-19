@@ -21,8 +21,8 @@ export type UnknownPost = { type: 'UNKNOWN_POST' };
 
 export type NotRepostable = { type: 'NOT_REPOSTABLE' };
 
-/** An edit that leaves a post that isn't a repost without a text and a cover. */
-export type EmptyPost = { type: 'EMPTY_POST' };
+/** An edit that leaves a post that isn't a repost without a title. */
+export type MissingTitle = { type: 'MISSING_TITLE' };
 
 export type Wall = { posts: Post[]; nextBefore: number | null };
 
@@ -46,7 +46,7 @@ const IMAGE_IN_USE: ImageInUse = { type: 'IMAGE_IN_USE' };
 const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 const UNKNOWN_POST: UnknownPost = { type: 'UNKNOWN_POST' };
 const NOT_REPOSTABLE: NotRepostable = { type: 'NOT_REPOSTABLE' };
-const EMPTY_POST: EmptyPost = { type: 'EMPTY_POST' };
+const MISSING_TITLE: MissingTitle = { type: 'MISSING_TITLE' };
 
 export function createPostService({
   postRepo,
@@ -91,17 +91,16 @@ export function createPostService({
 
     /**
      * A cover that the edit removes or replaces is deleted. A repost stays a repost of the same
-     * post, and may be left without a text; any other post needs a text or a cover.
+     * post, and may be left without a title; any other post needs one.
      */
     async replacePost(
       id: number,
       editorId: number,
       draft: PostDraft
-    ): Promise<Result<Post, PostNotFound | NotPostAuthor | EmptyPost | DraftError>> {
+    ): Promise<Result<Post, PostNotFound | NotPostAuthor | MissingTitle | DraftError>> {
       return safeTry(async function* () {
         const access = yield* await findChangeable(id, editorId);
-        const isEmpty = draft.text === '' && draft.coverImageId === null;
-        if (isEmpty && !access.isRepost) return err(EMPTY_POST);
+        if (draft.title === null && !access.isRepost) return err(MISSING_TITLE);
         yield* await checkCover(draft.coverImageId, editorId);
         const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
@@ -267,7 +266,9 @@ export type PostService = ReturnType<typeof createPostService>;
 function fieldsOf(draft: PostDraft, tags: Tag[], bookId: number | null): PostFields {
   return {
     visibility: draft.visibility,
-    text: draft.text,
+    title: draft.title,
+    summary: draft.summary,
+    body: draft.body,
     coverImageId: draft.coverImageId,
     bookId,
     tagIds: tags.map((tag) => tag.id),

@@ -53,11 +53,13 @@ beforeEach(async () => {
 });
 
 describe('publishing', () => {
-  test('publishes a post with a cover and tags, which another user reads', async () => {
+  test('publishes a post with a summary, a body, a cover and tags, which another user reads', async () => {
     const coverImageId = await uploadCover(ivan);
 
     const published = await publish(ivan, {
-      text: 'Finished Clean Code',
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
       coverImageId,
       tags: ['Software Craftsmanship', 'software  craftsmanship', 'Refactoring'],
     });
@@ -68,6 +70,9 @@ describe('publishing', () => {
     expect(published).toMatchObject({
       author: { id: ivan.id, name: 'ivan' },
       visibility: 'public',
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
       coverImage: { id: coverImageId, width: 800, height: 600 },
       tags: [{ name: 'Software Craftsmanship' }, { name: 'Refactoring' }],
     });
@@ -76,7 +81,10 @@ describe('publishing', () => {
   test("answers 422 UNKNOWN_IMAGE for another user's image as the cover", async () => {
     const coverImageId = await uploadCover(maria);
 
-    const response = await as(ivan, request(app).post('/posts')).send({ text: '', coverImageId });
+    const response = await as(ivan, request(app).post('/posts')).send({
+      title: 'Notes',
+      coverImageId,
+    });
 
     expect(response.status).toBe(422);
     expect(response.body.code).toBe('UNKNOWN_IMAGE');
@@ -84,10 +92,10 @@ describe('publishing', () => {
 
   test('answers 409 IMAGE_IN_USE for a cover that another post shows', async () => {
     const coverImageId = await uploadCover(ivan);
-    await publish(ivan, { text: 'First', coverImageId });
+    await publish(ivan, { title: 'First', coverImageId });
 
     const response = await as(ivan, request(app).post('/posts')).send({
-      text: 'Second',
+      title: 'Second',
       coverImageId,
     });
 
@@ -98,10 +106,10 @@ describe('publishing', () => {
 
 describe('a post about a book', () => {
   test("shows the book from Open Library, which a later post links while it's down", async () => {
-    const first = await publish(ivan, { text: 'Started it', bookKey: 'OL17618370W' });
+    const first = await publish(ivan, { title: 'Started it', bookKey: 'OL17618370W' });
     openLibrary.isDown = true;
 
-    const second = await publish(maria, { text: 'Me too', bookKey: 'OL17618370W' });
+    const second = await publish(maria, { title: 'Me too', bookKey: 'OL17618370W' });
 
     expect(first.book).toEqual({
       openLibraryKey: 'OL17618370W',
@@ -115,7 +123,7 @@ describe('a post about a book', () => {
 
   test('answers 422 UNKNOWN_BOOK for a key that Open Library has no work for', async () => {
     const response = await as(ivan, request(app).post('/posts')).send({
-      text: 'Notes',
+      title: 'Notes',
       bookKey: 'OL1W',
     });
 
@@ -127,7 +135,7 @@ describe('a post about a book', () => {
     openLibrary.isDown = true;
 
     const response = await as(ivan, request(app).post('/posts')).send({
-      text: 'Notes',
+      title: 'Notes',
       bookKey: 'OL17618370W',
     });
 
@@ -138,7 +146,7 @@ describe('a post about a book', () => {
 
 describe('visibility', () => {
   test("answers 404 POST_NOT_FOUND for another user's private post, and 200 to its author", async () => {
-    const published = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
     const asMaria = await as(maria, request(app).get(`/posts/${published.id}`));
     const asIvan = await as(ivan, request(app).get(`/posts/${published.id}`));
@@ -149,10 +157,10 @@ describe('visibility', () => {
   });
 
   test("answers 404 POST_NOT_FOUND to an edit of another user's private post", async () => {
-    const published = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
     const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
-      text: 'x',
+      title: 'x',
     });
 
     expect(response.status).toBe(404);
@@ -160,13 +168,15 @@ describe('visibility', () => {
 });
 
 describe('editing', () => {
-  test('replaces the text, cover, tags and visibility, and deletes the cover it replaces', async () => {
+  test('replaces the title, summary, body, cover, tags and visibility, and deletes the cover it replaces', async () => {
     const oldCover = await uploadCover(ivan);
-    const published = await publish(ivan, { text: 'Started Clean Code', coverImageId: oldCover });
+    const published = await publish(ivan, { title: 'Started Clean Code', coverImageId: oldCover });
     const newCover = await uploadCover(ivan);
 
     const edited = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
-      text: 'Finished Clean Code',
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
       coverImageId: newCover,
       tags: ['Refactoring'],
       visibility: 'private',
@@ -174,7 +184,9 @@ describe('editing', () => {
 
     expect(edited.status).toBe(200);
     expect(edited.body.post).toMatchObject({
-      text: 'Finished Clean Code',
+      title: 'Finished Clean Code',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
       coverImage: { id: newCover },
       tags: [{ name: 'Refactoring' }],
       visibility: 'private',
@@ -186,29 +198,30 @@ describe('editing', () => {
   });
 
   test("answers 403 NOT_POST_AUTHOR to an edit of another user's public post, and keeps it", async () => {
-    const published = await publish(ivan, { text: 'Finished Clean Code' });
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
 
     const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
-      text: 'Mine',
+      title: 'Mine',
     });
     const read = await as(maria, request(app).get(`/posts/${published.id}`));
 
     expect(response.status).toBe(403);
-    expect(read.body.post.text).toBe('Finished Clean Code');
+    expect(read.body.post.title).toBe('Finished Clean Code');
   });
 });
 
 describe('reposts', () => {
-  test('reposts a post with a text, and a repost of the repost reposts the original', async () => {
-    const original = await publish(ivan, { text: 'Finished Clean Code' });
+  test('reposts a post with a body of its own, and a repost of the repost reposts the original', async () => {
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
 
-    const quote = await publish(maria, { text: 'Read this', repostOfId: original.id });
-    const repostOfQuote = await publish(ivan, { text: '', repostOfId: quote.id });
+    const quote = await publish(maria, { body: 'Read this', repostOfId: original.id });
+    const repostOfQuote = await publish(ivan, { repostOfId: quote.id });
 
     const read = await as(maria, request(app).get(`/posts/${original.id}`));
     expect(quote).toMatchObject({
       isRepost: true,
-      text: 'Read this',
+      title: null,
+      body: 'Read this',
       repostOf: { id: original.id },
     });
     expect(repostOfQuote.repostOf.id).toBe(original.id);
@@ -216,10 +229,9 @@ describe('reposts', () => {
   });
 
   test("answers 422 NOT_REPOSTABLE to a repost of the user's own private post", async () => {
-    const hidden = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
     const response = await as(ivan, request(app).post('/posts')).send({
-      text: '',
       repostOfId: hidden.id,
     });
 
@@ -228,10 +240,9 @@ describe('reposts', () => {
   });
 
   test("answers 422 UNKNOWN_POST to a repost of another user's private post", async () => {
-    const hidden = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
     const response = await as(maria, request(app).post('/posts')).send({
-      text: '',
       repostOfId: hidden.id,
     });
 
@@ -240,8 +251,8 @@ describe('reposts', () => {
   });
 
   test('keeps a repost when its original is deleted, without the original', async () => {
-    const original = await publish(ivan, { text: 'Finished Clean Code' });
-    const repost = await publish(maria, { text: '', repostOfId: original.id });
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
+    const repost = await publish(maria, { repostOfId: original.id });
 
     await as(ivan, request(app).delete(`/posts/${original.id}`));
 
@@ -249,29 +260,37 @@ describe('reposts', () => {
     expect(read.body.post).toMatchObject({ isRepost: true, repostOf: null });
   });
 
-  test('lets an edit leave a repost without a text, and keeps what it reposts', async () => {
-    const original = await publish(ivan, { text: 'Finished Clean Code' });
-    const repost = await publish(maria, { text: 'Read this', repostOfId: original.id });
+  test('lets an edit leave a repost without a title, and keeps what it reposts', async () => {
+    const original = await publish(ivan, { title: 'Finished Clean Code' });
+    const repost = await publish(maria, { title: 'Read this', repostOfId: original.id });
 
-    const edited = await as(maria, request(app).put(`/posts/${repost.id}`)).send({ text: '' });
+    const edited = await as(maria, request(app).put(`/posts/${repost.id}`)).send({
+      body: 'Still worth it',
+    });
 
     expect(edited.status).toBe(200);
-    expect(edited.body.post).toMatchObject({ text: '', repostOf: { id: original.id } });
+    expect(edited.body.post).toMatchObject({
+      title: null,
+      body: 'Still worth it',
+      repostOf: { id: original.id },
+    });
   });
 
-  test("answers 400 INVALID_BODY to an edit that leaves a post that isn't a repost empty", async () => {
-    const published = await publish(ivan, { text: 'Finished Clean Code' });
+  test("answers 400 INVALID_BODY to an edit that leaves a post that isn't a repost without a title", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
 
-    const response = await as(ivan, request(app).put(`/posts/${published.id}`)).send({ text: '' });
+    const response = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
+      body: 'Notes',
+    });
 
     expect(response.status).toBe(400);
-    expect(response.body.issues).toEqual([expect.objectContaining({ path: ['text'] })]);
+    expect(response.body.issues).toEqual([expect.objectContaining({ path: ['title'] })]);
   });
 });
 
 describe('likes', () => {
   test("counts a like once however often it's given, and tells each user whether they like the post", async () => {
-    const published = await publish(ivan, { text: 'Finished Clean Code' });
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
 
     await as(maria, request(app).put(`/posts/${published.id}/like`));
     await as(maria, request(app).put(`/posts/${published.id}/like`));
@@ -283,7 +302,7 @@ describe('likes', () => {
   });
 
   test('takes a like back', async () => {
-    const published = await publish(ivan, { text: 'Finished Clean Code' });
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
     await as(maria, request(app).put(`/posts/${published.id}/like`));
 
     const response = await as(maria, request(app).delete(`/posts/${published.id}/like`));
@@ -294,7 +313,7 @@ describe('likes', () => {
   });
 
   test("answers 404 POST_NOT_FOUND to a like of another user's private post", async () => {
-    const published = await publish(ivan, { text: 'Only for me', visibility: 'private' });
+    const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
     const response = await as(maria, request(app).put(`/posts/${published.id}/like`));
 
@@ -305,7 +324,7 @@ describe('likes', () => {
 describe('deleting', () => {
   test('deletes the post and its cover', async () => {
     const coverImageId = await uploadCover(ivan);
-    const published = await publish(ivan, { text: 'Finished Clean Code', coverImageId });
+    const published = await publish(ivan, { title: 'Finished Clean Code', coverImageId });
 
     const deleted = await as(ivan, request(app).delete(`/posts/${published.id}`));
 
@@ -315,7 +334,7 @@ describe('deleting', () => {
   });
 
   test("answers 403 NOT_POST_AUTHOR to a delete of another user's post, and keeps it", async () => {
-    const published = await publish(ivan, { text: 'Finished Clean Code' });
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
 
     const response = await as(maria, request(app).delete(`/posts/${published.id}`));
 
@@ -326,10 +345,10 @@ describe('deleting', () => {
 
 describe('the wall', () => {
   test("pages through a user's public posts, the newest first, and leaves out the private ones", async () => {
-    const first = await publish(ivan, { text: 'First' });
-    await publish(ivan, { text: 'Private', visibility: 'private' });
-    const second = await publish(ivan, { text: 'Second' });
-    const third = await publish(ivan, { text: 'Third' });
+    const first = await publish(ivan, { title: 'First' });
+    await publish(ivan, { title: 'Private', visibility: 'private' });
+    const second = await publish(ivan, { title: 'Second' });
+    const third = await publish(ivan, { title: 'Third' });
 
     const firstPage = await as(
       maria,
@@ -351,7 +370,7 @@ describe('the wall', () => {
   });
 
   test('shows the author their own private posts', async () => {
-    const hidden = await publish(ivan, { text: 'Private', visibility: 'private' });
+    const hidden = await publish(ivan, { title: 'Private', visibility: 'private' });
 
     const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
 

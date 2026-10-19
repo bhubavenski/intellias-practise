@@ -10,7 +10,9 @@ import type { Post, Visibility } from './post.schemas.ts';
 
 export type PostFields = {
   visibility: Visibility;
-  text: string;
+  title: string | null;
+  summary: string | null;
+  body: string;
   coverImageId: string | null;
   bookId: number | null;
   tagIds: number[];
@@ -37,7 +39,9 @@ export type PostFilter = {
 
 type NewPostRow = {
   contentId: number;
-  text: string;
+  title: string | null;
+  summary: string | null;
+  body: string;
   coverImageId: string | null;
   repostOfId: number | null;
 };
@@ -53,7 +57,7 @@ class PostRepo extends BaseRepo<'post'> {
    */
   create(
     authorId: number,
-    { visibility, text, coverImageId, bookId, tagIds }: PostFields,
+    { visibility, title, summary, body, coverImageId, bookId, tagIds }: PostFields,
     repostOfId: number | null = null
   ) {
     return transaction(async (trx) => {
@@ -63,7 +67,14 @@ class PostRepo extends BaseRepo<'post'> {
 
       return safeTry(async function* () {
         const id = yield* await contents.create({ authorId, kind: 'post', visibility, bookId });
-        yield* await posts.insertPost({ contentId: id, text, coverImageId, repostOfId });
+        yield* await posts.insertPost({
+          contentId: id,
+          title,
+          summary,
+          body,
+          coverImageId,
+          repostOfId,
+        });
         yield* await contentTags.replaceForContent(id, tagIds);
         return ok(id);
       });
@@ -71,7 +82,10 @@ class PostRepo extends BaseRepo<'post'> {
   }
 
   /** Replaces all of the post's fields in one transaction, and sets `updatedAt`. */
-  update(id: number, { visibility, text, coverImageId, bookId, tagIds }: PostFields) {
+  update(
+    id: number,
+    { visibility, title, summary, body, coverImageId, bookId, tagIds }: PostFields
+  ) {
     return transaction(async (trx) => {
       const contents = contentRepo.withDb(trx);
       const posts = this.withDb(trx);
@@ -79,7 +93,7 @@ class PostRepo extends BaseRepo<'post'> {
 
       return safeTry(async function* () {
         yield* await contents.change(id, { visibility, bookId });
-        yield* await posts.changePost(id, text, coverImageId);
+        yield* await posts.changePost(id, { title, summary, body, coverImageId });
         yield* await contentTags.replaceForContent(id, tagIds);
         return ok(undefined);
       });
@@ -131,7 +145,9 @@ class PostRepo extends BaseRepo<'post'> {
           'content.authorId',
           'user.name as authorName',
           'content.visibility',
-          'post.text',
+          'post.title',
+          'post.summary',
+          'post.body',
           'post.isRepost',
           'post.repostOfId',
           'image.id as coverId',
@@ -188,22 +204,18 @@ class PostRepo extends BaseRepo<'post'> {
     );
   }
 
-  private insertPost({ contentId, text, coverImageId, repostOfId }: NewPostRow) {
+  private insertPost(row: NewPostRow) {
     return this.write(async () => {
       await this.db
         .insertInto('post')
-        .values({ contentId, text, coverImageId, repostOfId, isRepost: repostOfId !== null })
+        .values({ ...row, isRepost: row.repostOfId !== null })
         .execute();
     });
   }
 
-  private changePost(contentId: number, text: string, coverImageId: string | null) {
+  private changePost(contentId: number, fields: Omit<NewPostRow, 'contentId' | 'repostOfId'>) {
     return this.write(async () => {
-      await this.db
-        .updateTable('post')
-        .set({ text, coverImageId })
-        .where('contentId', '=', contentId)
-        .execute();
+      await this.db.updateTable('post').set(fields).where('contentId', '=', contentId).execute();
     });
   }
 }
@@ -215,7 +227,9 @@ type PostRow = {
   authorId: number;
   authorName: string;
   visibility: string;
-  text: string;
+  title: string | null;
+  summary: string | null;
+  body: string;
   coverId: string | null;
   coverWidth: number | null;
   coverHeight: number | null;
@@ -240,7 +254,9 @@ function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
     author: { id: row.authorId, name: row.authorName },
     // The table's CHECK allows only the visibilities.
     visibility: row.visibility as Visibility,
-    text: row.text,
+    title: row.title,
+    summary: row.summary,
+    body: row.body,
     coverImage: coverOf(row),
     book: bookOf(row),
     tags,

@@ -9,14 +9,28 @@ export const VISIBILITIES = ['public', 'private'] as const;
 
 export type Visibility = (typeof VISIBILITIES)[number];
 
-export const EMPTY_POST_MESSAGE = 'Write a text or add a cover.';
+export const MISSING_TITLE_MESSAGE = 'Write a title.';
 
 /**
- * A post as its author writes it, and as an edit replaces it. Whether it may be empty depends on
- * whether it's a repost, which the post service checks for an edit.
+ * A post as its author writes it, and as an edit replaces it. Whether it may go without a title
+ * depends on whether it's a repost, which the post service checks for an edit.
  */
 export const postDraftSchema = z.object({
-  text: z.string().trim().max(5000, 'Write up to 5000 characters.'),
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Write 1 to 150 characters.')
+    .max(150, 'Write 1 to 150 characters.')
+    .nullable()
+    .default(null),
+  summary: z
+    .string()
+    .trim()
+    .max(300, 'Write up to 300 characters.')
+    .transform((summary) => summary || null)
+    .nullable()
+    .default(null),
+  body: z.string().trim().max(10000, 'Write up to 10000 characters.').default(''),
   coverImageId: imageIdSchema.nullable().default(null),
   bookKey: bookKeySchema.nullable().default(null),
   tags: z.array(tagNameSchema).max(5, 'Add up to 5 tags.').default([]),
@@ -25,12 +39,12 @@ export const postDraftSchema = z.object({
 
 export type PostDraft = z.output<typeof postDraftSchema>;
 
-/** A new post: a text, a cover, or a repost of another post. */
+/** A new post, with a title, or a repost of another post. */
 export const newPostSchema = postDraftSchema
   .extend({ repostOfId: rowIdSchema.nullable().default(null) })
-  .refine((post) => post.text !== '' || post.coverImageId !== null || post.repostOfId !== null, {
-    message: EMPTY_POST_MESSAGE,
-    path: ['text'],
+  .refine((post) => post.title !== null || post.repostOfId !== null, {
+    message: MISSING_TITLE_MESSAGE,
+    path: ['title'],
   });
 
 export type NewPost = z.output<typeof newPostSchema>;
@@ -46,7 +60,10 @@ export type Post = {
   id: number;
   author: User;
   visibility: Visibility;
-  text: string;
+  /** Null only for a repost. */
+  title: string | null;
+  summary: string | null;
+  body: string;
   coverImage: Image | null;
   book: Book | null;
   tags: Tag[];

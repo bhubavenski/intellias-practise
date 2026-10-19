@@ -25,7 +25,9 @@ beforeEach(async () => {
 function makeFields(overrides: Partial<PostFields> = {}): PostFields {
   return {
     visibility: 'public',
-    text: 'Finished Clean Code',
+    title: 'Finished Clean Code',
+    summary: 'On names',
+    body: 'The chapter on names changed how I review code.',
     coverImageId: null,
     bookId: null,
     tagIds: [],
@@ -60,7 +62,9 @@ describe('create, then findPosts', () => {
         id,
         author: { id: ivanId, name: 'ivan' },
         visibility: 'public',
-        text: 'Finished Clean Code',
+        title: 'Finished Clean Code',
+        summary: 'On names',
+        body: 'The chapter on names changed how I review code.',
         coverImage: { id: cover.id, width: 1600, height: 900 },
         book: null,
         tags: [ethics, law],
@@ -163,14 +167,16 @@ describe('findPosts', () => {
 });
 
 describe('update', () => {
-  test("replaces the post's text, cover, tags and visibility, and moves updatedAt", async () => {
+  test("replaces the post's title, summary, body, cover, tags and visibility, and moves updatedAt", async () => {
     const id = await createPost(ivanId, { tagIds: [law.id] });
     const [before] = await findPosts({ viewerId: ivanId, ids: [id] });
     const cover = await insertImageRow(ivanId);
 
     await postRepo.update(id, {
       visibility: 'private',
-      text: 'Halfway through',
+      title: 'Halfway through',
+      summary: null,
+      body: '',
       coverImageId: cover.id,
       bookId: null,
       tagIds: [ethics.id],
@@ -179,7 +185,9 @@ describe('update', () => {
     const [after] = await findPosts({ viewerId: ivanId, ids: [id] });
     expect(after).toMatchObject({
       visibility: 'private',
-      text: 'Halfway through',
+      title: 'Halfway through',
+      summary: null,
+      body: '',
       coverImage: { id: cover.id },
       tags: [ethics],
       createdAt: before!.createdAt,
@@ -219,14 +227,15 @@ describe('reposts', () => {
     const originalId = await createPost(ivanId);
 
     const repostId = (
-      await postRepo.create(mariaId, makeFields({ text: 'Read this' }), originalId)
+      await postRepo.create(mariaId, makeFields({ title: null, body: 'Read this' }), originalId)
     )._unsafeUnwrap();
 
     const [repost] = await findPosts({ viewerId: mariaId, ids: [repostId] });
     const [original] = await findPosts({ viewerId: mariaId, ids: [originalId] });
     expect(repost).toMatchObject({
       isRepost: true,
-      text: 'Read this',
+      title: null,
+      body: 'Read this',
       repostOf: { id: originalId, author: { id: ivanId }, isRepost: false, repostCount: 1 },
     });
     expect(original?.repostCount).toBe(1);
@@ -235,7 +244,7 @@ describe('reposts', () => {
   test('keeps a repost whose original is deleted, as a repost without its original', async () => {
     const originalId = await createPost(ivanId);
     const repostId = (
-      await postRepo.create(mariaId, makeFields({ text: '' }), originalId)
+      await postRepo.create(mariaId, makeFields({ title: null, body: '' }), originalId)
     )._unsafeUnwrap();
 
     await postRepo.delete(originalId);

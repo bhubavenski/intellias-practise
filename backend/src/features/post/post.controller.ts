@@ -8,7 +8,7 @@ import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
-  EMPTY_POST_MESSAGE,
+  MISSING_TITLE_MESSAGE,
   newPostSchema,
   postDraftSchema,
   wallQuerySchema,
@@ -35,13 +35,13 @@ function sendPostError(ctx: Context, error: PostError) {
       ctx.status = 400;
       ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
       return;
-    case 'EMPTY_POST':
-      // The same answer as a new post's empty draft gets from the schema.
+    case 'MISSING_TITLE':
+      // The same answer as a new post without a title gets from the schema.
       ctx.status = 400;
       ctx.body = {
         code: 'INVALID_BODY',
         message: 'Invalid body',
-        issues: [{ code: 'custom', path: ['text'], message: EMPTY_POST_MESSAGE }],
+        issues: [{ code: 'custom', path: ['title'], message: MISSING_TITLE_MESSAGE }],
       };
       return;
     case 'USER_NOT_FOUND':

@@ -8,9 +8,11 @@ function issuesOf(body: unknown) {
 }
 
 describe('postDraftSchema', () => {
-  test('makes a public post without a cover and tags of a text alone, trimmed', () => {
-    expect(postDraftSchema.parse({ text: '  Finished Clean Code \n' })).toEqual({
-      text: 'Finished Clean Code',
+  test('makes a public post of a title alone, trimmed, without a summary, a body, a cover and tags', () => {
+    expect(postDraftSchema.parse({ title: '  Finished Clean Code \n' })).toEqual({
+      title: 'Finished Clean Code',
+      summary: null,
+      body: '',
       coverImageId: null,
       bookKey: null,
       tags: [],
@@ -18,38 +20,54 @@ describe('postDraftSchema', () => {
     });
   });
 
-  test('takes a cover without a text', () => {
-    expect(postDraftSchema.parse({ text: '', coverImageId }).coverImageId).toBe(coverImageId);
+  test('trims the summary and the body', () => {
+    expect(
+      postDraftSchema.parse({ title: 'Clean Code', summary: ' On names ', body: ' Notes \n' })
+    ).toMatchObject({ summary: 'On names', body: 'Notes' });
   });
 
-  test('takes a draft with neither a text nor a cover, which the post service checks', () => {
-    expect(postDraftSchema.safeParse({ text: '   ' }).success).toBe(true);
+  test('stores a summary that is empty once trimmed as null', () => {
+    expect(postDraftSchema.parse({ title: 'Clean Code', summary: '   ' }).summary).toBeNull();
   });
 
-  test('takes 5000 characters, and rejects 5001', () => {
-    expect(postDraftSchema.safeParse({ text: 'a'.repeat(5000) }).success).toBe(true);
-    expect(issuesOf({ text: 'a'.repeat(5001) })).toMatchObject([
-      { path: ['text'], message: 'Write up to 5000 characters.' },
+  test('takes a draft without a title, which the post service checks', () => {
+    expect(postDraftSchema.parse({ body: 'Notes' }).title).toBeNull();
+  });
+
+  test.each([
+    { field: 'title', max: 150, message: 'Write 1 to 150 characters.' },
+    { field: 'summary', max: 300, message: 'Write up to 300 characters.' },
+    { field: 'body', max: 10000, message: 'Write up to 10000 characters.' },
+  ])('takes a $field of $max characters, and rejects one more', ({ field, max, message }) => {
+    const longest = { title: 'Clean Code', [field]: 'a'.repeat(max) };
+    const tooLong = { title: 'Clean Code', [field]: 'a'.repeat(max + 1) };
+
+    expect(postDraftSchema.safeParse(longest).success).toBe(true);
+    expect(issuesOf(tooLong)).toMatchObject([{ path: [field], message }]);
+  });
+
+  test('rejects a title that is empty once trimmed, with the length it takes', () => {
+    expect(issuesOf({ title: '   ' })).toMatchObject([
+      { path: ['title'], message: 'Write 1 to 150 characters.' },
     ]);
   });
 
   test('rejects 6 tags, with the limit of 5', () => {
     const tags = ['law', 'ethics', 'history', 'logic', 'rhetoric', 'politics'];
 
-    expect(issuesOf({ text: 'Notes', tags })).toMatchObject([
+    expect(issuesOf({ title: 'Notes', tags })).toMatchObject([
       { path: ['tags'], message: 'Add up to 5 tags.' },
     ]);
   });
 
   test.each([
     {
-      body: { text: 'Notes', visibility: 'followers' },
+      body: { title: 'Notes', visibility: 'followers' },
       why: 'a visibility other than public or private',
     },
-    { body: { text: 'Notes', coverImageId: 'cover.jpg' }, why: 'a cover id that is not a UUID' },
-    { body: { text: 'Notes', tags: ['  '] }, why: 'a tag that is empty once trimmed' },
-    { body: { text: 'Notes', bookKey: 'OL1A' }, why: "a book key that isn't a work's" },
-    { body: {}, why: 'no text' },
+    { body: { title: 'Notes', coverImageId: 'cover.jpg' }, why: 'a cover id that is not a UUID' },
+    { body: { title: 'Notes', tags: ['  '] }, why: 'a tag that is empty once trimmed' },
+    { body: { title: 'Notes', bookKey: 'OL1A' }, why: "a book key that isn't a work's" },
   ])('rejects a draft with $why', ({ body }) => {
     expect(postDraftSchema.safeParse(body).success).toBe(false);
   });
@@ -57,16 +75,19 @@ describe('postDraftSchema', () => {
 
 describe('newPostSchema', () => {
   test('makes a post that reposts nothing by default', () => {
-    expect(newPostSchema.parse({ text: 'Notes' }).repostOfId).toBeNull();
+    expect(newPostSchema.parse({ title: 'Notes' }).repostOfId).toBeNull();
   });
 
-  test('takes a repost without a text or a cover', () => {
-    expect(newPostSchema.parse({ text: '', repostOfId: 101 }).repostOfId).toBe(101);
+  test('takes a repost without a title', () => {
+    expect(newPostSchema.parse({ repostOfId: 101 })).toMatchObject({
+      title: null,
+      repostOfId: 101,
+    });
   });
 
-  test('rejects a new post with neither a text, a cover nor a repost, with an issue on the text', () => {
-    expect(newPostSchema.safeParse({ text: '   ' }).error?.issues).toMatchObject([
-      { path: ['text'], message: 'Write a text or add a cover.' },
+  test('rejects a new post without a title that is not a repost, with an issue on the title', () => {
+    expect(newPostSchema.safeParse({ body: 'Notes', coverImageId }).error?.issues).toMatchObject([
+      { path: ['title'], message: 'Write a title.' },
     ]);
   });
 });

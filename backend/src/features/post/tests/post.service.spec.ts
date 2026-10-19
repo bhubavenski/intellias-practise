@@ -16,7 +16,9 @@ function makePost(overrides: Partial<Post> = {}): Post {
     id: 101,
     author: { id: ivanId, name: 'ivan' },
     visibility: 'public',
-    text: 'Finished Clean Code',
+    title: 'Finished Clean Code',
+    summary: null,
+    body: '',
     coverImage: null,
     book: null,
     tags: [],
@@ -34,7 +36,9 @@ function makePost(overrides: Partial<Post> = {}): Post {
 
 function makeDraft(overrides: Partial<PostDraft> = {}): PostDraft {
   return {
-    text: 'Finished Clean Code',
+    title: 'Finished Clean Code',
+    summary: null,
+    body: '',
     coverImageId: null,
     bookKey: null,
     tags: [],
@@ -101,7 +105,9 @@ describe('createPost', () => {
       ivanId,
       {
         visibility: 'public',
-        text: 'Finished Clean Code',
+        title: 'Finished Clean Code',
+        summary: null,
+        body: '',
         coverImageId: null,
         bookId: null,
         tagIds: [law.id],
@@ -201,13 +207,13 @@ describe('getPost', () => {
 describe('createPost, reposting', () => {
   const originalId = 90;
 
-  test('reposts a public post that the author may read, with or without a text', async () => {
-    await postService.createPost(mariaId, makeNewPost({ text: '', repostOfId: originalId }));
+  test('reposts a public post that the author may read, with or without a title', async () => {
+    await postService.createPost(mariaId, makeNewPost({ title: null, repostOfId: originalId }));
 
     expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId);
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       mariaId,
-      expect.objectContaining({ text: '' }),
+      expect.objectContaining({ title: null }),
       originalId
     );
   });
@@ -268,19 +274,19 @@ describe('createPost, reposting', () => {
 });
 
 describe('replacePost', () => {
-  test('returns EMPTY_POST for an edit that leaves a post without a text and a cover', async () => {
-    const result = await postService.replacePost(101, ivanId, makeDraft({ text: '' }));
+  test('returns MISSING_TITLE for an edit that leaves a post without a title', async () => {
+    const result = await postService.replacePost(101, ivanId, makeDraft({ title: null }));
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'EMPTY_POST' });
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'MISSING_TITLE' });
     expect(deps.postRepo.update).not.toHaveBeenCalled();
   });
 
-  test('lets an edit leave a repost without a text', async () => {
+  test('lets an edit leave a repost without a title', async () => {
     deps.postRepo.findAccess.mockImplementation(async () =>
       ok(makeAccess({ isRepost: true, repostOfId: 90 }))
     );
 
-    const result = await postService.replacePost(101, ivanId, makeDraft({ text: '' }));
+    const result = await postService.replacePost(101, ivanId, makeDraft({ title: null }));
 
     expect(result.isOk()).toBe(true);
   });

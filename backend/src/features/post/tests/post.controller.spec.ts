@@ -14,7 +14,9 @@ const post: Post = {
   id: 101,
   author: { id: ivanId, name: 'ivan' },
   visibility: 'public',
-  text: 'Finished Clean Code',
+  title: 'Finished Clean Code',
+  summary: null,
+  body: '',
   coverImage: null,
   book: null,
   tags: [{ id: 10, name: 'Law' }],
@@ -57,13 +59,15 @@ function asIvan(test: request.Test) {
 describe('POST /posts', () => {
   test('answers 201 with the post, published from the draft with its defaults', async () => {
     const response = await asIvan(request(app).post('/posts')).send({
-      text: ' Finished Clean Code ',
+      title: ' Finished Clean Code ',
     });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ post: postJson });
     expect(postService.createPost).toHaveBeenCalledExactlyOnceWith(ivanId, {
-      text: 'Finished Clean Code',
+      title: 'Finished Clean Code',
+      summary: null,
+      body: '',
       coverImageId: null,
       bookKey: null,
       tags: [],
@@ -72,13 +76,13 @@ describe('POST /posts', () => {
     });
   });
 
-  test('answers 400 INVALID_BODY for a draft without a text or a cover, without publishing', async () => {
-    const response = await asIvan(request(app).post('/posts')).send({ text: '' });
+  test('answers 400 INVALID_BODY for a post without a title, without publishing', async () => {
+    const response = await asIvan(request(app).post('/posts')).send({ body: 'Notes' });
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
       code: 'INVALID_BODY',
-      issues: [expect.objectContaining({ path: ['text'] })],
+      issues: [expect.objectContaining({ path: ['title'] })],
     });
     expect(postService.createPost).not.toHaveBeenCalled();
   });
@@ -94,7 +98,7 @@ describe('POST /posts', () => {
     async ({ error, status, code }) => {
       postService.createPost.mockImplementation(async () => err({ type: error }));
 
-      const response = await asIvan(request(app).post('/posts')).send({ text: 'Notes' });
+      const response = await asIvan(request(app).post('/posts')).send({ title: 'Notes' });
 
       expect(response.status).toBe(status);
       expect(response.body.code).toBe(code);
@@ -102,7 +106,7 @@ describe('POST /posts', () => {
   );
 
   test('answers 401 MISSING_ACCESS_TOKEN without a token, without publishing', async () => {
-    const response = await request(app).post('/posts').send({ text: 'Notes' });
+    const response = await request(app).post('/posts').send({ title: 'Notes' });
 
     expect(response.status).toBe(401);
     expect(postService.createPost).not.toHaveBeenCalled();
@@ -139,13 +143,13 @@ describe('GET /posts/:id', () => {
 });
 
 describe('POST /posts, reposting', () => {
-  test('passes repostOfId on to the service, and takes a repost without a text', async () => {
-    const response = await asIvan(request(app).post('/posts')).send({ text: '', repostOfId: 90 });
+  test('passes repostOfId on to the service, and takes a repost without a title', async () => {
+    const response = await asIvan(request(app).post('/posts')).send({ repostOfId: 90 });
 
     expect(response.status).toBe(201);
     expect(postService.createPost).toHaveBeenCalledWith(
       ivanId,
-      expect.objectContaining({ text: '', repostOfId: 90 })
+      expect.objectContaining({ title: null, repostOfId: 90 })
     );
   });
 
@@ -154,7 +158,7 @@ describe('POST /posts, reposting', () => {
     async (error) => {
       postService.createPost.mockImplementation(async () => err({ type: error }));
 
-      const response = await asIvan(request(app).post('/posts')).send({ text: '', repostOfId: 90 });
+      const response = await asIvan(request(app).post('/posts')).send({ repostOfId: 90 });
 
       expect(response.status).toBe(422);
       expect(response.body.code).toBe(error);
@@ -163,22 +167,22 @@ describe('POST /posts, reposting', () => {
 });
 
 describe('PUT /posts/:id', () => {
-  test('answers 400 INVALID_BODY with an issue on the text when the edit leaves the post empty', async () => {
-    postService.replacePost.mockImplementation(async () => err({ type: 'EMPTY_POST' }));
+  test('answers 400 INVALID_BODY with an issue on the title when the edit leaves a post without one', async () => {
+    postService.replacePost.mockImplementation(async () => err({ type: 'MISSING_TITLE' }));
 
-    const response = await asIvan(request(app).put('/posts/101')).send({ text: '' });
+    const response = await asIvan(request(app).put('/posts/101')).send({ body: 'Notes' });
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
       code: 'INVALID_BODY',
       message: 'Invalid body',
-      issues: [{ code: 'custom', path: ['text'], message: 'Write a text or add a cover.' }],
+      issues: [{ code: 'custom', path: ['title'], message: 'Write a title.' }],
     });
   });
 
   test('answers 200 with the post, edited from the draft', async () => {
     const response = await asIvan(request(app).put('/posts/101')).send({
-      text: 'Halfway through',
+      title: 'Halfway through',
       visibility: 'private',
     });
 
@@ -186,14 +190,14 @@ describe('PUT /posts/:id', () => {
     expect(postService.replacePost).toHaveBeenCalledExactlyOnceWith(
       101,
       ivanId,
-      expect.objectContaining({ text: 'Halfway through', visibility: 'private' })
+      expect.objectContaining({ title: 'Halfway through', visibility: 'private' })
     );
   });
 
   test("answers 403 NOT_POST_AUTHOR for another user's post", async () => {
     postService.replacePost.mockImplementation(async () => err({ type: 'NOT_POST_AUTHOR' }));
 
-    const response = await asIvan(request(app).put('/posts/101')).send({ text: 'Mine now' });
+    const response = await asIvan(request(app).put('/posts/101')).send({ title: 'Mine now' });
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({

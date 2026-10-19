@@ -15,7 +15,9 @@ beforeEach(async () => {
   postId = (
     await postRepo.create(ivanId, {
       visibility: 'public',
-      text: 'Finished Clean Code',
+      title: 'Finished Clean Code',
+      summary: null,
+      body: '',
       coverImageId: null,
       bookId: null,
       tagIds: [],
