@@ -8,6 +8,7 @@ import {
   signin,
   signout,
   type AccessToken,
+  type Account,
   type AuthSession,
   type Credentials,
   type GetMeError,
@@ -16,8 +17,10 @@ import {
   type Registration,
   type SigninError,
   type SignoutError,
-  type User,
 } from '~/api/generated';
+
+/** What the session keeps of the signed-in user. */
+export type SessionUser = Pick<Account, 'id' | 'name' | 'avatar'>;
 
 /*
  * The auth calls, on the SDK generated from openapi/openapi.yaml. Their errors are the error bodies
@@ -44,7 +47,7 @@ export function signoutUser(): ResultAsync<void, SignoutError | CallError> {
   return send(signout()).andThen(toResult);
 }
 
-export function fetchCurrentUser(): ResultAsync<User, GetMeError | CallError> {
+export function fetchCurrentUser(): ResultAsync<SessionUser, GetMeError | CallError> {
   return send(getMe())
     .andThen(toResult)
     .map(({ user }) => user);

@@ -1,7 +1,7 @@
 import { ArrowUpRightIcon, BookOpenIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import type { Post } from "~/api/generated";
-import { CONFIG } from "~/config";
+import { imageUrl } from "~/features/image/image.data";
 
 type ProfilePostCardProps = { post: Post };
 
@@ -59,10 +59,6 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
       )}
     </article>
   );
-
-  function imageUrl(imageId: string) {
-    return `${CONFIG.VITE_API_URL}/images/${imageId}`;
-  }
 
   function openLibraryUrl(key: string) {
     return `https://openlibrary.org/works/${key}`;

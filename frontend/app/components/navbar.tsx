@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useAuth } from '~/features/auth/auth-provider';
 import { LogOutButton } from '~/features/auth/log-out-button';
+import { imageUrl } from '~/features/image/image.data';
 import { Avatar } from './avatar';
 import { LogoMark } from './logo-mark';
 import { ButtonLink } from './ui/button';
@@ -12,8 +13,9 @@ export const NAV_ITEMS = ['Example', 'Example', 'Example', 'Example'];
  * The links on the right depend on the session, which loads after the page: until then there are
  * none. Both sides take the same share of the width, so the items in the middle stay put.
  */
-export function Navbar({ avatarUrl }: { avatarUrl?: string }) {
-  const { status } = useAuth();
+export function Navbar() {
+  const { status, user } = useAuth();
+  const avatarUrl = user?.avatar ? imageUrl(user.avatar.id) : undefined;
   const isSignedIn = status === 'signed-in';
   const isSignedOut = status === 'signed-out';
 

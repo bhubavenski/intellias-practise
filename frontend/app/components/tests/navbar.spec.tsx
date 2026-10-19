@@ -1,7 +1,7 @@
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { renderWithSession } from '~/tests/render-with-session';
-import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
+import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import { DEFAULT_AVATAR_URL } from '../avatar';
 import { Navbar } from '../navbar';
 
@@ -64,11 +64,14 @@ describe('Navbar', () => {
       expect(avatarOf(profile)).toBe(DEFAULT_AVATAR_URL);
     });
 
-    test("shows the user's avatar when given", async () => {
-      renderWithSession(<Navbar avatarUrl="/avatars/ivan.png" />);
+    test("shows the signed-in user's avatar from the API", async () => {
+      const avatar = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+      fakeSignedIn({ ...SIGNED_IN_USER, avatar });
+
+      renderWithSession(<Navbar />);
 
       expect(avatarOf(await screen.findByRole('link', { name: 'Profile' }))).toBe(
-        '/avatars/ivan.png'
+        `http://localhost:3000/images/${avatar.id}`
       );
     });
 

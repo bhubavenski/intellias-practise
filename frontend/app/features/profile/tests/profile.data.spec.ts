@@ -2,7 +2,14 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
 import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
 import type { SocialLinks } from '~/api/generated';
-import { deleteUserAccount, fetchProfile, saveInterests, saveSocialLinks } from '../profile.data';
+import {
+  deleteUserAccount,
+  fetchProfile,
+  saveInterests,
+  saveProfileImage,
+  saveSocialLinks,
+  type ProfileImageSlot,
+} from '../profile.data';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -209,5 +216,49 @@ describe('saveSocialLinks', () => {
     const result = await saveSocialLinks(links);
 
     expect(result._unsafeUnwrapErr()).toEqual(invalidBody);
+  });
+});
+
+describe('saveProfileImage', () => {
+  const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+
+  test.each<ProfileImageSlot>(['avatar', 'cover'])(
+    'sends PUT /me/%s with the image id as JSON and the access token',
+    async (slot) => {
+      setAccessToken('access-token');
+      const fetch = fetchAnswering(jsonResponse(200, { [slot]: portrait }));
+
+      await saveProfileImage(slot, portrait.id);
+
+      const request = fetch.mock.calls[0]![0] as Request;
+      expect({
+        url: request.url,
+        method: request.method,
+        authorization: request.headers.get('Authorization'),
+        body: await request.text(),
+      }).toEqual({
+        url: `http://localhost:3000/me/${slot}`,
+        method: 'PUT',
+        authorization: 'Bearer access-token',
+        body: JSON.stringify({ imageId: portrait.id }),
+      });
+    }
+  );
+
+  test.each<ProfileImageSlot>(['avatar', 'cover'])('returns the %s as stored, for 200', async (slot) => {
+    fetchAnswering(jsonResponse(200, { [slot]: portrait }));
+
+    const result = await saveProfileImage(slot, portrait.id);
+
+    expect(result._unsafeUnwrap()).toEqual(portrait);
+  });
+
+  test('returns the error body of a 422', async () => {
+    const unknownImage = { code: 'UNKNOWN_IMAGE', message: 'The image is not one of your images' };
+    fetchAnswering(jsonResponse(422, unknownImage));
+
+    const result = await saveProfileImage('avatar', portrait.id);
+
+    expect(result._unsafeUnwrapErr()).toEqual(unknownImage);
   });
 });

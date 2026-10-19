@@ -4,11 +4,16 @@ import type { CallError } from '~/api/errors';
 import {
   deleteAccount,
   getProfile,
+  replaceAvatar,
+  replaceCover,
   replaceInterests,
   replaceSocialLinks,
   type DeleteAccountError,
   type GetProfileError,
+  type Image,
   type Profile,
+  type ReplaceAvatarError,
+  type ReplaceCoverError,
   type ReplaceInterestsError,
   type ReplaceSocialLinksError,
   type SocialLinks,
@@ -41,4 +46,23 @@ export function saveSocialLinks(
   return send(replaceSocialLinks({ body: links }))
     .andThen(toResult)
     .map(({ socialLinks }) => socialLinks);
+}
+
+export type ProfileImageSlot = Extract<keyof Profile, 'avatar' | 'cover'>;
+
+/** `null` removes the image. */
+export function saveProfileImage(
+  slot: ProfileImageSlot,
+  imageId: string | null
+): ResultAsync<Image | null, ReplaceAvatarError | ReplaceCoverError | CallError> {
+  const body = { imageId };
+  if (slot === 'avatar') {
+    return send(replaceAvatar({ body }))
+      .andThen(toResult)
+      .map(({ avatar }) => avatar);
+  }
+
+  return send(replaceCover({ body }))
+    .andThen(toResult)
+    .map(({ cover }) => cover);
 }

@@ -1,19 +1,24 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Profile } from '~/api/generated';
+import type { ProfileState } from '../profile.hook';
 import { ProfileOverview } from '../profile-overview';
 import { profileWith } from './own-profile-sections';
 
 afterEach(cleanup);
 
+function renderOverview(profileState: ProfileState) {
+  render(<ProfileOverview name="ivan" profileState={profileState} onAvatarSaved={vi.fn()} />);
+}
+
 function renderLoadedProfile(profile: Profile) {
-  render(<ProfileOverview name="ivan" profileState={{ status: 'loaded', profile }} />);
+  renderOverview({ status: 'loaded', profile });
   return screen.getByRole('region', { name: 'ivan' });
 }
 
 describe('ProfileOverview', () => {
   test('shows the name as the heading and as the handle', () => {
-    render(<ProfileOverview name="ivan" profileState={{ status: 'loading' }} />);
+    renderOverview({ status: 'loading' });
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('ivan');
     screen.getByText('@ivan');
@@ -59,7 +64,7 @@ describe('ProfileOverview', () => {
   test('shows the error when the profile fails to load', () => {
     const message = "Can't reach the server. Check your connection.";
 
-    render(<ProfileOverview name="ivan" profileState={{ status: 'failed', message }} />);
+    renderOverview({ status: 'failed', message });
 
     expect(screen.getByRole('alert').textContent).toBe(message);
   });

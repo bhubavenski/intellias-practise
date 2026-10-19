@@ -1,4 +1,5 @@
 import { Navigate } from 'react-router';
+import type { Image } from '~/api/generated';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
@@ -21,10 +22,11 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export default function Profile() {
-  const { status, user } = useAuth();
+  const { status, user, setAvatar } = useAuth();
   const signedOutRedirect = useSignedOutRedirect();
   const { profileState, setSection } = useProfile(user?.id);
   const isLoading = status === 'loading';
+  const cover = profileState.status === 'loaded' ? profileState.profile.cover : undefined;
 
   if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />;
 
@@ -35,11 +37,19 @@ export default function Profile() {
         <div className="rounded-[30px] p-2 sm:rounded-[46px] sm:p-2.5">
           {user && (
             <>
-              <ProfileBanner caption={PROFILE_PLACEHOLDERS.bannerCaption} />
+              <ProfileBanner
+                caption={PROFILE_PLACEHOLDERS.bannerCaption}
+                cover={cover}
+                onCoverSaved={showSavedCover}
+              />
               <div className={PANEL}>
                 <div className={COLUMNS}>
                   <div className={COLUMN}>
-                    <ProfileOverview name={user.name} profileState={profileState} />
+                    <ProfileOverview
+                      name={user.name}
+                      profileState={profileState}
+                      onAvatarSaved={showSavedAvatar}
+                    />
                   </div>
                   <div className={TABS_COLUMN}>
                     <ProfileTabs
@@ -57,4 +67,13 @@ export default function Profile() {
       </main>
     </div>
   );
+
+  function showSavedCover(saved: Image | null) {
+    setSection('cover', saved);
+  }
+
+  function showSavedAvatar(saved: Image | null) {
+    setSection('avatar', saved);
+    setAvatar(saved);
+  }
 }

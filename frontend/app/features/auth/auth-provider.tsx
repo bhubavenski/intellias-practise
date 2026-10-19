@@ -3,20 +3,27 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { setAccessToken } from '~/api/client';
 import type { CallError } from '~/api/errors';
-import type { AuthSession, GetMeError, SignoutError, User } from '~/api/generated';
-import { fetchCurrentUser, refreshAccessToken, signoutUser } from './auth.data';
+import type { AuthSession, GetMeError, Image, SignoutError } from '~/api/generated';
+import {
+  fetchCurrentUser,
+  refreshAccessToken,
+  signoutUser,
+  type SessionUser,
+} from './auth.data';
 
 type AuthState =
   | { status: 'loading'; user?: undefined }
-  | { status: 'signed-in'; user: User }
+  | { status: 'signed-in'; user: SessionUser }
   | { status: 'signed-out'; user?: undefined };
 
 type AuthActions = {
   /** Starts the session with a user and their access token, as signing up answers them. */
   startSession(session: AuthSession): void;
   /** Loads the user with the access token, all that signing in answers, then starts the session. */
-  startSessionWithToken(accessToken: string): ResultAsync<User, GetMeError | CallError>;
+  startSessionWithToken(accessToken: string): ResultAsync<SessionUser, GetMeError | CallError>;
   signOut(): ResultAsync<void, SignoutError | CallError>;
+  /** Shows the signed-in user's new avatar, e.g. in the navbar, once their profile saved it. */
+  setAvatar(avatar: Image | null): void;
   /** Forgets the session and goes to the landing page, without calling /signout. */
   endSession(): Promise<void>;
 };
@@ -51,7 +58,7 @@ function useAuthState(): AuthContextValue {
 
   useEffect(restoreSession, []);
 
-  return { ...state, startSession, startSessionWithToken, signOut, endSession };
+  return { ...state, startSession, startSessionWithToken, signOut, endSession, setAvatar };
 
   function restoreSession() {
     refreshAccessToken()
@@ -75,9 +82,10 @@ function useAuthState(): AuthContextValue {
     });
   }
 
+  /** A user who has just signed up has no avatar yet. */
   function startSession({ user, accessToken }: AuthSession) {
     setAccessToken(accessToken);
-    setState({ status: 'signed-in', user });
+    setState({ status: 'signed-in', user: { ...user, avatar: null } });
   }
 
   function startSessionWithToken(accessToken: string) {
@@ -85,6 +93,12 @@ function useAuthState(): AuthContextValue {
       setState({ status: 'signed-in', user });
       return user;
     });
+  }
+
+  function setAvatar(avatar: Image | null) {
+    setState((current) =>
+      current.status === 'signed-in' ? { ...current, user: { ...current.user, avatar } } : current
+    );
   }
 
   function signOut() {

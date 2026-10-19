@@ -280,7 +280,7 @@ describe('Log In', () => {
 
   test('signs in with the typed name and password, and goes to the landing page signed in', async () => {
     vi.mocked(signinUser).mockReturnValue(okAsync({ accessToken: 'access-token' }));
-    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync({ ...registered.user, avatar: null }));
 
     await logInAs(credentials);
 
@@ -314,7 +314,7 @@ describe('Log In', () => {
   });
 
   test('disables the button while signing in', async () => {
-    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync(registered.user));
+    vi.mocked(fetchCurrentUser).mockReturnValue(okAsync({ ...registered.user, avatar: null }));
     let finish!: (result: Result<{ accessToken: string }, SigninError | CallError>) => void;
     vi.mocked(signinUser).mockReturnValue(
       new ResultAsync(new Promise((resolve) => (finish = resolve)))

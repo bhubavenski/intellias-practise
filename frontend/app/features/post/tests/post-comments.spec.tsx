@@ -13,7 +13,7 @@ vi.mock('~/features/auth/auth.data');
 vi.mock('../comment.data');
 vi.mock('~/components/notify');
 
-const MARIA = { id: 8, name: 'maria' };
+const MARIA = { id: 8, name: 'maria', avatar: null };
 
 beforeEach(() => {
   fakeSignedIn(MARIA);

@@ -2,12 +2,18 @@ import type { ReactNode } from 'react';
 
 type CircleVariant = 'white' | 'glass';
 
-type CircleButtonProps = { label: string; variant?: CircleVariant; children: ReactNode };
+type CircleButtonProps = {
+  label: string;
+  variant?: CircleVariant;
+  onClick?: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+};
 
 type CircleLinkProps = { label: string; href: string; children: ReactNode };
 
 const BASE =
-  'grid shrink-0 cursor-pointer place-items-center rounded-full text-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black';
+  'grid shrink-0 cursor-pointer place-items-center rounded-full text-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-default disabled:opacity-60';
 
 const VARIANTS: Record<CircleVariant, string> = {
   white:
@@ -15,11 +21,23 @@ const VARIANTS: Record<CircleVariant, string> = {
   glass: 'size-10 bg-white/55 backdrop-blur-sm hover:bg-white/70',
 };
 
-export function CircleButton({ label, variant = 'white', children }: CircleButtonProps) {
+export function CircleButton({
+  label,
+  variant = 'white',
+  onClick,
+  disabled = false,
+  children,
+}: CircleButtonProps) {
   const className = `${BASE} ${VARIANTS[variant]}`;
 
   return (
-    <button type="button" aria-label={label} className={className}>
+    <button
+      type="button"
+      aria-label={label}
+      className={className}
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   );

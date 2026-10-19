@@ -120,6 +120,14 @@ describe('AuthProvider', () => {
       expect(result.current.auth).toMatchObject({ status: 'signed-in', user: session.user });
       expect(setAccessToken).toHaveBeenLastCalledWith('signup-token');
     });
+
+    test('starts the new user without an avatar', async () => {
+      const { result } = await renderAuthOnceRestored();
+
+      act(() => result.current.auth.startSession(session));
+
+      expect(result.current.auth.user?.avatar).toBeNull();
+    });
   });
 
   describe('startSessionWithToken', () => {
@@ -173,6 +181,27 @@ describe('AuthProvider', () => {
       expect(signedOut._unsafeUnwrapErr()).toEqual({ type: 'NETWORK_ERROR' });
       expect(result.current.path).toBe('/profile');
       expect(result.current.auth).toMatchObject({ status: 'signed-in', user: SIGNED_IN_USER });
+    });
+  });
+
+  describe('setAvatar', () => {
+    test("replaces the signed-in user's avatar", async () => {
+      const avatar = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+      fakeSignedIn();
+      const { result } = await renderAuthOnceRestored();
+
+      act(() => result.current.auth.setAvatar(avatar));
+
+      expect(result.current.auth.user).toEqual({ ...SIGNED_IN_USER, avatar });
+    });
+
+    test('keeps a signed-out user signed out', async () => {
+      const { result } = await renderAuthOnceRestored();
+
+      act(() => result.current.auth.setAvatar(null));
+
+      expect(result.current.auth.status).toBe('signed-out');
+      expect(result.current.auth.user).toBeUndefined();
     });
   });
 

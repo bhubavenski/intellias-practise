@@ -2,6 +2,7 @@ import { Navigate, useParams } from 'react-router';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
+import { imageUrl } from '~/features/image/image.data';
 import { ProfileCard } from '~/features/profile/profile-card';
 import { useProfile } from '~/features/profile/profile.hook';
 import { ProfileSections } from '~/features/profile/profile-sections';
@@ -24,6 +25,7 @@ export default function UserProfile() {
   const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
   const isNotFound = userId === undefined || profileState.status === 'not-found';
   const isLoading = !isNotFound && profileState.status === 'loading';
+  const avatarUrl = profile?.avatar ? imageUrl(profile.avatar.id) : undefined;
 
   if (signedOutRedirect) return <Navigate to={signedOutRedirect} replace />;
   if (isOwnProfile) return <Navigate to="/profile" replace />;
@@ -40,7 +42,7 @@ export default function UserProfile() {
             <ReaderNotFound />
           ) : (
             <>
-              {profile && <ProfileCard name={profile.user.name} caption="Reader" />}
+              {profile && <ProfileCard name={profile.user.name} caption="Reader" avatarUrl={avatarUrl} />}
               <ProfileSections profileState={profileState} />
             </>
           )}

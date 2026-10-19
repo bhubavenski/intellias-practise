@@ -1,5 +1,6 @@
 import { CheckBadgeIcon } from '@heroicons/react/24/solid';
 import { useId } from 'react';
+import type { Image } from '~/api/generated';
 import { ErrorAlert } from '~/components/ui/error-alert';
 import { ProfileActions } from './profile-actions';
 import { ProfileAvatar } from './profile-avatar';
@@ -15,10 +16,11 @@ type ProfileOverviewProps = {
   name: string;
   /** Gives the interests and the social links, once loaded. */
   profileState: ProfileState;
+  onAvatarSaved: (avatar: Image | null) => void;
 };
 
 /** Who the user is, what they read about, where else to find them, and their numbers. */
-export function ProfileOverview({ name, profileState }: ProfileOverviewProps) {
+export function ProfileOverview({ name, profileState, onAvatarSaved }: ProfileOverviewProps) {
   const headingId = useId();
   const handle = `@${name}`;
   const profile =
@@ -28,6 +30,7 @@ export function ProfileOverview({ name, profileState }: ProfileOverviewProps) {
   const hasInterests = interestNames !== '';
   const socialLinks = profile ? socialLinksToShow(profile.socialLinks) : [];
   const hasSocialLinks = socialLinks.length > 0;
+  const avatar = profile?.avatar;
   const loadError =
     profileState.status === 'failed' ? profileState.message : undefined;
 
@@ -35,7 +38,7 @@ export function ProfileOverview({ name, profileState }: ProfileOverviewProps) {
     <section aria-labelledby={headingId}>
       <div className="flex flex-wrap">
         <div className={AVATAR_PLACE}>
-          <ProfileAvatar />
+          <ProfileAvatar avatar={avatar} onSaved={onAvatarSaved} />
         </div>
         <div className="mt-3 min-w-0 @xl:mt-0 @xl:pt-3 @xl:pl-4">
           <div className="flex items-center gap-2">

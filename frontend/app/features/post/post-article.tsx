@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { Post } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
-import { CONFIG } from '~/config';
+import { imageUrl } from '~/features/image/image.data';
 import { PostComments } from './post-comments';
 import { RepostButton } from './repost-button';
 import type { RepostState } from './post.hook';
@@ -23,7 +23,7 @@ export function PostArticle({ post, repostState, onRepost }: PostArticleProps) {
   const { author, title, summary, body, coverImage, createdAt } = post;
   const authorPath = `/users/${author.id}`;
   const publishedOn = DATE_FORMAT.format(new Date(createdAt));
-  const coverUrl = coverImage ? `${CONFIG.VITE_API_URL}/images/${coverImage.id}` : undefined;
+  const coverUrl = coverImage ? imageUrl(coverImage.id) : undefined;
 
   return (
     <article>
