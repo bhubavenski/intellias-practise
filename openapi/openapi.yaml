@@ -576,11 +576,14 @@ paths:
     post:
       tags: [posts]
       operationId: createPost
-      summary: Publish a post
+      summary: Publish a post, or repost one
       description: |
         Publishes a post by the signed-in user. Its tags are found or created like interests are.
         The cover is one of the user's own images, from `POST /images`, which no other post has. A
         valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+
+        With `repostOfId`, it's a repost of a public post that the user may read, with an optional
+        text of its own. A repost of a repost reposts its original.
       security:
         - bearerAuth: []
       requestBody:
@@ -588,7 +591,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PostDraft'
+              $ref: '#/components/schemas/NewPost'
       responses:
         '201':
           description: The post as it's stored.
@@ -614,12 +617,17 @@ paths:
           description: |
             `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
             `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+            `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
+            `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
+            gone or private.
           content:
             application/json:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/UnknownImageError'
                   - $ref: '#/components/schemas/UnknownBookError'
+                  - $ref: '#/components/schemas/UnknownPostError'
+                  - $ref: '#/components/schemas/NotRepostableError'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -660,8 +668,9 @@ paths:
       operationId: replacePost
       summary: Edit a post
       description: |
-        Replaces the post's text, cover, tags and visibility, and sets `updatedAt`. Only its author
-        may. A cover that the edit removes or replaces is deleted.
+        Replaces the post's text, cover, book, tags and visibility, and sets `updatedAt`. Only its
+        author may. A cover that the edit removes or replaces is deleted. A repost stays a repost of
+        the same post, and may be left without a text; any other post needs a text or a cover.
       security:
         - bearerAuth: []
       requestBody:
@@ -1697,13 +1706,13 @@ components:
 
     PostDraft:
       type: object
-      description: A post as its author writes it. It needs a text or a cover, or both.
+      description: A post as its author writes it.
       required: [text]
       properties:
         text:
           type: string
           maxLength: 5000
-          description: Trimmed. It may be empty when the post has a cover.
+          description: Trimmed. It may be empty when the post has a cover, or is a repost.
           examples: ['Finished Clean Code: the chapter on names changed how I review code.']
         coverImageId:
           type: [string, 'null']
@@ -1731,6 +1740,19 @@ components:
           $ref: '#/components/schemas/Visibility'
           default: public
 
+    NewPost:
+      description: A new post, which needs a text, a cover or `repostOfId`.
+      allOf:
+        - $ref: '#/components/schemas/PostDraft'
+        - type: object
+          properties:
+            repostOfId:
+              type: [integer, 'null']
+              minimum: 1
+              default: null
+              description: The post that this one reposts, from the post's `id`.
+              examples: [101]
+
     Post:
       type: object
       required:
@@ -1744,6 +1766,9 @@ components:
         - likeCount
         - commentCount
         - likedByMe
+        - isRepost
+        - repostOf
+        - repostCount
         - createdAt
         - updatedAt
       properties:
@@ -1781,6 +1806,19 @@ components:
           type: boolean
           description: Whether the signed-in user likes the post.
           examples: [false]
+        isRepost:
+          type: boolean
+          examples: [false]
+        repostOf:
+          description: |
+            The post this one reposts, which is never a repost itself. `null` for a post that isn't
+            a repost, and for a repost whose post was deleted or made private since.
+          oneOf:
+            - $ref: '#/components/schemas/Post'
+            - type: 'null'
+        repostCount:
+          type: integer
+          examples: [2]
         createdAt:
           type: string
           format: date-time
@@ -2039,6 +2077,26 @@ components:
         message:
           type: string
           examples: ['A reply can not be replied to']
+
+    UnknownPostError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_POST
+        message:
+          type: string
+          examples: ['There is no such post to repost']
+
+    NotRepostableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NOT_REPOSTABLE
+        message:
+          type: string
+          examples: ['Only a public post can be reposted']
 
     TooManyRequestsError:
       type: object

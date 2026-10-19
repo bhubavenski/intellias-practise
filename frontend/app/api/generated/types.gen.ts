@@ -248,11 +248,11 @@ export type InvalidAccessTokenError = {
 export type Visibility = 'public' | 'private';
 
 /**
- * A post as its author writes it. It needs a text or a cover, or both.
+ * A post as its author writes it.
  */
 export type PostDraft = {
     /**
-     * Trimmed. It may be empty when the post has a cover.
+     * Trimmed. It may be empty when the post has a cover, or is a repost.
      */
     text: string;
     /**
@@ -265,6 +265,16 @@ export type PostDraft = {
     bookKey?: string | null;
     tags?: Array<string>;
     visibility?: Visibility;
+};
+
+/**
+ * A new post, which needs a text, a cover or `repostOfId`.
+ */
+export type NewPost = PostDraft & {
+    /**
+     * The post that this one reposts, from the post's `id`.
+     */
+    repostOfId?: number | null;
 };
 
 export type Post = {
@@ -287,6 +297,14 @@ export type Post = {
      * Whether the signed-in user likes the post.
      */
     likedByMe: boolean;
+    isRepost: boolean;
+    /**
+     * The post this one reposts, which is never a repost itself. `null` for a post that isn't
+     * a repost, and for a repost whose post was deleted or made private since.
+     *
+     */
+    repostOf: Post | null;
+    repostCount: number;
     createdAt: string;
     /**
      * The time of the last edit, or `createdAt` for a post never edited.
@@ -428,6 +446,16 @@ export type UnknownCommentError = {
 
 export type ReplyToReplyError = {
     code: 'REPLY_TO_REPLY';
+    message: string;
+};
+
+export type UnknownPostError = {
+    code: 'UNKNOWN_POST';
+    message: string;
+};
+
+export type NotRepostableError = {
+    code: 'NOT_REPOSTABLE';
     message: string;
 };
 
@@ -1013,7 +1041,7 @@ export type SearchAuthorsResponses = {
 export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
 
 export type CreatePostData = {
-    body: PostDraft;
+    body: NewPost;
     path?: never;
     query?: never;
     url: '/posts';
@@ -1043,9 +1071,12 @@ export type CreatePostErrors = {
     /**
      * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
      * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     * `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
+     * `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
+     * gone or private.
      *
      */
-    422: UnknownImageError | UnknownBookError;
+    422: UnknownImageError | UnknownBookError | UnknownPostError | NotRepostableError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
