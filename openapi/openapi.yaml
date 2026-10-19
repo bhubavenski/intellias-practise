@@ -41,6 +41,8 @@ tags:
     description: The images that users upload, such as a post's cover
   - name: posts
     description: The posts on the users' walls
+  - name: comments
+    description: The comments under the posts, and the replies to them
 
 paths:
   /register:
@@ -726,6 +728,178 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /posts/{id}/like:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      tags: [posts]
+      operationId: likePost
+      summary: Like a post
+      description: |
+        Adds the signed-in user's like to a post they may read. Liking it again changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user likes the post.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [posts]
+      operationId: unlikePost
+      summary: Take back a like of a post
+      description: Removing a like that isn't there changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user doesn't like the post.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /posts/{id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [comments]
+      operationId: listComments
+      summary: Get the comments on a post
+      description: |
+        Returns the post's comments, without their replies, the oldest first, a page at a time. For
+        the next page, pass the `nextAfter` of this one as `after`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/CommentLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentPage'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [comments]
+      operationId: createComment
+      summary: Comment on a post, or reply to a comment
+      description: |
+        Adds a comment by the signed-in user to a post they may read. With `parentCommentId`, it's
+        a reply to that comment of the post; a reply can't be replied to. A valid token whose user
+        no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentDraft'
+      responses:
+        '201':
+          description: The comment as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comment]
+                properties:
+                  comment:
+                    $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '422':
+          description: |
+            `UNKNOWN_COMMENT`: the post has no comment with the `parentCommentId`.
+            `REPLY_TO_REPLY`: the comment with the `parentCommentId` is a reply itself.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UnknownCommentError'
+                  - $ref: '#/components/schemas/ReplyToReplyError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /comments/{id}/replies:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    get:
+      tags: [comments]
+      operationId: listReplies
+      summary: Get the replies to a comment
+      description: |
+        Returns the replies to the comment, the oldest first, a page at a time, like the comments
+        of a post.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/After'
+        - $ref: '#/components/parameters/CommentLimit'
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentPage'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /comments/{id}/like:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    put:
+      tags: [comments]
+      operationId: likeComment
+      summary: Like a comment
+      description: Liking it again changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user likes the comment.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [comments]
+      operationId: unlikeComment
+      summary: Take back a like of a comment
+      description: Removing a like that isn't there changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user doesn't like the comment.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /users/{id}/posts:
     get:
       tags: [posts]
@@ -981,6 +1155,38 @@ components:
         post:
           value: 101
 
+    CommentId:
+      name: id
+      in: path
+      required: true
+      description: The comment's `id`. One that isn't a positive integer gets 404.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        comment:
+          value: 501
+    After:
+      name: after
+      in: query
+      required: false
+      description: Returns only the comments newer than the comment with this `id`.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        secondPage:
+          value: 520
+    CommentLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
   headers:
     SetRefreshTokenCookie:
       description: |
@@ -1044,6 +1250,29 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/BookCatalogUnavailableError'
+    CommentNotFound:
+      description: |
+        There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CommentNotFoundError'
+    CommentPage:
+      description: A page of comments.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [comments, nextAfter]
+            properties:
+              comments:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Comment'
+              nextAfter:
+                type: [integer, 'null']
+                description: The `after` of the next page, or `null` on the last page.
+                examples: [520]
     Unauthorized:
       description: |
         `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
@@ -1504,7 +1733,19 @@ components:
 
     Post:
       type: object
-      required: [id, author, visibility, text, coverImage, book, tags, createdAt, updatedAt]
+      required:
+        - id
+        - author
+        - visibility
+        - text
+        - coverImage
+        - book
+        - tags
+        - likeCount
+        - commentCount
+        - likedByMe
+        - createdAt
+        - updatedAt
       properties:
         id:
           type: integer
@@ -1529,6 +1770,17 @@ components:
           description: In the order the author put them.
           items:
             $ref: '#/components/schemas/Tag'
+        likeCount:
+          type: integer
+          examples: [12]
+        commentCount:
+          type: integer
+          description: The comments and the replies.
+          examples: [3]
+        likedByMe:
+          type: boolean
+          description: Whether the signed-in user likes the post.
+          examples: [false]
         createdAt:
           type: string
           format: date-time
@@ -1566,6 +1818,67 @@ components:
           format: uri
           description: A medium-sized cover, from Open Library's cover service.
           examples: ['https://covers.openlibrary.org/b/id/8065615-M.jpg']
+
+    CommentDraft:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed; 1 to 2000 characters.
+          examples: ['The chapter on names is the best one.']
+        parentCommentId:
+          type: [integer, 'null']
+          minimum: 1
+          default: null
+          description: The comment that this one replies to, of the same post.
+          examples: [501]
+
+    Comment:
+      type: object
+      required:
+        - id
+        - postId
+        - author
+        - text
+        - parentCommentId
+        - replyCount
+        - likeCount
+        - likedByMe
+        - createdAt
+      properties:
+        id:
+          type: integer
+          examples: [501]
+        postId:
+          type: integer
+          examples: [101]
+        author:
+          $ref: '#/components/schemas/User'
+        text:
+          type: string
+          examples: ['The chapter on names is the best one.']
+        parentCommentId:
+          type: [integer, 'null']
+          description: The comment that this one replies to, or `null` for a comment on the post.
+          examples: [null]
+        replyCount:
+          type: integer
+          description: Always 0 for a reply, since a reply can't be replied to.
+          examples: [2]
+        likeCount:
+          type: integer
+          examples: [4]
+        likedByMe:
+          type: boolean
+          description: Whether the signed-in user likes the comment.
+          examples: [true]
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-19T10:05:00.000Z']
 
     Image:
       type: object
@@ -1696,6 +2009,36 @@ components:
         message:
           type: string
           examples: ['The book catalog can not be reached, try again later']
+
+    CommentNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: COMMENT_NOT_FOUND
+        message:
+          type: string
+          examples: ['Comment not found']
+
+    UnknownCommentError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_COMMENT
+        message:
+          type: string
+          examples: ['The post has no such comment']
+
+    ReplyToReplyError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: REPLY_TO_REPLY
+        message:
+          type: string
+          examples: ['A reply can not be replied to']
 
     TooManyRequestsError:
       type: object

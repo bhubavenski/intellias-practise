@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -299,6 +299,95 @@ export const replacePost = <ThrowOnError extends boolean = false>(options: Optio
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Take back a like of a post
+ *
+ * Removing a like that isn't there changes nothing.
+ */
+export const unlikePost = <ThrowOnError extends boolean = false>(options: Options<UnlikePostData, ThrowOnError>): RequestResult<UnlikePostResponses, UnlikePostErrors, ThrowOnError> => (options.client ?? client).delete<UnlikePostResponses, UnlikePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}/like',
+    ...options
+});
+
+/**
+ * Like a post
+ *
+ * Adds the signed-in user's like to a post they may read. Liking it again changes nothing.
+ *
+ */
+export const likePost = <ThrowOnError extends boolean = false>(options: Options<LikePostData, ThrowOnError>): RequestResult<LikePostResponses, LikePostErrors, ThrowOnError> => (options.client ?? client).put<LikePostResponses, LikePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}/like',
+    ...options
+});
+
+/**
+ * Get the comments on a post
+ *
+ * Returns the post's comments, without their replies, the oldest first, a page at a time. For
+ * the next page, pass the `nextAfter` of this one as `after`.
+ *
+ */
+export const listComments = <ThrowOnError extends boolean = false>(options: Options<ListCommentsData, ThrowOnError>): RequestResult<ListCommentsResponses, ListCommentsErrors, ThrowOnError> => (options.client ?? client).get<ListCommentsResponses, ListCommentsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}/comments',
+    ...options
+});
+
+/**
+ * Comment on a post, or reply to a comment
+ *
+ * Adds a comment by the signed-in user to a post they may read. With `parentCommentId`, it's
+ * a reply to that comment of the post; a reply can't be replied to. A valid token whose user
+ * no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const createComment = <ThrowOnError extends boolean = false>(options: Options<CreateCommentData, ThrowOnError>): RequestResult<CreateCommentResponses, CreateCommentErrors, ThrowOnError> => (options.client ?? client).post<CreateCommentResponses, CreateCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get the replies to a comment
+ *
+ * Returns the replies to the comment, the oldest first, a page at a time, like the comments
+ * of a post.
+ *
+ */
+export const listReplies = <ThrowOnError extends boolean = false>(options: Options<ListRepliesData, ThrowOnError>): RequestResult<ListRepliesResponses, ListRepliesErrors, ThrowOnError> => (options.client ?? client).get<ListRepliesResponses, ListRepliesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{id}/replies',
+    ...options
+});
+
+/**
+ * Take back a like of a comment
+ *
+ * Removing a like that isn't there changes nothing.
+ */
+export const unlikeComment = <ThrowOnError extends boolean = false>(options: Options<UnlikeCommentData, ThrowOnError>): RequestResult<UnlikeCommentResponses, UnlikeCommentErrors, ThrowOnError> => (options.client ?? client).delete<UnlikeCommentResponses, UnlikeCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{id}/like',
+    ...options
+});
+
+/**
+ * Like a comment
+ *
+ * Liking it again changes nothing.
+ */
+export const likeComment = <ThrowOnError extends boolean = false>(options: Options<LikeCommentData, ThrowOnError>): RequestResult<LikeCommentResponses, LikeCommentErrors, ThrowOnError> => (options.client ?? client).put<LikeCommentResponses, LikeCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{id}/like',
+    ...options
 });
 
 /**

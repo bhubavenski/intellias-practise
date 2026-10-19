@@ -278,6 +278,15 @@ export type Post = {
      * In the order the author put them.
      */
     tags: Array<Tag>;
+    likeCount: number;
+    /**
+     * The comments and the replies.
+     */
+    commentCount: number;
+    /**
+     * Whether the signed-in user likes the post.
+     */
+    likedByMe: boolean;
     createdAt: string;
     /**
      * The time of the last edit, or `createdAt` for a post never edited.
@@ -301,6 +310,38 @@ export type Book = {
      * A medium-sized cover, from Open Library's cover service.
      */
     coverUrl: string | null;
+};
+
+export type CommentDraft = {
+    /**
+     * Trimmed; 1 to 2000 characters.
+     */
+    text: string;
+    /**
+     * The comment that this one replies to, of the same post.
+     */
+    parentCommentId?: number | null;
+};
+
+export type Comment = {
+    id: number;
+    postId: number;
+    author: User;
+    text: string;
+    /**
+     * The comment that this one replies to, or `null` for a comment on the post.
+     */
+    parentCommentId: number | null;
+    /**
+     * Always 0 for a reply, since a reply can't be replied to.
+     */
+    replyCount: number;
+    likeCount: number;
+    /**
+     * Whether the signed-in user likes the comment.
+     */
+    likedByMe: boolean;
+    createdAt: string;
 };
 
 /**
@@ -375,6 +416,21 @@ export type BookCatalogUnavailableError = {
     message: string;
 };
 
+export type CommentNotFoundError = {
+    code: 'COMMENT_NOT_FOUND';
+    message: string;
+};
+
+export type UnknownCommentError = {
+    code: 'UNKNOWN_COMMENT';
+    message: string;
+};
+
+export type ReplyToReplyError = {
+    code: 'REPLY_TO_REPLY';
+    message: string;
+};
+
 export type TooManyRequestsError = {
     code: 'TOO_MANY_REQUESTS';
     message: string;
@@ -389,6 +445,18 @@ export type InternalError = {
  * The post's `id`. One that isn't a positive integer gets 404.
  */
 export type PostId = number;
+
+/**
+ * The comment's `id`. One that isn't a positive integer gets 404.
+ */
+export type CommentId = number;
+
+/**
+ * Returns only the comments newer than the comment with this `id`.
+ */
+export type After = number;
+
+export type CommentLimit = number;
 
 export type RegisterData = {
     body: Registration;
@@ -1167,6 +1235,357 @@ export type ReplacePostResponses = {
 };
 
 export type ReplacePostResponse = ReplacePostResponses[keyof ReplacePostResponses];
+
+export type UnlikePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/like';
+};
+
+export type UnlikePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UnlikePostError = UnlikePostErrors[keyof UnlikePostErrors];
+
+export type UnlikePostResponses = {
+    /**
+     * The user doesn't like the post.
+     */
+    204: void;
+};
+
+export type UnlikePostResponse = UnlikePostResponses[keyof UnlikePostResponses];
+
+export type LikePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/like';
+};
+
+export type LikePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type LikePostError = LikePostErrors[keyof LikePostErrors];
+
+export type LikePostResponses = {
+    /**
+     * The user likes the post.
+     */
+    204: void;
+};
+
+export type LikePostResponse = LikePostResponses[keyof LikePostResponses];
+
+export type ListCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the comments newer than the comment with this `id`.
+         */
+        after?: number;
+        limit?: number;
+    };
+    url: '/posts/{id}/comments';
+};
+
+export type ListCommentsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListCommentsError = ListCommentsErrors[keyof ListCommentsErrors];
+
+export type ListCommentsResponses = {
+    /**
+     * A page of comments.
+     */
+    200: {
+        comments: Array<Comment>;
+        /**
+         * The `after` of the next page, or `null` on the last page.
+         */
+        nextAfter: number | null;
+    };
+};
+
+export type ListCommentsResponse = ListCommentsResponses[keyof ListCommentsResponses];
+
+export type CreateCommentData = {
+    body: CommentDraft;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}/comments';
+};
+
+export type CreateCommentErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * `UNKNOWN_COMMENT`: the post has no comment with the `parentCommentId`.
+     * `REPLY_TO_REPLY`: the comment with the `parentCommentId` is a reply itself.
+     *
+     */
+    422: UnknownCommentError | ReplyToReplyError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type CreateCommentError = CreateCommentErrors[keyof CreateCommentErrors];
+
+export type CreateCommentResponses = {
+    /**
+     * The comment as it's stored.
+     */
+    201: {
+        comment: Comment;
+    };
+};
+
+export type CreateCommentResponse = CreateCommentResponses[keyof CreateCommentResponses];
+
+export type ListRepliesData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the comments newer than the comment with this `id`.
+         */
+        after?: number;
+        limit?: number;
+    };
+    url: '/comments/{id}/replies';
+};
+
+export type ListRepliesErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListRepliesError = ListRepliesErrors[keyof ListRepliesErrors];
+
+export type ListRepliesResponses = {
+    /**
+     * A page of comments.
+     */
+    200: {
+        comments: Array<Comment>;
+        /**
+         * The `after` of the next page, or `null` on the last page.
+         */
+        nextAfter: number | null;
+    };
+};
+
+export type ListRepliesResponse = ListRepliesResponses[keyof ListRepliesResponses];
+
+export type UnlikeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}/like';
+};
+
+export type UnlikeCommentErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UnlikeCommentError = UnlikeCommentErrors[keyof UnlikeCommentErrors];
+
+export type UnlikeCommentResponses = {
+    /**
+     * The user doesn't like the comment.
+     */
+    204: void;
+};
+
+export type UnlikeCommentResponse = UnlikeCommentResponses[keyof UnlikeCommentResponses];
+
+export type LikeCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}/like';
+};
+
+export type LikeCommentErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type LikeCommentError = LikeCommentErrors[keyof LikeCommentErrors];
+
+export type LikeCommentResponses = {
+    /**
+     * The user likes the comment.
+     */
+    204: void;
+};
+
+export type LikeCommentResponse = LikeCommentResponses[keyof LikeCommentResponses];
 
 export type ListUserPostsData = {
     body?: never;
