@@ -14,6 +14,13 @@ import {
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
+import { createBookRouter } from './features/book/book.controller.ts';
+import {
+  bookRepo,
+  createBookService,
+  createOpenLibrary,
+  type BookService,
+} from './features/book/index.ts';
 import { createImageRouter } from './features/image/image.controller.ts';
 import {
   createImageService,
@@ -55,11 +62,13 @@ export type Deps = {
   authorService: AuthorService;
   imageService: ImageService;
   postService: PostService;
+  bookService: BookService;
 };
 
 const userService = createUserService(userRepo);
 const tagService = createTagService(tagRepo);
 const imageService = createImageService({ imageRepo, objectStorage });
+const bookService = createBookService({ bookRepo, openLibrary: createOpenLibrary() });
 
 const defaultDeps: Deps = {
   authService: createAuthService(
@@ -79,6 +88,7 @@ const defaultDeps: Deps = {
   authorService: createAuthorService(authorRepo),
   imageService,
   postService: createPostService({ postRepo, userService, tagService, imageService }),
+  bookService,
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -128,6 +138,8 @@ export function createApp(
   );
 
   app.use(createPostRouter(dependencies.postService, CONFIG.JWT_SECRET).routes());
+
+  app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }

@@ -34,6 +34,10 @@ The images that users upload, such as a post's cover: checking and storing them 
 
 The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them.
 
+### [Book](./book/Book.md)
+
+The books that posts are about: searching the stored ones and Open Library's, and storing the ones that posts link.
+
 ## Inside a module
 
 ```mermaid
