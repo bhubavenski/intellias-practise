@@ -242,6 +242,45 @@ export type InvalidAccessTokenError = {
 };
 
 /**
+ * Who sees a post: `public`, every signed-in user; `private`, only its author.
+ *
+ */
+export type Visibility = 'public' | 'private';
+
+/**
+ * A post as its author writes it. It needs a text or a cover, or both.
+ */
+export type PostDraft = {
+    /**
+     * Trimmed. It may be empty when the post has a cover.
+     */
+    text: string;
+    /**
+     * One of the author's images, from `POST /images`.
+     */
+    coverImageId?: string | null;
+    tags?: Array<string>;
+    visibility?: Visibility;
+};
+
+export type Post = {
+    id: number;
+    author: User;
+    visibility: Visibility;
+    text: string;
+    coverImage: Image | null;
+    /**
+     * In the order the author put them.
+     */
+    tags: Array<Tag>;
+    createdAt: string;
+    /**
+     * The time of the last edit, or `createdAt` for a post never edited.
+     */
+    updatedAt: string;
+};
+
+/**
  * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
  * before it loads.
  *
@@ -283,6 +322,26 @@ export type ImageNotFoundError = {
     message: string;
 };
 
+export type PostNotFoundError = {
+    code: 'POST_NOT_FOUND';
+    message: string;
+};
+
+export type NotPostAuthorError = {
+    code: 'NOT_POST_AUTHOR';
+    message: string;
+};
+
+export type UnknownImageError = {
+    code: 'UNKNOWN_IMAGE';
+    message: string;
+};
+
+export type ImageInUseError = {
+    code: 'IMAGE_IN_USE';
+    message: string;
+};
+
 export type TooManyRequestsError = {
     code: 'TOO_MANY_REQUESTS';
     message: string;
@@ -292,6 +351,11 @@ export type InternalError = {
     code: 'INTERNAL_ERROR';
     message: string;
 };
+
+/**
+ * The post's `id`. One that isn't a positive integer gets 404.
+ */
+export type PostId = number;
 
 export type RegisterData = {
     body: Registration;
@@ -846,6 +910,270 @@ export type SearchAuthorsResponses = {
 };
 
 export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
+
+export type CreatePostData = {
+    body: PostDraft;
+    path?: never;
+    query?: never;
+    url: '/posts';
+};
+
+export type CreatePostErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The cover is another post's cover.
+     */
+    409: ImageInUseError;
+    /**
+     * The cover is no image of the signed-in user's.
+     */
+    422: UnknownImageError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
+
+export type CreatePostResponses = {
+    /**
+     * The post as it's stored.
+     */
+    201: {
+        post: Post;
+    };
+};
+
+export type CreatePostResponse = CreatePostResponses[keyof CreatePostResponses];
+
+export type DeletePostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type DeletePostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The post is another user's, so the signed-in user may only read it.
+     */
+    403: NotPostAuthorError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type DeletePostError = DeletePostErrors[keyof DeletePostErrors];
+
+export type DeletePostResponses = {
+    /**
+     * The post is deleted.
+     */
+    204: void;
+};
+
+export type DeletePostResponse = DeletePostResponses[keyof DeletePostResponses];
+
+export type GetPostData = {
+    body?: never;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type GetPostErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetPostError = GetPostErrors[keyof GetPostErrors];
+
+export type GetPostResponses = {
+    /**
+     * The post.
+     */
+    200: {
+        post: Post;
+    };
+};
+
+export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
+
+export type ReplacePostData = {
+    body: PostDraft;
+    path: {
+        /**
+         * The post's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/posts/{id}';
+};
+
+export type ReplacePostErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The post is another user's, so the signed-in user may only read it.
+     */
+    403: NotPostAuthorError;
+    /**
+     * There's no post with this `id`, or it's another user's private post.
+     *
+     */
+    404: PostNotFoundError;
+    /**
+     * The cover is another post's cover.
+     */
+    409: ImageInUseError;
+    /**
+     * The cover is no image of the signed-in user's.
+     */
+    422: UnknownImageError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplacePostError = ReplacePostErrors[keyof ReplacePostErrors];
+
+export type ReplacePostResponses = {
+    /**
+     * The post as it's stored.
+     */
+    200: {
+        post: Post;
+    };
+};
+
+export type ReplacePostResponse = ReplacePostResponses[keyof ReplacePostResponses];
+
+export type ListUserPostsData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        /**
+         * Returns only the posts older than the post with this `id`.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/users/{id}/posts';
+};
+
+export type ListUserPostsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListUserPostsError = ListUserPostsErrors[keyof ListUserPostsErrors];
+
+export type ListUserPostsResponses = {
+    /**
+     * A page of the wall.
+     */
+    200: {
+        posts: Array<Post>;
+        /**
+         * The `before` of the next page, or `null` on the last page.
+         */
+        nextBefore: number | null;
+    };
+};
+
+export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsResponses];
 
 export type UploadImageData = {
     body: {

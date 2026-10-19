@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetProfileData, GetProfileErrors, GetProfileResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -238,6 +238,80 @@ export const searchTags = <ThrowOnError extends boolean = false>(options: Option
 export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/authors',
+    ...options
+});
+
+/**
+ * Publish a post
+ *
+ * Publishes a post by the signed-in user. Its tags are found or created like interests are.
+ * The cover is one of the user's own images, from `POST /images`, which no other post has. A
+ * valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const createPost = <ThrowOnError extends boolean = false>(options: Options<CreatePostData, ThrowOnError>): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError> => (options.client ?? client).post<CreatePostResponses, CreatePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a post
+ *
+ * Deletes the post, with its tags and its cover. Only its author may.
+ */
+export const deletePost = <ThrowOnError extends boolean = false>(options: Options<DeletePostData, ThrowOnError>): RequestResult<DeletePostResponses, DeletePostErrors, ThrowOnError> => (options.client ?? client).delete<DeletePostResponses, DeletePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}',
+    ...options
+});
+
+/**
+ * Get a post
+ *
+ * Returns a public post to any signed-in user, and a private one to its author only. A private
+ * post of another user gets 404, like one that doesn't exist, so that its existence isn't
+ * told.
+ *
+ */
+export const getPost = <ThrowOnError extends boolean = false>(options: Options<GetPostData, ThrowOnError>): RequestResult<GetPostResponses, GetPostErrors, ThrowOnError> => (options.client ?? client).get<GetPostResponses, GetPostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}',
+    ...options
+});
+
+/**
+ * Edit a post
+ *
+ * Replaces the post's text, cover, tags and visibility, and sets `updatedAt`. Only its author
+ * may. A cover that the edit removes or replaces is deleted.
+ *
+ */
+export const replacePost = <ThrowOnError extends boolean = false>(options: Options<ReplacePostData, ThrowOnError>): RequestResult<ReplacePostResponses, ReplacePostErrors, ThrowOnError> => (options.client ?? client).put<ReplacePostResponses, ReplacePostErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/posts/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get a user's wall
+ *
+ * Returns the user's posts, the newest first, a page at a time: the user's own wall shows their
+ * private posts too, another user's only the public ones. For the next page, pass the
+ * `nextBefore` of this one as `before`. An `id` that isn't a positive integer gets 404 too.
+ *
+ */
+export const listUserPosts = <ThrowOnError extends boolean = false>(options: Options<ListUserPostsData, ThrowOnError>): RequestResult<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users/{id}/posts',
     ...options
 });
 

@@ -39,6 +39,8 @@ tags:
     description: The shared catalogs that a profile's sections pick from
   - name: images
     description: The images that users upload, such as a post's cover
+  - name: posts
+    description: The posts on the users' walls
 
 paths:
   /register:
@@ -568,6 +570,219 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /posts:
+    post:
+      tags: [posts]
+      operationId: createPost
+      summary: Publish a post
+      description: |
+        Publishes a post by the signed-in user. Its tags are found or created like interests are.
+        The cover is one of the user's own images, from `POST /images`, which no other post has. A
+        valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostDraft'
+      responses:
+        '201':
+          description: The post as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The cover is another post's cover.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageInUseError'
+        '422':
+          description: The cover is no image of the signed-in user's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownImageError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /posts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [posts]
+      operationId: getPost
+      summary: Get a post
+      description: |
+        Returns a public post to any signed-in user, and a private one to its author only. A private
+        post of another user gets 404, like one that doesn't exist, so that its existence isn't
+        told.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The post.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [posts]
+      operationId: replacePost
+      summary: Edit a post
+      description: |
+        Replaces the post's text, cover, tags and visibility, and sets `updatedAt`. Only its author
+        may. A cover that the edit removes or replaces is deleted.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostDraft'
+      responses:
+        '200':
+          description: The post as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [post]
+                properties:
+                  post:
+                    $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotPostAuthor'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '409':
+          description: The cover is another post's cover.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageInUseError'
+        '422':
+          description: The cover is no image of the signed-in user's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownImageError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [posts]
+      operationId: deletePost
+      summary: Delete a post
+      description: Deletes the post, with its tags and its cover. Only its author may.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The post is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotPostAuthor'
+        '404':
+          $ref: '#/components/responses/PostNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/posts:
+    get:
+      tags: [posts]
+      operationId: listUserPosts
+      summary: Get a user's wall
+      description: |
+        Returns the user's posts, the newest first, a page at a time: the user's own wall shows their
+        private posts too, another user's only the public ones. For the next page, pass the
+        `nextBefore` of this one as `before`. An `id` that isn't a positive integer gets 404 too.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            user:
+              value: 1
+        - name: before
+          in: query
+          required: false
+          description: Returns only the posts older than the post with this `id`.
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            secondPage:
+              value: 120
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of the wall.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts, nextBefore]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+                  nextBefore:
+                    type: [integer, 'null']
+                    description: The `before` of the next page, or `null` on the last page.
+                    examples: [101]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /images:
     post:
       tags: [images]
@@ -688,6 +903,19 @@ components:
         The refresh token. The API sets the cookie, and the browser sends it by itself to requests
         made with `credentials: 'include'`; JavaScript can't read or set it.
 
+  parameters:
+    PostId:
+      name: id
+      in: path
+      required: true
+      description: The post's `id`. One that isn't a positive integer gets 404.
+      schema:
+        type: integer
+        minimum: 1
+      examples:
+        post:
+          value: 101
+
   headers:
     SetRefreshTokenCookie:
       description: |
@@ -730,6 +958,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/InvalidQueryError'
+    PostNotFound:
+      description: |
+        There's no post with this `id`, or it's another user's private post.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PostNotFoundError'
+    NotPostAuthor:
+      description: The post is another user's, so the signed-in user may only read it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotPostAuthorError'
     Unauthorized:
       description: |
         `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
@@ -1145,6 +1386,76 @@ components:
           type: string
           examples: ['Invalid access token']
 
+    Visibility:
+      type: string
+      description: |
+        Who sees a post: `public`, every signed-in user; `private`, only its author.
+      enum: [public, private]
+      examples: ['public']
+
+    PostDraft:
+      type: object
+      description: A post as its author writes it. It needs a text or a cover, or both.
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 5000
+          description: Trimmed. It may be empty when the post has a cover.
+          examples: ['Finished Clean Code: the chapter on names changed how I review code.']
+        coverImageId:
+          type: [string, 'null']
+          format: uuid
+          default: null
+          description: One of the author's images, from `POST /images`.
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        tags:
+          type: array
+          maxItems: 5
+          default: []
+          items:
+            type: string
+            description: A tag's name, 1 to 50 characters once trimmed.
+            minLength: 1
+            maxLength: 50
+            examples: ['software craftsmanship']
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+          default: public
+
+    Post:
+      type: object
+      required: [id, author, visibility, text, coverImage, tags, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          examples: [101]
+        author:
+          $ref: '#/components/schemas/User'
+        visibility:
+          $ref: '#/components/schemas/Visibility'
+        text:
+          type: string
+          examples: ['Finished Clean Code: the chapter on names changed how I review code.']
+        coverImage:
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        tags:
+          type: array
+          description: In the order the author put them.
+          items:
+            $ref: '#/components/schemas/Tag'
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-19T09:30:00.000Z']
+        updatedAt:
+          type: string
+          format: date-time
+          description: The time of the last edit, or `createdAt` for a post never edited.
+          examples: ['2026-10-19T09:30:00.000Z']
+
     Image:
       type: object
       description: |
@@ -1214,6 +1525,46 @@ components:
         message:
           type: string
           examples: ['Image not found']
+
+    PostNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: POST_NOT_FOUND
+        message:
+          type: string
+          examples: ['Post not found']
+
+    NotPostAuthorError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NOT_POST_AUTHOR
+        message:
+          type: string
+          examples: ['Only the author may change the post']
+
+    UnknownImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_IMAGE
+        message:
+          type: string
+          examples: ['The cover is not one of your images']
+
+    ImageInUseError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_IN_USE
+        message:
+          type: string
+          examples: ['The image is the cover of another post']
 
     TooManyRequestsError:
       type: object
