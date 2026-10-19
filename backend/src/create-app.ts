@@ -14,6 +14,12 @@ import {
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
+import { createImageRouter } from './features/image/image.controller.ts';
+import {
+  createImageService,
+  imageRepo,
+  type ImageService,
+} from './features/image/index.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
@@ -37,6 +43,7 @@ import { createUserRouter } from './features/user/user.controller.ts';
 import { globalExceptionHandler } from './lib/middleware/global-exception.js';
 import { globalLogger } from './lib/middleware/global-logger.ts';
 import type { RateLimit } from './lib/middleware/rate-limit.ts';
+import { objectStorage } from './storage.ts';
 
 export type Deps = {
   authService: AuthService;
@@ -44,6 +51,7 @@ export type Deps = {
   profileService: ProfileService;
   tagService: TagService;
   authorService: AuthorService;
+  imageService: ImageService;
 };
 
 const userService = createUserService(userRepo);
@@ -65,6 +73,7 @@ const defaultDeps: Deps = {
   }),
   tagService,
   authorService: createAuthorService(authorRepo),
+  imageService: createImageService({ imageRepo, objectStorage }),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -107,6 +116,10 @@ export function createApp(
 
   app.use(
     createAuthorRouter(dependencies.authorService, CONFIG.JWT_SECRET).routes()
+  );
+
+  app.use(
+    createImageRouter(dependencies.imageService, CONFIG.JWT_SECRET).routes()
   );
 
   return app;

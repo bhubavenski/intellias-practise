@@ -26,6 +26,10 @@ The shared catalog of tags that interests pick from: finding tags by name, and c
 
 The shared catalog of authors that users follow, from Open Library: finding authors by name.
 
+### [Image](./image/Image.md)
+
+The images that users upload, such as a post's cover: checking and storing them in MinIO, and serving them.
+
 ## Inside a module
 
 ```mermaid
