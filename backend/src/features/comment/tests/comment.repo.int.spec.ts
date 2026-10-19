@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { makeNewUser } from '../../../../test/users.ts';
+import { postRepo } from '../../post/index.ts';
+import { userRepo } from '../../user/index.ts';
+import { commentLikeRepo } from '../comment-like.repo.ts';
+import { commentRepo } from '../comment.repo.ts';
+
+let ivanId: number;
+let mariaId: number;
+let postId: number;
+
+beforeEach(async () => {
+  ivanId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
+  mariaId = (await userRepo.create(makeNewUser('maria')))._unsafeUnwrap().id;
+  postId = (
+    await postRepo.create(ivanId, {
+      visibility: 'public',
+      text: 'Finished Clean Code',
+      coverImageId: null,
+      bookId: null,
+      tagIds: [],
+    })
+  )._unsafeUnwrap();
+});
+
+async function comment(authorId: number, text: string, parentCommentId: number | null = null) {
+  return (
+    await commentRepo.create({ contentId: postId, authorId, parentCommentId, text })
+  )._unsafeUnwrap();
+}
+
+async function findComments(...args: Parameters<typeof commentRepo.findComments>) {
+  return (await commentRepo.findComments(...args))._unsafeUnwrap();
+}
+
+describe('create, then findComments', () => {
+  test('stores a comment with its author, and counts its replies and likes', async () => {
+    const id = await comment(mariaId, 'The chapter on names is the best one.');
+    await comment(ivanId, 'Agreed', id);
+    await commentLikeRepo.like(ivanId, id);
+
+    expect(await findComments({ viewerId: ivanId, ids: [id] })).toEqual([
+      {
+        id,
+        postId,
+        author: { id: mariaId, name: 'maria' },
+        text: 'The chapter on names is the best one.',
+        parentCommentId: null,
+        replyCount: 1,
+        likeCount: 1,
+        likedByMe: true,
+        createdAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  test.each([
+    { key: 'contentId', change: () => ({ contentId: postId + 1 }) },
+    { key: 'authorId', change: () => ({ authorId: mariaId + 1 }) },
+    { key: 'parentCommentId', change: () => ({ parentCommentId: 999 }) },
+  ])('returns INVALID_REF on $key for a row that does not exist', async ({ key, change }) => {
+    const result = await commentRepo.create({
+      contentId: postId,
+      authorId: mariaId,
+      parentCommentId: null,
+      text: 'Agreed',
+      ...change(),
+    });
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key });
+  });
+});
+
+describe('findComments', () => {
+  test("lists a post's comments without their replies, the oldest first", async () => {
+    const first = await comment(mariaId, 'First');
+    await comment(ivanId, 'A reply', first);
+    const second = await comment(ivanId, 'Second');
+
+    const found = await findComments({
+      viewerId: ivanId,
+      contentId: postId,
+      parentCommentId: null,
+    });
+
+    expect(found.map((found) => found.id)).toEqual([first, second]);
+  });
+
+  test("lists a comment's replies, the oldest first", async () => {
+    const parent = await comment(mariaId, 'First');
+    const firstReply = await comment(ivanId, 'A reply', parent);
+    const secondReply = await comment(mariaId, 'Another', parent);
+
+    const found = await findComments({ viewerId: ivanId, parentCommentId: parent });
+
+    expect(found.map((found) => found.id)).toEqual([firstReply, secondReply]);
+  });
+
+  test('returns only the comments newer than `after`, at most `limit`', async () => {
+    const ids = [];
+    for (const text of ['a', 'b', 'c', 'd']) ids.push(await comment(mariaId, text));
+
+    const found = await findComments({
+      viewerId: ivanId,
+      contentId: postId,
+      parentCommentId: null,
+      after: ids[0],
+      limit: 2,
+    });
+
+    expect(found.map((found) => found.id)).toEqual([ids[1], ids[2]]);
+  });
+});
+
+describe('findPlacement', () => {
+  test('returns the post and the parent of a reply', async () => {
+    const parent = await comment(mariaId, 'First');
+    const reply = await comment(ivanId, 'A reply', parent);
+
+    expect((await commentRepo.findPlacement(reply))._unsafeUnwrap()).toEqual({
+      contentId: postId,
+      parentCommentId: parent,
+    });
+  });
+});
+
+describe('likes', () => {
+  test("counts a like once however often it's given, and takes it back", async () => {
+    const id = await comment(mariaId, 'First');
+    await commentLikeRepo.like(ivanId, id);
+    await commentLikeRepo.like(ivanId, id);
+    const [liked] = await findComments({ viewerId: ivanId, ids: [id] });
+
+    await commentLikeRepo.unlike(ivanId, id);
+
+    const [unliked] = await findComments({ viewerId: ivanId, ids: [id] });
+    expect(liked).toMatchObject({ likeCount: 1, likedByMe: true });
+    expect(unliked).toMatchObject({ likeCount: 0, likedByMe: false });
+  });
+});
+
+describe('deleting', () => {
+  test('deleting a post deletes its comments and their replies', async () => {
+    const parent = await comment(mariaId, 'First');
+    await comment(ivanId, 'A reply', parent);
+
+    await postRepo.delete(postId);
+
+    expect(await findComments({ viewerId: ivanId, contentId: postId })).toEqual([]);
+  });
+
+  test('deleting a user deletes their comments, with the replies to them', async () => {
+    const parent = await comment(mariaId, 'First');
+    await comment(ivanId, 'A reply', parent);
+
+    await userRepo.delete(mariaId);
+
+    expect(await findComments({ viewerId: ivanId, contentId: postId })).toEqual([]);
+  });
+});

@@ -38,6 +38,10 @@ The posts on the users' walls: publishing, reading, editing and deleting them, b
 
 The books that posts are about: searching the stored ones and Open Library's, and storing the ones that posts link.
 
+### [Comment](./comment/Comment.md)
+
+The comments under the posts and the replies to them, one level deep, and their likes, for the readers of the post.
+
 ## Inside a module
 
 ```mermaid

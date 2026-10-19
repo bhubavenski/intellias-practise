@@ -1,4 +1,9 @@
 import { bookRepo, createBookService } from '../src/features/book/index.ts';
+import {
+  commentLikeRepo,
+  commentRepo,
+  createCommentService,
+} from '../src/features/comment/index.ts';
 import { createImageService, imageRepo } from '../src/features/image/index.ts';
 import { contentLikeRepo, createPostService, postRepo } from '../src/features/post/index.ts';
 import { createTagService, tagRepo } from '../src/features/tag/index.ts';
@@ -22,6 +27,7 @@ export function createAppWithFakes(openLibrary: FakeOpenLibrary = createFakeOpen
     bookService,
     contentLikeRepo,
   });
+  const commentService = createCommentService({ commentRepo, commentLikeRepo, postService });
 
-  return createApp({ imageService, bookService, postService }).callback();
+  return createApp({ imageService, bookService, postService, commentService }).callback();
 }

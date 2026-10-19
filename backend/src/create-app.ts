@@ -21,6 +21,13 @@ import {
   createOpenLibrary,
   type BookService,
 } from './features/book/index.ts';
+import { createCommentRouter } from './features/comment/comment.controller.ts';
+import {
+  commentLikeRepo,
+  commentRepo,
+  createCommentService,
+  type CommentService,
+} from './features/comment/index.ts';
 import { createImageRouter } from './features/image/image.controller.ts';
 import {
   createImageService,
@@ -68,6 +75,7 @@ export type Deps = {
   imageService: ImageService;
   postService: PostService;
   bookService: BookService;
+  commentService: CommentService;
 };
 
 const userService = createUserService(userRepo);
@@ -102,6 +110,7 @@ const defaultDeps: Deps = {
   imageService,
   postService,
   bookService,
+  commentService: createCommentService({ commentRepo, commentLikeRepo, postService }),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -153,6 +162,8 @@ export function createApp(
   app.use(createPostRouter(dependencies.postService, CONFIG.JWT_SECRET).routes());
 
   app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_SECRET).routes());
+
+  app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_SECRET).routes());
 
   return app;
 }

@@ -31,7 +31,9 @@ Writing a post touches three tables, so [post.repo.ts](./post.repo.ts) does it i
 |                        | Public post                                           | Private post                                                |
 | ---------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
 | Its author             | reads, edits, deletes                                 | reads, edits, deletes                                       |
-| Another signed-in user | reads; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
+| Another signed-in user | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
+
+A like is a row of `content_like_xref`: a second like of the same post changes nothing, and so does taking back a like that isn't there. A post counts its likes and its comments, with the replies, and tells the viewer whether they like it. The [comment module](../comment/Comment.md) asks `checkPostReadable` before it shows or writes a post's comments.
 
 A cover is one of the author's own images, which no other post has: the unique key on `post.coverImageId` answers a second post with 409 `IMAGE_IN_USE`. A cover that an edit replaces or removes, and the cover of a deleted post, are deleted from the [image module](../image/Image.md).
 
