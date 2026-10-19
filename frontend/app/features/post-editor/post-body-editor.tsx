@@ -3,9 +3,12 @@ import { Focus, Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useEffect } from 'react';
+import { BlockClipboard } from './block-clipboard';
 import { BlockLabels } from './block-labels';
 import { HEADING_LEVELS } from './block-types';
 import { FormatToolbar } from './format-toolbar';
+import { SelectAllInBlock } from './select-all-in-block';
 import { SlashCommand } from './slash-command';
 
 export type BodyChange = { markdown: string; wordCount: number };
@@ -27,6 +30,8 @@ const EXTENSIONS = [
   Focus.configure({ className: 'is-current-block', mode: 'shallowest' }),
   BlockLabels,
   SlashCommand,
+  SelectAllInBlock,
+  BlockClipboard,
 ];
 
 /** The post's body, written as rich text and kept as Markdown. */
@@ -47,6 +52,7 @@ export function PostBodyEditor({ initialMarkdown, onChange, isFocusMode }: PostB
       },
     },
   });
+  useEffect(selectBodyOnModAOutsideFields, [editor]);
   const focusModeClass = isFocusMode ? 'is-focus-mode' : '';
 
   return (
@@ -59,6 +65,28 @@ export function PostBodyEditor({ initialMarkdown, onChange, isFocusMode }: PostB
   function reportChange({ editor: changed }: { editor: Editor }) {
     onChange({ markdown: changed.getMarkdown(), wordCount: countWords(changed.getText()) });
   }
+
+  /** With the focus in no field of the page, Ctrl/Cmd+A selects the whole body. */
+  function selectBodyOnModAOutsideFields() {
+    if (!editor) return;
+
+    const shownEditor = editor;
+    document.addEventListener('keydown', selectBodyOnShortcut);
+    return () => document.removeEventListener('keydown', selectBodyOnShortcut);
+
+    function selectBodyOnShortcut(event: KeyboardEvent) {
+      const isModA = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a';
+      const isEditorHidden = shownEditor.view.dom.closest('[hidden]') !== null;
+      if (!isModA || isInField(document.activeElement) || isEditorHidden) return;
+
+      event.preventDefault();
+      shownEditor.chain().focus().selectAll().run();
+    }
+  }
+}
+
+function isInField(element: Element | null) {
+  return element?.closest('input, textarea, select, [contenteditable="true"]') != null;
 }
 
 function countWords(text: string) {
