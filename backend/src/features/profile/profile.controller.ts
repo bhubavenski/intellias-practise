@@ -1,9 +1,9 @@
 import Router from '@koa/router';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
-import { z } from 'zod';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import { followedAuthorsSchema, interestsSchema, socialLinksSchema } from './profile.schemas.ts';
@@ -11,8 +11,6 @@ import type { ProfileService } from './profile.service.ts';
 
 const LOG_SOURCE = { file: 'profile.controller.ts' };
 
-/** Above the largest Postgres integer, the query would fail instead of finding no user. */
-const userIdSchema = z.coerce.number().int().positive().max(2 ** 31 - 1);
 
 type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 
@@ -65,7 +63,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/users/:id/profile', requireAuth, async (ctx) => {
-    const userId = userIdSchema.safeParse(ctx.params.id);
+    const userId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a user's is answered like an id nobody has.
     if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
 
