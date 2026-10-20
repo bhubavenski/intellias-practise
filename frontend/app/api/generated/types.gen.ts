@@ -348,7 +348,13 @@ export type Post = {
 };
 
 /**
- * A book, as Open Library's catalog of works has it.
+ * The part of programming that a book is about.
+ */
+export type BookArea = 'languages' | 'frontend' | 'backend' | 'mobile' | 'databases' | 'security' | 'devops' | 'architecture' | 'testing' | 'algorithms' | 'ai';
+
+/**
+ * A book of the catalog: the popular programming books of Open Library's catalog of works.
+ *
  */
 export type Book = {
     /**
@@ -363,6 +369,17 @@ export type Book = {
      * A medium-sized cover, from Open Library's cover service.
      */
     coverUrl: string | null;
+    area: BookArea;
+};
+
+/**
+ * A book with its tags.
+ */
+export type BookDetails = Book & {
+    /**
+     * The technologies and topics the book is about, by name, A to Z.
+     */
+    tags: Array<Tag>;
 };
 
 export type CommentDraft = {
@@ -464,8 +481,8 @@ export type UnknownBookError = {
     message: string;
 };
 
-export type BookCatalogUnavailableError = {
-    code: 'BOOK_CATALOG_UNAVAILABLE';
+export type BookNotFoundError = {
+    code: 'BOOK_NOT_FOUND';
     message: string;
 };
 
@@ -1199,7 +1216,7 @@ export type CreatePostErrors = {
     409: ImageInUseError;
     /**
      * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
-     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     * `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
      * `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
      * `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
      * gone or private.
@@ -1210,12 +1227,6 @@ export type CreatePostErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
-    /**
-     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
-     * title and authors, can't be reached. Nothing is stored; try again later.
-     *
-     */
-    503: BookCatalogUnavailableError;
 };
 
 export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
@@ -1367,7 +1378,7 @@ export type ReplacePostErrors = {
     409: ImageInUseError;
     /**
      * `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
-     * `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+     * `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
      *
      */
     422: UnknownImageError | UnknownBookError;
@@ -1375,12 +1386,6 @@ export type ReplacePostErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
-    /**
-     * The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
-     * title and authors, can't be reached. Nothing is stored; try again later.
-     *
-     */
-    503: BookCatalogUnavailableError;
 };
 
 export type ReplacePostError = ReplacePostErrors[keyof ReplacePostErrors];
@@ -1806,8 +1811,13 @@ export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsRe
 export type SearchBooksData = {
     body?: never;
     path?: never;
-    query: {
-        query: string;
+    query?: {
+        query?: string;
+        area?: BookArea;
+        /**
+         * The `id` of a tag that the books have.
+         */
+        tagId?: number;
         limit?: number;
     };
     url: '/books';
@@ -1845,6 +1855,50 @@ export type SearchBooksResponses = {
 };
 
 export type SearchBooksResponse = SearchBooksResponses[keyof SearchBooksResponses];
+
+export type GetBookData = {
+    body?: never;
+    path: {
+        /**
+         * The book's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: never;
+    url: '/books/{openLibraryKey}';
+};
+
+export type GetBookErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no book with this `openLibraryKey`.
+     */
+    404: BookNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetBookError = GetBookErrors[keyof GetBookErrors];
+
+export type GetBookResponses = {
+    /**
+     * The book.
+     */
+    200: {
+        book: BookDetails;
+    };
+};
+
+export type GetBookResponse = GetBookResponses[keyof GetBookResponses];
 
 export type UploadImageData = {
     body: {

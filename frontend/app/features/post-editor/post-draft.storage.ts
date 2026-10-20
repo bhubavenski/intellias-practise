@@ -1,6 +1,6 @@
 import { ok, Result } from 'neverthrow';
 import { z } from 'zod';
-import type { Book, Visibility } from '~/api/generated';
+import type { Book, BookArea, Visibility } from '~/api/generated';
 
 const bookSchema = z.object({
   openLibraryKey: z.string(),
@@ -8,6 +8,19 @@ const bookSchema = z.object({
   authorNames: z.array(z.string()),
   firstPublishYear: z.number().nullable(),
   coverUrl: z.string().nullable(),
+  area: z.enum([
+    'languages',
+    'frontend',
+    'backend',
+    'mobile',
+    'databases',
+    'security',
+    'devops',
+    'architecture',
+    'testing',
+    'algorithms',
+    'ai',
+  ]) satisfies z.ZodType<BookArea>,
 }) satisfies z.ZodType<Book>;
 
 const postDraftSchema = z.object({

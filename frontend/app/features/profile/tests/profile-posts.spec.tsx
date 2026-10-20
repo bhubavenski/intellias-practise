@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { errAsync, okAsync } from "neverthrow";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { Post } from "~/api/generated";
+import type { Book, Post } from "~/api/generated";
 import { notify } from "~/components/notify";
 import { fetchUserPosts } from "../profile-posts.data";
 import { ProfilePosts } from "../profile-posts";
@@ -16,12 +16,13 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const cleanCode = {
+const cleanCode: Book = {
   openLibraryKey: "OL17618370W",
   title: "Clean Code",
   authorNames: ["Robert C. Martin"],
   firstPublishYear: 2008,
   coverUrl: null,
+  area: "architecture",
 };
 
 function makePost(overrides: Partial<Post> = {}): Post {

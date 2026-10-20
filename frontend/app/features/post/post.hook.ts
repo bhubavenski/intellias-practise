@@ -146,7 +146,6 @@ function repostErrorMessage(error: CreatePostError | RefreshError | CallError): 
     case 'IMAGE_IN_USE':
     case 'UNKNOWN_IMAGE':
     case 'UNKNOWN_BOOK':
-    case 'BOOK_CATALOG_UNAVAILABLE':
     case 'INTERNAL_ERROR':
       return SOMETHING_WENT_WRONG;
     default:

@@ -35,9 +35,7 @@ export function publishFeedback(error: PublishFailure): PublishFeedback {
     case 'INVALID_BODY':
       return issuesFeedback(error.issues);
     case 'UNKNOWN_BOOK':
-      return fieldError('book', 'Open Library has no such book. Choose another one.');
-    case 'BOOK_CATALOG_UNAVAILABLE':
-      return notification("Open Library can't be reached to check the book. Try again soon.");
+      return fieldError('book', "This book isn't in the catalog. Choose another one.");
     case 'IMAGE_TOO_LARGE':
       return fieldError('cover', COVER_SIZE_ERROR);
     case 'UNSUPPORTED_IMAGE_TYPE':

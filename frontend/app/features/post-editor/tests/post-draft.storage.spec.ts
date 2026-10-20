@@ -12,6 +12,7 @@ const draft: PostDraft = {
     authorNames: ['Robert C. Martin'],
     firstPublishYear: 2008,
     coverUrl: null,
+    area: 'architecture',
   },
   visibility: 'private',
 };

@@ -26,6 +26,7 @@ const cleanCode: Book = {
   authorNames: ['Robert C. Martin'],
   firstPublishYear: 2008,
   coverUrl: null,
+  area: 'architecture',
 };
 
 const coverImage = { id: '3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b', width: 1200, height: 800 };
@@ -246,14 +247,14 @@ describe('NewPostPage', () => {
 
     test('shows UNKNOWN_BOOK under the book', async () => {
       vi.mocked(publishPost).mockReturnValue(
-        errAsync({ code: 'UNKNOWN_BOOK', message: 'Open Library has no work OL1W' })
+        errAsync({ code: 'UNKNOWN_BOOK', message: 'The catalog has no such book' })
       );
       renderNewPostPage();
       await writeTitleAndBody('Finished Clean Code', 'On names');
 
       await userEvent.click(publishButton());
 
-      await screen.findByText('Open Library has no such book. Choose another one.');
+      await screen.findByText("This book isn't in the catalog. Choose another one.");
     });
 
     test('shows the issues of INVALID_BODY under their fields', async () => {
