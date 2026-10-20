@@ -40,7 +40,7 @@ export function FilterCombobox<T>({
           value={query}
           onChange={changeQuery}
           placeholder={placeholder}
-          className="h-9 w-36 rounded-full border border-neutral-300 bg-white pr-3 pl-8 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
+          className="h-9 w-40 rounded-full border border-neutral-300 bg-white pr-3 pl-8 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-neutral-900"
         />
         {showsOptions && (
           <ComboboxOptions

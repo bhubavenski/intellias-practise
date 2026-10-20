@@ -108,6 +108,7 @@ describe('Navbar', () => {
         'Library Community',
         'Feed',
         'Library',
+        'Readers',
         'Create Post',
       ]);
       expect(screen.queryByRole('button')).toBeNull();

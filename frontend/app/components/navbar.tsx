@@ -6,14 +6,13 @@ import { Avatar } from './avatar';
 import { LogoMark } from './logo-mark';
 import { ButtonLink } from './ui/button';
 
-type NavItem = { label: string; to?: string };
+type NavItem = { label: string; to: string };
 
-/** An item without `to` is a placeholder for a section that doesn't exist: plain text, not a link. */
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Feed', to: '/feed' },
   { label: 'Library', to: '/library' },
+  { label: 'Readers', to: '/users' },
   { label: 'Create Post', to: '/posts/new' },
-  { label: 'Example' },
 ];
 
 /**
@@ -44,15 +43,11 @@ export function Navbar() {
 
         <nav aria-label="Main" className="hidden md:block">
           <ul className="flex items-center gap-8 text-sm text-ink-700">
-            {NAV_ITEMS.map((item, index) => (
-              <li key={index}>
-                {item.to ? (
-                  <Link to={item.to} className="transition-colors hover:text-ink-950">
-                    {item.label}
-                  </Link>
-                ) : (
-                  item.label
-                )}
+            {NAV_ITEMS.map((item) => (
+              <li key={item.to}>
+                <Link to={item.to} className="transition-colors hover:text-ink-950">
+                  {item.label}
+                </Link>
               </li>
             ))}
           </ul>

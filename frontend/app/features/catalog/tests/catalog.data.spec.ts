@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
 import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
-import { findTags } from '../catalog.data';
+import { fetchAuthor, findTags } from '../catalog.data';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,5 +47,28 @@ describe('findTags', () => {
     const result = await findTags('a');
 
     expect(result._unsafeUnwrapErr()).toEqual(invalidQuery);
+  });
+});
+
+describe('fetchAuthor', () => {
+  const beck = { id: 30, name: 'Kent Beck', openLibraryKey: 'OL239963A', topWork: null };
+
+  test('returns the author of GET /authors/:openLibraryKey, for 200', async () => {
+    const fetch = fetchAnswering(jsonResponse(200, { author: beck }));
+
+    const result = await fetchAuthor('OL239963A');
+
+    expect(result._unsafeUnwrap()).toEqual(beck);
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect(request.url).toBe('http://localhost:3000/authors/OL239963A');
+  });
+
+  test('returns the error body of a 404', async () => {
+    const notFound = { code: 'AUTHOR_NOT_FOUND', message: 'Author not found' };
+    fetchAnswering(jsonResponse(404, notFound));
+
+    const result = await fetchAuthor('OL999A');
+
+    expect(result._unsafeUnwrapErr()).toEqual(notFound);
   });
 });
