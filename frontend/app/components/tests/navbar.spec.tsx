@@ -38,6 +38,13 @@ describe('Navbar', () => {
     expect(hrefOf('Create Post')).toBe('/posts/new');
   });
 
+  test('links "Library" to the library page, also for a signed-out visitor', async () => {
+    renderWithSession(<Navbar />);
+
+    await screen.findByRole('link', { name: 'Sign in' });
+    expect(hrefOf('Library')).toBe('/library');
+  });
+
   test.todo('links each other item to its section, once the sections exist');
 
   describe('signed out', () => {
@@ -99,6 +106,7 @@ describe('Navbar', () => {
 
       expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
         'Library Community',
+        'Library',
         'Create Post',
       ]);
       expect(screen.queryByRole('button')).toBeNull();
