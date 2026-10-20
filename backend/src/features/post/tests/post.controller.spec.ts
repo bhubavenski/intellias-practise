@@ -12,7 +12,7 @@ const ivanId = 7;
 const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
 const post: Post = {
   id: 101,
-  author: { id: ivanId, name: 'ivan' },
+  author: { id: ivanId, name: 'ivan', avatar: null },
   visibility: 'public',
   title: 'Finished Clean Code',
   summary: null,

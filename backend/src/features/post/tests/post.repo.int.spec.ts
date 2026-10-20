@@ -60,7 +60,7 @@ describe('create, then findPosts', () => {
     expect(await findPosts({ viewerId: ivanId, ids: [id] })).toEqual([
       {
         id,
-        author: { id: ivanId, name: 'ivan' },
+        author: { id: ivanId, name: 'ivan', avatar: null },
         visibility: 'public',
         title: 'Finished Clean Code',
         summary: 'On names',
@@ -78,6 +78,24 @@ describe('create, then findPosts', () => {
         updatedAt: expect.any(Date),
       },
     ]);
+  });
+
+  test("shows the author's avatar", async () => {
+    const portrait = await insertImageRow(ivanId);
+    await db
+      .updateTable('user')
+      .set({ avatarImageId: portrait.id })
+      .where('id', '=', ivanId)
+      .execute();
+
+    const id = await createPost(ivanId);
+
+    const [post] = await findPosts({ viewerId: mariaId, ids: [id] });
+    expect(post?.author).toEqual({
+      id: ivanId,
+      name: 'ivan',
+      avatar: { id: portrait.id, width: 1600, height: 900 },
+    });
   });
 
   test('shows the book the post is about, with its cover from Open Library', async () => {

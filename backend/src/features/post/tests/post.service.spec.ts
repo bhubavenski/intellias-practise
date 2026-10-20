@@ -14,7 +14,7 @@ const newCoverId = '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e';
 function makePost(overrides: Partial<Post> = {}): Post {
   return {
     id: 101,
-    author: { id: ivanId, name: 'ivan' },
+    author: { id: ivanId, name: 'ivan', avatar: null },
     visibility: 'public',
     title: 'Finished Clean Code',
     summary: null,

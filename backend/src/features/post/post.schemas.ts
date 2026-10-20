@@ -56,9 +56,11 @@ export const wallQuerySchema = z.object({
 
 export type WallPage = z.output<typeof wallQuerySchema>;
 
+export type PostAuthor = User & { avatar: Image | null };
+
 export type Post = {
   id: number;
-  author: User;
+  author: PostAuthor;
   visibility: Visibility;
   /** Null only for a repost. */
   title: string | null;

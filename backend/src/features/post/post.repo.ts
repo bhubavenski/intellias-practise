@@ -139,11 +139,15 @@ class PostRepo extends BaseRepo<'post'> {
         .innerJoin('post', 'post.contentId', 'content.id')
         .innerJoin('user', 'user.id', 'content.authorId')
         .leftJoin('image', 'image.id', 'post.coverImageId')
+        .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
         .leftJoin('book', 'book.id', 'content.bookId')
         .select([
           'content.id',
           'content.authorId',
           'user.name as authorName',
+          'avatar.id as avatarId',
+          'avatar.width as avatarWidth',
+          'avatar.height as avatarHeight',
           'content.visibility',
           'post.title',
           'post.summary',
@@ -227,6 +231,9 @@ type PostRow = {
   id: number;
   authorId: number;
   authorName: string;
+  avatarId: string | null;
+  avatarWidth: number | null;
+  avatarHeight: number | null;
   visibility: string;
   title: string | null;
   summary: string | null;
@@ -253,7 +260,11 @@ type PostRow = {
 function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
   return {
     id: row.id,
-    author: { id: row.authorId, name: row.authorName },
+    author: {
+      id: row.authorId,
+      name: row.authorName,
+      avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+    },
     // The table's CHECK allows only the visibilities.
     visibility: row.visibility as Visibility,
     title: row.title,
