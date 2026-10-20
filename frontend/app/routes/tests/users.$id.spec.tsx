@@ -31,6 +31,8 @@ function makeMariasProfile(follows: Partial<Profile> = {}): Profile {
     followerCount: 4,
     followingCount: 2,
     followedByMe: false,
+    postCount: 0,
+    likeCount: 0,
     ...follows,
   };
 }

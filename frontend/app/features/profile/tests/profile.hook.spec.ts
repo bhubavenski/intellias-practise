@@ -26,6 +26,8 @@ function profileOf(id: number, name: string): Profile {
     followerCount: 0,
     followingCount: 0,
     followedByMe: false,
+    postCount: 0,
+    likeCount: 0,
   };
 }
 

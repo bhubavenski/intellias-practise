@@ -106,6 +106,14 @@ export type Profile = {
      * Whether the signed-in user follows the user; `false` on their own profile.
      */
     followedByMe: boolean;
+    /**
+     * How many public posts the user published, without their reposts.
+     */
+    postCount: number;
+    /**
+     * How many likes those posts got.
+     */
+    likeCount: number;
 };
 
 /**
