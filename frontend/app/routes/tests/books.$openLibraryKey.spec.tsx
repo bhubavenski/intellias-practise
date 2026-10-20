@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { BookDetails } from '~/api/generated';
 import { fetchBook } from '~/features/book/book.data';
+import { NO_RATINGS } from '~/features/book/review-scales';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn, fakeSignedOut } from '~/tests/session';
 import BookRoute from '../books.$openLibraryKey';
@@ -22,6 +23,8 @@ const cleanCode: BookDetails = {
     { id: 6, name: 'Agile' },
     { id: 44, name: 'Clean code' },
   ],
+  ratingSummary: NO_RATINGS,
+  myReview: null,
 };
 
 beforeEach(() => {

@@ -373,13 +373,112 @@ export type Book = {
 };
 
 /**
- * A book with its tags.
+ * A book of a list, with the average of its overall scores.
+ */
+export type BookListItem = Book & {
+    rating: ScaleSummary;
+};
+
+/**
+ * A book with its tags, its reviews' summary, and the signed-in user's review.
  */
 export type BookDetails = Book & {
     /**
      * The technologies and topics the book is about, by name, A to Z.
      */
     tags: Array<Tag>;
+    ratingSummary: RatingSummary;
+    myReview: BookReview | null;
+};
+
+export type BookRecommendation = {
+    book: BookListItem;
+    /**
+     * The book's tags that are among the user's interests, by name, A to Z. Empty for a book
+     * that fills the list because it's among the best rated.
+     *
+     */
+    matchingTags: Array<Tag>;
+};
+
+/**
+ * The scores that a book's reviews give on one scale.
+ */
+export type ScaleSummary = {
+    /**
+     * The average score, from 1 to 5, or `null` without scores.
+     */
+    average: number | null;
+    /**
+     * How many reviews give a score on the scale.
+     */
+    count: number;
+};
+
+/**
+ * The scores of a book's reviews on each scale.
+ */
+export type RatingSummary = {
+    overall: ScaleSummary;
+    difficulty: ScaleSummary;
+    depth: ScaleSummary;
+    relevance: ScaleSummary;
+    applicability: ScaleSummary;
+    timeliness: ScaleSummary;
+};
+
+/**
+ * A review's scores, each from 1 (the first end) to 5 (the second end). Only the overall score
+ * is required; `null` is a scale that the reviewer didn't score.
+ *
+ * - `overall`: not worth it → must read
+ * - `difficulty`: easy → very hard
+ * - `depth`: an overview → exhaustive
+ * - `relevance`: unfocused → on topic
+ * - `applicability`, practical value: theoretical → directly usable
+ * - `timeliness`: outdated → up to date
+ *
+ */
+export type ReviewScores = {
+    overall: number;
+    difficulty: number | null;
+    depth: number | null;
+    relevance: number | null;
+    applicability: number | null;
+    timeliness: number | null;
+};
+
+export type BookReview = {
+    id: number;
+    reviewer: User;
+    scores: ReviewScores;
+    /**
+     * Empty for a review with scores only.
+     */
+    text: string;
+    createdAt: string;
+    /**
+     * The time of the last change, or `createdAt` for a review never changed.
+     */
+    updatedAt: string;
+};
+
+/**
+ * A review as its reviewer writes it.
+ */
+export type BookReviewDraft = {
+    scores: {
+        overall: number;
+        difficulty?: number | null;
+        depth?: number | null;
+        relevance?: number | null;
+        applicability?: number | null;
+        timeliness?: number | null;
+    };
+    /**
+     * Trimmed.
+     */
+    text?: string;
 };
 
 export type CommentDraft = {
@@ -520,6 +619,100 @@ export type InternalError = {
     code: 'INTERNAL_ERROR';
     message: string;
 };
+
+/**
+ * The book's `openLibraryKey`. One of another shape gets 404.
+ */
+export type OpenLibraryKey = string;
+
+/**
+ * Part of the books' titles or authors.
+ */
+export type BookQuery = string;
+
+/**
+ * Keeps the books of any of these areas. Repeat it for several, e.g.
+ * `area=frontend&area=mobile`.
+ *
+ */
+export type BookAreas = Array<BookArea>;
+
+/**
+ * Keeps the books that have all of these tags. Repeat it for several, e.g.
+ * `tagId=43&tagId=12`.
+ *
+ */
+export type BookTagIds = Array<number>;
+
+/**
+ * The lowest average overall score, from 1 to 5.
+ */
+export type OverallMin = number;
+
+/**
+ * The highest average overall score, from 1 to 5.
+ */
+export type OverallMax = number;
+
+/**
+ * The lowest average difficulty score, from 1 to 5.
+ */
+export type DifficultyMin = number;
+
+/**
+ * The highest average difficulty score, from 1 to 5.
+ */
+export type DifficultyMax = number;
+
+/**
+ * The lowest average depth score, from 1 to 5.
+ */
+export type DepthMin = number;
+
+/**
+ * The highest average depth score, from 1 to 5.
+ */
+export type DepthMax = number;
+
+/**
+ * The lowest average relevance score, from 1 to 5.
+ */
+export type RelevanceMin = number;
+
+/**
+ * The highest average relevance score, from 1 to 5.
+ */
+export type RelevanceMax = number;
+
+/**
+ * The lowest average practical value score, from 1 to 5.
+ */
+export type ApplicabilityMin = number;
+
+/**
+ * The highest average practical value score, from 1 to 5.
+ */
+export type ApplicabilityMax = number;
+
+/**
+ * The lowest average timeliness score, from 1 to 5.
+ */
+export type TimelinessMin = number;
+
+/**
+ * The highest average timeliness score, from 1 to 5.
+ */
+export type TimelinessMax = number;
+
+/**
+ * The earliest year of first publication; books without a year are left out.
+ */
+export type PublishedFrom = number;
+
+/**
+ * The latest year of first publication; books without a year are left out.
+ */
+export type PublishedTo = number;
 
 /**
  * The post's `id`. One that isn't a positive integer gets 404.
@@ -1812,13 +2005,84 @@ export type SearchBooksData = {
     body?: never;
     path?: never;
     query?: {
-        query?: string;
-        area?: BookArea;
         /**
-         * The `id` of a tag that the books have.
+         * Part of the books' titles or authors.
          */
-        tagId?: number;
+        query?: string;
+        /**
+         * Keeps the books of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * Keeps the books that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * The lowest average overall score, from 1 to 5.
+         */
+        overallMin?: number;
+        /**
+         * The highest average overall score, from 1 to 5.
+         */
+        overallMax?: number;
+        /**
+         * The lowest average difficulty score, from 1 to 5.
+         */
+        difficultyMin?: number;
+        /**
+         * The highest average difficulty score, from 1 to 5.
+         */
+        difficultyMax?: number;
+        /**
+         * The lowest average depth score, from 1 to 5.
+         */
+        depthMin?: number;
+        /**
+         * The highest average depth score, from 1 to 5.
+         */
+        depthMax?: number;
+        /**
+         * The lowest average relevance score, from 1 to 5.
+         */
+        relevanceMin?: number;
+        /**
+         * The highest average relevance score, from 1 to 5.
+         */
+        relevanceMax?: number;
+        /**
+         * The lowest average practical value score, from 1 to 5.
+         */
+        applicabilityMin?: number;
+        /**
+         * The highest average practical value score, from 1 to 5.
+         */
+        applicabilityMax?: number;
+        /**
+         * The lowest average timeliness score, from 1 to 5.
+         */
+        timelinessMin?: number;
+        /**
+         * The highest average timeliness score, from 1 to 5.
+         */
+        timelinessMax?: number;
+        /**
+         * The earliest year of first publication; books without a year are left out.
+         */
+        publishedFrom?: number;
+        /**
+         * The latest year of first publication; books without a year are left out.
+         */
+        publishedTo?: number;
+        sort?: 'relevance' | 'rating' | 'reviews' | 'newest' | 'title';
         limit?: number;
+        /**
+         * How many of the matching books to skip, e.g. 40 for the third page of 20.
+         */
+        offset?: number;
     };
     url: '/books';
 };
@@ -1847,14 +2111,186 @@ export type SearchBooksError = SearchBooksErrors[keyof SearchBooksErrors];
 
 export type SearchBooksResponses = {
     /**
-     * The books found, at most `limit`.
+     * A page of the books found, at most `limit`.
      */
     200: {
-        books: Array<Book>;
+        books: Array<BookListItem>;
+        /**
+         * How many books match the filters in all, on every page.
+         */
+        total: number;
     };
 };
 
 export type SearchBooksResponse = SearchBooksResponses[keyof SearchBooksResponses];
+
+export type CountBooksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the books' titles or authors.
+         */
+        query?: string;
+        /**
+         * Keeps the books of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * Keeps the books that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * The lowest average overall score, from 1 to 5.
+         */
+        overallMin?: number;
+        /**
+         * The highest average overall score, from 1 to 5.
+         */
+        overallMax?: number;
+        /**
+         * The lowest average difficulty score, from 1 to 5.
+         */
+        difficultyMin?: number;
+        /**
+         * The highest average difficulty score, from 1 to 5.
+         */
+        difficultyMax?: number;
+        /**
+         * The lowest average depth score, from 1 to 5.
+         */
+        depthMin?: number;
+        /**
+         * The highest average depth score, from 1 to 5.
+         */
+        depthMax?: number;
+        /**
+         * The lowest average relevance score, from 1 to 5.
+         */
+        relevanceMin?: number;
+        /**
+         * The highest average relevance score, from 1 to 5.
+         */
+        relevanceMax?: number;
+        /**
+         * The lowest average practical value score, from 1 to 5.
+         */
+        applicabilityMin?: number;
+        /**
+         * The highest average practical value score, from 1 to 5.
+         */
+        applicabilityMax?: number;
+        /**
+         * The lowest average timeliness score, from 1 to 5.
+         */
+        timelinessMin?: number;
+        /**
+         * The highest average timeliness score, from 1 to 5.
+         */
+        timelinessMax?: number;
+        /**
+         * The earliest year of first publication; books without a year are left out.
+         */
+        publishedFrom?: number;
+        /**
+         * The latest year of first publication; books without a year are left out.
+         */
+        publishedTo?: number;
+    };
+    url: '/books/counts';
+};
+
+export type CountBooksErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type CountBooksError = CountBooksErrors[keyof CountBooksErrors];
+
+export type CountBooksResponses = {
+    /**
+     * The counts.
+     */
+    200: {
+        /**
+         * Every area, in the order of `BookArea`, also with a count of 0.
+         */
+        areas: Array<{
+            area: BookArea;
+            bookCount: number;
+        }>;
+        /**
+         * The tags with the most books first, then by name.
+         */
+        tags: Array<{
+            tag: Tag;
+            bookCount: number;
+        }>;
+    };
+};
+
+export type CountBooksResponse = CountBooksResponses[keyof CountBooksResponses];
+
+export type RecommendBooksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+    };
+    url: '/books/recommendations';
+};
+
+export type RecommendBooksErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type RecommendBooksError = RecommendBooksErrors[keyof RecommendBooksErrors];
+
+export type RecommendBooksResponses = {
+    /**
+     * The recommendations, the best first.
+     */
+    200: {
+        recommendations: Array<BookRecommendation>;
+    };
+};
+
+export type RecommendBooksResponse = RecommendBooksResponses[keyof RecommendBooksResponses];
 
 export type GetBookData = {
     body?: never;
@@ -1899,6 +2335,159 @@ export type GetBookResponses = {
 };
 
 export type GetBookResponse = GetBookResponses[keyof GetBookResponses];
+
+export type ListBookReviewsData = {
+    body?: never;
+    path: {
+        /**
+         * The book's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: {
+        /**
+         * Returns only the reviews older than the review with this `id`.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/books/{openLibraryKey}/reviews';
+};
+
+export type ListBookReviewsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no book with this `openLibraryKey`.
+     */
+    404: BookNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListBookReviewsError = ListBookReviewsErrors[keyof ListBookReviewsErrors];
+
+export type ListBookReviewsResponses = {
+    /**
+     * A page of the book's reviews.
+     */
+    200: {
+        reviews: Array<BookReview>;
+        /**
+         * The `before` of the next page, or `null` on the last page.
+         */
+        nextBefore: number | null;
+    };
+};
+
+export type ListBookReviewsResponse = ListBookReviewsResponses[keyof ListBookReviewsResponses];
+
+export type DeleteBookReviewData = {
+    body?: never;
+    path: {
+        /**
+         * The book's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: never;
+    url: '/books/{openLibraryKey}/review';
+};
+
+export type DeleteBookReviewErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no book with this `openLibraryKey`.
+     */
+    404: BookNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type DeleteBookReviewError = DeleteBookReviewErrors[keyof DeleteBookReviewErrors];
+
+export type DeleteBookReviewResponses = {
+    /**
+     * The user has no review of the book.
+     */
+    204: void;
+};
+
+export type DeleteBookReviewResponse = DeleteBookReviewResponses[keyof DeleteBookReviewResponses];
+
+export type SaveBookReviewData = {
+    body: BookReviewDraft;
+    path: {
+        /**
+         * The book's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: never;
+    url: '/books/{openLibraryKey}/review';
+};
+
+export type SaveBookReviewErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no book with this `openLibraryKey`.
+     */
+    404: BookNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SaveBookReviewError = SaveBookReviewErrors[keyof SaveBookReviewErrors];
+
+export type SaveBookReviewResponses = {
+    /**
+     * The review as it's stored.
+     */
+    200: {
+        review: BookReview;
+    };
+};
+
+export type SaveBookReviewResponse = SaveBookReviewResponses[keyof SaveBookReviewResponses];
 
 export type UploadImageData = {
     body: {

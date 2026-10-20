@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Book } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchBook } from '~/features/book/book.data';
+import { NO_RATINGS } from '~/features/book/review-scales';
 import { findBooks, findTags } from '~/features/catalog/catalog.data';
 import { uploadImageFile } from '~/features/image/image.data';
 import { saveDraft } from '~/features/post-editor/post-draft.storage';
@@ -126,7 +127,9 @@ describe('NewPostPage', () => {
     });
 
     test("starts with the book of ?book=, which a book's page links with, and drops it from the address", async () => {
-      vi.mocked(fetchBook).mockReturnValue(okAsync({ ...cleanCode, tags: [] }));
+      vi.mocked(fetchBook).mockReturnValue(
+        okAsync({ ...cleanCode, tags: [], ratingSummary: NO_RATINGS, myReview: null })
+      );
 
       renderWithSession(
         <Routes>

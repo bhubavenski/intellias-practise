@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -449,12 +449,25 @@ export const listUserPosts = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Find books in the catalog
+ * List the catalog's books, a page at a time
  *
- * Finds the catalog's books that match every parameter given. With a `query`, a book matches
- * when its title or authors contain it, also in spite of a typo, and the closest matches come
- * first; without one, the books come by title. The query is trimmed, lowercased and has its
- * runs of spaces collapsed.
+ * Lists the catalog's books that match every filter given, a page at a time. With a `query`, a
+ * book matches when its title or authors contain it, also in spite of a typo. A filter on a
+ * scale's score keeps only the books that have reviews with a score on that scale, and
+ * compares the average of those scores.
+ *
+ * `sort` orders the books:
+ *
+ * - `relevance`, the default with a `query`: the closest matches to the query first.
+ * - `rating`, the default without a `query`: the best rated first. A book's place comes from
+ * its average overall score, moved toward the average of the whole catalog when the book has
+ * few reviews, so that one review of 5 doesn't put a book above one with 40 reviews of 4.6
+ * on average. Books without reviews come after the reviewed ones.
+ * - `reviews`: the books with the most reviews first.
+ * - `newest`: the latest first publication first; books without a year come last.
+ * - `title`: by title, A to Z.
+ *
+ * The query is trimmed, lowercased and has its runs of spaces collapsed.
  *
  */
 export const searchBooks = <ThrowOnError extends boolean = false>(options?: Options<SearchBooksData, ThrowOnError>): RequestResult<SearchBooksResponses, SearchBooksErrors, ThrowOnError> => (options?.client ?? client).get<SearchBooksResponses, SearchBooksErrors, ThrowOnError>({
@@ -464,14 +477,88 @@ export const searchBooks = <ThrowOnError extends boolean = false>(options?: Opti
 });
 
 /**
+ * Count the books of each area and of each tag
+ *
+ * Takes the filters of `GET /books`, and answers for each area and each tag how many books a
+ * list would have with it:
+ *
+ * - An area's count leaves out the `area` filter, and counts the books in that area that match
+ * the other filters, so that the counts tell what choosing another area would show.
+ * - A tag's count counts the books that match every filter and also have that tag, since the
+ * books of a list have all its tags.
+ *
+ * Without filters, the counts are the size of each area and each tag in the catalog. Only the
+ * tags that some book matching the filters has are listed.
+ *
+ */
+export const countBooks = <ThrowOnError extends boolean = false>(options?: Options<CountBooksData, ThrowOnError>): RequestResult<CountBooksResponses, CountBooksErrors, ThrowOnError> => (options?.client ?? client).get<CountBooksResponses, CountBooksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books/counts',
+    ...options
+});
+
+/**
+ * Recommend books to the signed-in user by their interests
+ *
+ * Recommends the books that have the most tags among the signed-in user's interests, and among
+ * those the best rated, as `sort=rating` orders them. The books that the user has reviewed are
+ * left out. When fewer books than `limit` match an interest, e.g. for a user without
+ * interests, the best rated books fill the list, without matching tags.
+ *
+ */
+export const recommendBooks = <ThrowOnError extends boolean = false>(options?: Options<RecommendBooksData, ThrowOnError>): RequestResult<RecommendBooksResponses, RecommendBooksErrors, ThrowOnError> => (options?.client ?? client).get<RecommendBooksResponses, RecommendBooksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books/recommendations',
+    ...options
+});
+
+/**
  * Get a book of the catalog
  *
- * Returns the book with its tags.
+ * Returns the book with its tags, the summary of its reviews, and the signed-in user's review.
+ *
  */
 export const getBook = <ThrowOnError extends boolean = false>(options: Options<GetBookData, ThrowOnError>): RequestResult<GetBookResponses, GetBookErrors, ThrowOnError> => (options.client ?? client).get<GetBookResponses, GetBookErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/books/{openLibraryKey}',
     ...options
+});
+
+/**
+ * List a book's reviews, the newest first
+ */
+export const listBookReviews = <ThrowOnError extends boolean = false>(options: Options<ListBookReviewsData, ThrowOnError>): RequestResult<ListBookReviewsResponses, ListBookReviewsErrors, ThrowOnError> => (options.client ?? client).get<ListBookReviewsResponses, ListBookReviewsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books/{openLibraryKey}/reviews',
+    ...options
+});
+
+/**
+ * Delete the signed-in user's review of a book
+ *
+ * Deleting a review that doesn't exist changes nothing.
+ */
+export const deleteBookReview = <ThrowOnError extends boolean = false>(options: Options<DeleteBookReviewData, ThrowOnError>): RequestResult<DeleteBookReviewResponses, DeleteBookReviewErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBookReviewResponses, DeleteBookReviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books/{openLibraryKey}/review',
+    ...options
+});
+
+/**
+ * Write or change the signed-in user's review of a book
+ *
+ * A user has one review of a book: the first call writes it, and the next ones replace its
+ * scores and text, and set its `updatedAt`.
+ *
+ */
+export const saveBookReview = <ThrowOnError extends boolean = false>(options: Options<SaveBookReviewData, ThrowOnError>): RequestResult<SaveBookReviewResponses, SaveBookReviewErrors, ThrowOnError> => (options.client ?? client).put<SaveBookReviewResponses, SaveBookReviewErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/books/{openLibraryKey}/review',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
