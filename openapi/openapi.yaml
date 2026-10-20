@@ -291,6 +291,113 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /users:
+    get:
+      tags: [profile]
+      operationId: searchUsers
+      summary: Find users by name and by what they're interested in
+      description: |
+        Returns the users whose name matches `query`, apart from the signed-in user, a page at a
+        time. For the next page, pass the `nextOffset` of this one as `offset`, with the same
+        filters.
+
+        The interests and the authors split the users in two:
+
+        - `match=exact` keeps the users who have every one of them. Without interests and authors,
+          it keeps every user whose name matches.
+        - `match=partial` keeps the users who have some of them, but not all. Those who have the
+          most come first. Without interests and authors, it keeps none.
+
+        Users whose name is closest to `query` come first, then those with the most followers.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: false
+          description: |
+            Part of the users' names; a name matches also when it's close to it in spite of a typo.
+            It's trimmed, lowercased and has its runs of spaces collapsed.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAName:
+              value: 'mari'
+        - name: tagId
+          in: query
+          required: false
+          description: |
+            The `id`s of interests that the users have. Repeat it for several, e.g.
+            `tagId=43&tagId=12`.
+          schema:
+            type: array
+            items:
+              type: integer
+              minimum: 1
+        - name: authorKey
+          in: query
+          required: false
+          description: |
+            The `openLibraryKey`s of authors that the users follow. Repeat it for several, e.g.
+            `authorKey=OL2653686A&authorKey=OL239963A`.
+          schema:
+            type: array
+            items:
+              type: string
+              pattern: '^OL[0-9]+A$'
+        - name: match
+          in: query
+          required: false
+          description: Whether the users have every interest and author given, or some of them.
+          schema:
+            type: string
+            enum: [exact, partial]
+            default: exact
+        - name: offset
+          in: query
+          required: false
+          description: How many of the users to skip, e.g. 40 for the third page of 20.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          examples:
+            thirdPage:
+              value: 40
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of the users.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, nextOffset]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserListItem'
+                  nextOffset:
+                    type: [integer, 'null']
+                    description: The `offset` of the next page, or `null` on the last page.
+                    examples: [20]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /users/{id}/profile:
     get:
       tags: [profile]
@@ -752,6 +859,46 @@ paths:
           $ref: '#/components/responses/BadQuery'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /authors/{openLibraryKey}:
+    get:
+      tags: [catalog]
+      operationId: getAuthor
+      summary: Get an author of the catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: openLibraryKey
+          in: path
+          required: true
+          description: The author's `openLibraryKey`. One of another shape gets 404.
+          schema:
+            type: string
+            pattern: '^OL[0-9]+A$'
+          examples:
+            robertMartin:
+              value: 'OL2653686A'
+      responses:
+        '200':
+          description: The author.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [author]
+                properties:
+                  author:
+                    $ref: '#/components/schemas/Author'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The catalog has no author with this `openLibraryKey`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorNotFoundError'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -2367,6 +2514,42 @@ components:
           description: Whether the signed-in user follows the user; `false` on their own profile.
           examples: [false]
 
+    UserListItem:
+      type: object
+      description: A user found by `GET /users`, with what a list shows of their profile.
+      required: [user, avatar, bio, interests, followedAuthors, followerCount, followedByMe]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        avatar:
+          description: The user's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        bio:
+          type: string
+          maxLength: 400
+          description: What the user wrote about themselves, or `''` when they wrote nothing.
+          examples: ['I review books on software design.']
+        interests:
+          type: array
+          description: The user's interests, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Tag'
+        followedAuthors:
+          type: array
+          description: The authors the user follows, in the order they put them.
+          items:
+            $ref: '#/components/schemas/Author'
+        followerCount:
+          type: integer
+          description: How many users follow the user.
+          examples: [12]
+        followedByMe:
+          type: boolean
+          description: Whether the signed-in user follows the user.
+          examples: [false]
+
     Tag:
       type: object
       description: A tag from the shared catalog, which every user's interests pick from.
@@ -2626,6 +2809,16 @@ components:
         message:
           type: string
           examples: ['One of the authors does not exist']
+
+    AuthorNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: AUTHOR_NOT_FOUND
+        message:
+          type: string
+          examples: ['Author not found']
 
     MissingAccessTokenError:
       type: object
