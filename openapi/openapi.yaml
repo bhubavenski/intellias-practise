@@ -2517,7 +2517,7 @@ components:
     UserListItem:
       type: object
       description: A user found by `GET /users`, with what a list shows of their profile.
-      required: [user, avatar, bio, interests, followedAuthors, followerCount, followedByMe]
+      required: [user, avatar, bio, interests, followedAuthors, followerCount, postCount, likeCount]
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -2545,10 +2545,14 @@ components:
           type: integer
           description: How many users follow the user.
           examples: [12]
-        followedByMe:
-          type: boolean
-          description: Whether the signed-in user follows the user.
-          examples: [false]
+        postCount:
+          type: integer
+          description: How many public posts the user published, without their reposts.
+          examples: [8]
+        likeCount:
+          type: integer
+          description: How many likes those posts got.
+          examples: [140]
 
     Tag:
       type: object
