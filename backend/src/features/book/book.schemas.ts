@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { repeatedParam } from '../../lib/repeated-param.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { Tag } from '../tag/index.ts';
@@ -90,11 +91,6 @@ export type CatalogBook = {
 export const bookKeySchema = z.string().regex(/^OL\d+W$/, 'Choose a book from the search.');
 
 export const bookAreaSchema = z.enum(BOOK_AREAS);
-
-/** A query parameter that may be repeated arrives as one string, or as an array of them. */
-function repeatedParam<T extends z.ZodType>(item: T) {
-  return z.preprocess((value) => (value === undefined ? [] : [value].flat()), z.array(item));
-}
 
 const averageScoreParam = z.coerce.number().min(1).max(5).optional();
 
