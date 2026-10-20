@@ -33,25 +33,23 @@ afterEach(() => {
 function renderProfileBanner(cover: Image | null) {
   const onCoverSaved = vi.fn();
   const { container } = render(
-    <ProfileBanner caption="Reader" cover={cover} onCoverSaved={onCoverSaved} />
+    <ProfileBanner cover={cover} onCoverSaved={onCoverSaved} />
   );
   return { container, onCoverSaved };
 }
 
 describe('ProfileBanner', () => {
-  test("shows the user's cover instead of the art and its caption", () => {
+  test("shows the user's cover", () => {
     const { container } = renderProfileBanner(shelfPhoto);
 
     const image = container.querySelector('img');
     expect(image?.getAttribute('src')).toBe(`http://localhost:3000/images/${shelfPhoto.id}`);
-    expect(screen.queryByText('Reader')).toBeNull();
   });
 
-  test('shows the art with its caption for a user without a cover', () => {
+  test('shows the default art, without an image, for a user without a cover', () => {
     const { container } = renderProfileBanner(null);
 
     expect(container.querySelector('img')).toBeNull();
-    screen.getByText('Reader');
   });
 
   test('uploads the chosen area of the file picked from Change cover, and makes it the cover', async () => {
@@ -87,8 +85,4 @@ describe('ProfileBanner', () => {
 
     expect(screen.queryByRole('button', { name: 'Remove cover' })).toBeNull();
   });
-
-  test.todo("searches the user's profile on Search");
-  test.todo('shares the profile on Share');
-  test.todo('lists more actions on the profile on More');
 });

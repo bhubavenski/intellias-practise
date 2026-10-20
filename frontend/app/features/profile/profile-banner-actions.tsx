@@ -1,11 +1,4 @@
-import {
-  ArrowPathIcon,
-  ArrowUpTrayIcon,
-  EllipsisHorizontalIcon,
-  MagnifyingGlassIcon,
-  PhotoIcon,
-  TrashIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowPathIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { ImagePicker } from '~/components/image-picker';
 import { CircleButton } from '~/components/ui/circle-button';
 
@@ -50,15 +43,6 @@ export function ProfileBannerActions({
           <TrashIcon className="size-5 stroke-2" />
         </CircleButton>
       )}
-      <CircleButton label="Search" variant="glass">
-        <MagnifyingGlassIcon className="size-5 stroke-2" />
-      </CircleButton>
-      <CircleButton label="Share" variant="glass">
-        <ArrowUpTrayIcon className="size-5 stroke-2" />
-      </CircleButton>
-      <CircleButton label="More" variant="glass">
-        <EllipsisHorizontalIcon className="size-6 stroke-2" />
-      </CircleButton>
     </div>
   );
 }

@@ -13,11 +13,16 @@ export class ReaderPage {
     return this.page.getByRole('heading', { level: 1 });
   }
 
+  /** The section with the reader's name, under the cover. */
+  get overview() {
+    return this.page.locator('section', { has: this.heading });
+  }
+
   get interests() {
     return this.page.getByRole('region', { name: 'Interests' });
   }
 
-  get socialLinks() {
-    return this.page.getByRole('region', { name: 'Social links' });
+  openAbout() {
+    return this.page.getByRole('tab', { name: 'About' }).click();
   }
 }

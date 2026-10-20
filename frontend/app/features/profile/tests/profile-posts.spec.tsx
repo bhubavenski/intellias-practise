@@ -51,7 +51,7 @@ function makePost(overrides: Partial<Post> = {}): Post {
 function renderPosts() {
   render(
     <MemoryRouter>
-      <ProfilePosts userId={7} />
+      <ProfilePosts userId={7} noPostsText="The posts you write will show here." />
     </MemoryRouter>,
   );
 }
@@ -138,12 +138,13 @@ describe("ProfilePosts", () => {
     screen.getByRole("link", { name: "Clean Code" });
   });
 
-  test("shows No posts yet for a user without posts", async () => {
+  test("shows No posts yet, with the text it gets, for a user without posts", async () => {
     vi.mocked(fetchUserPosts).mockReturnValue(okAsync([]));
 
     renderPosts();
 
     await screen.findByText("No posts yet");
+    screen.getByText("The posts you write will show here.");
   });
 
   test("notifies that something went wrong when the API answers INTERNAL_ERROR", async () => {

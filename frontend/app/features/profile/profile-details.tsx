@@ -1,37 +1,36 @@
-import { BriefcaseIcon, LinkIcon, MapPinIcon } from '@heroicons/react/24/outline';
-import type { ReactNode } from 'react';
-import { DetailChip } from './detail-chip';
+import { EnvelopeIcon } from '@heroicons/react/24/outline';
+import { SocialLinkButtons } from './social-link-buttons';
+import type { SocialLink } from './social-links';
 
 type ProfileDetailsProps = {
-  location: string;
-  availability: string;
-  website: string;
-  /** Comes after the details, a little apart, and wraps with them. */
-  children?: ReactNode;
+  /** `null` when the user keeps it private. */
+  email: string | null;
+  socialLinks: SocialLink[];
 };
 
-/** Where the user lives, whether they're open to work, and their website. */
-export function ProfileDetails({ location, availability, website, children }: ProfileDetailsProps) {
+/** Where to reach the user: their email in a gray pill, and their profiles on other platforms. */
+export function ProfileDetails({ email, socialLinks }: ProfileDetailsProps) {
+  const emailHref = `mailto:${email ?? ''}`;
+  const hasSocialLinks = socialLinks.length > 0;
+
   return (
     <ul className="flex flex-wrap items-center gap-2">
-      <li>
-        <DetailChip icon={<MapPinIcon />}>{location}</DetailChip>
-      </li>
-      <li>
-        <DetailChip icon={<BriefcaseIcon />}>
-          {availability}
-          <span
-            aria-hidden="true"
-            className="ml-0.5 size-2.5 rounded-full bg-profile-online"
-          />
-        </DetailChip>
-      </li>
-      <li>
-        <DetailChip icon={<LinkIcon />} tone="link">
-          {website}
-        </DetailChip>
-      </li>
-      {children && <li>{children}</li>}
+      {email !== null && (
+        <li className="min-w-0">
+          <a
+            href={emailHref}
+            className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-profile-chip px-3.5 text-sm text-profile-link transition hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black"
+          >
+            <EnvelopeIcon aria-hidden className="size-4.5 shrink-0 text-profile-link/75" />
+            <span className="truncate">{email}</span>
+          </a>
+        </li>
+      )}
+      {hasSocialLinks && (
+        <li>
+          <SocialLinkButtons links={socialLinks} />
+        </li>
+      )}
     </ul>
   );
 }

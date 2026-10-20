@@ -17,8 +17,8 @@ const FAR_LINES =
 const HILL =
   'absolute top-[226px] left-[120px] h-[60px] w-[360px] rounded-[50%] bg-[#e8f4ff] blur-[3px]';
 
-/** The cover of a profile without a picture: blue light into pink, with a handwritten caption. */
-export function ProfileBannerArt({ caption }: { caption: string }) {
+/** The cover of a profile without a picture: blue light into pink. */
+export function ProfileBannerArt() {
   return (
     <div aria-hidden="true">
       <div className={SKY} />
@@ -30,9 +30,6 @@ export function ProfileBannerArt({ caption }: { caption: string }) {
       <div className={STREAK} />
       <div className={STREAK_LINES} />
       <div className={HILL} />
-      <p className="absolute right-[56px] bottom-[34px] hidden w-min -rotate-[18deg] pl-[25px] -indent-[25px] font-profile-hand text-[30px] leading-[28px] text-black sm:block">
-        {caption}
-      </p>
     </div>
   );
 }

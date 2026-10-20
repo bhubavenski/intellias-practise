@@ -28,9 +28,8 @@
   --shadow-card: 0 24px 48px -24px rgb(0 0 0 / 0.3);
   --shadow-cta: 0 10px 24px -8px rgb(242 169 0 / 0.7);
 
-  /* The profile page (/profile) follows its own reference design instead of the tokens above. */
+  /* The profile pages (/profile and /users/:id) follow their own reference design. */
   --font-profile: "Gantari", ui-sans-serif, system-ui, sans-serif;
-  --font-profile-hand: "Vujahday Script", cursive;
   --color-profile-frame: #f0f1f8;
   --color-profile-frame-line: #d6d5da;
   --color-profile-chip: #f5f5f5;
@@ -38,7 +37,6 @@
   --color-profile-tab-line: #c2c2c2;
   --color-profile-featured: #ebebf8;
   --color-profile-link: #0b27a3;
-  --color-profile-online: #31c34f;
 
   /* A post's page (/posts/:id) follows its own reference design: a dark header over a light page. */
   --color-post-night: #1c1b1b;
@@ -99,7 +97,6 @@
   --color-notice-error: #dc2626;
   --color-notice-error-border: #ef4444;
   --color-notice-error-bg: #fee1e1;
-  --color-profile-verified: #1486fc;
   --shadow-profile-button: 0 3px 6px rgb(0 0 0 / 0.06);
 
   --animate-float: float 7s ease-in-out infinite;

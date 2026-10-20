@@ -8,7 +8,7 @@ import {
 import { expect, test } from '../support/test';
 
 test.describe("Another reader's profile", () => {
-  test('shows the reader, their interests and their links to a signed-in user, read-only', async ({
+  test('shows the reader and their links to a signed-in user, and their interests in About, read-only', async ({
     page,
     request,
     readerPage,
@@ -21,12 +21,13 @@ test.describe("Another reader's profile", () => {
 
     await readerPage.goto(reader.id);
 
-    await expect(readerPage.heading).toHaveText(`Reader ${reader.name}`);
-    await expect(readerPage.interests.getByRole('listitem')).toHaveText([topic]);
-    await expect(readerPage.socialLinks.getByRole('link', { name: 'X' })).toHaveAttribute(
+    await expect(readerPage.heading).toHaveText(reader.name);
+    await expect(readerPage.overview.getByRole('link', { name: 'X' })).toHaveAttribute(
       'href',
       'https://x.com/a_reader'
     );
+    await readerPage.openAbout();
+    await expect(readerPage.interests.getByRole('listitem')).toHaveText([topic]);
     await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
   });
 });

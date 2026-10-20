@@ -3,9 +3,9 @@ import { EmptyState } from '~/components/ui/empty-state';
 import { ProfilePostCard } from './profile-post-card';
 import { useUserPosts } from './profile-posts.hook';
 
-type ProfilePostsProps = { userId: number };
+type ProfilePostsProps = { userId: number; noPostsText: string };
 
-export function ProfilePosts({ userId }: ProfilePostsProps) {
+export function ProfilePosts({ userId, noPostsText }: ProfilePostsProps) {
   const postsState = useUserPosts(userId);
   const isLoading = postsState.status === 'loading';
   const posts = postsState.status === 'loaded' ? postsState.posts : [];
@@ -15,7 +15,7 @@ export function ProfilePosts({ userId }: ProfilePostsProps) {
     <div aria-busy={isLoading}>
       {hasNoPosts && (
         <EmptyState icon={<DocumentTextIcon />} title="No posts yet">
-          The posts you write will show here.
+          {noPostsText}
         </EmptyState>
       )}
       <div className="grid gap-x-4 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">

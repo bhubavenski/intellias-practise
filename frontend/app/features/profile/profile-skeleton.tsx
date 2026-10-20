@@ -11,8 +11,10 @@ import {
 const BANNER = `bg-white/70 ${BANNER_SHAPE}`;
 const AVATAR = `shrink-0 rounded-full border-4 border-white bg-neutral-200 ${AVATAR_SIZE} ${AVATAR_PLACE}`;
 
-/** Gray shapes where the profile will be, while the session loads. */
-export function ProfileSkeleton() {
+type ProfileSkeletonProps = { label: string };
+
+/** Gray shapes where the profile will be, while it loads. */
+export function ProfileSkeleton({ label }: ProfileSkeletonProps) {
   return (
     <div className="animate-pulse">
       <div className={BANNER} />
@@ -34,7 +36,7 @@ export function ProfileSkeleton() {
           </div>
         </div>
       </div>
-      <p className="sr-only">Loading your profile…</p>
+      <p className="sr-only">{label}</p>
     </div>
   );
 }

@@ -51,7 +51,7 @@ describe('ReaderCard', () => {
     );
   });
 
-  test('shows the first 3 interests and authors, the chosen ones first, and links to the rest', () => {
+  test('shows the first 3 interests and authors, the chosen ones first, and links to the rest in About', () => {
     const interests = ['Java', 'Spring', 'Kotlin', 'Testing'].map((name, index) => ({
       id: index + 1,
       name,
@@ -63,7 +63,7 @@ describe('ReaderCard', () => {
     const labels = within(chips).getAllByRole('listitem').map((chip) => chip.textContent);
     expect(labels).toEqual(['Testing, chosen', 'Java', 'Spring', '']);
     const more = screen.getByRole('link', { name: "See all of maria's interests and authors" });
-    expect(more.getAttribute('href')).toBe('/users/8');
+    expect(more.getAttribute('href')).toBe('/users/8?tab=about');
   });
 
   test('has no link to the rest for a reader with 3 interests and authors or fewer', () => {

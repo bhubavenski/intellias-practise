@@ -1,3 +1,8 @@
+export const PROFILE_FONT = {
+  rel: 'stylesheet',
+  href: 'https://fonts.googleapis.com/css2?family=Gantari:wght@400..700&display=swap',
+};
+
 /** The shapes of the profile page that its loading skeleton draws too. */
 export const BANNER_SHAPE = 'h-36 rounded-[22px] sm:h-[245px] sm:rounded-4xl';
 export const PANEL = 'mt-2 rounded-[22px] bg-white px-4 pb-4 sm:rounded-4xl sm:px-5 sm:pb-5';

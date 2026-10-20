@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import type { Profile } from '~/api/generated';
 import type { ProfileState } from '../profile.hook';
 import { ProfileOverview } from '../profile-overview';
@@ -8,12 +8,18 @@ import { profileWith } from './own-profile-sections';
 afterEach(cleanup);
 
 function renderOverview(profileState: ProfileState) {
-  render(<ProfileOverview name="ivan" profileState={profileState} onAvatarSaved={vi.fn()} />);
+  render(<ProfileOverview name="ivan" profileState={profileState} avatar={null} />);
 }
 
 function renderLoadedProfile(profile: Profile) {
   renderOverview({ status: 'loaded', profile });
   return screen.getByRole('region', { name: 'ivan' });
+}
+
+function shownStats() {
+  const labels = screen.getAllByRole('term').map((term) => term.textContent);
+  const values = screen.getAllByRole('definition').map((definition) => definition.textContent);
+  return labels.map((label, index) => `${label}: ${values[index]}`);
 }
 
 describe('ProfileOverview', () => {
@@ -31,6 +37,21 @@ describe('ProfileOverview', () => {
     const card = renderLoadedProfile(profileWith({ interests: [law, ethics] }));
 
     within(card).getByText('Law · Ethics');
+  });
+
+  test("shows the user's bio", () => {
+    const bio = 'I review books on software design.';
+
+    const card = renderLoadedProfile(profileWith({ bio }));
+
+    within(card).getByText(bio);
+  });
+
+  test('links to the email that the profile shows', () => {
+    const card = renderLoadedProfile(profileWith({ email: 'ivan.petrov@example.com' }));
+
+    const email = within(card).getByRole('link', { name: 'ivan.petrov@example.com' });
+    expect(email.getAttribute('href')).toBe('mailto:ivan.petrov@example.com');
   });
 
   test('links to the profiles that the user has on other platforms, opening them in a new tab', () => {
@@ -61,6 +82,14 @@ describe('ProfileOverview', () => {
     expect(names).toEqual(['X', 'LinkedIn']);
   });
 
+  test("shows the user's posts, followers, following and likes, a number over 9999 shortened", () => {
+    renderLoadedProfile(
+      profileWith({ postCount: 8, followerCount: 92_400, followingCount: 30, likeCount: 140 })
+    );
+
+    expect(shownStats()).toEqual(['Posts: 8', 'Followers: 92K', 'Following: 30', 'Likes: 140']);
+  });
+
   test('shows the error when the profile fails to load', () => {
     const message = "Can't reach the server. Check your connection.";
 
@@ -68,13 +97,4 @@ describe('ProfileOverview', () => {
 
     expect(screen.getByRole('alert').textContent).toBe(message);
   });
-
-  test.todo('shows whether the user is verified');
-  test.todo('shows whether the user is online');
-  test.todo("shows the user's bio");
-  test.todo('shows where the user lives, whether they are open to work, and their website');
-  test.todo("shows the user's posts, following, followers and total views");
-  test.todo('follows the user on Follow');
-  test.todo('opens a conversation with the user on Message');
-  test.todo('adds the user as a friend on Add friend');
 });

@@ -42,6 +42,7 @@ type ReaderCardProps = {
 export function ReaderCard({ item, chosenTagNames, chosenAuthorKeys }: ReaderCardProps) {
   const { user, avatar } = item;
   const profilePath = `/users/${user.id}`;
+  const aboutPath = `${profilePath}?tab=about`;
   const avatarUrl = avatar ? imageUrl(avatar.id) : undefined;
   const bioPreview = shortenBio(item.bio);
   const chips = toChips();
@@ -83,7 +84,7 @@ export function ReaderCard({ item, chosenTagNames, chosenAuthorKeys }: ReaderCar
             {hasMoreChips && (
               <li>
                 <Link
-                  to={profilePath}
+                  to={aboutPath}
                   aria-label={moreChipsLabel}
                   className="relative z-10 flex size-7 items-center justify-center rounded-md bg-neutral-900 text-white transition hover:bg-black"
                 >

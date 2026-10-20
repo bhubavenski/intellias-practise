@@ -1,28 +1,31 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { errAsync, okAsync } from 'neverthrow';
+import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Profile } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchProfile, setUserFollowed } from '~/features/profile/profile.data';
+import { fetchUserPosts } from '~/features/profile/profile-posts.data';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import UserProfile from '../users.$id';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/profile/profile.data');
+vi.mock('~/features/profile/profile-posts.data');
 vi.mock('~/components/notify');
 
 const maria = { id: 8, name: 'maria' };
 const interests = [{ id: 2, name: 'Ethics' }];
 const socialLinks = { linkedin: 'https://www.linkedin.com/in/maria', x: null };
+const bio = 'I read about the ethics of technology.';
 
 function makeMariasProfile(follows: Partial<Profile> = {}): Profile {
   return {
     user: maria,
     email: null,
-    bio: '',
+    bio,
     avatar: null,
     cover: null,
     interests,
@@ -40,6 +43,7 @@ function makeMariasProfile(follows: Partial<Profile> = {}): Profile {
 beforeEach(() => {
   fakeSignedIn();
   vi.mocked(fetchProfile).mockReturnValue(okAsync(makeMariasProfile()));
+  vi.mocked(fetchUserPosts).mockReturnValue(okAsync([]));
 });
 
 afterEach(() => {
@@ -52,6 +56,12 @@ function CurrentAddress() {
   const address = `${pathname}${search}`;
 
   return <p>At {address}</p>;
+}
+
+function shownFollowerCount() {
+  const labels = screen.getAllByRole('term').map((term) => term.textContent);
+  const values = screen.getAllByRole('definition').map((definition) => definition.textContent);
+  return values[labels.indexOf('Followers')];
 }
 
 function renderUserProfile(id: string | number) {
@@ -80,20 +90,36 @@ describe('UserProfile', () => {
     expect(fetchProfile).not.toHaveBeenCalled();
   });
 
-  test("shows the reader's name, interests and links, without Edit or Log out", async () => {
+  test("shows the reader's name, bio and links, without Edit, Settings or Log out", async () => {
     renderUserProfile(8);
 
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Reader · 4 followers · 2 following maria',
-    });
-    within(screen.getByRole('region', { name: 'Interests' })).getByText('Ethics');
-    const section = screen.getByRole('region', { name: 'Social links' });
-    const linkedin = within(section).getByRole('link', { name: 'LinkedIn' });
+    const overview = await screen.findByRole('region', { name: 'maria' });
+    within(overview).getByText(bio);
+    const linkedin = within(overview).getByRole('link', { name: 'LinkedIn' });
     expect(linkedin.getAttribute('href')).toBe(socialLinks.linkedin);
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Settings' })).toBeNull();
     expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Log out' })).toBeNull();
     expect(fetchProfile).toHaveBeenCalledExactlyOnceWith(8);
+  });
+
+  test("lists the reader's posts in Posts, and their interests in About", async () => {
+    const user = userEvent.setup();
+    renderUserProfile(8);
+
+    await screen.findByText('The posts this reader writes will show here.');
+    await user.click(screen.getByRole('tab', { name: 'About' }));
+
+    within(screen.getByRole('region', { name: 'Interests' })).getByText('Ethics');
+    expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(8);
+  });
+
+  test("shows the profile's skeleton while the profile loads", () => {
+    vi.mocked(fetchProfile).mockReturnValue(ResultAsync.fromSafePromise(new Promise(() => {})));
+
+    renderUserProfile(8);
+
+    screen.getByText('Loading the profile…');
   });
 
   test("shows that the reader doesn't exist for an id nobody has", async () => {
@@ -133,7 +159,7 @@ describe('UserProfile', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
 
       screen.getByRole('button', { name: 'Following' });
-      screen.getByRole('heading', { level: 1, name: 'Reader · 5 followers · 2 following maria' });
+      expect(shownFollowerCount()).toBe('5');
       expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, true);
     });
 
@@ -147,7 +173,7 @@ describe('UserProfile', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Following' }));
 
       screen.getByRole('button', { name: 'Follow' });
-      screen.getByRole('heading', { level: 1, name: 'Reader · 0 followers · 2 following maria' });
+      expect(shownFollowerCount()).toBe('0');
       expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, false);
     });
 
@@ -158,7 +184,7 @@ describe('UserProfile', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
 
       await screen.findByRole('button', { name: 'Follow' });
-      screen.getByRole('heading', { level: 1, name: 'Reader · 4 followers · 2 following maria' });
+      expect(shownFollowerCount()).toBe('4');
       await waitFor(() =>
         expect(notify.error).toHaveBeenCalledWith("Can't reach the server. Check your connection.")
       );
