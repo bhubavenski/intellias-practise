@@ -11,20 +11,20 @@ import { CONFIG } from '../../config.ts';
 import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
+import { WRITTEN_REVIEWS } from '../demo-data/reviews.ts';
 import { seed as seedReaders } from '../demo-seeds/01-readers.ts';
 import { seedPosts } from '../demo-seeds/02-posts.ts';
 import { seed as seedCommentsAndLikes } from '../demo-seeds/03-comments-and-likes.ts';
+import { seed as seedReviews } from '../demo-seeds/04-reviews.ts';
 import type { SeedAuthor } from '../open-library-authors.ts';
-import type { SeedBook } from '../open-library-books.ts';
 import { upsertAuthors } from '../seeds/authors.ts';
-import { upsertBooks } from '../seeds/books.ts';
+import { seed as seedBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
 
 const knex = createTestKnex(CONFIG);
 let storage: FakeObjectStorage;
 
 const AUTHORS_FILE = new URL('../seeds/open-library-authors.json', import.meta.url);
-const BOOKS_FILE = new URL('../seeds/open-library-books.json', import.meta.url);
 
 beforeEach(() => {
   storage = createFakeObjectStorage();
@@ -48,15 +48,6 @@ async function seedFollowedAuthors() {
   );
 }
 
-/** The books that the demo posts are about, from the books seed's file, without the rest. */
-async function seedLinkedBooks() {
-  const keys = new Set(DEMO_POSTS.map((post) => post.bookKey));
-  const books: SeedBook[] = JSON.parse(await fs.readFile(BOOKS_FILE, 'utf8'));
-  await upsertBooks(
-    knex,
-    books.filter((book) => keys.has(book.openLibraryKey))
-  );
-}
 
 /** A demo reader's id, and an access token from signing in with the demo password. */
 async function signInAsDemoReader(app: ReturnType<typeof createAppWithFakes>, name: string) {
@@ -69,6 +60,7 @@ async function runDemoSeeds() {
   await seedReaders(knex);
   await seedPosts(knex, storage);
   await seedCommentsAndLikes(knex);
+  await seedReviews(knex);
 }
 
 async function countRows(table: string): Promise<number> {
@@ -90,6 +82,7 @@ async function countAllRows() {
     'comment',
     'comment_like_xref',
     'content_like_xref',
+    'book_review',
   ];
   const counts = await Promise.all(tables.map(countRows));
   return Object.fromEntries(tables.map((table, index) => [table, counts[index]]));
@@ -106,7 +99,7 @@ describe('the demo seeds', () => {
     beforeEach(async () => {
       await seedTags(knex);
       await seedFollowedAuthors();
-      await seedLinkedBooks();
+      await seedBooks(knex);
     });
 
     test('lets every demo reader log in with the demo password', async () => {
@@ -134,7 +127,13 @@ describe('the demo seeds', () => {
         followedAuthors: profile.followedAuthors.map((author: { name: string }) => author.name),
         socialLinks: profile.socialLinks,
       }).toEqual({
-        interests: ['Software engineering', 'Testing', 'Software architecture'],
+        interests: [
+          'Software engineering',
+          'Testing',
+          'Software architecture',
+          'Clean code',
+          'Java',
+        ],
         followedAuthors: ['Robert C. Martin', 'Kent Beck'],
         socialLinks: {
           linkedin: 'https://www.linkedin.com/in/ivan-petrov',
@@ -155,6 +154,21 @@ describe('the demo seeds', () => {
         content_like_xref: DEMO_POST_LIKES.reduce((count, like) => count + like.likedBy.length, 0),
       });
       expect(storage.objects.size).toBe(COVER_COUNT);
+    });
+
+    test('adds the written reviews, and more than 10 reviews without a text by each reader', async () => {
+      await runDemoSeeds();
+
+      const reviews: { name: string; text: string }[] = await knex('book_review')
+        .join('user', 'user.id', 'book_review.userId')
+        .select('user.name', 'book_review.text');
+
+      const written = reviews.filter((review) => review.text !== '');
+      expect(written).toHaveLength(WRITTEN_REVIEWS.length);
+      for (const { name } of DEMO_READERS) {
+        const scoredOnly = reviews.filter((review) => review.name === name && review.text === '');
+        expect(scoredOnly.length, name).toBeGreaterThan(10);
+      }
     });
 
     test("shows a repost on its author's wall with the post it reposts", async () => {
