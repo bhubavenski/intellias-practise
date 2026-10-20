@@ -32,6 +32,8 @@ const profile = {
   followerCount: 3,
   followingCount: 5,
   followedByMe: true,
+  postCount: 8,
+  likeCount: 140,
 };
 const listedUser = {
   user: { id: 8, name: 'maria' },

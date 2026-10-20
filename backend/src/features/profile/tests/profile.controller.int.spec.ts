@@ -66,6 +66,8 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
         followerCount: 0,
         followingCount: 0,
         followedByMe: false,
+        postCount: 0,
+        likeCount: 0,
       },
     });
   });

@@ -6,6 +6,7 @@ import type { User, UserNotFound, UserService } from '../user/index.ts';
 import type { bioRepo } from './bio.repo.ts';
 import type { followedAuthorRepo } from './followed-author.repo.ts';
 import type { interestRepo } from './interest.repo.ts';
+import type { postCountRepo } from './post-count.repo.ts';
 import type { profileImageRepo } from './profile-image.repo.ts';
 import type {
   Profile,
@@ -28,6 +29,7 @@ export type ProfileDeps = {
   interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
   followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
   userFollowRepo: Pick<typeof userFollowRepo, 'follow' | 'unfollow' | 'findCounts'>;
+  postCountRepo: Pick<typeof postCountRepo, 'findByUser'>;
   userSearchRepo: Pick<typeof userSearchRepo, 'search'>;
 };
 
@@ -60,6 +62,7 @@ export function createProfileService({
   interestRepo,
   followedAuthorRepo,
   userFollowRepo,
+  postCountRepo,
   userSearchRepo,
 }: ProfileDeps) {
   return {
@@ -75,7 +78,9 @@ export function createProfileService({
         const userInterests = yield* await interestRepo.findByUser(userId);
         const authors = yield* await followedAuthorRepo.findByUser(userId);
         const links = yield* await socialLinkRepo.findByUser(userId);
-        const counts = yield* await userFollowRepo.findCounts(userId, viewerId);
+        const followCounts = yield* await userFollowRepo.findCounts(userId, viewerId);
+        const postCounts = yield* await postCountRepo.findByUser(userId);
+        if (postCounts === undefined) return err(USER_NOT_FOUND);
 
         const user: User = { id: account.id, name: account.name };
         const showsEmail = account.emailIsPublic || viewerId === userId;
@@ -90,7 +95,8 @@ export function createProfileService({
           interests: userInterests,
           followedAuthors: authors,
           socialLinks: links,
-          ...counts,
+          ...followCounts,
+          ...postCounts,
         });
       });
     },

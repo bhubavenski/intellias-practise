@@ -119,6 +119,7 @@ beforeEach(() => {
       unfollow: vi.fn(async () => ok(undefined)),
       findCounts: vi.fn(async () => ok({ followerCount: 3, followingCount: 5, followedByMe: true })),
     },
+    postCountRepo: { findByUser: vi.fn(async () => ok({ postCount: 8, likeCount: 140 })) },
     userSearchRepo: { search: vi.fn(async () => ok([])) },
   };
   profileService = createProfileService(deps);
@@ -140,9 +141,12 @@ describe('getProfile', () => {
       followerCount: 3,
       followingCount: 5,
       followedByMe: true,
+      postCount: 8,
+      likeCount: 140,
     });
     expect(deps.userService.getAccount).toHaveBeenCalledWith(1);
     expect(deps.userFollowRepo.findCounts).toHaveBeenCalledWith(1, anotherUserId);
+    expect(deps.postCountRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.profileImageRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.bioRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.interestRepo.findByUser).toHaveBeenCalledWith(1);
@@ -173,6 +177,7 @@ describe('getProfile', () => {
     expect(deps.interestRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.followedAuthorRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.socialLinkRepo.findByUser).not.toHaveBeenCalled();
+    expect(deps.postCountRepo.findByUser).not.toHaveBeenCalled();
   });
 
   test('returns USER_NOT_FOUND when the user is deleted after their account is read', async () => {
@@ -185,6 +190,14 @@ describe('getProfile', () => {
 
   test('returns USER_NOT_FOUND when the user is deleted after their images are read', async () => {
     deps.bioRepo.findByUser.mockImplementation(async () => ok(undefined));
+
+    const result = await profileService.getProfile(1, anotherUserId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+
+  test('returns USER_NOT_FOUND when the user is deleted before their posts are counted', async () => {
+    deps.postCountRepo.findByUser.mockImplementation(async () => ok(undefined));
 
     const result = await profileService.getProfile(1, anotherUserId);
 

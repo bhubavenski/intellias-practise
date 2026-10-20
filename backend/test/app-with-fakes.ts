@@ -9,6 +9,7 @@ import { contentLikeRepo, createPostService, postRepo } from '../src/features/po
 import { bioRepo } from '../src/features/profile/bio.repo.ts';
 import { followedAuthorRepo } from '../src/features/profile/followed-author.repo.ts';
 import { interestRepo } from '../src/features/profile/interest.repo.ts';
+import { postCountRepo } from '../src/features/profile/post-count.repo.ts';
 import { profileImageRepo } from '../src/features/profile/profile-image.repo.ts';
 import { createProfileService } from '../src/features/profile/profile.service.ts';
 import { socialLinkRepo } from '../src/features/profile/social-link.repo.ts';
@@ -38,6 +39,7 @@ export function createAppWithFakes() {
     interestRepo,
     followedAuthorRepo,
     userFollowRepo,
+    postCountRepo,
     userSearchRepo,
   });
   const postService = createPostService({

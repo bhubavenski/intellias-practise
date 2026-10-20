@@ -44,6 +44,7 @@ import {
 import { bioRepo } from './features/profile/bio.repo.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
+import { postCountRepo } from './features/profile/post-count.repo.ts';
 import { profileImageRepo } from './features/profile/profile-image.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
 import {
@@ -112,6 +113,7 @@ const defaultDeps: Deps = {
     interestRepo,
     followedAuthorRepo,
     userFollowRepo,
+    postCountRepo,
     userSearchRepo,
   }),
   tagService,

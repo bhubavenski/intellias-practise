@@ -80,7 +80,14 @@ export type FollowCounts = {
   followedByMe: boolean;
 };
 
-export type Profile = FollowCounts & {
+export type PostCounts = {
+  /** The user's public posts, without their reposts. */
+  postCount: number;
+  /** The likes of those posts. */
+  likeCount: number;
+};
+
+export type Profile = FollowCounts & PostCounts & {
   user: User;
   email: string | null;
   bio: string;
@@ -135,10 +142,12 @@ export type UserSearchPage = z.output<typeof userSearchQuerySchema>;
 
 export type UserListItem = Pick<
   Profile,
-  'user' | 'bio' | 'avatar' | 'interests' | 'followedAuthors' | 'followerCount'
-> & {
-  /** The user's public posts, without their reposts. */
-  postCount: number;
-  /** The likes of those posts. */
-  likeCount: number;
-};
+  | 'user'
+  | 'bio'
+  | 'avatar'
+  | 'interests'
+  | 'followedAuthors'
+  | 'followerCount'
+  | 'postCount'
+  | 'likeCount'
+>;

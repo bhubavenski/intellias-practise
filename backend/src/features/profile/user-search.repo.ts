@@ -2,13 +2,10 @@ import { sql, type RawBuilder } from 'kysely';
 import { ok, type Result } from 'neverthrow';
 import { BaseRepo, escapeLike } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
+import { LIKE_COUNT, POST_COUNT } from './post-count.repo.ts';
 import type { UserListItem, UserSearch } from './profile.schemas.ts';
 
 const FOLLOWER_COUNT = sql<number>`(select count(*)::int from user_follow_xref f where f."followedId" = "user".id)`;
-
-const POST_COUNT = sql<number>`(select count(*)::int from content c join post p on p."contentId" = c.id where c."authorId" = "user".id and c.visibility = 'public' and not p."isRepost")`;
-
-const LIKE_COUNT = sql<number>`(select count(*)::int from content_like_xref l join content c on c.id = l."contentId" join post p on p."contentId" = c.id where c."authorId" = "user".id and c.visibility = 'public' and not p."isRepost")`;
 
 class UserSearchRepo extends BaseRepo<'user'> {
   constructor() {
