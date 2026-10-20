@@ -4,7 +4,7 @@ import { PASSWORD_SALT_ROUNDS } from '../../features/user/user.service.ts';
 import { findDemoReaderIds, idOf, refuseInProduction } from '../demo-data/lookups.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 
-/** The readers with their profiles: links, interests, followed authors and followed readers. */
+/** The readers with their profiles: bio, links, interests, followed authors and readers. */
 export async function seed(knex: Knex): Promise<void> {
   refuseInProduction();
   const password = await bcrypt.hash(DEMO_PASSWORD, PASSWORD_SALT_ROUNDS);
@@ -12,15 +12,16 @@ export async function seed(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
     await trx('user')
       .insert(
-        DEMO_READERS.map(({ name, email, emailIsPublic }) => ({
+        DEMO_READERS.map(({ name, email, emailIsPublic, bio }) => ({
           name,
           email,
           emailIsPublic,
+          bio,
           password,
         }))
       )
       .onConflict('name')
-      .merge(['email', 'emailIsPublic', 'password']);
+      .merge(['email', 'emailIsPublic', 'bio', 'password']);
 
     const readerIds = await findDemoReaderIds(trx);
     const userIds = [...readerIds.values()];

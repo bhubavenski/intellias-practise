@@ -6,6 +6,7 @@ import {
 } from '../src/features/comment/index.ts';
 import { createImageService, imageRepo } from '../src/features/image/index.ts';
 import { contentLikeRepo, createPostService, postRepo } from '../src/features/post/index.ts';
+import { bioRepo } from '../src/features/profile/bio.repo.ts';
 import { followedAuthorRepo } from '../src/features/profile/followed-author.repo.ts';
 import { interestRepo } from '../src/features/profile/interest.repo.ts';
 import { profileImageRepo } from '../src/features/profile/profile-image.repo.ts';
@@ -31,6 +32,7 @@ export function createAppWithFakes() {
     tagService,
     imageService,
     profileImageRepo,
+    bioRepo,
     socialLinkRepo,
     interestRepo,
     followedAuthorRepo,

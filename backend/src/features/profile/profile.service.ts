@@ -3,6 +3,7 @@ import type { Author } from '../author/index.ts';
 import type { Image, ImageService, UnknownImage } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { User, UserNotFound, UserService } from '../user/index.ts';
+import type { bioRepo } from './bio.repo.ts';
 import type { followedAuthorRepo } from './followed-author.repo.ts';
 import type { interestRepo } from './interest.repo.ts';
 import type { profileImageRepo } from './profile-image.repo.ts';
@@ -15,6 +16,7 @@ export type ProfileDeps = {
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
   profileImageRepo: Pick<typeof profileImageRepo, 'findByUser' | 'replaceForUser'>;
+  bioRepo: Pick<typeof bioRepo, 'findByUser' | 'replaceForUser'>;
   socialLinkRepo: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
   interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
   followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
@@ -43,6 +45,7 @@ export function createProfileService({
   tagService,
   imageService,
   profileImageRepo,
+  bioRepo,
   socialLinkRepo,
   interestRepo,
   followedAuthorRepo,
@@ -56,6 +59,8 @@ export function createProfileService({
         const images = yield* await profileImageRepo.findByUser(userId);
         // The user was deleted after their account was read.
         if (images === undefined) return err(USER_NOT_FOUND);
+        const bio = yield* await bioRepo.findByUser(userId);
+        if (bio === undefined) return err(USER_NOT_FOUND);
         const userInterests = yield* await interestRepo.findByUser(userId);
         const authors = yield* await followedAuthorRepo.findByUser(userId);
         const links = yield* await socialLinkRepo.findByUser(userId);
@@ -68,6 +73,7 @@ export function createProfileService({
         return ok({
           user,
           email,
+          bio,
           avatar: images.avatar,
           cover: images.cover,
           interests: userInterests,
@@ -166,6 +172,12 @@ export function createProfileService({
 
         return ok(links);
       });
+    },
+
+    async replaceBio(userId: number, bio: string): Promise<Result<string, UserNotFound>> {
+      const replaced = await bioRepo.replaceForUser(userId, bio);
+
+      return replaced.andThen((found) => (found ? ok(bio) : err(USER_NOT_FOUND)));
     },
 
     /**

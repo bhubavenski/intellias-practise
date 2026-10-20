@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { bookReviewDraftSchema } from '../../features/book/book.schemas.ts';
 import { commentDraftSchema } from '../../features/comment/comment.schemas.ts';
 import { postDraftSchema } from '../../features/post/post.schemas.ts';
+import { bioSchema } from '../../features/profile/profile.schemas.ts';
 import { DEMO_COMMENTS } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_READERS } from '../demo-data/readers.ts';
@@ -23,6 +24,12 @@ describe('the demo data passes the checks of the API that the seeds skip', () =>
 
   test.each(DEMO_REPOSTS)('the repost by $author', ({ body }) => {
     const parsed = postDraftSchema.safeParse({ body });
+
+    expect(parsed.error?.issues).toBeUndefined();
+  });
+
+  test.each(DEMO_READERS)("$name's bio", ({ bio }) => {
+    const parsed = bioSchema.safeParse({ bio });
 
     expect(parsed.error?.issues).toBeUndefined();
   });

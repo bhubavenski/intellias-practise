@@ -41,6 +41,7 @@ import {
   postRepo,
   type PostService,
 } from './features/post/index.ts';
+import { bioRepo } from './features/profile/bio.repo.ts';
 import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
 import { interestRepo } from './features/profile/interest.repo.ts';
 import { profileImageRepo } from './features/profile/profile-image.repo.ts';
@@ -105,6 +106,7 @@ const defaultDeps: Deps = {
     tagService,
     imageService,
     profileImageRepo,
+    bioRepo,
     socialLinkRepo,
     interestRepo,
     followedAuthorRepo,

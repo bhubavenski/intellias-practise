@@ -112,7 +112,7 @@ describe('the demo seeds', () => {
       }
     });
 
-    test("shows a reader's links, interests and followed authors on the profile, in order", async () => {
+    test("shows a reader's bio, links, interests and followed authors on the profile, in order", async () => {
       await runDemoSeeds();
       const app = createAppWithFakes();
       const reader = await signInAsDemoReader(app, 'ivan');
@@ -123,10 +123,12 @@ describe('the demo seeds', () => {
 
       const { profile } = response.body;
       expect({
+        bio: profile.bio,
         interests: profile.interests.map((tag: { name: string }) => tag.name),
         followedAuthors: profile.followedAuthors.map((author: { name: string }) => author.name),
         socialLinks: profile.socialLinks,
       }).toEqual({
+        bio: DEMO_READERS.find((reader) => reader.name === 'ivan')?.bio,
         interests: [
           'Software engineering',
           'Testing',

@@ -18,10 +18,12 @@ const interests = [{ id: 10, name: 'Law' }];
 const followedAuthors = [
   { id: 20, name: 'Robert C. Martin', openLibraryKey: 'OL2653686A', topWork: 'Clean Code' },
 ];
+const bio = 'I read about software design, and review the books that changed how I write code.';
 const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
 const profile = {
   user,
   email: null,
+  bio,
   avatar: portrait,
   cover: null,
   interests,
@@ -42,6 +44,7 @@ beforeEach(() => {
     replaceInterests: vi.fn(async () => ok(interests)),
     replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
+    replaceBio: vi.fn(async (_, replaced) => ok(replaced)),
     replaceProfileImage: vi.fn(async () => ok(portrait)),
     followUser: vi.fn(async () => ok(undefined)),
     unfollowUser: vi.fn(async () => ok(undefined)),
@@ -257,6 +260,69 @@ describe('PUT /me/social-links', () => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
     expect(profileService.replaceSocialLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /me/bio', () => {
+  function putBio(body: unknown) {
+    return request(app)
+      .put('/me/bio')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send(body as object);
+  }
+
+  test("replaces the signed-in user's bio with the trimmed text, and returns it", async () => {
+    const response = await putBio({ bio: `  ${bio}\n` });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ bio });
+    expect(profileService.replaceBio).toHaveBeenCalledExactlyOnceWith(user.id, bio);
+  });
+
+  test('takes an empty bio, which removes it', async () => {
+    const response = await putBio({ bio: '' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ bio: '' });
+  });
+
+  test('answers 400 INVALID_BODY for a bio of 401 characters, without replacing', async () => {
+    const response = await putBio({ bio: 'a'.repeat(401) });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_BODY',
+      issues: [expect.objectContaining({ path: ['bio'], message: 'Write up to 400 characters.' })],
+    });
+    expect(profileService.replaceBio).not.toHaveBeenCalled();
+  });
+
+  test('answers 400 INVALID_BODY for a body without a bio, without replacing', async () => {
+    const response = await putBio({});
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_BODY',
+      issues: [expect.objectContaining({ path: ['bio'] })],
+    });
+    expect(profileService.replaceBio).not.toHaveBeenCalled();
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    profileService.replaceBio.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await putBio({ bio });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header, without replacing', async () => {
+    const response = await request(app).put('/me/bio').send({ bio });
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
+    expect(profileService.replaceBio).not.toHaveBeenCalled();
   });
 });
 

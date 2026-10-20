@@ -22,6 +22,7 @@ const links: SocialLinks = {
   linkedin: 'https://www.linkedin.com/in/ivan-petrov',
   x: null,
 };
+const bio = 'I read about software design, and review the books that changed how I write code.';
 const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
 const shelfPhoto = { id: '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e', width: 2048, height: 683 };
 
@@ -79,6 +80,10 @@ beforeEach(() => {
       findByUser: vi.fn(async () => ok({ avatar: portrait, cover: null })),
       replaceForUser: vi.fn(async () => ok({ replacedImageId: null })),
     },
+    bioRepo: {
+      findByUser: vi.fn(async () => ok(bio)),
+      replaceForUser: vi.fn(async () => ok(true)),
+    },
     socialLinkRepo: {
       findByUser: vi.fn(async () => ok(links)),
       replaceForUser: vi.fn(async () => ok(undefined)),
@@ -107,6 +112,7 @@ describe('getProfile', () => {
     expect(result._unsafeUnwrap()).toEqual({
       user,
       email: null,
+      bio,
       avatar: portrait,
       cover: null,
       interests: [law],
@@ -119,6 +125,7 @@ describe('getProfile', () => {
     expect(deps.userService.getAccount).toHaveBeenCalledWith(1);
     expect(deps.userFollowRepo.findCounts).toHaveBeenCalledWith(1, anotherUserId);
     expect(deps.profileImageRepo.findByUser).toHaveBeenCalledWith(1);
+    expect(deps.bioRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.interestRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.followedAuthorRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.socialLinkRepo.findByUser).toHaveBeenCalledWith(1);
@@ -143,6 +150,7 @@ describe('getProfile', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.profileImageRepo.findByUser).not.toHaveBeenCalled();
+    expect(deps.bioRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.interestRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.followedAuthorRepo.findByUser).not.toHaveBeenCalled();
     expect(deps.socialLinkRepo.findByUser).not.toHaveBeenCalled();
@@ -150,6 +158,14 @@ describe('getProfile', () => {
 
   test('returns USER_NOT_FOUND when the user is deleted after their account is read', async () => {
     deps.profileImageRepo.findByUser.mockImplementation(async () => ok(undefined));
+
+    const result = await profileService.getProfile(1, anotherUserId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+
+  test('returns USER_NOT_FOUND when the user is deleted after their images are read', async () => {
+    deps.bioRepo.findByUser.mockImplementation(async () => ok(undefined));
 
     const result = await profileService.getProfile(1, anotherUserId);
 
@@ -242,6 +258,23 @@ describe('replaceSocialLinks', () => {
     deps.socialLinkRepo.replaceForUser.mockImplementation(async () => err(invalidUserRef()));
 
     const result = await profileService.replaceSocialLinks(1, links);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
+describe('replaceBio', () => {
+  test("replaces the user's bio and returns it", async () => {
+    const result = await profileService.replaceBio(1, bio);
+
+    expect(result._unsafeUnwrap()).toBe(bio);
+    expect(deps.bioRepo.replaceForUser).toHaveBeenCalledWith(1, bio);
+  });
+
+  test('returns USER_NOT_FOUND for a user that does not exist', async () => {
+    deps.bioRepo.replaceForUser.mockImplementation(async () => ok(false));
+
+    const result = await profileService.replaceBio(2, bio);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });

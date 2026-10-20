@@ -68,6 +68,10 @@ export const profileImageChoiceSchema = z.object({
   imageId: imageIdSchema.nullable(),
 });
 
+export const bioSchema = z.object({
+  bio: z.string().trim().max(400, 'Write up to 400 characters.'),
+});
+
 export type FollowCounts = {
   followerCount: number;
   followingCount: number;
@@ -77,6 +81,7 @@ export type FollowCounts = {
 export type Profile = FollowCounts & {
   user: User;
   email: string | null;
+  bio: string;
   avatar: Image | null;
   cover: Image | null;
   interests: Tag[];

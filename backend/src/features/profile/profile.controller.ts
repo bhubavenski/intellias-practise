@@ -7,6 +7,7 @@ import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
+  bioSchema,
   followedAuthorsSchema,
   interestsSchema,
   profileImageChoiceSchema,
@@ -29,6 +30,7 @@ type OwnProfileError =
         | 'replaceInterests'
         | 'replaceFollowedAuthors'
         | 'replaceSocialLinks'
+        | 'replaceBio'
         | 'replaceProfileImage'
       >
     >;
@@ -190,6 +192,22 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
         });
         ctx.status = 200;
         ctx.body = { socialLinks };
+      },
+      (error) => sendOwnProfileError(ctx, error)
+    );
+  });
+
+  router.put('/me/bio', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { bio } = yield* parseBody(ctx.request.body, bioSchema);
+      return await profileService.replaceBio(ctx.state.auth.userId, bio);
+    });
+
+    logicResult.match(
+      (bio) => {
+        logSectionReplaced('bio', { length: bio.length });
+        ctx.status = 200;
+        ctx.body = { bio };
       },
       (error) => sendOwnProfileError(ctx, error)
     );

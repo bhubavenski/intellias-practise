@@ -121,6 +121,7 @@ export interface Tag {
 
 export interface User {
   avatarImageId: string | null;
+  bio: Generated<string>;
   coverImageId: string | null;
   email: string;
   emailIsPublic: Generated<boolean>;

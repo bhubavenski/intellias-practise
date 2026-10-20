@@ -57,6 +57,7 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
       profile: {
         user: ivan.user,
         email: ivan.email,
+        bio: '',
         avatar: null,
         cover: null,
         interests: [],
@@ -85,6 +86,65 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
       linkedin: null,
       x: 'https://x.com/ivan_petrov',
     });
+  });
+});
+
+describe('PUT /me/bio, then GET /users/:id/profile', () => {
+  function putBioAs(writer: SignedUp, bio: string) {
+    return request(app)
+      .put('/me/bio')
+      .set('Authorization', `Bearer ${writer.accessToken}`)
+      .send({ bio });
+  }
+
+  test('stores the trimmed bio, and the profile shows it to another user', async () => {
+    const put = await putBioAs(ivan, '  I review books on software design.  ');
+    const maria = await signUp('maria');
+
+    const profile = await getProfileAs(maria, ivan.user.id);
+
+    expect(put.status).toBe(200);
+    expect(put.body).toEqual({ bio: 'I review books on software design.' });
+    expect(profile.body.profile.bio).toBe('I review books on software design.');
+  });
+
+  test('stores a bio of 400 characters', async () => {
+    const bio = 'a'.repeat(400);
+
+    const put = await putBioAs(ivan, bio);
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(put.status).toBe(200);
+    expect(profile.body.profile.bio).toBe(bio);
+  });
+
+  test('removes the bio for an empty one', async () => {
+    await putBioAs(ivan, 'I review books on software design.');
+
+    await putBioAs(ivan, '');
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(profile.body.profile.bio).toBe('');
+  });
+
+  test('answers 400 INVALID_BODY for a bio of 401 characters, and keeps the old one', async () => {
+    await putBioAs(ivan, 'I review books on software design.');
+
+    const put = await putBioAs(ivan, 'a'.repeat(401));
+    const profile = await getProfileAs(ivan, ivan.user.id);
+
+    expect(put.status).toBe(400);
+    expect(put.body.code).toBe('INVALID_BODY');
+    expect(profile.body.profile.bio).toBe('I review books on software design.');
+  });
+
+  test("answers 401 INVALID_ACCESS_TOKEN to a deleted user's access token", async () => {
+    await db.deleteFrom('user').where('id', '=', ivan.user.id).execute();
+
+    const response = await putBioAs(ivan, 'I review books on software design.');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 });
 
