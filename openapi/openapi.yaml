@@ -43,6 +43,8 @@ tags:
     description: The posts on the users' walls
   - name: comments
     description: The comments under the posts, and the replies to them
+  - name: feed
+    description: The posts of the users the signed-in user follows, and the posts that draw the most attention
 
 paths:
   /register:
@@ -1125,6 +1127,157 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /feed/following:
+    get:
+      tags: [feed]
+      operationId: listFollowingFeed
+      summary: Get the posts of the users the signed-in user follows
+      description: |
+        Returns the public posts and reposts of the users the signed-in user follows, without the
+        user's own, the newest first, a page at a time. For the next page, pass the `nextBefore` of
+        this one as `before`, with the same filters.
+
+        The filters keep the posts that match every one given. A repost matches when it or the post
+        it reposts does; `period` is about when the repost was made.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FeedQuery'
+        - $ref: '#/components/parameters/FeedTagIds'
+        - $ref: '#/components/parameters/FeedBookKey'
+        - $ref: '#/components/parameters/FeedBookAreas'
+        - name: period
+          in: query
+          required: false
+          description: How recent the posts are, counted back from now.
+          schema:
+            $ref: '#/components/schemas/FeedPeriod'
+            default: all
+        - name: before
+          in: query
+          required: false
+          description: Returns only the posts older than the post with this `id`.
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            secondPage:
+              value: 120
+        - $ref: '#/components/parameters/FeedLimit'
+      responses:
+        '200':
+          description: A page of the posts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts, nextBefore]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+                  nextBefore:
+                    type: [integer, 'null']
+                    description: The `before` of the next page, or `null` on the last page.
+                    examples: [101]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /feed/trending:
+    get:
+      tags: [feed]
+      operationId: listTrendingFeed
+      summary: Get the posts that draw the most attention
+      description: |
+        Returns the public posts of every user, also the ones the signed-in user follows and their
+        own, the ones that draw the most attention first, a page at a time. Reposts aren't listed:
+        a post's reposts count toward its own place instead.
+
+        A post's place comes from its likes, comments and reposts, a comment counting as two likes
+        and a repost as three, divided by its age, so that a new post with a few likes comes before
+        an old one with many:
+
+        `(likes + 2 × comments + 3 × reposts) / (hours since publishing + 2)^1.5`
+
+        Of two posts in the same place, the newer comes first.
+
+        The places move as time passes and posts are liked. For the next page, pass the `rankedAt`
+        of the first page and the `nextOffset` of this one, with the same filters: the posts
+        published since `rankedAt` are left out, and the ages are counted up to it, so that the
+        pages don't repeat posts. Only the likes, comments and reposts made since can still move a
+        post to another page.
+
+        The filters keep the posts that match every one given.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FeedQuery'
+        - $ref: '#/components/parameters/FeedTagIds'
+        - $ref: '#/components/parameters/FeedBookKey'
+        - $ref: '#/components/parameters/FeedBookAreas'
+        - name: period
+          in: query
+          required: false
+          description: How recent the posts are, counted back from `rankedAt`.
+          schema:
+            $ref: '#/components/schemas/FeedPeriod'
+            default: week
+        - name: rankedAt
+          in: query
+          required: false
+          description: The `rankedAt` of the first page; the first page leaves it out.
+          schema:
+            type: string
+            format: date-time
+          examples:
+            secondPage:
+              value: '2026-10-20T09:30:00.000Z'
+        - name: offset
+          in: query
+          required: false
+          description: How many of the posts to skip, e.g. 40 for the third page of 20.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          examples:
+            thirdPage:
+              value: 40
+        - $ref: '#/components/parameters/FeedLimit'
+      responses:
+        '200':
+          description: A page of the posts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [posts, rankedAt, nextOffset]
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Post'
+                  rankedAt:
+                    type: string
+                    format: date-time
+                    description: The time the places were counted up to, to pass with the next pages.
+                    examples: ['2026-10-20T09:30:00.000Z']
+                  nextOffset:
+                    type: [integer, 'null']
+                    description: The `offset` of the next page, or `null` on the last page.
+                    examples: [20]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /books:
     get:
       tags: [catalog]
@@ -1838,6 +1991,69 @@ components:
         maximum: 50
         default: 20
 
+    FeedQuery:
+      name: query
+      in: query
+      required: false
+      description: |
+        Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
+        is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
+        collapsed.
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 100
+      examples:
+        partOfAWord:
+          value: 'refactor'
+
+    FeedTagIds:
+      name: tagId
+      in: query
+      required: false
+      description: |
+        Keeps the posts that have all of these tags. Repeat it for several, e.g.
+        `tagId=43&tagId=12`.
+      schema:
+        type: array
+        items:
+          type: integer
+          minimum: 1
+
+    FeedBookKey:
+      name: bookKey
+      in: query
+      required: false
+      description: Keeps the posts about the book with this `openLibraryKey`.
+      schema:
+        type: string
+        pattern: '^OL[0-9]+W$'
+      examples:
+        cleanCode:
+          value: 'OL17618370W'
+
+    FeedBookAreas:
+      name: area
+      in: query
+      required: false
+      description: |
+        Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+        `area=frontend&area=mobile`.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/BookArea'
+
+    FeedLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
   headers:
     SetRefreshTokenCookie:
       description: |
@@ -2463,6 +2679,22 @@ components:
               description: The post that this one reposts, from the post's `id`.
               examples: [101]
 
+    PostAuthor:
+      type: object
+      required: [id, name, avatar]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['ivan']
+        avatar:
+          description: The author's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+
     Post:
       type: object
       required:
@@ -2488,7 +2720,7 @@ components:
           type: integer
           examples: [101]
         author:
-          $ref: '#/components/schemas/User'
+          $ref: '#/components/schemas/PostAuthor'
         visibility:
           $ref: '#/components/schemas/Visibility'
         title:
@@ -2548,6 +2780,13 @@ components:
           format: date-time
           description: The time of the last edit, or `createdAt` for a post never edited.
           examples: ['2026-10-19T09:30:00.000Z']
+
+    FeedPeriod:
+      type: string
+      description: |
+        How recent a feed's posts are: published in the last `day`, `week`, `month` or `year`, or
+        at `all` times.
+      enum: [day, week, month, year, all]
 
     BookArea:
       type: string
