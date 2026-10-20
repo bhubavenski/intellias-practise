@@ -11,7 +11,7 @@ type ReaderMatchesProps = {
   onLoadMore: () => void;
 };
 
-/** A list of readers, a page at a time, while it loads, or why it failed. */
+/** A grid of readers, a page at a time, while it loads, or why it failed. */
 export function ReaderMatches({
   matches,
   chosenTagNames,
@@ -28,7 +28,7 @@ export function ReaderMatches({
       )}
       {matches.status === 'failed' && <ErrorAlert className="mt-10">{matches.message}</ErrorAlert>}
       {matches.status === 'loaded' && (
-        <ul>
+        <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {matches.users.map((item) => (
             <li key={item.user.id}>
               <ReaderCard

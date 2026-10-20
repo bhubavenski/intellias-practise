@@ -1,13 +1,7 @@
-import {
-  skipToken,
-  useInfiniteQuery,
-  useQueries,
-  useQueryClient,
-  type InfiniteData,
-} from '@tanstack/react-query';
+import { skipToken, useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { Author, SearchUsersResponse, Tag, UserListItem } from '~/api/generated';
+import type { Author, Tag, UserListItem } from '~/api/generated';
 import { unwrapOrThrow } from '~/api/query';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { useAuth } from '~/features/auth/auth-provider';
@@ -22,10 +16,8 @@ import {
   type ReaderListAddress,
 } from './reader-list-address';
 import {
-  readerListKey,
   readerListOptions,
   readerSearchErrorMessage,
-  setFollowedInPages,
   type ReaderFilterParams,
   type ReaderMatch,
 } from './readers.queries';
@@ -122,24 +114,6 @@ export function useReaderList() {
 
   function clearFilters() {
     show({ query: '', tagNames: [], authorKeys: [] });
-  }
-}
-
-/**
- * Shows a reader followed or not in every list at once; the follow button calls it before the
- * API answers, and again the other way when the API refuses.
- */
-export function useShowReaderFollowed() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-
-  return showFollowed;
-
-  function showFollowed(userId: number, isFollowed: boolean) {
-    queryClient.setQueriesData<InfiniteData<SearchUsersResponse, number>>(
-      { queryKey: readerListKey(user?.id) },
-      (data) => data && setFollowedInPages(data, userId, isFollowed)
-    );
   }
 }
 

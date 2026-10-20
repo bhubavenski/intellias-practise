@@ -4,9 +4,7 @@ import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Author, UserListItem } from '~/api/generated';
-import { notify } from '~/components/notify';
 import { fetchAuthor, findTags } from '~/features/catalog/catalog.data';
-import { setUserFollowed } from '~/features/profile/profile.data';
 import { fetchUsers } from '~/features/readers/readers.data';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn, fakeSignedOut } from '~/tests/session';
@@ -15,8 +13,6 @@ import UsersRoute from '../users._index';
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/readers/readers.data');
 vi.mock('~/features/catalog/catalog.data');
-vi.mock('~/features/profile/profile.data');
-vi.mock('~/components/notify');
 
 const testing = { id: 5, name: 'Testing' };
 const java = { id: 7, name: 'Java' };
@@ -29,7 +25,8 @@ const maria: UserListItem = {
   interests: [java, testing],
   followedAuthors: [beck],
   followerCount: 4,
-  followedByMe: false,
+  postCount: 8,
+  likeCount: 1200,
 };
 
 const petar: UserListItem = {
@@ -39,7 +36,8 @@ const petar: UserListItem = {
   interests: [testing],
   followedAuthors: [],
   followerCount: 1,
-  followedByMe: false,
+  postCount: 0,
+  likeCount: 0,
 };
 
 beforeEach(() => {
@@ -95,13 +93,12 @@ describe('UsersRoute', () => {
     await screen.findByText('At /register?tab=login&redirectTo=%2Fusers%3Fquery%3Dmar');
   });
 
-  test('lists every other reader, with their followers, bio, interests and authors', async () => {
+  test('lists every other reader, with their bio, interests, authors and numbers', async () => {
     renderReadersPage();
 
     const card = await findReaderCard('maria');
     const name = within(card).getByRole('link', { name: 'maria' });
     expect(name.getAttribute('href')).toBe('/users/8');
-    within(card).getByText('4 followers');
     within(card).getByText('QA engineer turned developer.');
     const chips = within(card).getByRole('list', { name: 'Interests and authors' });
     expect(within(chips).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual([
@@ -109,6 +106,10 @@ describe('UsersRoute', () => {
       'Testing',
       'Kent Beck',
     ]);
+    const stats = within(card).getAllByRole('term').map((term) => term.textContent);
+    const values = within(card).getAllByRole('definition').map((value) => value.textContent);
+    expect(stats).toEqual(['followers', 'posts', 'likes']);
+    expect(values).toEqual(['4', '8', '1.2K']);
     expect(fetchUsers).toHaveBeenCalledExactlyOnceWith({ match: 'exact', offset: 0 });
     expect(screen.queryByRole('heading', { name: 'Exact matches' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'See partial matches' })).toBeNull();
@@ -215,32 +216,6 @@ describe('UsersRoute', () => {
       );
 
       await screen.findByText('At /users?author=OL239963A');
-    });
-  });
-
-  describe('Follow', () => {
-    test("follows a reader from their card, and counts them among the reader's followers", async () => {
-      vi.mocked(setUserFollowed).mockReturnValue(okAsync(undefined));
-      renderReadersPage();
-
-      const card = await findReaderCard('maria');
-      await userEvent.click(within(card).getByRole('button', { name: 'Follow' }));
-
-      await within(card).findByRole('button', { name: 'Following' });
-      within(card).getByText('5 followers');
-      expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, true);
-    });
-
-    test('shows the reader as not followed again when the API refuses the follow', async () => {
-      vi.mocked(setUserFollowed).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
-      renderReadersPage();
-
-      const card = await findReaderCard('maria');
-      await userEvent.click(within(card).getByRole('button', { name: 'Follow' }));
-
-      await vi.waitFor(() => expect(notify.error).toHaveBeenCalled());
-      within(card).getByRole('button', { name: 'Follow' });
-      within(card).getByText('4 followers');
     });
   });
 
