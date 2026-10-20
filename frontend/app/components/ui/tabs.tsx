@@ -24,7 +24,7 @@ const VARIANTS = {
   underline: {
     // The gray line is a background rather than a border, so that the active tab's line covers it.
     // The tabs grow with the nearest @container, not with the window; without one they stay small.
-    list: 'flex justify-between overflow-x-auto bg-linear-to-r from-profile-tab-line to-profile-tab-line bg-size-[100%_1.5px] bg-bottom bg-no-repeat',
+    list: 'flex overflow-x-auto bg-linear-to-r from-profile-tab-line to-profile-tab-line bg-size-[100%_1.5px] bg-bottom bg-no-repeat',
     tab: 'relative px-3 pt-2 pb-2.5 text-sm leading-6 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full focus-visible:-outline-offset-2 @xl:text-base @4xl:px-5',
     active: 'font-medium text-black after:bg-black',
     inactive: 'text-neutral-600 hover:text-black',
@@ -32,9 +32,9 @@ const VARIANTS = {
 };
 
 /**
- * A tab list: segmented, on a gray track with the active tab white, or underlined, spread across
- * the width on a gray line, with the active tab's line black. An underlined list scrolls sideways
- * when its tabs don't fit. The panel is rendered by the caller, with `id={tabPanelId(value)}` and
+ * A tab list: segmented, on a gray track with the active tab white, or underlined, on a gray line
+ * with the active tab's line black. An underlined list scrolls sideways when its tabs don't fit;
+ * its `className` places the tabs along the line, e.g. `justify-between` to spread them. The panel is rendered by the caller, with `id={tabPanelId(value)}` and
  * `aria-labelledby={tabId(value)}`. The arrow keys, Home and End move between the tabs.
  */
 export function Tabs<T extends string>({

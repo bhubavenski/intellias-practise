@@ -74,6 +74,7 @@ export function ProfileTabs({ userId, profileState, onSaved }: ProfileTabsProps)
         items={TABS}
         value={activeTab}
         onChange={showTab}
+        className="justify-between"
       />
       <div
         role="tabpanel"

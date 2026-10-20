@@ -10,9 +10,9 @@ type NavItem = { label: string; to?: string };
 
 /** An item without `to` is a placeholder for a section that doesn't exist: plain text, not a link. */
 export const NAV_ITEMS: NavItem[] = [
+  { label: 'Feed', to: '/feed' },
   { label: 'Library', to: '/library' },
   { label: 'Create Post', to: '/posts/new' },
-  { label: 'Example' },
   { label: 'Example' },
 ];
 

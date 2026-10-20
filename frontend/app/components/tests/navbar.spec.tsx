@@ -106,6 +106,7 @@ describe('Navbar', () => {
 
       expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
         'Library Community',
+        'Feed',
         'Library',
         'Create Post',
       ]);
