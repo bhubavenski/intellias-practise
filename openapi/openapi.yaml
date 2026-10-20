@@ -705,7 +705,7 @@ paths:
         '422':
           description: |
             `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
-            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+            `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
             `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
             `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
             gone or private.
@@ -719,8 +719,6 @@ paths:
                   - $ref: '#/components/schemas/NotRepostableError'
         '500':
           $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/BookCatalogUnavailable'
 
   /posts/{id}:
     parameters:
@@ -797,7 +795,7 @@ paths:
         '422':
           description: |
             `UNKNOWN_IMAGE`: the cover is no image of the signed-in user's.
-            `UNKNOWN_BOOK`: Open Library has no work with the `bookKey`.
+            `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
           content:
             application/json:
               schema:
@@ -806,8 +804,6 @@ paths:
                   - $ref: '#/components/schemas/UnknownBookError'
         '500':
           $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/BookCatalogUnavailable'
     delete:
       tags: [posts]
       operationId: deletePost
@@ -1072,20 +1068,18 @@ paths:
     get:
       tags: [catalog]
       operationId: searchBooks
-      summary: Find books by title or author
+      summary: Find books in the catalog
       description: |
-        Finds books whose title or authors contain the query's words, the last word also as the
-        start of a longer one, so that `clean cod` finds Clean Code while it's typed. The books that
-        posts already link come first, also in spite of a typo; then the ones from Open Library's
-        search, which needs the words spelled right. When Open Library can't be reached, the answer
-        holds only the first ones. The query is trimmed, lowercased and has its runs of spaces
-        collapsed.
+        Finds the catalog's books that match every parameter given. With a `query`, a book matches
+        when its title or authors contain it, also in spite of a typo, and the closest matches come
+        first; without one, the books come by title. The query is trimmed, lowercased and has its
+        runs of spaces collapsed.
       security:
         - bearerAuth: []
       parameters:
         - name: query
           in: query
-          required: true
+          required: false
           schema:
             type: string
             minLength: 2
@@ -1093,6 +1087,24 @@ paths:
           examples:
             partOfATitle:
               value: 'clean cod'
+        - name: area
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/BookArea'
+          examples:
+            frontend:
+              value: 'frontend'
+        - name: tagId
+          in: query
+          required: false
+          description: The `id` of a tag that the books have.
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            react:
+              value: 31
         - name: limit
           in: query
           required: false
@@ -1118,6 +1130,47 @@ paths:
           $ref: '#/components/responses/BadQuery'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/{openLibraryKey}:
+    get:
+      tags: [catalog]
+      operationId: getBook
+      summary: Get a book of the catalog
+      description: Returns the book with its tags.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: openLibraryKey
+          in: path
+          required: true
+          description: The book's `openLibraryKey`. One of another shape gets 404.
+          schema:
+            type: string
+            pattern: '^OL[0-9]+W$'
+          examples:
+            cleanCode:
+              value: 'OL17618370W'
+      responses:
+        '200':
+          description: The book.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [book]
+                properties:
+                  book:
+                    $ref: '#/components/schemas/BookDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The catalog has no book with this `openLibraryKey`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookNotFoundError'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1341,14 +1394,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/NotPostAuthorError'
-    BookCatalogUnavailable:
-      description: |
-        The `bookKey` is of a book that no post links yet, and Open Library, which would tell its
-        title and authors, can't be reached. Nothing is stored; try again later.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/BookCatalogUnavailableError'
     CommentNotFound:
       description: |
         There's no comment with this `id`, or it's on a post that the signed-in user can't read.
@@ -1967,10 +2012,28 @@ components:
           description: The time of the last edit, or `createdAt` for a post never edited.
           examples: ['2026-10-19T09:30:00.000Z']
 
+    BookArea:
+      type: string
+      description: The part of programming that a book is about.
+      enum:
+        - languages
+        - frontend
+        - backend
+        - mobile
+        - databases
+        - security
+        - devops
+        - architecture
+        - testing
+        - algorithms
+        - ai
+      examples: ['architecture']
+
     Book:
       type: object
-      description: A book, as Open Library's catalog of works has it.
-      required: [openLibraryKey, title, authorNames, firstPublishYear, coverUrl]
+      description: |
+        A book of the catalog: the popular programming books of Open Library's catalog of works.
+      required: [openLibraryKey, title, authorNames, firstPublishYear, coverUrl, area]
       properties:
         openLibraryKey:
           type: string
@@ -1994,6 +2057,21 @@ components:
           format: uri
           description: A medium-sized cover, from Open Library's cover service.
           examples: ['https://covers.openlibrary.org/b/id/8065615-M.jpg']
+        area:
+          $ref: '#/components/schemas/BookArea'
+
+    BookDetails:
+      description: A book with its tags.
+      allOf:
+        - $ref: '#/components/schemas/Book'
+        - type: object
+          required: [tags]
+          properties:
+            tags:
+              type: array
+              description: The technologies and topics the book is about, by name, A to Z.
+              items:
+                $ref: '#/components/schemas/Tag'
 
     CommentDraft:
       type: object
@@ -2174,17 +2252,17 @@ components:
           const: UNKNOWN_BOOK
         message:
           type: string
-          examples: ['Open Library has no such book']
+          examples: ['The catalog has no such book']
 
-    BookCatalogUnavailableError:
+    BookNotFoundError:
       type: object
       required: [code, message]
       properties:
         code:
-          const: BOOK_CATALOG_UNAVAILABLE
+          const: BOOK_NOT_FOUND
         message:
           type: string
-          examples: ['The book catalog can not be reached, try again later']
+          examples: ['Book not found']
 
     CommentNotFoundError:
       type: object
