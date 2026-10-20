@@ -73,7 +73,8 @@
   --color-book-line: #e2dfd7;
   --color-book-circle: #f3f1eb;
   --color-book-star: #d99a1e;
-  --shadow-book-cover: -18px 34px 50px -16px rgb(60 52 40 / 0.45);
+  --shadow-book-cover: 0 1px 2px rgb(40 32 20 / 0.25), 0 8px 16px -4px rgb(40 32 20 / 0.2),
+    0 28px 44px -14px rgb(40 32 20 / 0.35), -16px 34px 54px -20px rgb(40 32 20 / 0.45);
   --shadow-book-circle: 0 2px 6px rgb(60 52 40 / 0.08);
 
   /* Notifications: a tinted box with a border and an icon of one color for each kind. */
@@ -101,6 +102,22 @@
   background-color: var(--color-canvas);
   background-image: radial-gradient(var(--color-canvas-dot) 1px, transparent 1px);
   background-size: 14px 14px;
+}
+
+/* The fold of a hardcover over its cover: the hinge as a dark crease by a lit ridge near the left
+   edge, and the right edge turning away from the light. */
+@utility book-spine {
+  background-image:
+    linear-gradient(
+      to right,
+      rgb(0 0 0 / 0.45) 0%,
+      rgb(255 255 255 / 0.3) 2%,
+      rgb(0 0 0 / 0.35) 4.5%,
+      rgb(0 0 0 / 0.12) 7%,
+      rgb(255 255 255 / 0.16) 9%,
+      transparent 14%
+    ),
+    linear-gradient(to left, rgb(0 0 0 / 0.14), transparent 1.6%);
 }
 
 html,
