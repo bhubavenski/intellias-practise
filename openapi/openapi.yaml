@@ -483,6 +483,37 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/bio:
+    put:
+      tags: [profile]
+      operationId: replaceBio
+      summary: Replace the signed-in user's bio
+      description: |
+        Replaces the short text that the signed-in user's profile shows about them, and an empty
+        one removes it. Fields other than `bio` are dropped. A valid token whose user no longer
+        exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Bio'
+      responses:
+        '200':
+          description: The bio as it's stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bio'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /me/social-links:
     put:
       tags: [profile]
@@ -2277,6 +2308,7 @@ components:
       required:
         - user
         - email
+        - bio
         - avatar
         - cover
         - interests
@@ -2305,6 +2337,11 @@ components:
             The user's email, when they made it public or the profile is the signed-in user's own;
             otherwise `null`.
           examples: ['Ivan.Petrov@example.com']
+        bio:
+          type: string
+          maxLength: 400
+          description: What the user wrote about themselves, or `''` when they wrote nothing.
+          examples: ['I review books on software design.']
         interests:
           type: array
           description: The user's interests, in the order they put them.
@@ -2375,6 +2412,16 @@ components:
           format: uuid
           description: One of the signed-in user's images, from `POST /images`, or `null` for none.
           examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+
+    Bio:
+      type: object
+      required: [bio]
+      properties:
+        bio:
+          type: string
+          maxLength: 400
+          description: Trimmed; up to 400 characters, and `''` for none.
+          examples: ['I review books on software design.']
 
     SocialLinks:
       type: object
