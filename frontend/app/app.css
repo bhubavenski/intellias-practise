@@ -77,6 +77,18 @@
     0 28px 44px -14px rgb(40 32 20 / 0.35), -16px 34px 54px -20px rgb(40 32 20 / 0.45);
   --shadow-book-circle: 0 2px 6px rgb(60 52 40 / 0.08);
 
+  /* The library (/library) follows its own reference design: a rounded beige backdrop behind the
+     search and the recommended books, gray tiles under the areas' covers. */
+  --font-library: "Quicksand", ui-sans-serif, system-ui, sans-serif;
+  --font-library-title: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --color-library-backdrop: #e8e2d4;
+  --color-library-backdrop-side: #dfd8c7;
+  --color-library-ink: #151515;
+  --color-library-muted: #3d3d3d;
+  --color-library-accent: #1c3a35;
+  --color-library-tile: #f3f3f3;
+  --color-library-line: #d9d9d9;
+
   /* Notifications: a tinted box with a border and an icon of one color for each kind. */
   --color-notice-info: #3a45f0;
   --color-notice-info-border: #5b6bff;
