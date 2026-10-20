@@ -134,9 +134,13 @@ export type UserListItem = {
      */
     followerCount: number;
     /**
-     * Whether the signed-in user follows the user.
+     * How many public posts the user published, without their reposts.
      */
-    followedByMe: boolean;
+    postCount: number;
+    /**
+     * How many likes those posts got.
+     */
+    likeCount: number;
 };
 
 /**
