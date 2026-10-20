@@ -1,12 +1,12 @@
 import { sql } from 'kysely';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import { BaseRepo, transaction } from '../../lib/repo/index.ts';
+import { BaseRepo, escapeLike, transaction } from '../../lib/repo/index.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
 import { toBook, type Book, type BookArea } from '../book/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type { Tag } from '../tag/index.ts';
-import type { Post, Visibility } from './post.schemas.ts';
+import type { Post, PostMatch, Visibility } from './post.schemas.ts';
 
 export type PostFields = {
   visibility: Visibility;
@@ -32,9 +32,24 @@ export type PostFilter = {
   viewerId: number;
   ids?: number[] | undefined;
   authorId?: number | undefined;
+  /** Only the posts of the users that this user follows. */
+  followedBy?: number | undefined;
+  /** A repost matches when it or its original does. */
+  match?: PostMatch | undefined;
+  publishedSince?: Date | undefined;
   /** Only the posts older than this one. */
   before?: number | undefined;
   limit?: number | undefined;
+};
+
+/** Public posts that aren't reposts, with their ages counted up to `rankedAt`. */
+export type TrendingFilter = {
+  viewerId: number;
+  match: PostMatch;
+  publishedSince: Date | undefined;
+  rankedAt: Date;
+  offset: number;
+  limit: number;
 };
 
 type NewPostRow = {
@@ -45,6 +60,12 @@ type NewPostRow = {
   coverImageId: string | null;
   repostOfId: number | null;
 };
+
+const LIKE_COUNT = sql<number>`(select count(*)::int from content_like_xref l where l."contentId" = content.id)`;
+
+const COMMENT_COUNT = sql<number>`(select count(*)::int from comment c where c."contentId" = content.id)`;
+
+const REPOST_COUNT = sql<number>`(select count(*)::int from post r where r."repostOfId" = content.id)`;
 
 class PostRepo extends BaseRepo<'post'> {
   constructor() {
@@ -128,6 +149,9 @@ class PostRepo extends BaseRepo<'post'> {
     viewerId,
     ids,
     authorId,
+    followedBy,
+    match,
+    publishedSince,
     before,
     limit,
   }: PostFilter): Promise<Result<Post[], never>> {
@@ -163,18 +187,12 @@ class PostRepo extends BaseRepo<'post'> {
           'book.firstPublishYear as bookFirstPublishYear',
           'book.coverId as bookCoverId',
           'book.area as bookArea',
-          sql<number>`(select count(*)::int from content_like_xref l where l."contentId" = content.id)`.as(
-            'likeCount'
-          ),
-          sql<number>`(select count(*)::int from comment c where c."contentId" = content.id)`.as(
-            'commentCount'
-          ),
+          LIKE_COUNT.as('likeCount'),
+          COMMENT_COUNT.as('commentCount'),
           sql<boolean>`exists(select 1 from content_like_xref l where l."contentId" = content.id and l."userId" = ${viewerId})`.as(
             'likedByMe'
           ),
-          sql<number>`(select count(*)::int from post r where r."repostOfId" = content.id)`.as(
-            'repostCount'
-          ),
+          REPOST_COUNT.as('repostCount'),
           'content.createdAt',
           'content.updatedAt',
         ])
@@ -185,6 +203,23 @@ class PostRepo extends BaseRepo<'post'> {
 
       if (ids !== undefined) query = query.where('content.id', 'in', ids);
       if (authorId !== undefined) query = query.where('content.authorId', '=', authorId);
+      if (followedBy !== undefined) {
+        query = query.where('content.authorId', 'in', (eb) =>
+          eb
+            .selectFrom('user_follow_xref')
+            .select('user_follow_xref.followedId')
+            .where('user_follow_xref.followerId', '=', followedBy)
+        );
+      }
+      if (match !== undefined) {
+        const matching = this.matchingIds(viewerId, match);
+        query = query.where((eb) =>
+          eb.or([eb('content.id', 'in', matching), eb('post.repostOfId', 'in', matching)])
+        );
+      }
+      if (publishedSince !== undefined) {
+        query = query.where('content.createdAt', '>=', publishedSince);
+      }
       if (before !== undefined) query = query.where('content.id', '<', before);
       if (limit !== undefined) query = query.limit(limit);
 
@@ -207,6 +242,87 @@ class PostRepo extends BaseRepo<'post'> {
         return toPost(row, tagsByContent.get(row.id) ?? [], repostOf);
       })
     );
+  }
+
+  /** In the order of their places, the first first. Of two in the same place, the newer first. */
+  async findTrendingPosts({
+    viewerId,
+    match,
+    publishedSince,
+    rankedAt,
+    offset,
+    limit,
+  }: TrendingFilter): Promise<Result<Post[], never>> {
+    const ranked = await this.read(() => {
+      const hoursOld = sql<number>`extract(epoch from (${rankedAt}::timestamptz - content."createdAt")) / 3600`;
+      const score = sql<number>`(${LIKE_COUNT} + 2 * ${COMMENT_COUNT} + 3 * ${REPOST_COUNT}) / power(${hoursOld} + 2, 1.5)`;
+      let query = this.db
+        .selectFrom('content')
+        .innerJoin('post', 'post.contentId', 'content.id')
+        .select('content.id')
+        .where('content.visibility', '=', 'public')
+        .where('post.isRepost', '=', false)
+        .where('content.createdAt', '<=', rankedAt)
+        .where('content.id', 'in', this.matchingIds(viewerId, match))
+        .orderBy(score, 'desc')
+        .orderBy('content.createdAt', 'desc')
+        .orderBy('content.id', 'desc')
+        .offset(offset)
+        .limit(limit);
+
+      if (publishedSince !== undefined) {
+        query = query.where('content.createdAt', '>=', publishedSince);
+      }
+
+      return query.execute();
+    });
+    if (ranked.isErr()) return err(ranked.error);
+
+    const rankedIds = ranked.value.map((row) => row.id);
+    const found = await this.findPosts({ viewerId, ids: rankedIds });
+    return found.map((posts) => {
+      const postsById = new Map(posts.map((post) => [post.id, post]));
+      // A post deleted between the two reads is left out.
+      return rankedIds.flatMap((id) => postsById.get(id) ?? []);
+    });
+  }
+
+  /** The ids of the posts that the viewer may read and that match every filter given. */
+  private matchingIds(viewerId: number, { query, tagIds, bookKey, areas }: PostMatch) {
+    let matching = this.db
+      .selectFrom('content')
+      .innerJoin('post', 'post.contentId', 'content.id')
+      .leftJoin('book', 'book.id', 'content.bookId')
+      .select('content.id')
+      .where((eb) =>
+        eb.or([eb('content.visibility', '=', 'public'), eb('content.authorId', '=', viewerId)])
+      );
+
+    // A typo is let through in the title and the summary only: a long body has a part close to
+    // almost any short query.
+    if (query !== undefined) {
+      const contains = `%${escapeLike(query)}%`;
+      matching = matching.where((eb) =>
+        eb.or([
+          eb('post.searchText', 'like', contains),
+          sql<boolean>`${query} <% post."titleAndSummaryText"`,
+        ])
+      );
+    }
+    if (tagIds.length > 0) {
+      matching = matching.where('content.id', 'in', (eb) =>
+        eb
+          .selectFrom('content_tag_xref')
+          .select('content_tag_xref.contentId')
+          .where('content_tag_xref.tagId', 'in', tagIds)
+          .groupBy('content_tag_xref.contentId')
+          .having(sql`count(*)`, '=', tagIds.length)
+      );
+    }
+    if (bookKey !== undefined) matching = matching.where('book.openLibraryKey', '=', bookKey);
+    if (areas.length > 0) matching = matching.where('book.area', 'in', areas);
+
+    return matching;
   }
 
   private insertPost(row: NewPostRow) {

@@ -1,8 +1,8 @@
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
-import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { PostAccess } from '../post.repo.ts';
-import type { NewPost, Post, PostDraft } from '../post.schemas.ts';
+import type { FeedPeriod, NewPost, Post, PostDraft, PostMatch } from '../post.schemas.ts';
 import { createPostService, type PostDeps, type PostService } from '../post.service.ts';
 
 const ivanId = 1;
@@ -77,6 +77,7 @@ beforeEach(() => {
       delete: vi.fn(async () => ok(undefined)),
       findAccess: vi.fn(async () => ok(makeAccess())),
       findPosts: vi.fn(async () => ok([makePost()])),
+      findTrendingPosts: vi.fn(async () => ok([makePost()])),
     },
     userService: { getUserById: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law])) },
@@ -481,5 +482,148 @@ describe('listUserPosts', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.postRepo.findPosts).not.toHaveBeenCalled();
+  });
+});
+
+describe('the feeds', () => {
+  const now = new Date('2026-10-20T12:00:00.000Z');
+  const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('listFollowingFeed', () => {
+    test('asks for the posts of the users the viewer follows, one more than the page, and gives the last one’s id as nextBefore', async () => {
+      deps.postRepo.findPosts.mockImplementation(async () =>
+        ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
+      );
+      const match: PostMatch = { ...noMatch, query: 'refactor', tagIds: [law.id] };
+
+      const result = await postService.listFollowingFeed(mariaId, {
+        match,
+        period: 'all',
+        before: 40,
+        limit: 2,
+      });
+
+      expect(result._unsafeUnwrap()).toEqual({
+        posts: [makePost({ id: 30 }), makePost({ id: 20 })],
+        nextBefore: 20,
+      });
+      expect(deps.postRepo.findPosts).toHaveBeenCalledExactlyOnceWith({
+        viewerId: mariaId,
+        followedBy: mariaId,
+        match,
+        publishedSince: undefined,
+        before: 40,
+        limit: 3,
+      });
+    });
+
+    test('gives nextBefore null on the last page', async () => {
+      deps.postRepo.findPosts.mockImplementation(async () => ok([makePost({ id: 30 })]));
+
+      const result = await postService.listFollowingFeed(mariaId, {
+        match: noMatch,
+        period: 'all',
+        before: undefined,
+        limit: 2,
+      });
+
+      expect(result._unsafeUnwrap().nextBefore).toBeNull();
+    });
+
+    test.each<{ period: FeedPeriod; since: string }>([
+      { period: 'day', since: '2026-10-19T12:00:00.000Z' },
+      { period: 'week', since: '2026-10-13T12:00:00.000Z' },
+      { period: 'month', since: '2026-09-20T12:00:00.000Z' },
+      { period: 'year', since: '2025-10-20T12:00:00.000Z' },
+    ])('keeps the posts published since $since for the period $period', async ({ period, since }) => {
+      await postService.listFollowingFeed(mariaId, {
+        match: noMatch,
+        period,
+        before: undefined,
+        limit: 20,
+      });
+
+      expect(deps.postRepo.findPosts).toHaveBeenCalledWith(
+        expect.objectContaining({ publishedSince: new Date(since) })
+      );
+    });
+  });
+
+  describe('listTrendingFeed', () => {
+    test('ranks the posts up to now on the first page, and gives now as rankedAt', async () => {
+      const result = await postService.listTrendingFeed(mariaId, {
+        match: noMatch,
+        period: 'week',
+        rankedAt: undefined,
+        offset: 0,
+        limit: 20,
+      });
+
+      expect(result._unsafeUnwrap()).toEqual({
+        posts: [makePost()],
+        rankedAt: now,
+        nextOffset: null,
+      });
+      expect(deps.postRepo.findTrendingPosts).toHaveBeenCalledExactlyOnceWith({
+        viewerId: mariaId,
+        match: noMatch,
+        publishedSince: new Date('2026-10-13T12:00:00.000Z'),
+        rankedAt: now,
+        offset: 0,
+        limit: 21,
+      });
+    });
+
+    test('counts the period back from the first page’s rankedAt on the next pages', async () => {
+      const rankedAt = new Date('2026-10-20T09:00:00.000Z');
+
+      const result = await postService.listTrendingFeed(mariaId, {
+        match: noMatch,
+        period: 'day',
+        rankedAt,
+        offset: 20,
+        limit: 20,
+      });
+
+      expect(result._unsafeUnwrap().rankedAt).toEqual(rankedAt);
+      expect(deps.postRepo.findTrendingPosts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publishedSince: new Date('2026-10-19T09:00:00.000Z'),
+          rankedAt,
+          offset: 20,
+        })
+      );
+    });
+
+    test('gives the offset after the page as nextOffset when there are more posts', async () => {
+      deps.postRepo.findTrendingPosts.mockImplementation(async () =>
+        ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
+      );
+
+      const result = await postService.listTrendingFeed(mariaId, {
+        match: noMatch,
+        period: 'all',
+        rankedAt: undefined,
+        offset: 4,
+        limit: 2,
+      });
+
+      expect(result._unsafeUnwrap()).toMatchObject({
+        posts: [makePost({ id: 30 }), makePost({ id: 20 })],
+        nextOffset: 6,
+      });
+      expect(deps.postRepo.findTrendingPosts).toHaveBeenCalledWith(
+        expect.objectContaining({ publishedSince: undefined })
+      );
+    });
   });
 });

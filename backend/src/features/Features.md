@@ -32,7 +32,7 @@ The images that users upload, such as a post's cover or a user's avatar: checkin
 
 ### [Post](./post/Post.md)
 
-The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them.
+The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them, and the feeds of the posts of the users followed and of the posts that draw the most attention.
 
 ### [Book](./book/Book.md)
 

@@ -7,7 +7,15 @@ import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { contentLikeRepo } from './content-like.repo.ts';
 import type { PostAccess, postRepo, PostFields } from './post.repo.ts';
-import type { NewPost, Post, PostDraft, WallPage } from './post.schemas.ts';
+import type {
+  FeedPeriod,
+  FollowingFeedPage,
+  NewPost,
+  Post,
+  PostDraft,
+  TrendingFeedPage,
+  WallPage,
+} from './post.schemas.ts';
 
 export type PostNotFound = { type: 'POST_NOT_FOUND' };
 
@@ -24,11 +32,18 @@ export type MissingTitle = { type: 'MISSING_TITLE' };
 
 export type Wall = { posts: Post[]; nextBefore: number | null };
 
+export type FollowingFeed = Wall;
+
+export type TrendingFeed = { posts: Post[]; rankedAt: Date; nextOffset: number | null };
+
 /** What can be wrong with a draft's cover or book, or with its author. */
 export type DraftError = UserNotFound | UnknownImage | ImageInUse | UnknownBook;
 
 export type PostDeps = {
-  postRepo: Pick<typeof postRepo, 'create' | 'update' | 'delete' | 'findAccess' | 'findPosts'>;
+  postRepo: Pick<
+    typeof postRepo,
+    'create' | 'update' | 'delete' | 'findAccess' | 'findPosts' | 'findTrendingPosts'
+  >;
   userService: Pick<UserService, 'getUserById'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
@@ -184,6 +199,55 @@ export function createPostService({
         return ok({ posts: page.items, nextBefore: page.next });
       });
     },
+
+    /** The public posts and reposts of the users the viewer follows, the newest first. */
+    async listFollowingFeed(
+      viewerId: number,
+      { match, period, before, limit }: FollowingFeedPage
+    ): Promise<Result<FollowingFeed, never>> {
+      return safeTry(async function* () {
+        // One more than the page, to tell whether there's a next one.
+        const found = yield* await postRepo.findPosts({
+          viewerId,
+          followedBy: viewerId,
+          match,
+          publishedSince: periodStart(period, new Date()),
+          before,
+          limit: limit + 1,
+        });
+        const page = toPage(found, limit);
+
+        return ok({ posts: page.items, nextBefore: page.next });
+      });
+    },
+
+    /**
+     * Every user's public posts, the ones that draw the most attention first. The first page
+     * counts the places up to now; the next ones up to the first page's `rankedAt`.
+     */
+    async listTrendingFeed(
+      viewerId: number,
+      { match, period, rankedAt = new Date(), offset, limit }: TrendingFeedPage
+    ): Promise<Result<TrendingFeed, never>> {
+      return safeTry(async function* () {
+        // One more than the page, to tell whether there's a next one.
+        const found = yield* await postRepo.findTrendingPosts({
+          viewerId,
+          match,
+          publishedSince: periodStart(period, rankedAt),
+          rankedAt,
+          offset,
+          limit: limit + 1,
+        });
+        const hasNextPage = found.length > limit;
+
+        return ok({
+          posts: found.slice(0, limit),
+          rankedAt,
+          nextOffset: hasNextPage ? offset + limit : null,
+        });
+      });
+    },
   };
 
   /** Another user's private post isn't found, so that its existence isn't told. */
@@ -255,6 +319,31 @@ export function createPostService({
 }
 
 export type PostService = ReturnType<typeof createPostService>;
+
+/** When a period that ends at `end` starts; `all` has no start. */
+function periodStart(period: FeedPeriod, end: Date): Date | undefined {
+  const start = new Date(end);
+  switch (period) {
+    case 'day':
+      start.setUTCDate(start.getUTCDate() - 1);
+      return start;
+    case 'week':
+      start.setUTCDate(start.getUTCDate() - 7);
+      return start;
+    case 'month':
+      start.setUTCMonth(start.getUTCMonth() - 1);
+      return start;
+    case 'year':
+      start.setUTCFullYear(start.getUTCFullYear() - 1);
+      return start;
+    case 'all':
+      return undefined;
+    default: {
+      const unhandled: never = period;
+      throw new Error('Unhandled feed period', { cause: unhandled });
+    }
+  }
+}
 
 function fieldsOf(draft: PostDraft, tags: Tag[], bookId: number | null): PostFields {
   return {

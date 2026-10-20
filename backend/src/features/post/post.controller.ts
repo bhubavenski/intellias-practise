@@ -8,9 +8,11 @@ import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
+  followingFeedQuerySchema,
   MISSING_TITLE_MESSAGE,
   newPostSchema,
   postDraftSchema,
+  trendingFeedQuerySchema,
   wallQuerySchema,
   type Post,
 } from './post.schemas.ts';
@@ -26,6 +28,10 @@ type PostError =
     >;
 
 type WallError = InvalidQuery | ServiceError<Pick<PostService, 'listUserPosts'>>;
+
+type FeedError =
+  | InvalidQuery
+  | ServiceError<Pick<PostService, 'listFollowingFeed' | 'listTrendingFeed'>>;
 
 const LOG_SOURCE = { file: 'post.controller.ts' };
 
@@ -97,6 +103,19 @@ function sendWallError(ctx: Context, error: WallError) {
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled wall error', { cause: unhandled });
+    }
+  }
+}
+
+function sendFeedError(ctx: Context, error: FeedError) {
+  switch (error.type) {
+    case 'INVALID_QUERY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    default: {
+      const unhandled: never = error.type;
+      throw new Error('Unhandled feed error', { cause: unhandled });
     }
   }
 }
@@ -237,6 +256,36 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
         ctx.body = wall;
       },
       (error) => sendWallError(ctx, error)
+    );
+  });
+
+  router.get('/feed/following', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const page = yield* parseQuery(ctx.query, followingFeedQuerySchema);
+      return await postService.listFollowingFeed(ctx.state.auth.userId, page);
+    });
+
+    logicResult.match(
+      (feed) => {
+        ctx.status = 200;
+        ctx.body = feed;
+      },
+      (error) => sendFeedError(ctx, error)
+    );
+  });
+
+  router.get('/feed/trending', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const page = yield* parseQuery(ctx.query, trendingFeedQuerySchema);
+      return await postService.listTrendingFeed(ctx.state.auth.userId, page);
+    });
+
+    logicResult.match(
+      (feed) => {
+        ctx.status = 200;
+        ctx.body = feed;
+      },
+      (error) => sendFeedError(ctx, error)
     );
   });
 

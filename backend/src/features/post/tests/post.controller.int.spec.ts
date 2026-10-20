@@ -364,3 +364,40 @@ describe('the wall', () => {
     expect(response.body.code).toBe('USER_NOT_FOUND');
   });
 });
+
+describe('the feeds', () => {
+  test('GET /feed/following lists the posts of the users followed with PUT /users/:id/follow, a page at a time', async () => {
+    const petar = await signUp('petar');
+    await as(ivan, request(app).put(`/users/${maria.id}/follow`));
+    await as(ivan, request(app).put(`/users/${petar.id}/follow`));
+    const mariasPost = await publish(maria, { title: 'Finished Clean Code' });
+    const petarsPost = await publish(petar, { title: 'Refactoring, again' });
+    await publish(ivan, { title: 'My own post' });
+
+    const firstPage = await as(ivan, request(app).get('/feed/following').query({ limit: '1' }));
+    const secondPage = await as(
+      ivan,
+      request(app).get('/feed/following').query({ limit: '1', before: firstPage.body.nextBefore })
+    );
+
+    expect(firstPage.body).toEqual({ posts: [petarsPost], nextBefore: petarsPost.id });
+    expect(secondPage.body).toEqual({ posts: [mariasPost], nextBefore: null });
+  });
+
+  test('GET /feed/trending lists every user’s posts by likes, and filters them by text', async () => {
+    const liked = await publish(maria, { title: 'Finished Clean Code' });
+    const notLiked = await publish(ivan, { title: 'Clean Architecture' });
+    await publish(ivan, { title: 'Kotlin coroutines' });
+    await as(ivan, request(app).put(`/posts/${liked.id}/like`));
+
+    const response = await as(ivan, request(app).get('/feed/trending').query({ query: 'clean' }));
+
+    expect(response.status).toBe(200);
+    expect(response.body.posts.map((post: { id: number }) => post.id)).toEqual([
+      liked.id,
+      notLiked.id,
+    ]);
+    expect(response.body.nextOffset).toBeNull();
+    expect(new Date(response.body.rankedAt).getTime()).not.toBeNaN();
+  });
+});

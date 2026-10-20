@@ -101,8 +101,10 @@ export interface Post {
   coverImageId: string | null;
   isRepost: Generated<boolean>;
   repostOfId: number | null;
+  searchText: Generated<string>;
   summary: string | null;
   title: string | null;
+  titleAndSummaryText: Generated<string>;
 }
 
 export interface RefreshToken {

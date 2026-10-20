@@ -2,12 +2,13 @@
 
 [← Features](../Features.md)
 
-The posts on the users' walls: a title, a summary under it, a body, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The posts on the users' walls and in their feeds: a title, a summary under it, a body, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)
 3. [Reposts](#reposts)
-4. [Limitations](#limitations)
+4. [Feeds](#feeds)
+5. [Limitations](#limitations)
 
 ## The content model
 
@@ -62,8 +63,25 @@ flowchart LR
 
 A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who can't read an original made private since. An edit keeps what a post reposts, and lets a repost go without a title; any other post needs one, which the service checks, since the schema can't tell a repost from its body.
 
+## Feeds
+
+The following feed lists the public posts and reposts of the users the viewer follows, from `user_follow_xref` of the [profile module](../profile/Profile.md), and pages by id like a wall. The trending feed lists every public post that isn't a repost: a repost's attention goes to its original, which counts it as three likes, so that a popular post shows once.
+
+```mermaid
+flowchart LR
+  posts[(public posts, not reposts)] --> filters["the filters, and published<br/>in the period and by rankedAt"]
+  filters --> score["likes + 2 × comments + 3 × reposts<br/>÷ (hours old + 2)^1.5"]
+  score --> page["a page by offset,<br/>the highest first"]
+```
+
+Dividing by the age makes a post sink as it gets older, unless it keeps drawing attention; the 2 hours added keep a post of a few minutes from jumping to the top with its first like. The places change with time, so the first page fixes the time they're counted up to, `rankedAt`, which the next pages pass back: the ages stay the same between pages, and the posts published meanwhile stay out of the pages.
+
+Both feeds take the same filters. The text is searched in `post.searchText`, the title, summary and body lowercased with their runs of whitespace collapsed, which Postgres generates on every write. A typo is let through only against `post.titleAndSummaryText`, the same without the body, since a long body has a part close to almost any short query. A repost matches when it or its original matches, so that a plain repost, without text or tags of its own, is found by its original's.
+
 ## Limitations
 
-- Visibility is public or private. `followers` will come with following users.
+- Visibility is public or private. A `followers` visibility can build on following users when a page needs it.
+- The trending feed counts the place of every post of the period on each request. A table of the places, refreshed every few minutes, will come if that gets slow.
+- A post that gets likes, comments or reposts between two pages of the trending feed can move to a page already read, or one not read yet, and show twice or not at all, so a client leaves out a post it already shows. The table of places above would keep them still between its refreshes.
 - Deleting a cover happens after the post's transaction, since MinIO isn't part of it: a failure there leaves an image that no post shows.
 - An edit replaces the whole post, so two edits at once, e.g. from two tabs, keep the one that runs last.

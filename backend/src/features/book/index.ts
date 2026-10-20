@@ -1,6 +1,7 @@
 export { bookReviewRepo } from './book-review.repo.ts';
 export { bookRepo } from './book.repo.ts';
 export {
+  bookAreaSchema,
   bookKeySchema,
   toBook,
   type Book,

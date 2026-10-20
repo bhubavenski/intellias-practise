@@ -1,3 +1,4 @@
+import type { Result } from 'neverthrow';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { insertImageRow } from '../../../../test/images-db.ts';
@@ -7,6 +8,7 @@ import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { contentLikeRepo } from '../content-like.repo.ts';
 import { postRepo, type PostFields } from '../post.repo.ts';
+import type { Post, PostMatch } from '../post.schemas.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -340,5 +342,254 @@ describe('deleting', () => {
 
     expect(await countRows('content')).toBe(0);
     expect(await countRows('post')).toBe(0);
+  });
+});
+
+describe('the feeds', () => {
+  const rankedAt = new Date('2026-10-20T12:00:00.000Z');
+  const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
+  let petarId: number;
+
+  async function createUserId(name: string) {
+    return (await userRepo.create(makeNewUser(name)))._unsafeUnwrap().id;
+  }
+
+  beforeEach(async () => {
+    petarId = await createUserId('petar');
+  });
+
+  async function follow(followerId: number, followedId: number) {
+    await db.insertInto('user_follow_xref').values({ followerId, followedId }).execute();
+  }
+
+  async function publishHoursBeforeRanking(id: number, hours: number) {
+    const createdAt = new Date(rankedAt.getTime() - hours * 60 * 60 * 1000);
+    await db.updateTable('content').set({ createdAt }).where('id', '=', id).execute();
+  }
+
+  async function comment(contentId: number, authorId: number) {
+    await db.insertInto('comment').values({ contentId, authorId, text: 'Agreed' }).execute();
+  }
+
+  async function repost(authorId: number, originalId: number) {
+    const fields = makeFields({ title: null, summary: null, body: '' });
+    return (await postRepo.create(authorId, fields, originalId))._unsafeUnwrap();
+  }
+
+  async function idsOf(posts: Promise<Result<Post[], never>>) {
+    return (await posts)._unsafeUnwrap().map((post) => post.id);
+  }
+
+  describe('findPosts, followedBy', () => {
+    test('keeps the public posts of the users the user follows, without their own', async () => {
+      await follow(ivanId, mariaId);
+      const mariasPost = await createPost(mariaId);
+      await createPost(mariaId, { visibility: 'private' });
+      await createPost(petarId);
+      await createPost(ivanId);
+
+      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followedBy: ivanId }));
+
+      expect(ids).toEqual([mariasPost]);
+    });
+
+    test('keeps the reposts of the users the user follows', async () => {
+      await follow(ivanId, mariaId);
+      const petarsPost = await createPost(petarId);
+      const mariasRepost = await repost(mariaId, petarsPost);
+
+      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followedBy: ivanId }));
+
+      expect(ids).toEqual([mariasRepost]);
+    });
+  });
+
+  describe('findPosts, match', () => {
+    async function findMatching(match: Partial<PostMatch>) {
+      return idsOf(postRepo.findPosts({ viewerId: ivanId, match: { ...noMatch, ...match } }));
+    }
+
+    test.each<{ query: string; where: string }>([
+      { query: 'clean code', where: 'in the title' },
+      { query: 'naming things', where: 'in the summary' },
+      { query: 'review code', where: 'in the body' },
+      { query: 'chapter on', where: 'across a line break of the body' },
+      { query: 'finishd', where: 'with a typo in the title' },
+      { query: 'namng things', where: 'with a typo in the summary' },
+    ])('finds the post by "$query" $where', async ({ query }) => {
+      const id = await createPost(mariaId, {
+        title: 'Finished Clean Code',
+        summary: 'Naming things well',
+        body: 'The chapter\non names changed how I review code.',
+      });
+      await createPost(mariaId, { title: 'Kotlin', summary: null, body: 'Coroutines' });
+
+      expect(await findMatching({ query })).toEqual([id]);
+    });
+
+    test('leaves out a post whose body is only close to the query', async () => {
+      await createPost(mariaId, {
+        title: 'Zero to One',
+        summary: null,
+        body: 'The chapter on clean technology describes why many green startups failed.',
+      });
+
+      expect(await findMatching({ query: 'clean cod' })).toEqual([]);
+    });
+
+    test('keeps the posts that have all of the tags', async () => {
+      const both = await createPost(mariaId, { tagIds: [law.id, ethics.id] });
+      await createPost(mariaId, { tagIds: [law.id] });
+
+      expect(await findMatching({ tagIds: [law.id, ethics.id] })).toEqual([both]);
+    });
+
+    test('keeps the posts about the book, or about a book of any of the areas', async () => {
+      const [cleanCodeId, kotlinId, flutterId] = await insertBooks([
+        makeCatalogBook({ openLibraryKey: 'OL17618370W', area: 'architecture' }),
+        makeCatalogBook({ title: 'Kotlin in Action', area: 'languages' }),
+        makeCatalogBook({ title: 'Flutter in Action', area: 'mobile' }),
+      ]) as [number, number, number];
+      const aboutCleanCode = await createPost(mariaId, { bookId: cleanCodeId });
+      const aboutKotlin = await createPost(mariaId, { bookId: kotlinId });
+      const aboutFlutter = await createPost(mariaId, { bookId: flutterId });
+      await createPost(mariaId);
+
+      expect(await findMatching({ bookKey: 'OL17618370W' })).toEqual([aboutCleanCode]);
+      expect(await findMatching({ areas: ['languages', 'mobile'] })).toEqual([
+        aboutFlutter,
+        aboutKotlin,
+      ]);
+    });
+
+    test('keeps a repost whose original matches', async () => {
+      const original = await createPost(petarId, { title: 'Finished Clean Code' });
+      const mariasRepost = await repost(mariaId, original);
+
+      expect(await findMatching({ query: 'clean code' })).toEqual([mariasRepost, original]);
+    });
+
+    test("leaves out a repost whose original matches only in another user's private post", async () => {
+      const original = await createPost(petarId, { title: 'Finished Clean Code' });
+      await repost(mariaId, original);
+      await postRepo.update(
+        original,
+        makeFields({ title: 'Finished Clean Code', visibility: 'private' })
+      );
+
+      expect(await findMatching({ query: 'clean code' })).toEqual([]);
+    });
+  });
+
+  describe('findPosts, publishedSince', () => {
+    test('keeps the posts published at or after the time', async () => {
+      const recent = await createPost(mariaId);
+      const old = await createPost(mariaId);
+      await publishHoursBeforeRanking(recent, 1);
+      await publishHoursBeforeRanking(old, 25);
+      const dayBefore = new Date(rankedAt.getTime() - 24 * 60 * 60 * 1000);
+
+      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, publishedSince: dayBefore }));
+
+      expect(ids).toEqual([recent]);
+    });
+  });
+
+  describe('findTrendingPosts', () => {
+    function findTrending(filter: Partial<Parameters<typeof postRepo.findTrendingPosts>[0]> = {}) {
+      return idsOf(
+        postRepo.findTrendingPosts({
+          viewerId: ivanId,
+          match: noMatch,
+          publishedSince: undefined,
+          rankedAt,
+          offset: 0,
+          limit: 20,
+          ...filter,
+        })
+      );
+    }
+
+    test('puts a new post with a few likes before an old one with many', async () => {
+      const newWithOneLike = await createPost(mariaId);
+      const oldWithTenLikes = await createPost(mariaId);
+      await publishHoursBeforeRanking(newWithOneLike, 1);
+      await publishHoursBeforeRanking(oldWithTenLikes, 48);
+      await contentLikeRepo.like(ivanId, newWithOneLike);
+      for (let liker = 0; liker < 10; liker += 1) {
+        const likerId = await createUserId(`reader-${liker}`);
+        await contentLikeRepo.like(likerId, oldWithTenLikes);
+      }
+
+      expect(await findTrending()).toEqual([newWithOneLike, oldWithTenLikes]);
+    });
+
+    test('counts a comment as two likes and a repost as three', async () => {
+      const withTwoLikes = await createPost(mariaId);
+      const withTwoComments = await createPost(mariaId);
+      const withOneRepost = await createPost(mariaId);
+      for (const id of [withTwoLikes, withTwoComments, withOneRepost]) {
+        await publishHoursBeforeRanking(id, 5);
+      }
+      await contentLikeRepo.like(ivanId, withTwoLikes);
+      await contentLikeRepo.like(petarId, withTwoLikes);
+      await comment(withTwoComments, ivanId);
+      await comment(withTwoComments, petarId);
+      const petarsRepost = await repost(petarId, withOneRepost);
+      await publishHoursBeforeRanking(petarsRepost, 1);
+
+      expect(await findTrending()).toEqual([withTwoComments, withOneRepost, withTwoLikes]);
+    });
+
+    test('puts the newer of two posts without likes, comments or reposts first', async () => {
+      const newer = await createPost(mariaId);
+      const older = await createPost(mariaId);
+      await publishHoursBeforeRanking(newer, 1);
+      await publishHoursBeforeRanking(older, 5);
+
+      expect(await findTrending()).toEqual([newer, older]);
+    });
+
+    test('leaves out reposts, private posts and the posts published after rankedAt', async () => {
+      const shown = await createPost(mariaId);
+      const privatePost = await createPost(mariaId, { visibility: 'private' });
+      const petarsRepost = await repost(petarId, shown);
+      const afterRanking = await createPost(mariaId);
+      for (const id of [shown, privatePost, petarsRepost]) await publishHoursBeforeRanking(id, 1);
+      await publishHoursBeforeRanking(afterRanking, -1);
+
+      expect(await findTrending()).toEqual([shown]);
+    });
+
+    test("keeps the viewer's own posts and the posts of the users they follow", async () => {
+      await follow(ivanId, mariaId);
+      const ivansPost = await createPost(ivanId);
+      const mariasPost = await createPost(mariaId);
+      const petarsPost = await createPost(petarId);
+      for (const id of [ivansPost, mariasPost, petarsPost]) await publishHoursBeforeRanking(id, 1);
+
+      expect(await findTrending()).toEqual([petarsPost, mariasPost, ivansPost]);
+    });
+
+    test('keeps the posts that match and were published since the time, a page at a time', async () => {
+      const ids: number[] = [];
+      for (const hours of [1, 2, 3, 30]) {
+        const id = await createPost(mariaId, { tagIds: [law.id] });
+        await publishHoursBeforeRanking(id, hours);
+        ids.push(id);
+      }
+      await publishHoursBeforeRanking(await createPost(mariaId), 1);
+      const dayBefore = new Date(rankedAt.getTime() - 24 * 60 * 60 * 1000);
+      const match: PostMatch = { ...noMatch, tagIds: [law.id] };
+
+      const secondPage = await findTrending({
+        match,
+        publishedSince: dayBefore,
+        offset: 1,
+        limit: 1,
+      });
+
+      expect(secondPage).toEqual([ids[1]]);
+    });
   });
 });

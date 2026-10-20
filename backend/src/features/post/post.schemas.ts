@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { repeatedParam } from '../../lib/repeated-param.ts';
 import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
-import { bookKeySchema, type Book } from '../book/index.ts';
+import { searchQuerySchema } from '../../lib/search-query.ts';
+import { bookAreaSchema, bookKeySchema, type Book, type BookArea } from '../book/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
@@ -55,6 +57,57 @@ export const wallQuerySchema = z.object({
 });
 
 export type WallPage = z.output<typeof wallQuerySchema>;
+
+export const FEED_PERIODS = ['day', 'week', 'month', 'year', 'all'] as const;
+
+export type FeedPeriod = (typeof FEED_PERIODS)[number];
+
+/** What a feed's filters keep: the posts that match every one given. */
+export type PostMatch = {
+  /** Normalized as `post.searchText` is. */
+  query: string | undefined;
+  tagIds: number[];
+  bookKey: string | undefined;
+  areas: BookArea[];
+};
+
+const feedFiltersSchema = z.object({
+  query: searchQuerySchema.shape.query.optional(),
+  tagId: repeatedParam(rowIdParamSchema),
+  bookKey: bookKeySchema.optional(),
+  area: repeatedParam(bookAreaSchema),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const followingFeedQuerySchema = feedFiltersSchema
+  .extend({
+    period: z.enum(FEED_PERIODS).default('all'),
+    before: rowIdParamSchema.optional(),
+  })
+  .transform(toFeedPage);
+
+export type FollowingFeedPage = z.output<typeof followingFeedQuerySchema>;
+
+export const trendingFeedQuerySchema = feedFiltersSchema
+  .extend({
+    period: z.enum(FEED_PERIODS).default('week'),
+    rankedAt: z.iso
+      .datetime({ offset: true })
+      .transform((rankedAt) => new Date(rankedAt))
+      .optional(),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .transform(toFeedPage);
+
+export type TrendingFeedPage = z.output<typeof trendingFeedQuerySchema>;
+
+type FeedFilters = Pick<z.output<typeof feedFiltersSchema>, 'query' | 'tagId' | 'bookKey' | 'area'>;
+
+/** The filters, named as the repo takes them, apart from the page. */
+function toFeedPage<T extends FeedFilters>({ query, tagId, bookKey, area, ...page }: T) {
+  const match: PostMatch = { query, tagIds: tagId, bookKey, areas: area };
+  return { match, ...page };
+}
 
 export type PostAuthor = User & { avatar: Image | null };
 

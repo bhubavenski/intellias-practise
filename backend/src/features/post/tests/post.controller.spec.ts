@@ -48,6 +48,10 @@ beforeEach(() => {
     likePost: vi.fn(async () => ok(undefined)),
     unlikePost: vi.fn(async () => ok(undefined)),
     checkPostReadable: vi.fn(),
+    listFollowingFeed: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+    listTrendingFeed: vi.fn(async () =>
+      ok({ posts: [post], rankedAt: new Date('2026-10-20T09:30:00.000Z'), nextOffset: 20 })
+    ),
   };
   app = createApp({ postService }).callback();
 });
@@ -289,5 +293,116 @@ describe('GET /users/:id/posts', () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+  });
+});
+
+describe('GET /feed/following', () => {
+  test('answers 200 with a page of the feed, 20 posts of all time without filters by default', async () => {
+    const response = await asIvan(request(app).get('/feed/following'));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ posts: [postJson], nextBefore: null });
+    expect(postService.listFollowingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+      match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
+      period: 'all',
+      limit: 20,
+    });
+  });
+
+  test('passes the filters, with the query normalized and repeated tags and areas as lists', async () => {
+    const filters = new URLSearchParams([
+      ['query', ' Clean  Code '],
+      ['tagId', '3'],
+      ['tagId', '4'],
+      ['bookKey', 'OL17618370W'],
+      ['area', 'frontend'],
+      ['area', 'mobile'],
+      ['period', 'month'],
+      ['before', '120'],
+      ['limit', '5'],
+    ]);
+
+    await asIvan(request(app).get(`/feed/following?${filters}`));
+
+    expect(postService.listFollowingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+      match: {
+        query: 'clean code',
+        tagIds: [3, 4],
+        bookKey: 'OL17618370W',
+        areas: ['frontend', 'mobile'],
+      },
+      period: 'month',
+      before: 120,
+      limit: 5,
+    });
+  });
+
+  test.each<{ param: string; value: string }>([
+    { param: 'period', value: 'decade' },
+    { param: 'area', value: 'cooking' },
+    { param: 'bookKey', value: 'clean-code' },
+    { param: 'query', value: 'a' },
+    { param: 'tagId', value: '0' },
+  ])('answers 400 INVALID_QUERY for $param=$value, without listing', async ({ param, value }) => {
+    const response = await asIvan(request(app).get('/feed/following').query({ [param]: value }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_QUERY');
+    expect(postService.listFollowingFeed).not.toHaveBeenCalled();
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header', async () => {
+    const response = await request(app).get('/feed/following');
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
+  });
+});
+
+describe('GET /feed/trending', () => {
+  test('answers 200 with a page of the feed, 20 posts of the last week from the first by default', async () => {
+    const response = await asIvan(request(app).get('/feed/trending'));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      posts: [postJson],
+      rankedAt: '2026-10-20T09:30:00.000Z',
+      nextOffset: 20,
+    });
+    expect(postService.listTrendingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+      match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
+      period: 'week',
+      offset: 0,
+      limit: 20,
+    });
+  });
+
+  test('passes rankedAt as a date, with the offset and the period', async () => {
+    await asIvan(
+      request(app)
+        .get('/feed/trending')
+        .query({ rankedAt: '2026-10-20T11:30:00+02:00', offset: '20', period: 'all' })
+    );
+
+    expect(postService.listTrendingFeed).toHaveBeenCalledWith(
+      ivanId,
+      expect.objectContaining({
+        rankedAt: new Date('2026-10-20T09:30:00.000Z'),
+        offset: 20,
+        period: 'all',
+      })
+    );
+  });
+
+  test.each<{ param: string; value: string }>([
+    { param: 'rankedAt', value: 'yesterday' },
+    { param: 'offset', value: '-1' },
+    { param: 'limit', value: '51' },
+  ])('answers 400 INVALID_QUERY for $param=$value, without listing', async ({ param, value }) => {
+    const response = await asIvan(request(app).get('/feed/trending').query({ [param]: value }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_QUERY');
+    expect(postService.listTrendingFeed).not.toHaveBeenCalled();
   });
 });
