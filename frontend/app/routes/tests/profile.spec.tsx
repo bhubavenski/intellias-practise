@@ -21,6 +21,7 @@ beforeEach(() => {
     okAsync({
       user: SIGNED_IN_USER,
       email: null,
+      bio: '',
       avatar: null,
       cover: null,
       interests,

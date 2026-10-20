@@ -82,6 +82,10 @@ export type Profile = {
      */
     email: string | null;
     /**
+     * What the user wrote about themselves, or `''` when they wrote nothing.
+     */
+    bio: string;
+    /**
      * The user's interests, in the order they put them.
      */
     interests: Array<Tag>;
@@ -139,6 +143,13 @@ export type ProfileImageChoice = {
      * One of the signed-in user's images, from `POST /images`, or `null` for none.
      */
     imageId: string | null;
+};
+
+export type Bio = {
+    /**
+     * Trimmed; up to 400 characters, and `''` for none.
+     */
+    bio: string;
 };
 
 /**
@@ -1305,6 +1316,47 @@ export type ReplaceCoverResponses = {
 };
 
 export type ReplaceCoverResponse = ReplaceCoverResponses[keyof ReplaceCoverResponses];
+
+export type ReplaceBioData = {
+    body: Bio;
+    path?: never;
+    query?: never;
+    url: '/me/bio';
+};
+
+export type ReplaceBioErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceBioError = ReplaceBioErrors[keyof ReplaceBioErrors];
+
+export type ReplaceBioResponses = {
+    /**
+     * The bio as it's stored.
+     */
+    200: Bio;
+};
+
+export type ReplaceBioResponse = ReplaceBioResponses[keyof ReplaceBioResponses];
 
 export type ReplaceSocialLinksData = {
     body: SocialLinks;

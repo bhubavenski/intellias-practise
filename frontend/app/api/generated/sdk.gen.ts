@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceBioData, ReplaceBioErrors, ReplaceBioResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -211,6 +211,24 @@ export const replaceAvatar = <ThrowOnError extends boolean = false>(options: Opt
 export const replaceCover = <ThrowOnError extends boolean = false>(options: Options<ReplaceCoverData, ThrowOnError>): RequestResult<ReplaceCoverResponses, ReplaceCoverErrors, ThrowOnError> => (options.client ?? client).put<ReplaceCoverResponses, ReplaceCoverErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/me/cover',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Replace the signed-in user's bio
+ *
+ * Replaces the short text that the signed-in user's profile shows about them, and an empty
+ * one removes it. Fields other than `bio` are dropped. A valid token whose user no longer
+ * exists gets 401 `INVALID_ACCESS_TOKEN`.
+ *
+ */
+export const replaceBio = <ThrowOnError extends boolean = false>(options: Options<ReplaceBioData, ThrowOnError>): RequestResult<ReplaceBioResponses, ReplaceBioErrors, ThrowOnError> => (options.client ?? client).put<ReplaceBioResponses, ReplaceBioErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/me/bio',
     ...options,
     headers: {
         'Content-Type': 'application/json',

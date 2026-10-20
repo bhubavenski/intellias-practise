@@ -22,6 +22,7 @@ function makeMariasProfile(follows: Partial<Profile> = {}): Profile {
   return {
     user: maria,
     email: null,
+    bio: '',
     avatar: null,
     cover: null,
     interests,

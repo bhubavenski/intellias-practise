@@ -7,6 +7,7 @@ export function profileWith(sections: Partial<Pick<Profile, ProfileSectionName>>
   return {
     user: { id: 1, name: 'ivan' },
     email: null,
+    bio: '',
     avatar: null,
     cover: null,
     interests: [],
