@@ -35,6 +35,8 @@ export const constraints = {
   user_name_key: { table: 'user', kind: 'unique', columns: ['name'] },
   user_author_xref_author_fkey: { table: 'user_author_xref', kind: 'foreign', columns: ['authorId'], references: 'author' },
   user_author_xref_user_fkey: { table: 'user_author_xref', kind: 'foreign', columns: ['userId'], references: 'user' },
+  user_follow_xref_followed_fkey: { table: 'user_follow_xref', kind: 'foreign', columns: ['followedId'], references: 'user' },
+  user_follow_xref_follower_fkey: { table: 'user_follow_xref', kind: 'foreign', columns: ['followerId'], references: 'user' },
   user_social_link_user_fkey: { table: 'user_social_link', kind: 'foreign', columns: ['userId'], references: 'user' },
   user_tag_xref_tag_fkey: { table: 'user_tag_xref', kind: 'foreign', columns: ['tagId'], references: 'tag' },
   user_tag_xref_user_fkey: { table: 'user_tag_xref', kind: 'foreign', columns: ['userId'], references: 'user' },

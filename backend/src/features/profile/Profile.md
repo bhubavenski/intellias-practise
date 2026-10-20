@@ -2,10 +2,11 @@
 
 [← Features](../Features.md)
 
-What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), turns the names of the interests into tags through the `TagService` of the [tag module](../tag/Tag.md), and keeps the authors a user follows from the catalog of the [author module](../author/Author.md). Its tables are deleted with the user, through their foreign keys.
+What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [openapi/openapi.yaml](../../../../openapi/openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), turns the names of the interests into tags through the `TagService` of the [tag module](../tag/Tag.md), and keeps the authors a user follows from the catalog of the [author module](../author/Author.md), and the users they follow. Its tables are deleted with the user, through their foreign keys.
 
 1. [The avatar and the cover](#the-avatar-and-the-cover)
-2. [Limitations](#limitations)
+2. [Following users](#following-users)
+3. [Limitations](#limitations)
 
 ## The avatar and the cover
 
@@ -22,6 +23,10 @@ flowchart LR
 ```
 
 The avatar and the cover are images of the [image module](../image/Image.md), which checks, resizes and stores the file, and serves it. The user's row keeps their ids, in `user.avatarImageId` and `user.coverImageId`, which only this module writes. The [user module](../user/User.md) reads the avatar too, for `GET /me`. `null` removes one. An image can be both, or also a post's cover: the foreign keys keep an image that something still shows, and deleting it is skipped.
+
+## Following users
+
+A follow is a row of `user_follow_xref`, from the follower to the user they follow. As with a like, following again changes nothing, and so does unfollowing a user who isn't followed. A user can't follow themself: the service answers 422 `CANNOT_FOLLOW_YOURSELF`, and the table's CHECK keeps such a row out. A profile counts the user's followers and the users they follow, and tells the viewer whether they follow the user.
 
 ## Limitations
 

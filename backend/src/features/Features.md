@@ -16,7 +16,7 @@ Users, their credentials and their email: looking a user up, saving one with the
 
 ### [Profile](./profile/Profile.md)
 
-What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it.
+What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it, and the users they follow.
 
 ### [Tag](./tag/Tag.md)
 

@@ -62,6 +62,9 @@ describe('PUT /me/social-links, then GET /users/:id/profile', () => {
         interests: [],
         followedAuthors: [],
         socialLinks,
+        followerCount: 0,
+        followingCount: 0,
+        followedByMe: false,
       },
     });
   });
@@ -290,5 +293,73 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
 
     expect(deleted.status).toBe(204);
     expect((await request(app).get(`/images/${portrait.id}`)).status).toBe(404);
+  });
+});
+
+describe('PUT and DELETE /users/:id/follow, then GET /users/:id/profile', () => {
+  let maria: SignedUp;
+
+  function followAs(follower: SignedUp, userId: number) {
+    return request(app)
+      .put(`/users/${userId}/follow`)
+      .set('Authorization', `Bearer ${follower.accessToken}`);
+  }
+
+  function unfollowAs(follower: SignedUp, userId: number) {
+    return request(app)
+      .delete(`/users/${userId}/follow`)
+      .set('Authorization', `Bearer ${follower.accessToken}`);
+  }
+
+  beforeEach(async () => {
+    maria = await signUp('maria');
+  });
+
+  test('counts the follow on both profiles, and tells the follower they follow the user', async () => {
+    const response = await followAs(ivan, maria.user.id);
+
+    expect(response.status).toBe(204);
+    const mariaSeenByIvan = (await getProfileAs(ivan, maria.user.id)).body.profile;
+    expect(mariaSeenByIvan).toMatchObject({ followerCount: 1, followingCount: 0, followedByMe: true });
+    const ivanSeenByMaria = (await getProfileAs(maria, ivan.user.id)).body.profile;
+    expect(ivanSeenByMaria).toMatchObject({ followerCount: 0, followingCount: 1, followedByMe: false });
+  });
+
+  test('stops counting the follow after DELETE', async () => {
+    await followAs(ivan, maria.user.id);
+
+    const response = await unfollowAs(ivan, maria.user.id);
+
+    expect(response.status).toBe(204);
+    const profile = (await getProfileAs(ivan, maria.user.id)).body.profile;
+    expect(profile).toMatchObject({ followerCount: 0, followedByMe: false });
+  });
+
+  test('answers 404 USER_NOT_FOUND to a follow of an id nobody has', async () => {
+    const response = await followAs(ivan, maria.user.id + 1);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+  });
+
+  test("answers 422 CANNOT_FOLLOW_YOURSELF to a follow of the user's own id", async () => {
+    const response = await followAs(ivan, ivan.user.id);
+
+    expect(response.status).toBe(422);
+    expect(response.body.code).toBe('CANNOT_FOLLOW_YOURSELF');
+  });
+
+  test('DELETE /me deletes a user who follows and is followed', async () => {
+    await followAs(ivan, maria.user.id);
+    await followAs(maria, ivan.user.id);
+
+    const response = await request(app)
+      .delete('/me')
+      .set('Authorization', `Bearer ${ivan.accessToken}`)
+      .send({ password: makeRegistration('ivan').password });
+
+    expect(response.status).toBe(204);
+    const profile = (await getProfileAs(maria, maria.user.id)).body.profile;
+    expect(profile).toMatchObject({ followerCount: 0, followingCount: 0 });
   });
 });

@@ -19,6 +19,8 @@ const LOG_SOURCE = { file: 'profile.controller.ts' };
 
 type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 
+type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
+
 type OwnProfileError =
   | InvalidBody
   | ServiceError<
@@ -40,6 +42,27 @@ function sendProfileError(ctx: Context, error: ProfileError) {
     default: {
       const unhandled: never = error.type;
       throw new Error('Unhandled profile error', { cause: unhandled });
+    }
+  }
+}
+
+function sendFollowError(ctx: Context, error: FollowError) {
+  switch (error.type) {
+    case 'UNKNOWN_USER':
+      ctx.status = 404;
+      ctx.body = { code: 'USER_NOT_FOUND', message: 'User not found' };
+      return;
+    case 'CANNOT_FOLLOW_YOURSELF':
+      ctx.status = 422;
+      ctx.body = { code: 'CANNOT_FOLLOW_YOURSELF', message: 'You cannot follow yourself' };
+      return;
+    case 'USER_NOT_FOUND':
+      ctx.status = 401;
+      ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
+      return;
+    default: {
+      const unhandled: never = error;
+      throw new Error('Unhandled follow error', { cause: unhandled });
     }
   }
 }
@@ -90,6 +113,34 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
         ctx.body = { profile };
       },
       (error) => sendProfileError(ctx, error)
+    );
+  });
+
+  router.put('/users/:id/follow', requireAuth, async (ctx) => {
+    const userId = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!userId.success) return sendFollowError(ctx, { type: 'UNKNOWN_USER' });
+
+    const result = await profileService.followUser(ctx.state.auth.userId, userId.data);
+
+    result.match(
+      () => {
+        ctx.status = 204;
+      },
+      (error) => sendFollowError(ctx, error)
+    );
+  });
+
+  router.delete('/users/:id/follow', requireAuth, async (ctx) => {
+    const userId = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!userId.success) return sendFollowError(ctx, { type: 'UNKNOWN_USER' });
+
+    const result = await profileService.unfollowUser(ctx.state.auth.userId, userId.data);
+
+    result.match(
+      () => {
+        ctx.status = 204;
+      },
+      (error) => sendFollowError(ctx, error)
     );
   });
 

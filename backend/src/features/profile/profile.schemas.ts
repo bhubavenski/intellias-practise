@@ -68,7 +68,13 @@ export const profileImageChoiceSchema = z.object({
   imageId: imageIdSchema.nullable(),
 });
 
-export type Profile = {
+export type FollowCounts = {
+  followerCount: number;
+  followingCount: number;
+  followedByMe: boolean;
+};
+
+export type Profile = FollowCounts & {
   user: User;
   email: string | null;
   avatar: Image | null;

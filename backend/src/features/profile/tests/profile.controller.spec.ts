@@ -27,6 +27,9 @@ const profile = {
   interests,
   followedAuthors,
   socialLinks: links,
+  followerCount: 3,
+  followingCount: 5,
+  followedByMe: true,
 };
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 
@@ -40,6 +43,8 @@ beforeEach(() => {
     replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
     replaceProfileImage: vi.fn(async () => ok(portrait)),
+    followUser: vi.fn(async () => ok(undefined)),
+    unfollowUser: vi.fn(async () => ok(undefined)),
   };
   app = createApp({ profileService }).callback();
 });
@@ -327,5 +332,75 @@ describe.each<ProfileImageSlot>(['avatar', 'cover'])('PUT /me/%s', (slot) => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
     expect(profileService.replaceProfileImage).not.toHaveBeenCalled();
+  });
+});
+
+describe.each<{ method: 'put' | 'delete'; serviceMethod: 'followUser' | 'unfollowUser' }>([
+  { method: 'put', serviceMethod: 'followUser' },
+  { method: 'delete', serviceMethod: 'unfollowUser' },
+])('$method /users/:id/follow', ({ method, serviceMethod }) => {
+  function changeFollow(id: string | number) {
+    return request(app)[method](`/users/${id}/follow`).set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('answers 204 for the signed-in user and the user in the path', async () => {
+    const response = await changeFollow(8);
+
+    expect(response.status).toBe(204);
+    expect(profileService[serviceMethod]).toHaveBeenCalledExactlyOnceWith(user.id, 8);
+  });
+
+  test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
+    profileService[serviceMethod].mockImplementation(async () => err({ type: 'UNKNOWN_USER' }));
+
+    const response = await changeFollow(8);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+  });
+
+  test('answers 404 USER_NOT_FOUND for an id that is not a positive integer, without calling the service', async () => {
+    const response = await changeFollow('ivan');
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+    expect(profileService[serviceMethod]).not.toHaveBeenCalled();
+  });
+
+  test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header', async () => {
+    const response = await request(app)[method]('/users/8/follow');
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
+    expect(profileService[serviceMethod]).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /users/:id/follow', () => {
+  test("answers 422 CANNOT_FOLLOW_YOURSELF for the signed-in user's own id", async () => {
+    profileService.followUser.mockImplementation(async () =>
+      err({ type: 'CANNOT_FOLLOW_YOURSELF' })
+    );
+
+    const response = await request(app)
+      .put(`/users/${user.id}/follow`)
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(422);
+    expect(response.body).toEqual({
+      code: 'CANNOT_FOLLOW_YOURSELF',
+      message: 'You cannot follow yourself',
+    });
+  });
+
+  test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
+    profileService.followUser.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await request(app)
+      .put('/users/8/follow')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 });

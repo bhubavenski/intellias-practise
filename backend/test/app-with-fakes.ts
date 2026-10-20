@@ -11,6 +11,7 @@ import { interestRepo } from '../src/features/profile/interest.repo.ts';
 import { profileImageRepo } from '../src/features/profile/profile-image.repo.ts';
 import { createProfileService } from '../src/features/profile/profile.service.ts';
 import { socialLinkRepo } from '../src/features/profile/social-link.repo.ts';
+import { userFollowRepo } from '../src/features/profile/user-follow.repo.ts';
 import { createTagService, tagRepo } from '../src/features/tag/index.ts';
 import { createUserService, userRepo } from '../src/features/user/index.ts';
 import { createApp } from '../src/create-app.ts';
@@ -33,6 +34,7 @@ export function createAppWithFakes() {
     socialLinkRepo,
     interestRepo,
     followedAuthorRepo,
+    userFollowRepo,
   });
   const postService = createPostService({
     postRepo,

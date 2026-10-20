@@ -52,6 +52,15 @@ function invalidAuthorRef(): InvalidRef<'authorId'> {
   };
 }
 
+function invalidFollowRef(key: 'followerId' | 'followedId'): InvalidRef<typeof key> {
+  return {
+    type: 'INVALID_REF',
+    entity: 'user_follow_xref',
+    key,
+    cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
+  };
+}
+
 let deps: { [K in keyof ProfileDeps]: Mocked<ProfileDeps[K]> };
 let profileService: ProfileService;
 
@@ -82,6 +91,11 @@ beforeEach(() => {
       findByUser: vi.fn(async () => ok([martin])),
       replaceForUser: vi.fn(async () => ok(undefined)),
     },
+    userFollowRepo: {
+      follow: vi.fn(async () => ok(undefined)),
+      unfollow: vi.fn(async () => ok(undefined)),
+      findCounts: vi.fn(async () => ok({ followerCount: 3, followingCount: 5, followedByMe: true })),
+    },
   };
   profileService = createProfileService(deps);
 });
@@ -98,8 +112,12 @@ describe('getProfile', () => {
       interests: [law],
       followedAuthors: [martin],
       socialLinks: links,
+      followerCount: 3,
+      followingCount: 5,
+      followedByMe: true,
     });
     expect(deps.userService.getAccount).toHaveBeenCalledWith(1);
+    expect(deps.userFollowRepo.findCounts).toHaveBeenCalledWith(1, anotherUserId);
     expect(deps.profileImageRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.interestRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.followedAuthorRepo.findByUser).toHaveBeenCalledWith(1);
@@ -302,5 +320,56 @@ describe('replaceProfileImage', () => {
     const result = await profileService.replaceProfileImage(1, 'avatar', null);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
+describe('followUser', () => {
+  test('stores that the user follows the other user', async () => {
+    const result = await profileService.followUser(1, anotherUserId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.userFollowRepo.follow).toHaveBeenCalledExactlyOnceWith(1, anotherUserId);
+  });
+
+  test('returns CANNOT_FOLLOW_YOURSELF for the user’s own id, without writing', async () => {
+    const result = await profileService.followUser(1, 1);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'CANNOT_FOLLOW_YOURSELF' });
+    expect(deps.userFollowRepo.follow).not.toHaveBeenCalled();
+  });
+
+  test('returns UNKNOWN_USER for an id that is no user’s', async () => {
+    deps.userFollowRepo.follow.mockImplementation(async () => err(invalidFollowRef('followedId')));
+
+    const result = await profileService.followUser(1, 999);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_USER' });
+  });
+
+  test('returns USER_NOT_FOUND when the signed-in user was deleted after their token was issued', async () => {
+    deps.userFollowRepo.follow.mockImplementation(async () => err(invalidFollowRef('followerId')));
+
+    const result = await profileService.followUser(1, anotherUserId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+  });
+});
+
+describe('unfollowUser', () => {
+  test('removes that the user follows the other user', async () => {
+    const result = await profileService.unfollowUser(1, anotherUserId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.userFollowRepo.unfollow).toHaveBeenCalledExactlyOnceWith(1, anotherUserId);
+  });
+
+  test('returns UNKNOWN_USER for an id that is no user’s, without writing', async () => {
+    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const result = await profileService.unfollowUser(1, 999);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_USER' });
+    expect(deps.userService.getUserById).toHaveBeenCalledWith(999);
+    expect(deps.userFollowRepo.unfollow).not.toHaveBeenCalled();
   });
 });

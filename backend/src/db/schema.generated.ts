@@ -133,6 +133,12 @@ export interface UserAuthorXref {
   userId: number;
 }
 
+export interface UserFollowXref {
+  createdAt: Generated<Timestamp>;
+  followedId: number;
+  followerId: number;
+}
+
 export interface UserSocialLink {
   platform: string;
   url: string;
@@ -161,6 +167,7 @@ export interface DB {
   tag: Tag;
   user: User;
   user_author_xref: UserAuthorXref;
+  user_follow_xref: UserFollowXref;
   user_social_link: UserSocialLink;
   user_tag_xref: UserTagXref;
 }
