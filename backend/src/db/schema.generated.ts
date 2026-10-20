@@ -19,6 +19,7 @@ export interface Author {
 }
 
 export interface Book {
+  area: string;
   authorNames: Generated<string[]>;
   coverId: number | null;
   firstPublishYear: number | null;
@@ -26,6 +27,11 @@ export interface Book {
   openLibraryKey: string;
   searchText: string;
   title: string;
+}
+
+export interface BookTagXref {
+  bookId: number;
+  tagId: number;
 }
 
 export interface Comment {
@@ -127,6 +133,7 @@ export interface UserTagXref {
 export interface DB {
   author: Author;
   book: Book;
+  book_tag_xref: BookTagXref;
   comment: Comment;
   comment_like_xref: CommentLikeXref;
   content: Content;

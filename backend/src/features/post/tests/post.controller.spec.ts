@@ -92,7 +92,6 @@ describe('POST /posts', () => {
     { error: 'IMAGE_IN_USE', status: 409, code: 'IMAGE_IN_USE' },
     { error: 'USER_NOT_FOUND', status: 401, code: 'INVALID_ACCESS_TOKEN' },
     { error: 'UNKNOWN_BOOK', status: 422, code: 'UNKNOWN_BOOK' },
-    { error: 'BOOK_CATALOG_UNAVAILABLE', status: 503, code: 'BOOK_CATALOG_UNAVAILABLE' },
   ] as const)(
     'answers $status $code when the service returns $error',
     async ({ error, status, code }) => {

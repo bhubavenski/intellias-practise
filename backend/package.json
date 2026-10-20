@@ -13,6 +13,7 @@
     "db:seed": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run",
     "db:seed:demo": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run --env demo",
     "db:fetch-authors": "node --env-file-if-exists=.env.local src/db/fetch-open-library-authors.script.ts",
+    "db:fetch-books": "node --env-file-if-exists=.env.local src/db/fetch-open-library-books.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",

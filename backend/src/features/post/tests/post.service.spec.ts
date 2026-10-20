@@ -84,7 +84,7 @@ beforeEach(() => {
       getOwnImage: vi.fn(async () => ok({ id: coverId, width: 1600, height: 900 })),
       deleteImage: vi.fn(async () => {}),
     },
-    bookService: { findOrStoreBook: vi.fn(async () => ok(5)) },
+    bookService: { findBookId: vi.fn(async () => ok(5)) },
     contentLikeRepo: {
       like: vi.fn(async () => ok(undefined)),
       unlike: vi.fn(async () => ok(undefined)),
@@ -131,10 +131,10 @@ describe('createPost', () => {
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
-  test("stores the id of the draft's book, found or stored by its key", async () => {
+  test("stores the id of the catalog's book with the draft's key", async () => {
     await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL17618370W' }));
 
-    expect(deps.bookService.findOrStoreBook).toHaveBeenCalledWith('OL17618370W');
+    expect(deps.bookService.findBookId).toHaveBeenCalledWith('OL17618370W');
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       ivanId,
       expect.objectContaining({ bookId: 5 }),
@@ -142,17 +142,14 @@ describe('createPost', () => {
     );
   });
 
-  test.each(['UNKNOWN_BOOK', 'BOOK_CATALOG_UNAVAILABLE'] as const)(
-    'returns %s from the book service, without storing',
-    async (error) => {
-      deps.bookService.findOrStoreBook.mockImplementation(async () => err({ type: error }));
+  test('returns UNKNOWN_BOOK for a key the catalog has no book for, without storing', async () => {
+    deps.bookService.findBookId.mockImplementation(async () => err({ type: 'UNKNOWN_BOOK' }));
 
-      const result = await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL1W' }));
+    const result = await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL1W' }));
 
-      expect(result._unsafeUnwrapErr()).toEqual({ type: error });
-      expect(deps.postRepo.create).not.toHaveBeenCalled();
-    }
-  );
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_BOOK' });
+    expect(deps.postRepo.create).not.toHaveBeenCalled();
+  });
 
   test("returns IMAGE_IN_USE when the cover's unique key is taken", async () => {
     deps.postRepo.create.mockImplementation(async () =>

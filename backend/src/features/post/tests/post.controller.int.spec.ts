@@ -1,23 +1,15 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
-import { createFakeOpenLibrary, type FakeOpenLibrary } from '../../../../test/fake-open-library.ts';
+import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { makeImageFile } from '../../../../test/images.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 
 type App = ReturnType<typeof createAppWithFakes>;
 type SignedUp = { id: number; accessToken: string };
 
-const cleanCode = {
-  openLibraryKey: 'OL17618370W',
-  title: 'Clean Code',
-  authorNames: ['Robert C. Martin'],
-  firstPublishYear: 2008,
-  coverId: 8065615,
-};
 
 let app: App;
-let openLibrary: FakeOpenLibrary;
 let ivan: SignedUp;
 let maria: SignedUp;
 
@@ -46,8 +38,7 @@ async function publish(user: SignedUp, draft: object) {
 }
 
 beforeEach(async () => {
-  openLibrary = createFakeOpenLibrary([cleanCode]);
-  app = createAppWithFakes(openLibrary);
+  app = createAppWithFakes();
   ivan = await signUp('ivan');
   maria = await signUp('maria');
 });
@@ -105,10 +96,10 @@ describe('publishing', () => {
 });
 
 describe('a post about a book', () => {
-  test("shows the book from Open Library, which a later post links while it's down", async () => {
-    const first = await publish(ivan, { title: 'Started it', bookKey: 'OL17618370W' });
-    openLibrary.isDown = true;
+  test("shows the catalog's book, which another user's post links too", async () => {
+    await insertBooks([makeCatalogBook({ openLibraryKey: 'OL17618370W', area: 'architecture' })]);
 
+    const first = await publish(ivan, { title: 'Started it', bookKey: 'OL17618370W' });
     const second = await publish(maria, { title: 'Me too', bookKey: 'OL17618370W' });
 
     expect(first.book).toEqual({
@@ -117,11 +108,12 @@ describe('a post about a book', () => {
       authorNames: ['Robert C. Martin'],
       firstPublishYear: 2008,
       coverUrl: 'https://covers.openlibrary.org/b/id/8065615-M.jpg',
+      area: 'architecture',
     });
     expect(second.book).toEqual(first.book);
   });
 
-  test('answers 422 UNKNOWN_BOOK for a key that Open Library has no work for', async () => {
+  test('answers 422 UNKNOWN_BOOK for a key the catalog has no book for', async () => {
     const response = await as(ivan, request(app).post('/posts')).send({
       title: 'Notes',
       bookKey: 'OL1W',
@@ -129,18 +121,6 @@ describe('a post about a book', () => {
 
     expect(response.status).toBe(422);
     expect(response.body.code).toBe('UNKNOWN_BOOK');
-  });
-
-  test('answers 503 BOOK_CATALOG_UNAVAILABLE for a new book while Open Library is down', async () => {
-    openLibrary.isDown = true;
-
-    const response = await as(ivan, request(app).post('/posts')).send({
-      title: 'Notes',
-      bookKey: 'OL17618370W',
-    });
-
-    expect(response.status).toBe(503);
-    expect(response.body.code).toBe('BOOK_CATALOG_UNAVAILABLE');
   });
 });
 

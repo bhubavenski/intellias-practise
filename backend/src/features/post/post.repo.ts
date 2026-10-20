@@ -3,7 +3,7 @@ import { err, ok, safeTry, type Result } from 'neverthrow';
 import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
-import { toBook, type Book } from '../book/index.ts';
+import { toBook, type Book, type BookArea } from '../book/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type { Tag } from '../tag/index.ts';
 import type { Post, Visibility } from './post.schemas.ts';
@@ -158,6 +158,7 @@ class PostRepo extends BaseRepo<'post'> {
           'book.authorNames as bookAuthorNames',
           'book.firstPublishYear as bookFirstPublishYear',
           'book.coverId as bookCoverId',
+          'book.area as bookArea',
           sql<number>`(select count(*)::int from content_like_xref l where l."contentId" = content.id)`.as(
             'likeCount'
           ),
@@ -238,6 +239,7 @@ type PostRow = {
   bookAuthorNames: string[] | null;
   bookFirstPublishYear: number | null;
   bookCoverId: number | null;
+  bookArea: string | null;
   likeCount: number;
   commentCount: number;
   likedByMe: boolean;
@@ -273,13 +275,15 @@ function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
 
 /** The left join leaves the book's columns null when the post is about no book. */
 function bookOf(row: PostRow): Book | null {
-  if (row.bookKey === null || row.bookTitle === null) return null;
+  if (row.bookKey === null || row.bookTitle === null || row.bookArea === null) return null;
   return toBook({
     openLibraryKey: row.bookKey,
     title: row.bookTitle,
     authorNames: row.bookAuthorNames ?? [],
     firstPublishYear: row.bookFirstPublishYear,
     coverId: row.bookCoverId,
+    // The table's CHECK allows only the areas.
+    area: row.bookArea as BookArea,
   });
 }
 

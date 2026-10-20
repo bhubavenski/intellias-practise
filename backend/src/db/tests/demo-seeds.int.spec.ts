@@ -12,17 +12,19 @@ import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 import { seed as seedReaders } from '../demo-seeds/01-readers.ts';
-import { seed as seedBooks } from '../demo-seeds/02-books.ts';
-import { seedPosts } from '../demo-seeds/03-posts.ts';
-import { seed as seedCommentsAndLikes } from '../demo-seeds/04-comments-and-likes.ts';
+import { seedPosts } from '../demo-seeds/02-posts.ts';
+import { seed as seedCommentsAndLikes } from '../demo-seeds/03-comments-and-likes.ts';
 import type { SeedAuthor } from '../open-library-authors.ts';
+import type { SeedBook } from '../open-library-books.ts';
 import { upsertAuthors } from '../seeds/authors.ts';
+import { upsertBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
 
 const knex = createTestKnex(CONFIG);
 let storage: FakeObjectStorage;
 
 const AUTHORS_FILE = new URL('../seeds/open-library-authors.json', import.meta.url);
+const BOOKS_FILE = new URL('../seeds/open-library-books.json', import.meta.url);
 
 beforeEach(() => {
   storage = createFakeObjectStorage();
@@ -46,6 +48,16 @@ async function seedFollowedAuthors() {
   );
 }
 
+/** The books that the demo posts are about, from the books seed's file, without the rest. */
+async function seedLinkedBooks() {
+  const keys = new Set(DEMO_POSTS.map((post) => post.bookKey));
+  const books: SeedBook[] = JSON.parse(await fs.readFile(BOOKS_FILE, 'utf8'));
+  await upsertBooks(
+    knex,
+    books.filter((book) => keys.has(book.openLibraryKey))
+  );
+}
+
 /** A demo reader's id, and an access token from signing in with the demo password. */
 async function signInAsDemoReader(app: ReturnType<typeof createAppWithFakes>, name: string) {
   const [{ id }] = await knex('user').select('id').where('name', name);
@@ -55,7 +67,6 @@ async function signInAsDemoReader(app: ReturnType<typeof createAppWithFakes>, na
 
 async function runDemoSeeds() {
   await seedReaders(knex);
-  await seedBooks(knex);
   await seedPosts(knex, storage);
   await seedCommentsAndLikes(knex);
 }
@@ -91,10 +102,11 @@ const COMMENT_COUNT = DEMO_COMMENTS.reduce(
 const COVER_COUNT = DEMO_POSTS.filter((post) => post.cover !== null).length;
 
 describe('the demo seeds', () => {
-  describe('after the tags and the authors', () => {
+  describe('after the tags, the authors and the books', () => {
     beforeEach(async () => {
       await seedTags(knex);
       await seedFollowedAuthors();
+      await seedLinkedBooks();
     });
 
     test('lets every demo reader log in with the demo password', async () => {

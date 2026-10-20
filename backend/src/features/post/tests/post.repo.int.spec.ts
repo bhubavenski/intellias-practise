@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { bookRepo } from '../../book/index.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { contentLikeRepo } from '../content-like.repo.ts';
@@ -81,17 +81,11 @@ describe('create, then findPosts', () => {
   });
 
   test('shows the book the post is about, with its cover from Open Library', async () => {
-    const bookId = (
-      await bookRepo.upsert({
-        openLibraryKey: 'OL17618370W',
-        title: 'Clean Code',
-        authorNames: ['Robert C. Martin'],
-        firstPublishYear: 2008,
-        coverId: 8065615,
-      })
-    )._unsafeUnwrap();
+    const [bookId] = await insertBooks([
+      makeCatalogBook({ openLibraryKey: 'OL17618370W', area: 'architecture' }),
+    ]);
 
-    const id = await createPost(ivanId, { bookId });
+    const id = await createPost(ivanId, { bookId: bookId! });
 
     const [post] = await findPosts({ viewerId: ivanId, ids: [id] });
     expect(post?.book).toEqual({
@@ -100,6 +94,7 @@ describe('create, then findPosts', () => {
       authorNames: ['Robert C. Martin'],
       firstPublishYear: 2008,
       coverUrl: 'https://covers.openlibrary.org/b/id/8065615-M.jpg',
+      area: 'architecture',
     });
   });
 

@@ -75,14 +75,7 @@ function sendPostError(ctx: Context, error: PostError) {
       return;
     case 'UNKNOWN_BOOK':
       ctx.status = 422;
-      ctx.body = { code: 'UNKNOWN_BOOK', message: 'Open Library has no such book' };
-      return;
-    case 'BOOK_CATALOG_UNAVAILABLE':
-      ctx.status = 503;
-      ctx.body = {
-        code: 'BOOK_CATALOG_UNAVAILABLE',
-        message: 'The book catalog can not be reached, try again later',
-      };
+      ctx.body = { code: 'UNKNOWN_BOOK', message: 'The catalog has no such book' };
       return;
     default: {
       const unhandled: never = error;

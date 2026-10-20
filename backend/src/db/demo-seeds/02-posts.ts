@@ -4,7 +4,6 @@ import sharp from 'sharp';
 import { objectKeyOf, STORED_TYPE } from '../../features/image/image.service.ts';
 import type { ObjectStorage } from '../../lib/object-storage.ts';
 import { objectStorage } from '../../storage.ts';
-import { DEMO_BOOKS } from '../demo-data/books.ts';
 import {
   findDemoPosts,
   findDemoReaderIds,
@@ -150,7 +149,7 @@ function drawCover({ from, to }: DemoCover): Promise<Buffer> {
 }
 
 async function findBookIds(knex: Knex): Promise<Map<string, number>> {
-  const keys = DEMO_BOOKS.map((book) => book.openLibraryKey);
+  const keys = DEMO_POSTS.flatMap((post) => (post.bookKey === null ? [] : [post.bookKey]));
   const rows: { id: number; openLibraryKey: string }[] = await knex('book')
     .select('id', 'openLibraryKey')
     .whereIn('openLibraryKey', keys);

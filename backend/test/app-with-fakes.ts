@@ -15,15 +15,14 @@ import { createTagService, tagRepo } from '../src/features/tag/index.ts';
 import { createUserService, userRepo } from '../src/features/user/index.ts';
 import { createApp } from '../src/create-app.ts';
 import { createFakeObjectStorage } from './fake-object-storage.ts';
-import { createFakeOpenLibrary, type FakeOpenLibrary } from './fake-open-library.ts';
 
 /**
- * The app with its real services and database, but the images' files kept in memory and Open
- * Library faked, so that no test reaches MinIO or the network.
+ * The app with its real services and database, but the images' files kept in memory, so that no
+ * test reaches MinIO.
  */
-export function createAppWithFakes(openLibrary: FakeOpenLibrary = createFakeOpenLibrary()) {
+export function createAppWithFakes() {
   const imageService = createImageService({ imageRepo, objectStorage: createFakeObjectStorage() });
-  const bookService = createBookService({ bookRepo, openLibrary });
+  const bookService = createBookService({ bookRepo });
   const userService = createUserService(userRepo);
   const tagService = createTagService(tagRepo);
   const profileService = createProfileService({

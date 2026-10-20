@@ -18,7 +18,6 @@ import { createBookRouter } from './features/book/book.controller.ts';
 import {
   bookRepo,
   createBookService,
-  createOpenLibrary,
   type BookService,
 } from './features/book/index.ts';
 import { createCommentRouter } from './features/comment/comment.controller.ts';
@@ -82,7 +81,7 @@ export type Deps = {
 const userService = createUserService(userRepo);
 const tagService = createTagService(tagRepo);
 const imageService = createImageService({ imageRepo, objectStorage });
-const bookService = createBookService({ bookRepo, openLibrary: createOpenLibrary() });
+const bookService = createBookService({ bookRepo });
 const postService = createPostService({
   postRepo,
   userService,

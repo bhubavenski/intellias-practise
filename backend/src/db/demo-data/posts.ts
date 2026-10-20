@@ -91,7 +91,7 @@ Of course, not everything in the catalog is equally useful, and I will admit tha
 A few practical things I would pass on to anyone who wants to try this on frightening code. First, get the tests before touching anything, even if they are crude. Second, commit after every step that works, so that you can always return to a green state. Third, keep the steps small enough that you could explain each one in a sentence. Fourth, do not mix cleanup with features in the same commit, because your reviewers and your future self will want to separate them. Fifth, stop when the code is good enough for the change you came to make. Refactoring has no natural end, and the temptation to keep polishing is real.
 
 I also learned something about fear. The reason that module was frightening was not that it was complicated. It was that nobody could tell whether a change was safe. Tests and small steps turned that fear into a routine. Today a junior colleague changed one of its rules in an hour, with confidence, and nobody asked me for permission or reassurance. That is the best review I can imagine for the book, and it is why I now keep a copy at my desk.`,
-    bookKey: "OL16551230W",
+    bookKey: "OL17820325W",
     tags: ["Software engineering", "Testing"],
     visibility: "public",
     daysAgo: 9,
@@ -158,7 +158,7 @@ I do not want to give the impression that the book is a manual for better meetin
 A few cautions. Some of the studies in the book, particularly those on priming, have not held up well in later attempts to replicate them, and Kahneman acknowledged this in public. I read the book with that in mind, and I find that the central ideas, such as anchoring, loss aversion and the planning fallacy, remain well supported and useful. It is also worth saying that fast thinking is not the enemy. Intuition built on long experience in a stable environment is often excellent, and the book says so: a chess master or an experienced nurse can see a problem before they can explain it. The trouble is that intuition feels the same whether it is based on skill or on wishful thinking, and a meeting room is not a place that gives quick feedback.
 
 So here is what I changed in how I run reviews. Estimates are written before they are discussed. Every large decision gets a premortem. We start with the base rate and then adjust. And I try to ask questions that are slow on purpose: what would we have to believe for this to be the right choice, and what would change our minds? The meetings are not shorter, but they are better, and fewer of the decisions need to be taken twice. If you manage a product, or even just attend meetings, this book will make you notice patterns you had stopped seeing, and that is worth a lot of slow reading.`,
-    bookKey: "OL15992072W",
+    bookKey: null,
     tags: ["Psychology", "Product management"],
     visibility: "public",
     daysAgo: 14,
@@ -190,7 +190,7 @@ The book is not a manual for interfaces, and its examples are often physical: fa
 A small criticism. The later chapters, about the business of design and the role of standards, are less interesting to me than the first half, and some of the technology examples are dated. But the early chapters are as fresh as ever, and the revised edition has useful new material on how the same principles apply to screens and voice interfaces.
 
 If you build anything that people use, I recommend reading the first four chapters and then testing something with five people, silently. You do not need a lab or a budget. You need a task, a person who has not seen your work, and the discipline to keep quiet while they struggle. What you learn in an hour will be more valuable than a month of internal debate. And when someone fails, remember the door: it was not their fault, and it is your chance to make the next person's morning a little easier.`,
-    bookKey: "OL1879162W",
+    bookKey: null,
     tags: ["Design", "Psychology"],
     visibility: "public",
     daysAgo: 7,
@@ -291,7 +291,7 @@ There is also an idea about identity that I found more useful than I expected. C
 So what has happened in three months? I have finished two books, as I said, a number that would have disappointed the person who made the old list. But I have also done something close to ninety proofs, I understand the material better than I ever did in the burst of reading I used to do in a good week, and, crucially, I want to keep going. The number I used to fail at was a monthly target; the number I now succeed at is a daily one, and the daily one turns out to add up.
 
 If you are in the position I was in, with a list of goals and a sense of guilt, I would suggest a small experiment. Choose one goal and ask what the smallest daily action toward it would be, one that you could do even on your worst day. Tie it to something you already do. Make it easy to start, make it visible, and let the first few weeks be about showing up rather than about progress. Then, when it has become part of the day, raise it a little. The result will come as a by-product, and, as I found, it will probably arrive later than you hoped and last longer than you expected.`,
-    bookKey: "OL17930368W",
+    bookKey: null,
     tags: ["Productivity"],
     visibility: "public",
     daysAgo: 6,
@@ -323,7 +323,7 @@ Then there is the chapter on founders and the way that a founding team forms, wh
 Parts of the book date poorly. The chapter on clean technology, which describes why many green-energy companies failed in the early 2010s, now reads like a snapshot before several of those industries changed. The examples of companies that were supposed to be the future have faded in some cases. And the tone, which is confident to the point of provocation, sometimes substitutes for evidence. I read it as an opinionated essay by a smart person, not as a theory, and it is much more enjoyable that way.
 
 What do I take from it today? The question about the unpopular truth, definitely. The habit of starting with a small market and making it your own. A healthy suspicion of ideas that are merely incremental, together with a respect for them that Thiel would not share. And the reminder that the future does not just happen to us; it is built by people who decide what to build. Even if you disagree with half of the book, you will have to articulate why, and that is exactly the kind of thinking it aims to provoke.`,
-    bookKey: "OL17078706W",
+    bookKey: null,
     tags: ["Entrepreneurship", "Economics"],
     visibility: "public",
     daysAgo: 11,
@@ -356,7 +356,7 @@ Other criticisms of the book apply here too. It can be read as a recipe for cons
 After six months we are at twelve people on an average evening, nine of whom have finished the book, which is better than my best expectations in the first month. More importantly, I now know why. I have a short list of things that work for this group, and each has some evidence behind it. When someone suggests a change, I do not argue about whether it is a good idea; I propose to try it for a month and measure. That, more than any of the particular results, is what I took from the book: it makes it acceptable to be wrong early and cheaply, and that is a kind of freedom.
 
 If you organize anything that depends on people choosing to show up, whether a club, a meeting or a team ritual, try the loop. Write down what you believe about it. Choose the cheapest way to test one belief this month. Decide beforehand what result would change your mind. And then, when the answer comes, believe it, even if it was not the one that you wanted.`,
-    bookKey: "OL16086010W",
+    bookKey: null,
     tags: ["Entrepreneurship", "Product management"],
     visibility: "public",
     daysAgo: 4,
@@ -390,7 +390,7 @@ I have reservations, too. Newport is writing about knowledge workers with a lot 
 There is also a risk in treating deep work as the only valuable work. Shallow tasks include answering a colleague who is stuck, and helping people is a large part of what makes a team work. We kept the afternoons open for that on purpose, and I think this balance matters: protecting a block of the day is not the same as being unavailable to others.
 
 After three months, we measure the results in a simple way: the number of tasks finished each sprint is up by about a fifth, and the number of hours spent in meetings is down. Both could be coincidence, but the team's own report is clear. They feel less tired at the end of the day, which is the most reliable sign I know that the work is going well. For anyone who works in an open office, my advice is to start small: choose one hour, tell your team, close the chat, and see what happens.`,
-    bookKey: "OL17713267W",
+    bookKey: null,
     tags: ["Productivity", "Leadership"],
     visibility: "public",
     daysAgo: 8,
@@ -422,7 +422,7 @@ That is also what makes the book useful as a practice instead of a text. A page 
 Some practical notes for anyone who wants to try. Pick a translation that you enjoy reading, since you will return to it. Read a short passage, not the whole book at once, and read it at the same time every day. Do not try to memorize it; instead, write one line in a notebook if something stays with you. And if a page does nothing for you, turn it over, because the book is uneven and that is part of its charm.
 
 It has been a quiet addition to my evenings and, as far as I can tell, to my character. I am not a different person, and I still lose my temper. But I recover a little faster, and I am slightly more likely to ask myself, before I answer a message that has annoyed me, whether the matter is in my power. For the price of a paperback and ten minutes a day, I cannot think of a better trade.`,
-    bookKey: "OL28521353W",
+    bookKey: null,
     tags: ["Philosophy", "Classics"],
     visibility: "public",
     daysAgo: 12,
@@ -452,7 +452,7 @@ There is also a difference in tone between the first half and the last. The earl
 I would give a few suggestions to a club that plans to read it. Break it into three meetings, of about a third each, because the book is long and its range is large. Ask each person to bring one claim that they believe and one that they doubt; those two lists are the best material. Read something that disagrees: we are taking a narrower history next, by an author who is skeptical of grand narratives, to check the big claims against a historian who disagrees. And let the discussion wander, since the book is meant to raise questions.
 
 For me, the lasting benefit is a habit of thought. When someone says that something is natural or inevitable, I now ask whether it is an imagined order that happens to be very old. That does not make it false or unimportant. It does remind me that many of the things we take as given were made by people, and so can be remade, which is a modest and hopeful thought to take from a very big book. We finished the evening with more disagreements than we started with, and nobody wanted to leave.`,
-    bookKey: "OL17075811W",
+    bookKey: null,
     tags: ["History", "Science"],
     visibility: "public",
     daysAgo: 2,

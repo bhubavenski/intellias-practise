@@ -39,7 +39,7 @@ A like is a row of `content_like_xref`: a second like of the same post changes n
 
 A cover is one of the author's own images, which no other post has: the unique key on `post.coverImageId` answers a second post with 409 `IMAGE_IN_USE`. A cover that an edit replaces or removes, and the cover of a deleted post, are deleted from the [image module](../image/Image.md), unless something else still shows them, e.g. as an avatar.
 
-A post may be about a book: its draft takes the work key of a book from `GET /books`, and the [book module](../book/Book.md) stores the book the first time a post links it. The book belongs to `content`, since notes and forum topics will be about books too.
+A post may be about a book of the [catalog](../book/Book.md): its draft takes the work key of a book from `GET /books`. The book belongs to `content`, since notes and forum topics will be about books too.
 
 A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page.
 

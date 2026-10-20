@@ -1,7 +1,7 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toPage } from '../../lib/page.ts';
 import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
-import type { BookCatalogUnavailable, BookService, UnknownBook } from '../book/index.ts';
+import type { BookService, UnknownBook } from '../book/index.ts';
 import type { ImageService, UnknownImage } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
@@ -25,15 +25,14 @@ export type MissingTitle = { type: 'MISSING_TITLE' };
 export type Wall = { posts: Post[]; nextBefore: number | null };
 
 /** What can be wrong with a draft's cover or book, or with its author. */
-export type DraftError =
-  UserNotFound | UnknownImage | ImageInUse | UnknownBook | BookCatalogUnavailable;
+export type DraftError = UserNotFound | UnknownImage | ImageInUse | UnknownBook;
 
 export type PostDeps = {
   postRepo: Pick<typeof postRepo, 'create' | 'update' | 'delete' | 'findAccess' | 'findPosts'>;
   userService: Pick<UserService, 'getUserById'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
-  bookService: Pick<BookService, 'findOrStoreBook'>;
+  bookService: Pick<BookService, 'findBookId'>;
   contentLikeRepo: Pick<typeof contentLikeRepo, 'like' | 'unlike'>;
 };
 
@@ -241,12 +240,9 @@ export function createPostService({
     return original?.visibility === 'public' ? ok(originalId) : err(NOT_REPOSTABLE);
   }
 
-  /** A book is found or stored by its Open Library key. */
-  async function findBookId(
-    bookKey: string | null
-  ): Promise<Result<number | null, UnknownBook | BookCatalogUnavailable>> {
+  async function findBookId(bookKey: string | null): Promise<Result<number | null, UnknownBook>> {
     if (bookKey === null) return ok(null);
-    return bookService.findOrStoreBook(bookKey);
+    return bookService.findBookId(bookKey);
   }
 
   /** The author may read their own post, whatever its visibility. */
