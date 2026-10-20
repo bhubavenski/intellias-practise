@@ -331,6 +331,67 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /users/{id}/follow:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The `id` of the user to follow. One that isn't a positive integer gets 404.
+        schema:
+          type: integer
+          minimum: 1
+        examples:
+          user:
+            value: 2
+    put:
+      tags: [profile]
+      operationId: followUser
+      summary: Follow a user
+      description: |
+        The signed-in user follows this user. Following them again changes nothing. A valid token
+        whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The signed-in user follows the user.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '422':
+          description: The `id` is the signed-in user's own.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CannotFollowYourselfError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [profile]
+      operationId: unfollowUser
+      summary: Stop following a user
+      description: Unfollowing a user who isn't followed changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The signed-in user doesn't follow the user.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /me/avatar:
     put:
       tags: [profile]
@@ -1997,7 +2058,17 @@ components:
     Profile:
       type: object
       description: A user's profile, which every signed-in user can see.
-      required: [user, email, avatar, cover, interests, followedAuthors, socialLinks]
+      required:
+        - user
+        - email
+        - avatar
+        - cover
+        - interests
+        - followedAuthors
+        - socialLinks
+        - followerCount
+        - followingCount
+        - followedByMe
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -2030,6 +2101,18 @@ components:
             $ref: '#/components/schemas/Author'
         socialLinks:
           $ref: '#/components/schemas/SocialLinks'
+        followerCount:
+          type: integer
+          description: How many users follow the user.
+          examples: [12]
+        followingCount:
+          type: integer
+          description: How many users the user follows.
+          examples: [30]
+        followedByMe:
+          type: boolean
+          description: Whether the signed-in user follows the user; `false` on their own profile.
+          examples: [false]
 
     Tag:
       type: object
@@ -2260,6 +2343,16 @@ components:
         message:
           type: string
           examples: ['User not found']
+
+    CannotFollowYourselfError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: CANNOT_FOLLOW_YOURSELF
+        message:
+          type: string
+          examples: ['You cannot follow yourself']
 
     UnknownAuthorError:
       type: object
