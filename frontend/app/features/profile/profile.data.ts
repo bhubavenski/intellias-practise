@@ -3,12 +3,15 @@ import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
   deleteAccount,
+  followUser,
   getProfile,
   replaceAvatar,
   replaceCover,
   replaceInterests,
   replaceSocialLinks,
+  unfollowUser,
   type DeleteAccountError,
+  type FollowUserError,
   type GetProfileError,
   type Image,
   type Profile,
@@ -18,6 +21,7 @@ import {
   type ReplaceSocialLinksError,
   type SocialLinks,
   type Tag,
+  type UnfollowUserError,
 } from '~/api/generated';
 
 export function deleteUserAccount(
@@ -30,6 +34,15 @@ export function fetchProfile(userId: number): ResultAsync<Profile, GetProfileErr
   return send(getProfile({ path: { id: userId } }))
     .andThen(toResult)
     .map(({ profile }) => profile);
+}
+
+export function setUserFollowed(
+  userId: number,
+  isFollowed: boolean
+): ResultAsync<void, FollowUserError | UnfollowUserError | CallError> {
+  const call = isFollowed ? followUser : unfollowUser;
+
+  return send(call({ path: { id: userId } })).andThen(toResult);
 }
 
 export function saveInterests(

@@ -1,8 +1,11 @@
 import { Navigate, useParams } from 'react-router';
+import type { Profile } from '~/api/generated';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
 import { imageUrl } from '~/features/image/image.data';
+import { FollowButton } from '~/features/profile/follow-button';
+import { useFollowUser } from '~/features/profile/follow-user.hook';
 import { ProfileCard } from '~/features/profile/profile-card';
 import { useProfile } from '~/features/profile/profile.hook';
 import { ProfileSections } from '~/features/profile/profile-sections';
@@ -21,8 +24,12 @@ export default function UserProfile() {
   const userId = id !== undefined && USER_ID.test(id) ? Number(id) : undefined;
   const isOwnProfile = user !== undefined && user.id === userId;
   const isSignedIn = status === 'signed-in';
-  const { profileState } = useProfile(isSignedIn && !isOwnProfile ? userId : undefined);
+  const { profileState, showFollowed } = useProfile(
+    isSignedIn && !isOwnProfile ? userId : undefined
+  );
+  const { setFollowed } = useFollowUser(userId, showFollowed);
   const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
+  const caption = profile ? `Reader · ${formatFollowCounts(profile)}` : '';
   const isNotFound = userId === undefined || profileState.status === 'not-found';
   const isLoading = !isNotFound && profileState.status === 'loading';
   const avatarUrl = profile?.avatar ? imageUrl(profile.avatar.id) : undefined;
@@ -42,7 +49,11 @@ export default function UserProfile() {
             <ReaderNotFound />
           ) : (
             <>
-              {profile && <ProfileCard name={profile.user.name} caption="Reader" avatarUrl={avatarUrl} />}
+              {profile && (
+                <ProfileCard name={profile.user.name} caption={caption} avatarUrl={avatarUrl}>
+                  <FollowButton isFollowed={profile.followedByMe} onSetFollowed={setFollowed} />
+                </ProfileCard>
+              )}
               <ProfileSections profileState={profileState} />
             </>
           )}
@@ -50,4 +61,9 @@ export default function UserProfile() {
       </main>
     </div>
   );
+
+  function formatFollowCounts({ followerCount, followingCount }: Profile) {
+    const followers = followerCount === 1 ? '1 follower' : `${followerCount} followers`;
+    return `${followers} · ${followingCount} following`;
+  }
 }

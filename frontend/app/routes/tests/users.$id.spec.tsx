@@ -1,35 +1,42 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { fetchProfile } from '~/features/profile/profile.data';
+import type { Profile } from '~/api/generated';
+import { notify } from '~/components/notify';
+import { fetchProfile, setUserFollowed } from '~/features/profile/profile.data';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import UserProfile from '../users.$id';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/profile/profile.data');
+vi.mock('~/components/notify');
 
 const maria = { id: 8, name: 'maria' };
 const interests = [{ id: 2, name: 'Ethics' }];
 const socialLinks = { linkedin: 'https://www.linkedin.com/in/maria', x: null };
 
+function makeMariasProfile(follows: Partial<Profile> = {}): Profile {
+  return {
+    user: maria,
+    email: null,
+    avatar: null,
+    cover: null,
+    interests,
+    socialLinks,
+    followedAuthors: [],
+    followerCount: 4,
+    followingCount: 2,
+    followedByMe: false,
+    ...follows,
+  };
+}
+
 beforeEach(() => {
   fakeSignedIn();
-  vi.mocked(fetchProfile).mockReturnValue(
-    okAsync({
-      user: maria,
-      email: null,
-      avatar: null,
-      cover: null,
-      interests,
-      socialLinks,
-      followedAuthors: [],
-      followerCount: 0,
-      followingCount: 0,
-      followedByMe: false,
-    })
-  );
+  vi.mocked(fetchProfile).mockReturnValue(okAsync(makeMariasProfile()));
 });
 
 afterEach(() => {
@@ -73,7 +80,10 @@ describe('UserProfile', () => {
   test("shows the reader's name, interests and links, without Edit or Log out", async () => {
     renderUserProfile(8);
 
-    await screen.findByRole('heading', { level: 1, name: 'Reader maria' });
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Reader · 4 followers · 2 following maria',
+    });
     within(screen.getByRole('region', { name: 'Interests' })).getByText('Ethics');
     const section = screen.getByRole('region', { name: 'Social links' });
     const linkedin = within(section).getByRole('link', { name: 'LinkedIn' });
@@ -110,5 +120,45 @@ describe('UserProfile', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe("Can't reach the server. Check your connection.");
+  });
+
+  describe('following', () => {
+    test('follows the reader with Follow, and counts the signed-in user among the followers', async () => {
+      vi.mocked(setUserFollowed).mockReturnValue(okAsync(undefined));
+      renderUserProfile(8);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+
+      screen.getByRole('button', { name: 'Following' });
+      screen.getByRole('heading', { level: 1, name: 'Reader · 5 followers · 2 following maria' });
+      expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, true);
+    });
+
+    test('unfollows a followed reader with Following', async () => {
+      vi.mocked(fetchProfile).mockReturnValue(
+        okAsync(makeMariasProfile({ followerCount: 1, followedByMe: true }))
+      );
+      vi.mocked(setUserFollowed).mockReturnValue(okAsync(undefined));
+      renderUserProfile(8);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Following' }));
+
+      screen.getByRole('button', { name: 'Follow' });
+      screen.getByRole('heading', { level: 1, name: 'Reader · 0 followers · 2 following maria' });
+      expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, false);
+    });
+
+    test('shows Follow again, with an error, when the follow fails', async () => {
+      vi.mocked(setUserFollowed).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
+      renderUserProfile(8);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Follow' }));
+
+      await screen.findByRole('button', { name: 'Follow' });
+      screen.getByRole('heading', { level: 1, name: 'Reader · 4 followers · 2 following maria' });
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith("Can't reach the server. Check your connection.")
+      );
+    });
   });
 });

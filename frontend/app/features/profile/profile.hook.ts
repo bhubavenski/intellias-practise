@@ -21,7 +21,7 @@ export function useProfile(userId: number | undefined) {
 
   useEffect(loadProfile, [userId]);
 
-  return { profileState, setSection };
+  return { profileState, setSection, showFollowed };
 
   function loadProfile() {
     if (userId === undefined) return;
@@ -50,6 +50,20 @@ export function useProfile(userId: number | undefined) {
       const profile = { ...current.profile };
       profile[section] = saved;
       return { status: 'loaded', profile };
+    });
+  }
+
+  /** Changes nothing once the page shows another user's profile. */
+  function showFollowed(followedUserId: number, isFollowed: boolean) {
+    setProfileState((current) => {
+      if (current.status !== 'loaded' || current.profile.user.id !== followedUserId) return current;
+      if (current.profile.followedByMe === isFollowed) return current;
+
+      const followerCount = current.profile.followerCount + (isFollowed ? 1 : -1);
+      return {
+        status: 'loaded',
+        profile: { ...current.profile, followedByMe: isFollowed, followerCount },
+      };
     });
   }
 }
