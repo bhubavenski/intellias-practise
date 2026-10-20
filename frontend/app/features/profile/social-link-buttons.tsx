@@ -1,7 +1,7 @@
 import type { IconType } from 'react-icons';
 import { FaLinkedinIn, FaXTwitter } from 'react-icons/fa6';
 import type { SocialLinks } from '~/api/generated';
-import { CircleLink } from './circle-button';
+import { CircleLink } from '~/components/ui/circle-button';
 import type { SocialLink } from './social-links';
 
 /**

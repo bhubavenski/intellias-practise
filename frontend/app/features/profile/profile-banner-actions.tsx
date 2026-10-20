@@ -7,7 +7,7 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import { ImagePicker } from '~/components/image-picker';
-import { CircleButton } from './circle-button';
+import { CircleButton } from '~/components/ui/circle-button';
 
 type ProfileBannerActionsProps = {
   hasCover: boolean;

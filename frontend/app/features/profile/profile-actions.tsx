@@ -1,5 +1,5 @@
 import { EnvelopeIcon, PlusIcon, UserPlusIcon } from '@heroicons/react/24/outline';
-import { CircleButton } from './circle-button';
+import { CircleButton } from '~/components/ui/circle-button';
 
 export function ProfileActions() {
   return (
