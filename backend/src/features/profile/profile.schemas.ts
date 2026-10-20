@@ -135,5 +135,10 @@ export type UserSearchPage = z.output<typeof userSearchQuerySchema>;
 
 export type UserListItem = Pick<
   Profile,
-  'user' | 'bio' | 'avatar' | 'interests' | 'followedAuthors' | 'followerCount' | 'followedByMe'
->;
+  'user' | 'bio' | 'avatar' | 'interests' | 'followedAuthors' | 'followerCount'
+> & {
+  /** The user's public posts, without their reposts. */
+  postCount: number;
+  /** The likes of those posts. */
+  likeCount: number;
+};

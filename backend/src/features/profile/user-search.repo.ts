@@ -6,6 +6,10 @@ import type { UserListItem, UserSearch } from './profile.schemas.ts';
 
 const FOLLOWER_COUNT = sql<number>`(select count(*)::int from user_follow_xref f where f."followedId" = "user".id)`;
 
+const POST_COUNT = sql<number>`(select count(*)::int from content c join post p on p."contentId" = c.id where c."authorId" = "user".id and c.visibility = 'public' and not p."isRepost")`;
+
+const LIKE_COUNT = sql<number>`(select count(*)::int from content_like_xref l join content c on c.id = l."contentId" join post p on p."contentId" = c.id where c."authorId" = "user".id and c.visibility = 'public' and not p."isRepost")`;
+
 class UserSearchRepo extends BaseRepo<'user'> {
   constructor() {
     super('user');
@@ -38,9 +42,8 @@ class UserSearchRepo extends BaseRepo<'user'> {
           'avatar.width as avatarWidth',
           'avatar.height as avatarHeight',
           FOLLOWER_COUNT.as('followerCount'),
-          sql<boolean>`exists(select 1 from user_follow_xref f where f."followerId" = ${viewerId} and f."followedId" = "user".id)`.as(
-            'followedByMe'
-          ),
+          POST_COUNT.as('postCount'),
+          LIKE_COUNT.as('likeCount'),
         ])
         .where('user.id', '!=', viewerId);
 
@@ -91,7 +94,8 @@ class UserSearchRepo extends BaseRepo<'user'> {
           ({ id, name, openLibraryKey, topWork }) => ({ id, name, openLibraryKey, topWork })
         ),
         followerCount: row.followerCount,
-        followedByMe: row.followedByMe,
+        postCount: row.postCount,
+        likeCount: row.likeCount,
       }));
     });
   }

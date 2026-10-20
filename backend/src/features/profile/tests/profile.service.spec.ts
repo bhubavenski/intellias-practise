@@ -39,7 +39,8 @@ function makeListedUser(id: number, name: string): UserListItem {
     interests: [law],
     followedAuthors: [martin],
     followerCount: 0,
-    followedByMe: false,
+    postCount: 0,
+    likeCount: 0,
   };
 }
 

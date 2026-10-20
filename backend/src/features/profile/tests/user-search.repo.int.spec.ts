@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { Author } from '../../author/index.ts';
+import { contentLikeRepo, postRepo, type Visibility } from '../../post/index.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { followedAuthorRepo } from '../followed-author.repo.ts';
@@ -34,6 +35,23 @@ async function createUserWithProfile(
   await interestRepo.replaceForUser(userId, interests.map((tag) => tag.id));
   await followedAuthorRepo.replaceForUser(userId, followedAuthors.map((author) => author.id));
   return userId;
+}
+
+async function publishPost(
+  authorId: number,
+  visibility: Visibility = 'public',
+  repostOfId: number | null = null
+): Promise<number> {
+  const fields = {
+    visibility,
+    title: 'Finished Clean Code',
+    summary: null,
+    body: 'The chapter on names changed how I review code.',
+    coverImageId: null,
+    bookId: null,
+    tagIds: [],
+  };
+  return (await postRepo.create(authorId, fields, repostOfId))._unsafeUnwrap();
 }
 
 async function searchNames(search: Partial<UserSearch>, limit = 20, offset = 0) {
@@ -144,7 +162,7 @@ describe('search', () => {
     expect(await searchNames({}, 2, 1)).toEqual(['boris', 'cveta']);
   });
 
-  test("returns each user's bio, interests and authors in their order, followers, and whether the viewer follows them", async () => {
+  test("returns each user's bio, interests and authors in their order, and their followers", async () => {
     const mariaId = await createUserWithProfile('maria', {
       interests: [testing, react],
       followedAuthors: [martin],
@@ -168,8 +186,31 @@ describe('search', () => {
         interests: [testing, react],
         followedAuthors: [martin],
         followerCount: 2,
-        followedByMe: true,
+        postCount: 0,
+        likeCount: 0,
       },
     ]);
+  });
+
+  test("counts the user's public posts and their likes, without their private posts and reposts", async () => {
+    const mariaId = await createUserWithProfile('maria');
+    const petarId = await createUserWithProfile('petar');
+    const publicPostId = await publishPost(mariaId);
+    const privatePostId = await publishPost(mariaId, 'private');
+    const petarsPostId = await publishPost(petarId);
+    const repostId = await publishPost(mariaId, 'public', petarsPostId);
+    await contentLikeRepo.like(viewerId, publicPostId);
+    await contentLikeRepo.like(petarId, publicPostId);
+    await contentLikeRepo.like(mariaId, privatePostId);
+    await contentLikeRepo.like(viewerId, repostId);
+
+    const found = await userSearchRepo.search(
+      viewerId,
+      { query: 'maria', tagIds: [], authorKeys: [], match: 'exact' },
+      20,
+      0
+    );
+
+    expect(found._unsafeUnwrap()).toMatchObject([{ postCount: 1, likeCount: 2 }]);
   });
 });

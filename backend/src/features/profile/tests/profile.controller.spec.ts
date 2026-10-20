@@ -40,7 +40,8 @@ const listedUser = {
   interests,
   followedAuthors,
   followerCount: 3,
-  followedByMe: false,
+  postCount: 8,
+  likeCount: 140,
 };
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 

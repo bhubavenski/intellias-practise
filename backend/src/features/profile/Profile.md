@@ -49,5 +49,5 @@ The signed-in user is left out of both.
 
 - When two `PUT`s replace the same section at once, e.g. from two tabs, the one that runs last stays. That's acceptable while only the profile's owner writes it.
 - The API stores an avatar in the shape it was uploaded in, and doesn't make it square: the profile page has the user crop it to a square before the upload. A small version, made on upload, will come if a page needs to load many avatars at once.
-- The search counts the followers of every user that matches, to order them. That's fast for a community of thousands; with many more users, the count will be kept in the `user` table.
+- The search counts the followers of every user that matches, to order them, and the posts and their likes of every user it returns. That's fast for a community of thousands; with many more users, the counts will be kept in the `user` table.
 - Deleting a replaced image happens after the user's transaction, since MinIO isn't part of it: a failure there leaves an image that nothing shows, as for a post's cover.
