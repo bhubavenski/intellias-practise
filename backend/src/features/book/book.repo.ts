@@ -38,7 +38,7 @@ export type ListedBook = StoredBook & { overallAverage: number | null; reviewCou
 export type BookPage = { books: ListedBook[]; total: number };
 
 export type BookCounts = {
-  areas: { area: BookArea; bookCount: number }[];
+  areas: { area: BookArea; bookCount: number; topBook: ListedBook | null }[];
   tags: { tag: Tag; bookCount: number }[];
 };
 
@@ -122,8 +122,8 @@ class BookRepo extends BaseRepo<'book'> {
   }
 
   /**
-   * For each area, the books of the area that match the other filters; for each tag, the books
-   * that match every filter and have the tag.
+   * For each area, the books of the area that match the other filters, and the best rated of them;
+   * for each tag, the books that match every filter and have the tag.
    */
   count(filters: BookFilters) {
     return this.read<BookCounts>(async () => {
@@ -141,9 +141,24 @@ class BookRepo extends BaseRepo<'book'> {
         .orderBy('tag.normalizedName')
         .execute();
 
+      // The best rated book of each area: the first row of each area, in the order of `rating`.
+      const topBooks = await this.matchingBooks({ ...filters, areas: [] })
+        .distinctOn('book.area')
+        .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
+        .orderBy('book.area')
+        .orderBy(ratingOrder)
+        .orderBy('book.title')
+        .orderBy('book.id')
+        .execute();
+
       const areaCounts = new Map(byArea.map((row) => [row.area, row.bookCount]));
+      const topBookOfArea = new Map(topBooks.map((book) => [book.area, toListedBook(book)]));
       return {
-        areas: BOOK_AREAS.map((area) => ({ area, bookCount: areaCounts.get(area) ?? 0 })),
+        areas: BOOK_AREAS.map((area) => ({
+          area,
+          bookCount: areaCounts.get(area) ?? 0,
+          topBook: topBookOfArea.get(area) ?? null,
+        })),
         tags: byTag.map(({ id, name, bookCount }) => ({ tag: { id, name }, bookCount })),
       };
     });

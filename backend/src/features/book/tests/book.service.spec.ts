@@ -112,6 +112,20 @@ describe('searchBooks', () => {
   });
 });
 
+describe('countBooks', () => {
+  test("answers each area's best rated book as a book of a list", async () => {
+    deps.bookRepo.count.mockImplementation(async () =>
+      ok({ areas: [{ area: 'architecture', bookCount: 1, topBook: listedCleanCode }], tags: [] })
+    );
+
+    const counts = (await bookService.countBooks(makeBookFilters()))._unsafeUnwrap();
+
+    expect(counts.areas[0]?.topBook).toEqual(
+      expect.objectContaining({ title: 'Clean Code', rating: { average: 4.5, count: 2 } })
+    );
+  });
+});
+
 describe('getBook', () => {
   test("returns the book with its tags, its reviews' summary and the viewer's review", async () => {
     deps.bookReviewRepo.findByUser.mockImplementation(async () => ok(ivansReview));

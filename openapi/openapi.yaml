@@ -1209,13 +1209,20 @@ paths:
                     description: Every area, in the order of `BookArea`, also with a count of 0.
                     items:
                       type: object
-                      required: [area, bookCount]
+                      required: [area, bookCount, topBook]
                       properties:
                         area:
                           $ref: '#/components/schemas/BookArea'
                         bookCount:
                           type: integer
                           examples: [162]
+                        topBook:
+                          description: |
+                            The area's first book as `sort=rating` orders the books that match the
+                            other filters, e.g. to show the area by its cover; `null` without books.
+                          oneOf:
+                            - $ref: '#/components/schemas/BookListItem'
+                            - type: 'null'
                   tags:
                     type: array
                     description: The tags with the most books first, then by name.

@@ -127,7 +127,9 @@ test('counts the books of each area and tag', async () => {
   const response = await get(ivan, '/books/counts');
 
   expect(response.status).toBe(200);
-  expect(response.body.areas).toContainEqual({ area: 'frontend', bookCount: 1 });
+  expect(response.body.areas).toContainEqual(
+    expect.objectContaining({ area: 'frontend', bookCount: 1 })
+  );
   expect(response.body.tags).toEqual([{ tag: react, bookCount: 1 }]);
 });
 

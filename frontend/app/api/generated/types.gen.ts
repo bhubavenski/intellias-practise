@@ -2237,6 +2237,12 @@ export type CountBooksResponses = {
         areas: Array<{
             area: BookArea;
             bookCount: number;
+            /**
+             * The area's first book as `sort=rating` orders the books that match the
+             * other filters, e.g. to show the area by its cover; `null` without books.
+             *
+             */
+            topBook: BookListItem | null;
         }>;
         /**
          * The tags with the most books first, then by name.

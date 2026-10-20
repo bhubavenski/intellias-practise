@@ -216,9 +216,29 @@ describe('count', () => {
     const counts = (await bookRepo.count(makeBookFilters({ areas: ['mobile'] })))._unsafeUnwrap();
 
     expect(counts.areas).toHaveLength(11);
-    expect(counts.areas).toContainEqual({ area: 'frontend', bookCount: 2 });
-    expect(counts.areas).toContainEqual({ area: 'mobile', bookCount: 1 });
-    expect(counts.areas).toContainEqual({ area: 'security', bookCount: 0 });
+    expect(counts.areas).toContainEqual(
+      expect.objectContaining({ area: 'frontend', bookCount: 2 })
+    );
+    expect(counts.areas).toContainEqual(expect.objectContaining({ area: 'mobile', bookCount: 1 }));
+    expect(counts.areas).toContainEqual({ area: 'security', bookCount: 0, topBook: null });
+  });
+
+  test("answers each area's best rated book that matches the other filters, or null", async () => {
+    const [good, better, other] = await insertBooks([
+      makeCatalogBook({ title: 'Good', area: 'frontend', firstPublishYear: 2020 }),
+      makeCatalogBook({ title: 'Better', area: 'frontend', firstPublishYear: 2020 }),
+      makeCatalogBook({ title: 'Too old', area: 'frontend', firstPublishYear: 1990 }),
+    ]);
+    await reviewOverall(good!, [3]);
+    await reviewOverall(better!, [5]);
+    await reviewOverall(other!, [5, 5]);
+
+    const filters = makeBookFilters({ areas: ['mobile'], publishedFrom: 2000 });
+    const { areas } = (await bookRepo.count(filters))._unsafeUnwrap();
+
+    const titleOfTopBook = (area: string) => areas.find((row) => row.area === area)?.topBook?.title;
+    expect(titleOfTopBook('frontend')).toBe('Better');
+    expect(areas.find((row) => row.area === 'mobile')?.topBook).toBeNull();
   });
 
   test('counts the books that match every filter and have the tag, the most first', async () => {

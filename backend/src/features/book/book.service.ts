@@ -5,6 +5,7 @@ import type { bookReviewRepo, ReviewPage } from './book-review.repo.ts';
 import type { BookCounts, bookRepo, ListedBook } from './book.repo.ts';
 import {
   toBook,
+  type BookArea,
   type BookDetails,
   type BookFilters,
   type BookListItem,
@@ -19,6 +20,11 @@ export type UnknownBook = { type: 'UNKNOWN_BOOK' };
 export type BookNotFound = { type: 'BOOK_NOT_FOUND' };
 
 export type BookList = { books: BookListItem[]; total: number };
+
+export type BookCountList = {
+  areas: { area: BookArea; bookCount: number; topBook: BookListItem | null }[];
+  tags: BookCounts['tags'];
+};
 
 export type BookDeps = {
   bookRepo: Pick<
@@ -55,8 +61,15 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
       return found.map(({ books, total }) => ({ books: books.map(toBookListItem), total }));
     },
 
-    async countBooks(filters: BookFilters): Promise<Result<BookCounts, never>> {
-      return bookRepo.count(filters);
+    async countBooks(filters: BookFilters): Promise<Result<BookCountList, never>> {
+      const counts = await bookRepo.count(filters);
+      return counts.map(({ areas, tags }) => ({
+        areas: areas.map(({ topBook, ...area }) => ({
+          ...area,
+          topBook: topBook && toBookListItem(topBook),
+        })),
+        tags,
+      }));
     },
 
     async getBook(
