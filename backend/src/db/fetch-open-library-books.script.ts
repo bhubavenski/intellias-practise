@@ -217,7 +217,7 @@ const TOPICS: Topic[] = [
  * Added to every topic's query. A title search alone finds novels and plays as well, e.g. "react"
  * or "typescript", the word for a typed manuscript, so a book has to be about computing too.
  */
-const COMPUTING_BOOKS =
+const ONLY_COMPUTING_BOOKS_FILTER =
   '(subject:computer* OR subject:programming OR subject:software OR subject:internet OR subject:web* OR subject:database* OR subject:data* OR ddc:00* OR lcc:QA*) -subject:fiction language:eng';
 
 /** The most works a topic gives, and the readers on Open Library a work needs to be one of them. */
@@ -234,7 +234,7 @@ const PAUSE_MS = 1000;
 const found: TopicWorks[] = [];
 for (const topic of TOPICS) {
   const url = new URL('https://openlibrary.org/search.json');
-  url.searchParams.set('q', `(${topic.query}) AND ${COMPUTING_BOOKS}`);
+  url.searchParams.set('q', `(${topic.query}) AND ${ONLY_COMPUTING_BOOKS_FILTER}`);
   url.searchParams.set('sort', 'readinglog');
   url.searchParams.set('fields', FIELDS);
   url.searchParams.set('limit', String(WORKS_PER_TOPIC));

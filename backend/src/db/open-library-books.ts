@@ -74,12 +74,12 @@ function toSeedBook(work: SearchWork, findings: Finding[]): SeedBook {
     authorNames: work.author_name,
     firstPublishYear: work.first_publish_year ?? null,
     coverId: work.cover_i ?? null,
-    area: mostFoundArea(findings),
+    area: areaOfMostTopics(findings),
     tagNames,
   };
 }
 
-function mostFoundArea(findings: Finding[]): BookArea {
+function areaOfMostTopics(findings: Finding[]): BookArea {
   const byArea = new Map<BookArea, { count: number; bestRank: number }>();
   for (const { topic, rank } of findings) {
     const known = byArea.get(topic.area) ?? { count: 0, bestRank: rank };
