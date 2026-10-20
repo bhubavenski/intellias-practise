@@ -2464,6 +2464,8 @@ components:
         - followerCount
         - followingCount
         - followedByMe
+        - postCount
+        - likeCount
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -2513,6 +2515,14 @@ components:
           type: boolean
           description: Whether the signed-in user follows the user; `false` on their own profile.
           examples: [false]
+        postCount:
+          type: integer
+          description: How many public posts the user published, without their reposts.
+          examples: [8]
+        likeCount:
+          type: integer
+          description: How many likes those posts got.
+          examples: [140]
 
     UserListItem:
       type: object
