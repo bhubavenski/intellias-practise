@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Book } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchBook } from '~/features/book/book.data';
-import { NO_RATINGS } from '~/features/book/review-scales';
+import { NO_RATINGS } from '~/features/book/tests/no-ratings';
 import { findBooks, findTags } from '~/features/catalog/catalog.data';
 import { uploadImageFile } from '~/features/image/image.data';
 import { saveDraft } from '~/features/post-editor/post-draft.storage';

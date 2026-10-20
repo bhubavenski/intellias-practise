@@ -1,16 +1,24 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { BookDetails } from '~/api/generated';
-import { fetchBook } from '~/features/book/book.data';
-import { NO_RATINGS } from '~/features/book/review-scales';
+import type { BookDetails, BookReview } from '~/api/generated';
+import { notify } from '~/components/notify';
+import {
+  fetchBook,
+  fetchBookReviews,
+  removeBookReview,
+  writeBookReview,
+} from '~/features/book/book.data';
+import { NO_RATINGS } from '~/features/book/tests/no-ratings';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn, fakeSignedOut } from '~/tests/session';
 import BookRoute from '../books.$openLibraryKey';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/book/book.data');
+vi.mock('~/components/notify');
 
 const cleanCode: BookDetails = {
   openLibraryKey: 'OL17618370W',
@@ -27,9 +35,31 @@ const cleanCode: BookDetails = {
   myReview: null,
 };
 
+const NO_SCALE_SCORES = {
+  difficulty: null,
+  depth: null,
+  relevance: null,
+  applicability: null,
+  timeliness: null,
+};
+
+function makeReview(id: number, reviewer: string, overall: number, text = ''): BookReview {
+  return {
+    id,
+    reviewer: { id: id + 100, name: reviewer },
+    scores: { overall, ...NO_SCALE_SCORES },
+    text,
+    createdAt: '2026-10-12T09:30:00.000Z',
+    updatedAt: '2026-10-12T09:30:00.000Z',
+  };
+}
+
+const mariasReview = makeReview(12, 'maria', 5, 'The chapter on names changed how I review code.');
+
 beforeEach(() => {
   fakeSignedIn();
   vi.mocked(fetchBook).mockReturnValue(okAsync(cleanCode));
+  vi.mocked(fetchBookReviews).mockReturnValue(okAsync({ reviews: [], nextBefore: null }));
 });
 
 afterEach(() => {
@@ -110,7 +140,98 @@ describe('BookRoute', () => {
     await screen.findByRole('alert');
   });
 
-  test.todo("shows the book's average score and the number of its reviews");
+  describe('reviews', () => {
+    test("shows the average and the number of scores of each scale, and the API's reviews", async () => {
+      vi.mocked(fetchBook).mockReturnValue(
+        okAsync({
+          ...cleanCode,
+          ratingSummary: {
+            ...NO_RATINGS,
+            overall: { average: 4.5, count: 2 },
+            difficulty: { average: 2.3333, count: 3 },
+          },
+        })
+      );
+      vi.mocked(fetchBookReviews).mockReturnValue(
+        okAsync({ reviews: [mariasReview], nextBefore: null })
+      );
 
-  test.todo("lists the book's reviews, the newest first");
+      renderBookPage('OL17618370W');
+
+      await screen.findByText('2 reviews');
+      const reviews = screen.getByRole('region', { name: 'Reviews' });
+      within(reviews).getByText('2.3');
+      within(reviews).getByText('(3)');
+      await within(reviews).findByText('The chapter on names changed how I review code.');
+      within(reviews).getByRole('link', { name: 'maria' });
+    });
+
+    test('loads the next page of reviews from Show more reviews', async () => {
+      vi.mocked(fetchBookReviews)
+        .mockReturnValueOnce(okAsync({ reviews: [mariasReview], nextBefore: 12 }))
+        .mockReturnValueOnce(okAsync({ reviews: [makeReview(5, 'ivan', 3)], nextBefore: null }));
+      renderBookPage('OL17618370W');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Show more reviews' }));
+
+      await screen.findByRole('link', { name: 'ivan' });
+      expect(fetchBookReviews).toHaveBeenLastCalledWith('OL17618370W', 12);
+      expect(screen.queryByRole('button', { name: 'Show more reviews' })).toBeNull();
+    });
+
+    test('saves a new review from the dialog, then loads the book again', async () => {
+      vi.mocked(writeBookReview).mockReturnValue(okAsync(makeReview(20, 'ivan', 4)));
+      renderBookPage('OL17618370W');
+
+      await userEvent.click(await screen.findByRole('button', { name: /Leave a review/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Review Clean Code' });
+      const overall = within(dialog).getByRole('group', { name: 'Overall (required)' });
+      await userEvent.click(within(overall).getByLabelText('4'));
+      await userEvent.type(within(dialog).getByRole('textbox'), 'Still worth it.');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(writeBookReview).toHaveBeenCalledExactlyOnceWith('OL17618370W', {
+        scores: { overall: 4, ...NO_SCALE_SCORES },
+        text: 'Still worth it.',
+      });
+      expect(fetchBook).toHaveBeenCalledTimes(2);
+    });
+
+    test("opens the dialog with the user's saved review, and deletes it", async () => {
+      vi.mocked(fetchBook).mockReturnValue(
+        okAsync({ ...cleanCode, myReview: makeReview(20, 'ivan', 2, 'Too long.') })
+      );
+      vi.mocked(removeBookReview).mockReturnValue(okAsync(undefined));
+      renderBookPage('OL17618370W');
+
+      await userEvent.click(await screen.findByRole('button', { name: /Edit your review/ }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit your review of Clean Code' });
+      expect(within(dialog).getByRole('textbox')).toHaveProperty('value', 'Too long.');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete review' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(removeBookReview).toHaveBeenCalledExactlyOnceWith('OL17618370W');
+    });
+
+    test('keeps the dialog open with what was filled in when the session has ended', async () => {
+      vi.mocked(writeBookReview).mockReturnValue(
+        errAsync({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' })
+      );
+      renderBookPage('OL17618370W');
+
+      await userEvent.click(await screen.findByRole('button', { name: /Leave a review/ }));
+      const dialog = await screen.findByRole('dialog');
+      const overall = within(dialog).getByRole('group', { name: 'Overall (required)' });
+      await userEvent.click(within(overall).getByLabelText('5'));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+          'Your session has ended. Log out and log in again to review the book.'
+        )
+      );
+      expect(screen.getByRole('dialog')).toBeDefined();
+    });
+  });
 });

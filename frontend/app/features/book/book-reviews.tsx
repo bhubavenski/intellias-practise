@@ -1,11 +1,17 @@
+import type { RatingSummary } from '~/api/generated';
+import { Spinner } from '~/components/ui/spinner';
+import type { ReviewList } from './book-page.hook';
 import { RatingSummaryList } from './rating-summary-list';
 import { ReviewCard } from './review-card';
-import type { BookReview, RatingSummary } from './review-scales';
 
-type BookReviewsProps = { summary: RatingSummary; reviews: BookReview[] };
+type BookReviewsProps = { summary: RatingSummary; reviewList: ReviewList };
 
-export function BookReviews({ summary, reviews }: BookReviewsProps) {
+/** The averages of the scales, then the reviews, the newest first, a page at a time. */
+export function BookReviews({ summary, reviewList }: BookReviewsProps) {
+  const { status, reviews, hasMore, isLoadingMore, loadMore } = reviewList;
   const hasReviews = reviews.length > 0;
+  const isEmpty = status === 'loaded' && !hasReviews;
+  const moreLabel = isLoadingMore ? 'Loading…' : 'Show more reviews';
 
   return (
     <section aria-labelledby="book-reviews-heading">
@@ -15,6 +21,8 @@ export function BookReviews({ summary, reviews }: BookReviewsProps) {
       <div className="mt-6">
         <RatingSummaryList summary={summary} />
       </div>
+      {status === 'loading' && <Spinner className="mt-14">Loading the reviews…</Spinner>}
+      {isEmpty && <p className="mt-14 text-book-muted">No reviews yet. Be the first to write one.</p>}
       {hasReviews && (
         <ul className="mt-14 grid gap-12">
           {reviews.map((review) => (
@@ -23,6 +31,16 @@ export function BookReviews({ summary, reviews }: BookReviewsProps) {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <button
+          type="button"
+          onClick={loadMore}
+          disabled={isLoadingMore}
+          className="mt-12 h-12 cursor-pointer rounded-full border-2 border-book-ink px-7 font-medium transition hover:bg-book-circle disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {moreLabel}
+        </button>
       )}
     </section>
   );

@@ -1,22 +1,36 @@
 import { useState } from 'react';
-import type { BookDetails as BookWithTags } from '~/api/generated';
+import type { BookDetails as BookWithReviews, BookReviewDraft } from '~/api/generated';
 import { BookActions } from './book-actions';
 import { BookCover } from './book-cover';
 import { BookDetails } from './book-details';
 import { BookIntro } from './book-intro';
 import { BookReviews } from './book-reviews';
 import { ReviewDialog } from './review-dialog';
-import type { BookReview, RatingSummary } from './review-scales';
+import type { ReviewList } from './book-page.hook';
 
-type BookPageProps = { book: BookWithTags; ratingSummary: RatingSummary; reviews: BookReview[] };
+type BookPageProps = {
+  book: BookWithReviews;
+  reviewList: ReviewList;
+  isSavingReview: boolean;
+  onSaveReview: (draft: BookReviewDraft) => Promise<boolean>;
+  onDeleteReview: () => Promise<boolean>;
+};
 
 /**
  * On a wide screen the cover hangs from the backdrop into the panel below it, so the hero and the
  * panel's first row share one grid.
  */
-export function BookPage({ book, ratingSummary, reviews }: BookPageProps) {
+export function BookPage({
+  book,
+  reviewList,
+  isSavingReview,
+  onSaveReview,
+  onDeleteReview,
+}: BookPageProps) {
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false);
   const { openLibraryKey, title, authorNames, firstPublishYear, coverUrl, area, tags } = book;
+  const { ratingSummary, myReview } = book;
+  const hasReview = myReview !== null;
 
   return (
     <div className="bg-book-backdrop pb-16 font-book text-book-ink lg:pb-28">
@@ -31,11 +45,15 @@ export function BookPage({ book, ratingSummary, reviews }: BookPageProps) {
       <div className="bg-book-panel lg:mx-14 xl:mx-28">
         <div className={HERO_GRID_PANEL}>
           <div className="border-b border-book-line pb-12 lg:col-start-2 lg:pb-14">
-            <BookActions openLibraryKey={openLibraryKey} onLeaveReview={openReviewDialog} />
+            <BookActions
+              openLibraryKey={openLibraryKey}
+              hasReview={hasReview}
+              onLeaveReview={openReviewDialog}
+            />
           </div>
         </div>
         <div className="mx-auto grid max-w-6xl gap-14 px-4 pt-12 pb-16 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-x-36 lg:pt-24">
-          <BookReviews summary={ratingSummary} reviews={reviews} />
+          <BookReviews summary={ratingSummary} reviewList={reviewList} />
           <div className="order-first lg:order-none">
             <BookDetails
               area={area}
@@ -49,8 +67,11 @@ export function BookPage({ book, ratingSummary, reviews }: BookPageProps) {
       <ReviewDialog
         isOpen={isReviewDialogOpen}
         bookTitle={title}
+        savedReview={myReview}
+        isSaving={isSavingReview}
         onClose={closeReviewDialog}
-        onSubmit={closeReviewDialog}
+        onSave={onSaveReview}
+        onDelete={onDeleteReview}
       />
     </div>
   );

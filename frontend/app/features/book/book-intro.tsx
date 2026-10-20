@@ -1,4 +1,4 @@
-import type { ScaleSummary } from './review-scales';
+import type { ScaleSummary } from '~/api/generated';
 import { StarRating } from './star-rating';
 
 type BookIntroProps = {

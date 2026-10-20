@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Avatar } from '~/components/avatar';
-import { DETAIL_SCALES, type BookReview } from './review-scales';
+import type { BookReview } from '~/api/generated';
+import { DETAIL_SCALES } from './review-scales';
 import { StarRating } from './star-rating';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
@@ -48,7 +49,7 @@ export function ReviewCard({ review }: ReviewCardProps) {
   function listScaleScores() {
     return DETAIL_SCALES.flatMap((scale) => {
       const score = scores[scale.key];
-      return score === undefined ? [] : [{ key: scale.key, name: scale.name, score }];
+      return score === null ? [] : [{ key: scale.key, name: scale.name, score }];
     });
   }
 }

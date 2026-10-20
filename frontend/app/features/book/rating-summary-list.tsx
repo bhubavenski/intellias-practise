@@ -1,4 +1,5 @@
-import { DETAIL_SCALES, type RatingSummary, type ReviewScale } from './review-scales';
+import type { RatingSummary } from '~/api/generated';
+import { DETAIL_SCALES, type ReviewScale } from './review-scales';
 
 type RatingSummaryProps = { summary: RatingSummary };
 

@@ -1,12 +1,27 @@
 import type { ChangeEvent, FormEvent } from 'react';
+import type { BookReview, BookReviewDraft } from '~/api/generated';
 import { REVIEW_SCALES } from './review-scales';
 import { ScaleField } from './scale-field';
 import { useReviewForm } from './review-form.hook';
 
-type ReviewFormProps = { onCancel: () => void; onSubmit: () => void };
+type ReviewFormProps = {
+  savedReview: BookReview | null;
+  isSaving: boolean;
+  onCancel: () => void;
+  onSubmit: (draft: BookReviewDraft) => void;
+  onDelete: () => void;
+};
 
-export function ReviewForm({ onCancel, onSubmit }: ReviewFormProps) {
-  const { scores, text, canSubmit, setScore, setText } = useReviewForm();
+export function ReviewForm({
+  savedReview,
+  isSaving,
+  onCancel,
+  onSubmit,
+  onDelete,
+}: ReviewFormProps) {
+  const { scores, text, canSubmit, setScore, setText, toDraft } = useReviewForm(savedReview);
+  const hasSavedReview = savedReview !== null;
+  const submitLabel = isSaving ? 'Saving…' : 'Submit';
 
   return (
     <form onSubmit={submit} className="mt-6 grid gap-6">
@@ -28,7 +43,17 @@ export function ReviewForm({ onCancel, onSubmit }: ReviewFormProps) {
           className="resize-y rounded-2xl border border-book-line bg-white px-4 py-3 leading-relaxed outline-none focus:border-book-ink"
         />
       </label>
-      <div className="flex justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {hasSavedReview && (
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={isSaving}
+            className="mr-auto h-12 cursor-pointer rounded-full px-6 font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Delete review
+          </button>
+        )}
         <button
           type="button"
           onClick={onCancel}
@@ -38,10 +63,10 @@ export function ReviewForm({ onCancel, onSubmit }: ReviewFormProps) {
         </button>
         <button
           type="submit"
-          disabled={!canSubmit}
+          disabled={!canSubmit || isSaving}
           className="h-12 cursor-pointer rounded-full bg-book-ink px-7 font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Submit
+          {submitLabel}
         </button>
       </div>
     </form>
@@ -53,6 +78,7 @@ export function ReviewForm({ onCancel, onSubmit }: ReviewFormProps) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit();
+    const draft = toDraft();
+    if (draft) onSubmit(draft);
   }
 }

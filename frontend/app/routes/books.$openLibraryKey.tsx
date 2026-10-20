@@ -4,8 +4,7 @@ import { ErrorAlert } from '~/components/ui/error-alert';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
 import { BookPage } from '~/features/book/book-page';
-import { useBook } from '~/features/book/book.hook';
-import { NO_RATINGS } from '~/features/book/review-scales';
+import { useBookPage } from '~/features/book/book-page.hook';
 import type { Route } from './+types/books.$openLibraryKey';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Book · Library Community' }];
@@ -20,7 +19,6 @@ export const links: Route.LinksFunction = () => [
 /** A key of another shape can't be a book's. */
 const BOOK_KEY = /^OL\d+W$/;
 
-/** The book's ratings and reviews are empty until the API has them. */
 export default function BookRoute() {
   const { openLibraryKey } = useParams();
   const { status } = useAuth();
@@ -28,7 +26,9 @@ export default function BookRoute() {
   const isBookKey = openLibraryKey !== undefined && BOOK_KEY.test(openLibraryKey);
   const validKey = isBookKey ? openLibraryKey : undefined;
   const isSignedIn = status === 'signed-in';
-  const bookState = useBook(isSignedIn ? validKey : undefined);
+  const { bookState, reviews, isSavingReview, saveReview, deleteReview } = useBookPage(
+    isSignedIn ? validKey : undefined
+  );
   const book = bookState.status === 'loaded' ? bookState.book : undefined;
   const isNotFound = validKey === undefined || bookState.status === 'not-found';
   const isLoading = !isNotFound && bookState.status === 'loading';
@@ -40,7 +40,15 @@ export default function BookRoute() {
     <div className="min-h-screen bg-book-backdrop">
       <Navbar />
       <main aria-busy={isLoading}>
-        {book && <BookPage book={book} ratingSummary={NO_RATINGS} reviews={[]} />}
+        {book && (
+          <BookPage
+            book={book}
+            reviewList={reviews}
+            isSavingReview={isSavingReview}
+            onSaveReview={saveReview}
+            onDeleteReview={deleteReview}
+          />
+        )}
         {isNotFound && (
           <p className="px-4 py-24 text-center font-book text-lg text-book-muted">
             This book isn't in the catalog.
