@@ -98,16 +98,22 @@ describe('BooksRoute', () => {
     await screen.findByText('At /books?query=refactoring');
   });
 
-  test('shows the filters under the search from the Filters button', async () => {
+  test('shows the order and every filter under the search, without a button to open them', async () => {
     renderBooksPage('/books');
 
-    const filters = await screen.findByRole('button', { name: 'Filters' });
-    expect(screen.queryByRole('combobox', { name: 'Difficulty' })).toBeNull();
+    const selects = await screen.findAllByRole('combobox');
 
-    await userEvent.click(filters);
-
-    expect(filters.getAttribute('aria-expanded')).toBe('true');
-    screen.getByRole('combobox', { name: 'Difficulty' });
+    expect(selects.map((select) => select.getAttribute('aria-label'))).toEqual([
+      'Area',
+      'Order',
+      'Tag',
+      'Rating',
+      'Difficulty',
+      'Practical value',
+      'Timeliness',
+      'Published',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
   });
 
   test('adds a chosen tag to the address, and removes it from its button', async () => {

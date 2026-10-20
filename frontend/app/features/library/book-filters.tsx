@@ -52,7 +52,7 @@ export function BookFilters({
 
   return (
     <div>
-      <div className="grid gap-1 rounded-2xl bg-white p-3 shadow-soft sm:grid-cols-2 sm:gap-y-3 sm:py-4 lg:grid-cols-4">
+      <div className="grid gap-1 rounded-2xl bg-white p-3 shadow-soft sm:grid-cols-2 sm:gap-y-3 sm:py-4 lg:grid-cols-4 xl:grid-cols-[repeat(7,minmax(0,auto))]">
         <FilterSelect label="Order" value={address.sort ?? ''} onChange={chooseSort}>
           <option value="">{defaultOrderLabel}</option>
           {sortOptions.map((option) => (
