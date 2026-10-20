@@ -109,6 +109,37 @@ export type Profile = {
 };
 
 /**
+ * A user found by `GET /users`, with what a list shows of their profile.
+ */
+export type UserListItem = {
+    user: User;
+    /**
+     * The user's picture, or `null` when they have none.
+     */
+    avatar: Image | null;
+    /**
+     * What the user wrote about themselves, or `''` when they wrote nothing.
+     */
+    bio: string;
+    /**
+     * The user's interests, in the order they put them.
+     */
+    interests: Array<Tag>;
+    /**
+     * The authors the user follows, in the order they put them.
+     */
+    followedAuthors: Array<Author>;
+    /**
+     * How many users follow the user.
+     */
+    followerCount: number;
+    /**
+     * Whether the signed-in user follows the user.
+     */
+    followedByMe: boolean;
+};
+
+/**
  * A tag from the shared catalog, which every user's interests pick from.
  */
 export type Tag = {
@@ -270,6 +301,11 @@ export type CannotFollowYourselfError = {
 
 export type UnknownAuthorError = {
     code: 'UNKNOWN_AUTHOR';
+    message: string;
+};
+
+export type AuthorNotFoundError = {
+    code: 'AUTHOR_NOT_FOUND';
     message: string;
 };
 
@@ -1094,6 +1130,78 @@ export type UpdateEmailResponses = {
 
 export type UpdateEmailResponse = UpdateEmailResponses[keyof UpdateEmailResponses];
 
+export type SearchUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the users' names; a name matches also when it's close to it in spite of a typo.
+         * It's trimmed, lowercased and has its runs of spaces collapsed.
+         *
+         */
+        query?: string;
+        /**
+         * The `id`s of interests that the users have. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * The `openLibraryKey`s of authors that the users follow. Repeat it for several, e.g.
+         * `authorKey=OL2653686A&authorKey=OL239963A`.
+         *
+         */
+        authorKey?: Array<string>;
+        /**
+         * Whether the users have every interest and author given, or some of them.
+         */
+        match?: 'exact' | 'partial';
+        /**
+         * How many of the users to skip, e.g. 40 for the third page of 20.
+         */
+        offset?: number;
+        limit?: number;
+    };
+    url: '/users';
+};
+
+export type SearchUsersErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchUsersError = SearchUsersErrors[keyof SearchUsersErrors];
+
+export type SearchUsersResponses = {
+    /**
+     * A page of the users.
+     */
+    200: {
+        users: Array<UserListItem>;
+        /**
+         * The `offset` of the next page, or `null` on the last page.
+         */
+        nextOffset: number | null;
+    };
+};
+
+export type SearchUsersResponse = SearchUsersResponses[keyof SearchUsersResponses];
+
 export type GetProfileData = {
     body?: never;
     path: {
@@ -1580,6 +1688,50 @@ export type SearchAuthorsResponses = {
 };
 
 export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
+
+export type GetAuthorData = {
+    body?: never;
+    path: {
+        /**
+         * The author's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: never;
+    url: '/authors/{openLibraryKey}';
+};
+
+export type GetAuthorErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no author with this `openLibraryKey`.
+     */
+    404: AuthorNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetAuthorError = GetAuthorErrors[keyof GetAuthorErrors];
+
+export type GetAuthorResponses = {
+    /**
+     * The author.
+     */
+    200: {
+        author: Author;
+    };
+};
+
+export type GetAuthorResponse = GetAuthorResponses[keyof GetAuthorResponses];
 
 export type CreatePostData = {
     body: NewPost;

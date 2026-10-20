@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceBioData, ReplaceBioErrors, ReplaceBioResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetAuthorData, GetAuthorErrors, GetAuthorResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceBioData, ReplaceBioErrors, ReplaceBioResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SearchUsersData, SearchUsersErrors, SearchUsersResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -140,6 +140,29 @@ export const updateEmail = <ThrowOnError extends boolean = false>(options: Optio
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Find users by name and by what they're interested in
+ *
+ * Returns the users whose name matches `query`, apart from the signed-in user, a page at a
+ * time. For the next page, pass the `nextOffset` of this one as `offset`, with the same
+ * filters.
+ *
+ * The interests and the authors split the users in two:
+ *
+ * - `match=exact` keeps the users who have every one of them. Without interests and authors,
+ * it keeps every user whose name matches.
+ * - `match=partial` keeps the users who have some of them, but not all. Those who have the
+ * most come first. Without interests and authors, it keeps none.
+ *
+ * Users whose name is closest to `query` come first, then those with the most followers.
+ *
+ */
+export const searchUsers = <ThrowOnError extends boolean = false>(options?: Options<SearchUsersData, ThrowOnError>): RequestResult<SearchUsersResponses, SearchUsersErrors, ThrowOnError> => (options?.client ?? client).get<SearchUsersResponses, SearchUsersErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/users',
+    ...options
 });
 
 /**
@@ -319,6 +342,15 @@ export const searchTags = <ThrowOnError extends boolean = false>(options: Option
 export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/authors',
+    ...options
+});
+
+/**
+ * Get an author of the catalog
+ */
+export const getAuthor = <ThrowOnError extends boolean = false>(options: Options<GetAuthorData, ThrowOnError>): RequestResult<GetAuthorResponses, GetAuthorErrors, ThrowOnError> => (options.client ?? client).get<GetAuthorResponses, GetAuthorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/authors/{openLibraryKey}',
     ...options
 });
 
