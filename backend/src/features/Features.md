@@ -36,7 +36,7 @@ The posts on the users' walls: publishing, reading, editing and deleting them, b
 
 ### [Book](./book/Book.md)
 
-The catalog of programming books that posts are about, by area and tag.
+The catalog of programming books that the library lists and posts are about, by area and tag, with the readers' reviews and recommendations by interest.
 
 ### [Comment](./comment/Comment.md)
 

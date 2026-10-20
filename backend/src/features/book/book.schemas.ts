@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { Tag } from '../tag/index.ts';
+import type { User } from '../user/index.ts';
 
 export const BOOK_AREAS = [
   'languages',
@@ -19,6 +20,22 @@ export const BOOK_AREAS = [
 
 export type BookArea = (typeof BOOK_AREAS)[number];
 
+/** The scales a review scores a book on; only the overall score is required. */
+export const REVIEW_SCALES = [
+  'overall',
+  'difficulty',
+  'depth',
+  'relevance',
+  'applicability',
+  'timeliness',
+] as const;
+
+export type ReviewScale = (typeof REVIEW_SCALES)[number];
+
+export const BOOK_ORDERS = ['relevance', 'rating', 'reviews', 'newest', 'title'] as const;
+
+export type BookOrder = (typeof BOOK_ORDERS)[number];
+
 /** A book as the API answers it. */
 export type Book = {
   openLibraryKey: string;
@@ -29,7 +46,35 @@ export type Book = {
   area: BookArea;
 };
 
-export type BookDetails = Book & { tags: Tag[] };
+/** The scores that a book's reviews give on one scale. */
+export type ScaleSummary = { average: number | null; count: number };
+
+export type RatingSummary = Record<ReviewScale, ScaleSummary>;
+
+/** A book of a list, with the average of its overall scores. */
+export type BookListItem = Book & { rating: ScaleSummary };
+
+export type ReviewScores = { overall: number } & Record<
+  Exclude<ReviewScale, 'overall'>,
+  number | null
+>;
+
+export type BookReview = {
+  id: number;
+  reviewer: User;
+  scores: ReviewScores;
+  text: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type BookDetails = Book & {
+  tags: Tag[];
+  ratingSummary: RatingSummary;
+  myReview: BookReview | null;
+};
+
+export type BookRecommendation = { book: BookListItem; matchingTags: Tag[] };
 
 /** A book as the book table stores it. */
 export type CatalogBook = {
@@ -46,12 +91,87 @@ export const bookKeySchema = z.string().regex(/^OL\d+W$/, 'Choose a book from th
 
 export const bookAreaSchema = z.enum(BOOK_AREAS);
 
-export const bookSearchSchema = searchQuerySchema.partial({ query: true }).extend({
-  area: bookAreaSchema.optional(),
-  tagId: rowIdParamSchema.optional(),
+/** A query parameter that may be repeated arrives as one string, or as an array of them. */
+function repeatedParam<T extends z.ZodType>(item: T) {
+  return z.preprocess((value) => (value === undefined ? [] : [value].flat()), z.array(item));
+}
+
+const averageScoreParam = z.coerce.number().min(1).max(5).optional();
+
+const bookFiltersSchema = z.object({
+  query: searchQuerySchema.shape.query.optional(),
+  area: repeatedParam(bookAreaSchema),
+  tagId: repeatedParam(rowIdParamSchema),
+  overallMin: averageScoreParam,
+  overallMax: averageScoreParam,
+  difficultyMin: averageScoreParam,
+  difficultyMax: averageScoreParam,
+  depthMin: averageScoreParam,
+  depthMax: averageScoreParam,
+  relevanceMin: averageScoreParam,
+  relevanceMax: averageScoreParam,
+  applicabilityMin: averageScoreParam,
+  applicabilityMax: averageScoreParam,
+  timelinessMin: averageScoreParam,
+  timelinessMax: averageScoreParam,
+  publishedFrom: z.coerce.number().int().optional(),
+  publishedTo: z.coerce.number().int().optional(),
 });
 
-export type BookFilters = Omit<z.output<typeof bookSearchSchema>, 'limit'>;
+/** The lowest and the highest average score that a filter keeps on one scale. */
+export type ScoreRange = { scale: ReviewScale; min: number | undefined; max: number | undefined };
+
+export type BookFilters = {
+  query: string | undefined;
+  areas: BookArea[];
+  tagIds: number[];
+  scoreRanges: ScoreRange[];
+  publishedFrom: number | undefined;
+  publishedTo: number | undefined;
+};
+
+/** The filters of `GET /books` and `GET /books/counts`, as the repo takes them. */
+export const bookFiltersQuerySchema = bookFiltersSchema.transform(toBookFilters);
+
+export const bookListQuerySchema = bookFiltersSchema
+  .extend({
+    sort: z.enum(BOOK_ORDERS).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .transform(({ sort, limit, offset, ...filters }) => ({
+    filters: toBookFilters(filters),
+    sort,
+    limit,
+    offset,
+  }));
+
+export const reviewPageQuerySchema = z.object({
+  before: rowIdParamSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const recommendationsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).default(10),
+});
+
+const SCORE = 'Choose a score from 1 to 5.';
+const scoreSchema = z.number().int(SCORE).min(1, SCORE).max(5, SCORE);
+const optionalScoreSchema = scoreSchema.nullable().default(null);
+
+export const bookReviewDraftSchema = z.object({
+  scores: z.object({
+    overall: scoreSchema,
+    difficulty: optionalScoreSchema,
+    depth: optionalScoreSchema,
+    relevance: optionalScoreSchema,
+    applicability: optionalScoreSchema,
+    timeliness: optionalScoreSchema,
+  }),
+  text: z.string().trim().max(2000, 'Write up to 2000 characters.').default(''),
+});
+
+export type BookReviewDraft = z.output<typeof bookReviewDraftSchema>;
 
 export function toBook({ coverId, ...book }: CatalogBook): Book {
   const coverUrl = coverId === null ? null : `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
@@ -64,4 +184,22 @@ export function searchTextOf({
   authorNames,
 }: Pick<CatalogBook, 'title' | 'authorNames'>): string {
   return [title, ...authorNames].join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function toBookFilters(params: z.output<typeof bookFiltersSchema>): BookFilters {
+  const scoreRanges: ScoreRange[] = [];
+  for (const scale of REVIEW_SCALES) {
+    const min = params[`${scale}Min`];
+    const max = params[`${scale}Max`];
+    if (min !== undefined || max !== undefined) scoreRanges.push({ scale, min, max });
+  }
+
+  return {
+    query: params.query,
+    areas: params.area,
+    tagIds: params.tagId,
+    scoreRanges,
+    publishedFrom: params.publishedFrom,
+    publishedTo: params.publishedTo,
+  };
 }

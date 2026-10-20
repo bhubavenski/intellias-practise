@@ -1,4 +1,4 @@
-import { bookRepo, createBookService } from '../src/features/book/index.ts';
+import { bookRepo, bookReviewRepo, createBookService } from '../src/features/book/index.ts';
 import {
   commentLikeRepo,
   commentRepo,
@@ -22,7 +22,7 @@ import { createFakeObjectStorage } from './fake-object-storage.ts';
  */
 export function createAppWithFakes() {
   const imageService = createImageService({ imageRepo, objectStorage: createFakeObjectStorage() });
-  const bookService = createBookService({ bookRepo });
+  const bookService = createBookService({ bookRepo, bookReviewRepo });
   const userService = createUserService(userRepo);
   const tagService = createTagService(tagRepo);
   const profileService = createProfileService({

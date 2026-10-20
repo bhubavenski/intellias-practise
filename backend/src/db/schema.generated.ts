@@ -29,6 +29,21 @@ export interface Book {
   title: string;
 }
 
+export interface BookReview {
+  applicability: number | null;
+  bookId: number;
+  createdAt: Generated<Timestamp>;
+  depth: number | null;
+  difficulty: number | null;
+  id: Generated<number>;
+  overall: number;
+  relevance: number | null;
+  text: Generated<string>;
+  timeliness: number | null;
+  updatedAt: Generated<Timestamp>;
+  userId: number;
+}
+
 export interface BookTagXref {
   bookId: number;
   tagId: number;
@@ -133,6 +148,7 @@ export interface UserTagXref {
 export interface DB {
   author: Author;
   book: Book;
+  book_review: BookReview;
   book_tag_xref: BookTagXref;
   comment: Comment;
   comment_like_xref: CommentLikeXref;

@@ -1,19 +1,50 @@
 import Router from '@koa/router';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
+import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { bookKeySchema, bookSearchSchema } from './book.schemas.ts';
+import {
+  bookFiltersQuerySchema,
+  bookKeySchema,
+  bookListQuerySchema,
+  bookReviewDraftSchema,
+  recommendationsQuerySchema,
+  reviewPageQuerySchema,
+} from './book.schemas.ts';
 import type { BookService } from './book.service.ts';
 
-type BookError = InvalidQuery | ServiceError<Pick<BookService, 'searchBooks' | 'getBook'>>;
+type BookError =
+  | InvalidQuery
+  | InvalidBody
+  | ServiceError<
+      Pick<
+        BookService,
+        | 'searchBooks'
+        | 'countBooks'
+        | 'recommendBooks'
+        | 'getBook'
+        | 'listReviews'
+        | 'saveReview'
+        | 'deleteReview'
+      >
+    >;
 
 function sendBookError(ctx: Context, error: BookError) {
   switch (error.type) {
     case 'INVALID_QUERY':
       ctx.status = 400;
       ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    case 'INVALID_BODY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
+      return;
+    case 'USER_NOT_FOUND':
+      // The access token is valid, but its user was deleted after it was issued.
+      ctx.status = 401;
+      ctx.body = { code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' };
       return;
     case 'BOOK_NOT_FOUND':
       ctx.status = 404;
@@ -32,14 +63,45 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
   router.get('/books', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
-      const { limit, ...filters } = yield* parseQuery(ctx.query, bookSearchSchema);
-      return await bookService.searchBooks(filters, limit);
+      const { filters, sort, limit, offset } = yield* parseQuery(ctx.query, bookListQuerySchema);
+      return await bookService.searchBooks(filters, sort, limit, offset);
     });
 
     logicResult.match(
-      (books) => {
+      (list) => {
         ctx.status = 200;
-        ctx.body = { books };
+        ctx.body = list;
+      },
+      (error) => sendBookError(ctx, error)
+    );
+  });
+
+  // Before /books/:openLibraryKey, which would answer 404 for these paths.
+  router.get('/books/counts', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const filters = yield* parseQuery(ctx.query, bookFiltersQuerySchema);
+      return await bookService.countBooks(filters);
+    });
+
+    logicResult.match(
+      (counts) => {
+        ctx.status = 200;
+        ctx.body = counts;
+      },
+      (error) => sendBookError(ctx, error)
+    );
+  });
+
+  router.get('/books/recommendations', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { limit } = yield* parseQuery(ctx.query, recommendationsQuerySchema);
+      return await bookService.recommendBooks(ctx.state.auth.userId, limit);
+    });
+
+    logicResult.match(
+      (recommendations) => {
+        ctx.status = 200;
+        ctx.body = { recommendations };
       },
       (error) => sendBookError(ctx, error)
     );
@@ -50,12 +112,62 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
     // A key that can't be a book's is answered like a key the catalog doesn't have.
     if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
 
-    const result = await bookService.getBook(key.data);
+    const result = await bookService.getBook(key.data, ctx.state.auth.userId);
 
     result.match(
       (book) => {
         ctx.status = 200;
         ctx.body = { book };
+      },
+      (error) => sendBookError(ctx, error)
+    );
+  });
+
+  router.get('/books/:openLibraryKey/reviews', requireAuth, async (ctx) => {
+    const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
+    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const { before, limit } = yield* parseQuery(ctx.query, reviewPageQuerySchema);
+      return await bookService.listReviews(key.data, before, limit);
+    });
+
+    logicResult.match(
+      (page) => {
+        ctx.status = 200;
+        ctx.body = page;
+      },
+      (error) => sendBookError(ctx, error)
+    );
+  });
+
+  router.put('/books/:openLibraryKey/review', requireAuth, async (ctx) => {
+    const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
+    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const draft = yield* parseBody(ctx.request.body, bookReviewDraftSchema);
+      return await bookService.saveReview(key.data, ctx.state.auth.userId, draft);
+    });
+
+    logicResult.match(
+      (review) => {
+        ctx.status = 200;
+        ctx.body = { review };
+      },
+      (error) => sendBookError(ctx, error)
+    );
+  });
+
+  router.delete('/books/:openLibraryKey/review', requireAuth, async (ctx) => {
+    const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
+    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+
+    const result = await bookService.deleteReview(key.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        ctx.status = 204;
       },
       (error) => sendBookError(ctx, error)
     );
