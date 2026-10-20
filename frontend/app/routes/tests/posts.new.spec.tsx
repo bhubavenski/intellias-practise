@@ -5,6 +5,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Book } from '~/api/generated';
 import { notify } from '~/components/notify';
+import { fetchBook } from '~/features/book/book.data';
 import { findBooks, findTags } from '~/features/catalog/catalog.data';
 import { uploadImageFile } from '~/features/image/image.data';
 import { saveDraft } from '~/features/post-editor/post-draft.storage';
@@ -16,6 +17,7 @@ import NewPostPage from '../posts.new';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/components/notify');
+vi.mock('~/features/book/book.data');
 vi.mock('~/features/catalog/catalog.data');
 vi.mock('~/features/image/image.data');
 vi.mock('~/features/post/post.data');
@@ -55,13 +57,13 @@ function CurrentAddress() {
   return <p>At {address}</p>;
 }
 
-function renderNewPostPage() {
+function renderNewPostPage(url = '/posts/new') {
   return renderWithSession(
     <Routes>
       <Route path="/posts/new" element={<NewPostPage />} />
       <Route path="*" element={<CurrentAddress />} />
     </Routes>,
-    '/posts/new'
+    url
   );
 }
 
@@ -121,6 +123,42 @@ describe('NewPostPage', () => {
         'true'
       );
       screen.getByRole('button', { name: 'Browse File' });
+    });
+
+    test("starts with the book of ?book=, which a book's page links with, and drops it from the address", async () => {
+      vi.mocked(fetchBook).mockReturnValue(okAsync({ ...cleanCode, tags: [] }));
+
+      renderWithSession(
+        <Routes>
+          <Route
+            path="/posts/new"
+            element={
+              <>
+                <NewPostPage />
+                <CurrentAddress />
+              </>
+            }
+          />
+        </Routes>,
+        '/posts/new?book=OL17618370W'
+      );
+
+      await screen.findByRole('button', { name: 'Remove Clean Code' });
+      await screen.findByText('At /posts/new');
+      expect(fetchBook).toHaveBeenCalledExactlyOnceWith('OL17618370W');
+    });
+
+    test("notifies that the book of ?book= isn't in the catalog, and starts without a book", async () => {
+      vi.mocked(fetchBook).mockReturnValue(
+        errAsync({ code: 'BOOK_NOT_FOUND', message: 'Book not found' })
+      );
+
+      renderNewPostPage('/posts/new?book=OL893414W');
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith("This book isn't in the catalog.")
+      );
+      expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     });
 
     test('empties the page and forgets the draft on Discard', async () => {

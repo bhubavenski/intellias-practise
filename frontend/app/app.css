@@ -62,6 +62,20 @@
   --color-editor-tag: #fbf0c4;
   --color-editor-tag-ink: #5a4710;
 
+  /* A book's page (/books/:openLibraryKey) follows its own reference design: a serif title on a
+     warm backdrop, over a lighter panel. */
+  --font-book: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-book-title: "Gloock", ui-serif, Georgia, serif;
+  --color-book-backdrop: #efede6;
+  --color-book-panel: #fbfaf6;
+  --color-book-ink: #1d2029;
+  --color-book-muted: #66635d;
+  --color-book-line: #e2dfd7;
+  --color-book-circle: #f3f1eb;
+  --color-book-star: #d99a1e;
+  --shadow-book-cover: -18px 34px 50px -16px rgb(60 52 40 / 0.45);
+  --shadow-book-circle: 0 2px 6px rgb(60 52 40 / 0.08);
+
   /* Notifications: a tinted box with a border and an icon of one color for each kind. */
   --color-notice-info: #3a45f0;
   --color-notice-info-border: #5b6bff;

@@ -1,8 +1,9 @@
-import { ArrowUpRightIcon, BookOpenIcon } from "@heroicons/react/24/outline";
+import { BookOpenIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import type { Post } from "~/api/generated";
 import { imageUrl } from "~/features/image/image.data";
 import { MarkdownText } from "~/features/post/markdown-text";
+import { PostBookLink } from "./post-book-link";
 
 type ProfilePostCardProps = { post: Post };
 
@@ -15,7 +16,6 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
   const postPath = `/posts/${post.id}`;
   const stretchedLinkClass = "after:absolute after:inset-0 after:content-['']";
   const book = shown.book;
-  const bookUrl = book ? openLibraryUrl(book.openLibraryKey) : undefined;
 
   return (
     <article className="relative wrap-anywhere">
@@ -44,24 +44,7 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
           </Link>
         )}
       </p>
-      {book && (
-        <p className="mt-3 text-sm text-black">
-          Book:{" "}
-          <a
-            href={bookUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="relative z-10 inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:underline"
-          >
-            {book.title}
-            <ArrowUpRightIcon className="size-3.5" />
-          </a>
-        </p>
-      )}
+      {book && <PostBookLink book={book} />}
     </article>
   );
-
-  function openLibraryUrl(key: string) {
-    return `https://openlibrary.org/works/${key}`;
-  }
 }

@@ -81,7 +81,7 @@ describe("ProfilePosts", () => {
     expect(textLink.getAttribute("href")).toBe("/posts/103");
   });
 
-  test("shows each post's title, with a link to its book at Open Library", async () => {
+  test("shows each post's title, with a link to its book's page", async () => {
     vi.mocked(fetchUserPosts).mockReturnValue(
       okAsync([
         makePost({ book: cleanCode }),
@@ -94,9 +94,7 @@ describe("ProfilePosts", () => {
     await screen.findByRole("heading", { name: "Finished Clean Code" });
     screen.getByRole("heading", { name: "Started Dune" });
     const bookLink = screen.getByRole("link", { name: "Clean Code" });
-    expect(bookLink.getAttribute("href")).toBe(
-      "https://openlibrary.org/works/OL17618370W",
-    );
+    expect(bookLink.getAttribute("href")).toBe("/books/OL17618370W");
     expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(7);
   });
 

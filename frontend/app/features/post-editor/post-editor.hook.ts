@@ -9,6 +9,7 @@ import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { uploadImageFile } from '~/features/image/image.data';
 import { publishPost } from '~/features/post/post.data';
+import { useBookFromAddress } from './book-from-address.hook';
 import { coverFileError } from './cover-file';
 import type { DraftStatus } from './editor-status-bar';
 import type { BodyChange } from './post-body-editor';
@@ -66,6 +67,7 @@ export function usePostEditor(author: User) {
     onError: showPublishFailure,
   });
   useEffect(keepDraft, [author.id, draft]);
+  useBookFromAddress(changeBook);
   useEffect(releaseCoverUrl, [cover]);
   const draftStatus = currentDraftStatus();
 
