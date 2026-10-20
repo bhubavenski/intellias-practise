@@ -52,6 +52,7 @@ import {
 } from './features/profile/profile.service.ts';
 import { socialLinkRepo } from './features/profile/social-link.repo.ts';
 import { userFollowRepo } from './features/profile/user-follow.repo.ts';
+import { userSearchRepo } from './features/profile/user-search.repo.ts';
 import {
   createTagService,
   tagRepo,
@@ -111,6 +112,7 @@ const defaultDeps: Deps = {
     interestRepo,
     followedAuthorRepo,
     userFollowRepo,
+    userSearchRepo,
   }),
   tagService,
   authorService: createAuthorService(authorRepo),

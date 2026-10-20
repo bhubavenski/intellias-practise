@@ -5,9 +5,12 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { authorKeySchema } from './author.schemas.ts';
 import type { AuthorService } from './author.service.ts';
 
-type AuthorError = InvalidQuery | ServiceError<Pick<AuthorService, 'searchAuthors'>>;
+type AuthorError =
+  | InvalidQuery
+  | ServiceError<Pick<AuthorService, 'searchAuthors' | 'getAuthor'>>;
 
 function sendAuthorError(ctx: Context, error: AuthorError) {
   switch (error.type) {
@@ -15,8 +18,12 @@ function sendAuthorError(ctx: Context, error: AuthorError) {
       ctx.status = 400;
       ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
       return;
+    case 'AUTHOR_NOT_FOUND':
+      ctx.status = 404;
+      ctx.body = { code: 'AUTHOR_NOT_FOUND', message: 'Author not found' };
+      return;
     default: {
-      const unhandled: never = error.type;
+      const unhandled: never = error;
       throw new Error('Unhandled author error', { cause: unhandled });
     }
   }
@@ -36,6 +43,22 @@ export function createAuthorRouter(authorService: AuthorService, jwtSecret: stri
       (authors) => {
         ctx.status = 200;
         ctx.body = { authors };
+      },
+      (error) => sendAuthorError(ctx, error)
+    );
+  });
+
+  router.get('/authors/:openLibraryKey', requireAuth, async (ctx) => {
+    const key = authorKeySchema.safeParse(ctx.params.openLibraryKey);
+    // A key of another shape is answered like a key that no author has.
+    if (!key.success) return sendAuthorError(ctx, { type: 'AUTHOR_NOT_FOUND' });
+
+    const result = await authorService.getAuthor(key.data);
+
+    result.match(
+      (author) => {
+        ctx.status = 200;
+        ctx.body = { author };
       },
       (error) => sendAuthorError(ctx, error)
     );

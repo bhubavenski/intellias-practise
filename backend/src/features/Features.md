@@ -16,7 +16,7 @@ Users, their credentials and their email: looking a user up, saving one with the
 
 ### [Profile](./profile/Profile.md)
 
-What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it, and the users they follow.
+What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it, the users they follow, and finding users by name and by the interests and authors they share.
 
 ### [Tag](./tag/Tag.md)
 
@@ -24,7 +24,7 @@ The shared catalog of tags that interests pick from: finding tags by name, and c
 
 ### [Author](./author/Author.md)
 
-The shared catalog of authors that users follow, from Open Library: finding authors by name.
+The shared catalog of authors that users follow, from Open Library: finding authors by name, or one by their key.
 
 ### [Image](./image/Image.md)
 

@@ -3,6 +3,7 @@ import type { Context, ParameterizedContext } from 'koa';
 import { safeTry } from 'neverthrow';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
@@ -12,6 +13,7 @@ import {
   interestsSchema,
   profileImageChoiceSchema,
   socialLinksSchema,
+  userSearchQuerySchema,
   type ProfileImageSlot,
 } from './profile.schemas.ts';
 import type { ProfileService } from './profile.service.ts';
@@ -19,6 +21,8 @@ import type { ProfileService } from './profile.service.ts';
 const LOG_SOURCE = { file: 'profile.controller.ts' };
 
 type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
+
+type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'searchUsers'>>;
 
 type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
 
@@ -44,6 +48,19 @@ function sendProfileError(ctx: Context, error: ProfileError) {
     default: {
       const unhandled: never = error.type;
       throw new Error('Unhandled profile error', { cause: unhandled });
+    }
+  }
+}
+
+function sendUserSearchError(ctx: Context, error: UserSearchError) {
+  switch (error.type) {
+    case 'INVALID_QUERY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    default: {
+      const unhandled: never = error.type;
+      throw new Error('Unhandled user search error', { cause: unhandled });
     }
   }
 }
@@ -101,6 +118,21 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
 export function createProfileRouter(profileService: ProfileService, jwtSecret: string): Router<AuthState> {
   const router = new Router<AuthState>();
   const requireAuth = createAuthMiddleware(jwtSecret);
+
+  router.get('/users', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const page = yield* parseQuery(ctx.query, userSearchQuerySchema);
+      return await profileService.searchUsers(ctx.state.auth.userId, page);
+    });
+
+    logicResult.match(
+      (list) => {
+        ctx.status = 200;
+        ctx.body = list;
+      },
+      (error) => sendUserSearchError(ctx, error)
+    );
+  });
 
   router.get('/users/:id/profile', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);

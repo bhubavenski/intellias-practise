@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { InvalidRef } from '../../../lib/repo/index.ts';
 import type { Account } from '../../user/index.ts';
 import { createProfileService, type ProfileDeps, type ProfileService } from '../profile.service.ts';
-import type { ProfileImageSlot, SocialLinks } from '../profile.schemas.ts';
+import type {
+  ProfileImageSlot,
+  SocialLinks,
+  UserListItem,
+  UserSearch,
+} from '../profile.schemas.ts';
 
 const user = { id: 1, name: 'ivan' };
 const privateAccount: Account = {
@@ -25,6 +30,18 @@ const links: SocialLinks = {
 const bio = 'I read about software design, and review the books that changed how I write code.';
 const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
 const shelfPhoto = { id: '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e', width: 2048, height: 683 };
+
+function makeListedUser(id: number, name: string): UserListItem {
+  return {
+    user: { id, name },
+    bio: '',
+    avatar: null,
+    interests: [law],
+    followedAuthors: [martin],
+    followerCount: 0,
+    followedByMe: false,
+  };
+}
 
 function invalidUserRef(): InvalidRef<'userId'> {
   return {
@@ -101,6 +118,7 @@ beforeEach(() => {
       unfollow: vi.fn(async () => ok(undefined)),
       findCounts: vi.fn(async () => ok({ followerCount: 3, followingCount: 5, followedByMe: true })),
     },
+    userSearchRepo: { search: vi.fn(async () => ok([])) },
   };
   profileService = createProfileService(deps);
 });
@@ -404,5 +422,29 @@ describe('unfollowUser', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_USER' });
     expect(deps.userService.getUserById).toHaveBeenCalledWith(999);
     expect(deps.userFollowRepo.unfollow).not.toHaveBeenCalled();
+  });
+});
+
+describe('searchUsers', () => {
+  const search: UserSearch = { query: 'mar', tagIds: [law.id], authorKeys: [], match: 'exact' };
+  const maria = makeListedUser(2, 'maria');
+  const marko = makeListedUser(3, 'marko');
+  const martina = makeListedUser(4, 'martina');
+
+  test('returns the page and the offset of the next one when more users match', async () => {
+    deps.userSearchRepo.search.mockResolvedValue(ok([maria, marko, martina]));
+
+    const result = await profileService.searchUsers(1, { search, offset: 20, limit: 2 });
+
+    expect(result._unsafeUnwrap()).toEqual({ users: [maria, marko], nextOffset: 22 });
+    expect(deps.userSearchRepo.search).toHaveBeenCalledExactlyOnceWith(1, search, 3, 20);
+  });
+
+  test('returns a null nextOffset on the last page', async () => {
+    deps.userSearchRepo.search.mockResolvedValue(ok([maria, marko]));
+
+    const result = await profileService.searchUsers(1, { search, offset: 0, limit: 2 });
+
+    expect(result._unsafeUnwrap()).toEqual({ users: [maria, marko], nextOffset: null });
   });
 });

@@ -423,3 +423,36 @@ describe('PUT and DELETE /users/:id/follow, then GET /users/:id/profile', () => 
     expect(profile).toMatchObject({ followerCount: 0, followingCount: 0 });
   });
 });
+
+describe('PUT /me/interests, then GET /users', () => {
+  test('finds the user by part of their name and an interest they have', async () => {
+    const maria = await signUp('maria');
+    await signUp('marina');
+    const put = await request(app)
+      .put('/me/interests')
+      .set('Authorization', `Bearer ${maria.accessToken}`)
+      .send({ interests: ['React'] });
+    const [react] = put.body.interests;
+
+    const response = await request(app)
+      .get('/users')
+      .query({ query: 'mar', tagId: react.id })
+      .set('Authorization', `Bearer ${ivan.accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      users: [
+        {
+          user: maria.user,
+          bio: '',
+          avatar: null,
+          interests: [react],
+          followedAuthors: [],
+          followerCount: 0,
+          followedByMe: false,
+        },
+      ],
+      nextOffset: null,
+    });
+  });
+});

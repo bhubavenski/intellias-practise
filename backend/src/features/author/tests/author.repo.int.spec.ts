@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
+import type { Author } from '../author.schemas.ts';
 import { authorRepo } from '../author.repo.ts';
 
 async function searchNames(query: string, limit = 10) {
@@ -51,5 +52,14 @@ describe('search', () => {
 
     expect(await searchNames('0%')).toEqual(['100% Press']);
     expect(await searchNames('e_c')).toEqual(['snake_case']);
+  });
+});
+
+describe('findByKey', () => {
+  test('returns the author with the key, and undefined for a key that no author has', async () => {
+    const [evans] = (await insertAuthors(['Eric Evans', 'Kent Beck'])) as [Author, Author];
+
+    expect((await authorRepo.findByKey(evans.openLibraryKey))._unsafeUnwrap()).toEqual(evans);
+    expect((await authorRepo.findByKey('OL999999A'))._unsafeUnwrap()).toBeUndefined();
   });
 });

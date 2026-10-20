@@ -1,5 +1,5 @@
 import type Koa from 'koa';
-import { ok } from 'neverthrow';
+import { err, ok } from 'neverthrow';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { CONFIG } from '../../../config.ts';
@@ -7,16 +7,23 @@ import { createApp } from '../../../create-app.ts';
 import { createAccessToken } from '../../auth/tokens.ts';
 import type { AuthorService } from '../author.service.ts';
 
-const authors = [
-  { id: 1, name: 'Robert C. Martin', openLibraryKey: 'OL2653686A', topWork: 'Clean Code' },
-];
+const martin = {
+  id: 1,
+  name: 'Robert C. Martin',
+  openLibraryKey: 'OL2653686A',
+  topWork: 'Clean Code',
+};
+const authors = [martin];
 const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
 
 let authorService: Mocked<AuthorService>;
 let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
-  authorService = { searchAuthors: vi.fn(async () => ok(authors)) };
+  authorService = {
+    searchAuthors: vi.fn(async () => ok(authors)),
+    getAuthor: vi.fn(async () => ok(martin)),
+  };
   app = createApp({ authorService }).callback();
 });
 
@@ -57,5 +64,36 @@ describe('GET /authors', () => {
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
     expect(authorService.searchAuthors).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /authors/:openLibraryKey', () => {
+  function getAuthor(key: string) {
+    return request(app).get(`/authors/${key}`).set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('returns 200 with the author', async () => {
+    const response = await getAuthor('OL2653686A');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ author: martin });
+    expect(authorService.getAuthor).toHaveBeenCalledExactlyOnceWith('OL2653686A');
+  });
+
+  test('answers 404 AUTHOR_NOT_FOUND for a key that no author has', async () => {
+    authorService.getAuthor.mockResolvedValue(err({ type: 'AUTHOR_NOT_FOUND' }));
+
+    const response = await getAuthor('OL999A');
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ code: 'AUTHOR_NOT_FOUND', message: 'Author not found' });
+  });
+
+  test("answers 404 AUTHOR_NOT_FOUND for a book's key, without looking it up", async () => {
+    const response = await getAuthor('OL17618370W');
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('AUTHOR_NOT_FOUND');
+    expect(authorService.getAuthor).not.toHaveBeenCalled();
   });
 });

@@ -7,9 +7,16 @@ import type { bioRepo } from './bio.repo.ts';
 import type { followedAuthorRepo } from './followed-author.repo.ts';
 import type { interestRepo } from './interest.repo.ts';
 import type { profileImageRepo } from './profile-image.repo.ts';
-import type { Profile, ProfileImageSlot, SocialLinks } from './profile.schemas.ts';
+import type {
+  Profile,
+  ProfileImageSlot,
+  SocialLinks,
+  UserListItem,
+  UserSearchPage,
+} from './profile.schemas.ts';
 import type { socialLinkRepo } from './social-link.repo.ts';
 import type { userFollowRepo } from './user-follow.repo.ts';
+import type { userSearchRepo } from './user-search.repo.ts';
 
 export type ProfileDeps = {
   userService: Pick<UserService, 'getUserById' | 'getAccount'>;
@@ -21,7 +28,10 @@ export type ProfileDeps = {
   interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
   followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
   userFollowRepo: Pick<typeof userFollowRepo, 'follow' | 'unfollow' | 'findCounts'>;
+  userSearchRepo: Pick<typeof userSearchRepo, 'search'>;
 };
+
+export type UserList = { users: UserListItem[]; nextOffset: number | null };
 
 export type UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
 
@@ -50,6 +60,7 @@ export function createProfileService({
   interestRepo,
   followedAuthorRepo,
   userFollowRepo,
+  userSearchRepo,
 }: ProfileDeps) {
   return {
     /** The email is shown when the user made it public, or to the user themself. */
@@ -81,6 +92,20 @@ export function createProfileService({
           socialLinks: links,
           ...counts,
         });
+      });
+    },
+
+    async searchUsers(
+      viewerId: number,
+      { search, offset, limit }: UserSearchPage
+    ): Promise<Result<UserList, never>> {
+      return safeTry(async function* () {
+        // One more than the page, to tell whether there's a next one.
+        const found = yield* await userSearchRepo.search(viewerId, search, limit + 1, offset);
+        const hasNextPage = found.length > limit;
+        const nextOffset = hasNextPage ? offset + limit : null;
+
+        return ok({ users: found.slice(0, limit), nextOffset });
       });
     },
 

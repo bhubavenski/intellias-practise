@@ -33,6 +33,15 @@ const profile = {
   followingCount: 5,
   followedByMe: true,
 };
+const listedUser = {
+  user: { id: 8, name: 'maria' },
+  bio,
+  avatar: portrait,
+  interests,
+  followedAuthors,
+  followerCount: 3,
+  followedByMe: false,
+};
 const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
 
 let profileService: Mocked<ProfileService>;
@@ -41,6 +50,7 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   profileService = {
     getProfile: vi.fn(async () => ok(profile)),
+    searchUsers: vi.fn(async () => ok({ users: [listedUser], nextOffset: null })),
     replaceInterests: vi.fn(async () => ok(interests)),
     replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),
@@ -50,6 +60,57 @@ beforeEach(() => {
     unfollowUser: vi.fn(async () => ok(undefined)),
   };
   app = createApp({ profileService }).callback();
+});
+
+describe('GET /users', () => {
+  function searchUsers(query: string) {
+    return request(app).get(`/users?${query}`).set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('returns 200 with the users found, and searches every user by default', async () => {
+    const response = await searchUsers('');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ users: [listedUser], nextOffset: null });
+    expect(profileService.searchUsers).toHaveBeenCalledExactlyOnceWith(user.id, {
+      search: { query: undefined, tagIds: [], authorKeys: [], match: 'exact' },
+      offset: 0,
+      limit: 20,
+    });
+  });
+
+  test('passes the normalized query, the repeated filters with their repeats merged, and the page', async () => {
+    await searchUsers(
+      'query=%20%20Mar%20%20&tagId=4&tagId=9&tagId=4&authorKey=OL2653686A&match=partial&offset=40&limit=10'
+    );
+
+    expect(profileService.searchUsers).toHaveBeenCalledExactlyOnceWith(user.id, {
+      search: { query: 'mar', tagIds: [4, 9], authorKeys: ['OL2653686A'], match: 'partial' },
+      offset: 40,
+      limit: 10,
+    });
+  });
+
+  test("answers 400 INVALID_QUERY for a book's key as an authorKey, without searching", async () => {
+    const response = await searchUsers('authorKey=OL17618370W');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_QUERY',
+      issues: [expect.objectContaining({ path: ['authorKey', 0] })],
+    });
+    expect(profileService.searchUsers).not.toHaveBeenCalled();
+  });
+
+  test('answers 400 INVALID_QUERY for a match other than exact or partial', async () => {
+    const response = await searchUsers('match=some');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_QUERY',
+      issues: [expect.objectContaining({ path: ['match'] })],
+    });
+  });
 });
 
 describe('GET /users/:id/profile', () => {

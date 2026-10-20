@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { rowIdSchema } from '../../lib/row-id.ts';
-import type { Author } from '../author/index.ts';
+import { repeatedParam } from '../../lib/repeated-param.ts';
+import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
+import { searchQuerySchema } from '../../lib/search-query.ts';
+import { authorKeySchema, type Author } from '../author/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
@@ -92,3 +94,46 @@ export type Profile = FollowCounts & {
 export type ProfileImages = Pick<Profile, 'avatar' | 'cover'>;
 
 export type ProfileImageSlot = keyof ProfileImages;
+
+export const USER_MATCHES = ['exact', 'partial'] as const;
+
+/** Whether a user has every interest and author searched for, or some of them. */
+export type UserMatch = (typeof USER_MATCHES)[number];
+
+export type UserSearch = {
+  /** Normalized as searchQuerySchema leaves it. */
+  query: string | undefined;
+  tagIds: number[];
+  authorKeys: string[];
+  match: UserMatch;
+};
+
+/**
+ * The query string of `GET /users`. Repeated ids and keys are merged, so that a user can still
+ * have every one.
+ */
+export const userSearchQuerySchema = z
+  .object({
+    query: searchQuerySchema.shape.query.optional(),
+    tagId: repeatedParam(rowIdParamSchema),
+    authorKey: repeatedParam(authorKeySchema),
+    match: z.enum(USER_MATCHES).default('exact'),
+    offset: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .transform(({ query, tagId, authorKey, match, offset, limit }) => {
+    const search: UserSearch = {
+      query,
+      tagIds: [...new Set(tagId)],
+      authorKeys: [...new Set(authorKey)],
+      match,
+    };
+    return { search, offset, limit };
+  });
+
+export type UserSearchPage = z.output<typeof userSearchQuerySchema>;
+
+export type UserListItem = Pick<
+  Profile,
+  'user' | 'bio' | 'avatar' | 'interests' | 'followedAuthors' | 'followerCount' | 'followedByMe'
+>;

@@ -32,6 +32,16 @@ class AuthorRepo extends BaseRepo<'author'> {
         .execute()
     );
   }
+
+  findByKey(openLibraryKey: string) {
+    return this.read<Author | undefined>(() =>
+      this.db
+        .selectFrom('author')
+        .select(['id', 'name', 'openLibraryKey', 'topWork'])
+        .where('openLibraryKey', '=', openLibraryKey)
+        .executeTakeFirst()
+    );
+  }
 }
 
 export const authorRepo = new AuthorRepo();

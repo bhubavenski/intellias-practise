@@ -13,7 +13,10 @@ let authorRepo: Mocked<AuthorRepo>;
 let authorService: AuthorService;
 
 beforeEach(() => {
-  authorRepo = { search: vi.fn(async () => ok([evans])) };
+  authorRepo = {
+    search: vi.fn(async () => ok([evans])),
+    findByKey: vi.fn(async () => ok(evans)),
+  };
   authorService = createAuthorService(authorRepo);
 });
 
@@ -23,5 +26,22 @@ describe('searchAuthors', () => {
 
     expect(result._unsafeUnwrap()).toEqual([evans]);
     expect(authorRepo.search).toHaveBeenCalledExactlyOnceWith('evans', 5);
+  });
+});
+
+describe('getAuthor', () => {
+  test('returns the author with the key', async () => {
+    const result = await authorService.getAuthor('OL1A');
+
+    expect(result._unsafeUnwrap()).toEqual(evans);
+    expect(authorRepo.findByKey).toHaveBeenCalledExactlyOnceWith('OL1A');
+  });
+
+  test('returns AUTHOR_NOT_FOUND for a key that no author has', async () => {
+    authorRepo.findByKey.mockResolvedValue(ok(undefined));
+
+    const result = await authorService.getAuthor('OL999A');
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'AUTHOR_NOT_FOUND' });
   });
 });
