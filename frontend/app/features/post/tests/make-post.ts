@@ -3,7 +3,7 @@ import type { Post } from '~/api/generated';
 export function makePost(id: number, title: string): Post {
   return {
     id,
-    author: { id: 8, name: 'maria' },
+    author: { id: 8, name: 'maria', avatar: null },
     visibility: 'public',
     title,
     summary: 'The chapter on names changed how I review code.',

@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -469,6 +469,53 @@ export const likeComment = <ThrowOnError extends boolean = false>(options: Optio
 export const listUserPosts = <ThrowOnError extends boolean = false>(options: Options<ListUserPostsData, ThrowOnError>): RequestResult<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/users/{id}/posts',
+    ...options
+});
+
+/**
+ * Get the posts of the users the signed-in user follows
+ *
+ * Returns the public posts and reposts of the users the signed-in user follows, without the
+ * user's own, the newest first, a page at a time. For the next page, pass the `nextBefore` of
+ * this one as `before`, with the same filters.
+ *
+ * The filters keep the posts that match every one given. A repost matches when it or the post
+ * it reposts does; `period` is about when the repost was made.
+ *
+ */
+export const listFollowingFeed = <ThrowOnError extends boolean = false>(options?: Options<ListFollowingFeedData, ThrowOnError>): RequestResult<ListFollowingFeedResponses, ListFollowingFeedErrors, ThrowOnError> => (options?.client ?? client).get<ListFollowingFeedResponses, ListFollowingFeedErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/feed/following',
+    ...options
+});
+
+/**
+ * Get the posts that draw the most attention
+ *
+ * Returns the public posts of every user, also the ones the signed-in user follows and their
+ * own, the ones that draw the most attention first, a page at a time. Reposts aren't listed:
+ * a post's reposts count toward its own place instead.
+ *
+ * A post's place comes from its likes, comments and reposts, a comment counting as two likes
+ * and a repost as three, divided by its age, so that a new post with a few likes comes before
+ * an old one with many:
+ *
+ * `(likes + 2 × comments + 3 × reposts) / (hours since publishing + 2)^1.5`
+ *
+ * Of two posts in the same place, the newer comes first.
+ *
+ * The places move as time passes and posts are liked. For the next page, pass the `rankedAt`
+ * of the first page and the `nextOffset` of this one, with the same filters: the posts
+ * published since `rankedAt` are left out, and the ages are counted up to it, so that the
+ * pages don't repeat posts. Only the likes, comments and reposts made since can still move a
+ * post to another page.
+ *
+ * The filters keep the posts that match every one given.
+ *
+ */
+export const listTrendingFeed = <ThrowOnError extends boolean = false>(options?: Options<ListTrendingFeedData, ThrowOnError>): RequestResult<ListTrendingFeedResponses, ListTrendingFeedErrors, ThrowOnError> => (options?.client ?? client).get<ListTrendingFeedResponses, ListTrendingFeedErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/feed/trending',
     ...options
 });
 

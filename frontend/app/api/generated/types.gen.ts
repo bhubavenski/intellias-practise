@@ -321,9 +321,18 @@ export type NewPost = PostDraft & {
     repostOfId?: number | null;
 };
 
+export type PostAuthor = {
+    id: number;
+    name: string;
+    /**
+     * The author's picture, or `null` when they have none.
+     */
+    avatar: Image | null;
+};
+
 export type Post = {
     id: number;
-    author: User;
+    author: PostAuthor;
     visibility: Visibility;
     /**
      * Null only for a repost.
@@ -363,6 +372,13 @@ export type Post = {
      */
     updatedAt: string;
 };
+
+/**
+ * How recent a feed's posts are: published in the last `day`, `week`, `month` or `year`, or
+ * at `all` times.
+ *
+ */
+export type FeedPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
 
 /**
  * The part of programming that a book is about.
@@ -747,6 +763,35 @@ export type CommentId = number;
 export type After = number;
 
 export type CommentLimit = number;
+
+/**
+ * Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
+ * is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
+ * collapsed.
+ *
+ */
+export type FeedQuery = string;
+
+/**
+ * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+ * `tagId=43&tagId=12`.
+ *
+ */
+export type FeedTagIds = Array<number>;
+
+/**
+ * Keeps the posts about the book with this `openLibraryKey`.
+ */
+export type FeedBookKey = string;
+
+/**
+ * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+ * `area=frontend&area=mobile`.
+ *
+ */
+export type FeedBookAreas = Array<BookArea>;
+
+export type FeedLimit = number;
 
 export type RegisterData = {
     body: Registration;
@@ -2105,6 +2150,168 @@ export type ListUserPostsResponses = {
 };
 
 export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsResponses];
+
+export type ListFollowingFeedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
+         * is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
+         * collapsed.
+         *
+         */
+        query?: string;
+        /**
+         * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * Keeps the posts about the book with this `openLibraryKey`.
+         */
+        bookKey?: string;
+        /**
+         * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * How recent the posts are, counted back from now.
+         */
+        period?: FeedPeriod;
+        /**
+         * Returns only the posts older than the post with this `id`.
+         */
+        before?: number;
+        limit?: number;
+    };
+    url: '/feed/following';
+};
+
+export type ListFollowingFeedErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListFollowingFeedError = ListFollowingFeedErrors[keyof ListFollowingFeedErrors];
+
+export type ListFollowingFeedResponses = {
+    /**
+     * A page of the posts.
+     */
+    200: {
+        posts: Array<Post>;
+        /**
+         * The `before` of the next page, or `null` on the last page.
+         */
+        nextBefore: number | null;
+    };
+};
+
+export type ListFollowingFeedResponse = ListFollowingFeedResponses[keyof ListFollowingFeedResponses];
+
+export type ListTrendingFeedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
+         * is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
+         * collapsed.
+         *
+         */
+        query?: string;
+        /**
+         * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * Keeps the posts about the book with this `openLibraryKey`.
+         */
+        bookKey?: string;
+        /**
+         * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * How recent the posts are, counted back from `rankedAt`.
+         */
+        period?: FeedPeriod;
+        /**
+         * The `rankedAt` of the first page; the first page leaves it out.
+         */
+        rankedAt?: string;
+        /**
+         * How many of the posts to skip, e.g. 40 for the third page of 20.
+         */
+        offset?: number;
+        limit?: number;
+    };
+    url: '/feed/trending';
+};
+
+export type ListTrendingFeedErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListTrendingFeedError = ListTrendingFeedErrors[keyof ListTrendingFeedErrors];
+
+export type ListTrendingFeedResponses = {
+    /**
+     * A page of the posts.
+     */
+    200: {
+        posts: Array<Post>;
+        /**
+         * The time the places were counted up to, to pass with the next pages.
+         */
+        rankedAt: string;
+        /**
+         * The `offset` of the next page, or `null` on the last page.
+         */
+        nextOffset: number | null;
+    };
+};
+
+export type ListTrendingFeedResponse = ListTrendingFeedResponses[keyof ListTrendingFeedResponses];
 
 export type SearchBooksData = {
     body?: never;

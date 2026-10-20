@@ -28,7 +28,7 @@ const cleanCode: Book = {
 function makePost(overrides: Partial<Post> = {}): Post {
   return {
     id: 101,
-    author: { id: 7, name: "ivan" },
+    author: { id: 7, name: "ivan", avatar: null },
     visibility: "public",
     title: "Finished Clean Code",
     summary: null,
