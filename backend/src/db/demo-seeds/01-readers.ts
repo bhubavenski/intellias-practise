@@ -4,7 +4,7 @@ import { PASSWORD_SALT_ROUNDS } from '../../features/user/user.service.ts';
 import { findDemoReaderIds, idOf, refuseInProduction } from '../demo-data/lookups.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 
-/** The readers with their profiles: links, interests and followed authors. */
+/** The readers with their profiles: links, interests, followed authors and followed readers. */
 export async function seed(knex: Knex): Promise<void> {
   refuseInProduction();
   const password = await bcrypt.hash(DEMO_PASSWORD, PASSWORD_SALT_ROUNDS);
@@ -30,6 +30,7 @@ export async function seed(knex: Knex): Promise<void> {
     await trx('user_social_link').whereIn('userId', userIds).delete();
     await trx('user_tag_xref').whereIn('userId', userIds).delete();
     await trx('user_author_xref').whereIn('userId', userIds).delete();
+    await trx('user_follow_xref').whereIn('followerId', userIds).delete();
 
     for (const reader of DEMO_READERS) {
       const userId = idOf(readerIds, reader.name, 'reader');
@@ -54,6 +55,12 @@ export async function seed(knex: Knex): Promise<void> {
         position,
       }));
       if (followed.length > 0) await trx('user_author_xref').insert(followed);
+
+      const followedReaders = reader.followedReaders.map((name) => ({
+        followerId: userId,
+        followedId: idOf(readerIds, name, 'reader'),
+      }));
+      if (followedReaders.length > 0) await trx('user_follow_xref').insert(followedReaders);
     }
   });
 }

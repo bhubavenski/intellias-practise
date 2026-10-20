@@ -10,6 +10,8 @@ export type DemoReader = {
   interests: string[];
   /** Open Library keys of authors from the authors seed. */
   followedAuthorKeys: string[];
+  /** Names of other demo readers. */
+  followedReaders: string[];
 };
 
 export const DEMO_READERS: DemoReader[] = [
@@ -24,6 +26,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Software engineering', 'Testing', 'Software architecture', 'Clean code', 'Java'],
     // Robert C. Martin, Kent Beck
     followedAuthorKeys: ['OL2653686A', 'OL235459A'],
+    followedReaders: ['maria', 'elena', 'georgi', 'nikola'],
   },
   {
     name: 'maria',
@@ -33,6 +36,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Psychology', 'Product management', 'Design', 'React', 'CSS'],
     // Daniel Kahneman
     followedAuthorKeys: ['OL2066695A'],
+    followedReaders: ['ivan', 'desislava', 'nikola'],
   },
   {
     name: 'elena',
@@ -42,6 +46,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Mathematics', 'Algorithms', 'Computer science', 'Data structures', 'Python'],
     // Thomas H. Cormen, Carl B. Boyer
     followedAuthorKeys: ['OL1004780A', 'OL1002912A'],
+    followedReaders: ['ivan', 'georgi'],
   },
   {
     name: 'georgi',
@@ -51,6 +56,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Economics', 'Finance', 'Entrepreneurship', 'Data science', 'SQL'],
     // Adam Smith, John Maynard Keynes
     followedAuthorKeys: ['OL39302A', 'OL33956A'],
+    followedReaders: ['elena', 'nikola', 'desislava'],
   },
   {
     name: 'nikola',
@@ -60,6 +66,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Management', 'Leadership', 'Productivity', 'Agile', 'DevOps'],
     // Peter F. Drucker
     followedAuthorKeys: ['OL4345625A'],
+    followedReaders: ['maria', 'georgi'],
   },
   {
     name: 'desislava',
@@ -69,6 +76,7 @@ export const DEMO_READERS: DemoReader[] = [
     interests: ['Philosophy', 'History', 'Classics', 'Security', 'Cryptography'],
     // Sigmund Freud
     followedAuthorKeys: ['OL108452A'],
+    followedReaders: ['maria', 'ivan'],
   },
   {
     name: 'petar',
@@ -77,6 +85,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['JavaScript', 'TypeScript', 'React'],
     followedAuthorKeys: [],
+    followedReaders: ['ivan', 'elena'],
   },
   {
     name: 'stefan',
@@ -85,6 +94,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Java', 'Spring', 'Microservices'],
     followedAuthorKeys: [],
+    followedReaders: ['ivan'],
   },
   {
     name: 'viktoria',
@@ -93,6 +103,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Python', 'Data science', 'Machine learning'],
     followedAuthorKeys: [],
+    followedReaders: ['maria', 'desislava'],
   },
   {
     name: 'kalina',
@@ -101,6 +112,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Security', 'Ethical hacking', 'Linux'],
     followedAuthorKeys: [],
+    followedReaders: ['elena'],
   },
   {
     name: 'martin',
@@ -109,6 +121,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['C++', 'Algorithms', 'Operating systems'],
     followedAuthorKeys: [],
+    followedReaders: ['georgi', 'nikola'],
   },
   {
     name: 'radoslav',
@@ -117,6 +130,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Docker', 'Kubernetes', 'DevOps'],
     followedAuthorKeys: [],
+    followedReaders: ['ivan', 'nikola'],
   },
   {
     name: 'yana',
@@ -125,6 +139,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Android', 'Kotlin', 'Flutter'],
     followedAuthorKeys: [],
+    followedReaders: ['maria'],
   },
   {
     name: 'boris',
@@ -133,6 +148,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['SQL', 'PostgreSQL', 'MySQL'],
     followedAuthorKeys: [],
+    followedReaders: ['ivan', 'georgi'],
   },
   {
     name: 'hristo',
@@ -141,6 +157,7 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Go', 'Rust', 'Computer networks'],
     followedAuthorKeys: [],
+    followedReaders: ['nikola'],
   },
   {
     name: 'vesela',
@@ -149,5 +166,6 @@ export const DEMO_READERS: DemoReader[] = [
     socialLinks: {},
     interests: ['Testing', 'Test-driven development', 'Agile'],
     followedAuthorKeys: [],
+    followedReaders: ['desislava', 'elena'],
   },
 ];
