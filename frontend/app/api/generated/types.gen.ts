@@ -90,6 +90,18 @@ export type Profile = {
      */
     followedAuthors: Array<Author>;
     socialLinks: SocialLinks;
+    /**
+     * How many users follow the user.
+     */
+    followerCount: number;
+    /**
+     * How many users the user follows.
+     */
+    followingCount: number;
+    /**
+     * Whether the signed-in user follows the user; `false` on their own profile.
+     */
+    followedByMe: boolean;
 };
 
 /**
@@ -237,6 +249,11 @@ export type WrongPasswordError = {
 
 export type UserNotFoundError = {
     code: 'USER_NOT_FOUND';
+    message: string;
+};
+
+export type CannotFollowYourselfError = {
+    code: 'CANNOT_FOLLOW_YOURSELF';
     message: string;
 };
 
@@ -1061,6 +1078,94 @@ export type GetProfileResponses = {
 };
 
 export type GetProfileResponse = GetProfileResponses[keyof GetProfileResponses];
+
+export type UnfollowUserData = {
+    body?: never;
+    path: {
+        /**
+         * The `id` of the user to follow. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/users/{id}/follow';
+};
+
+export type UnfollowUserErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UnfollowUserError = UnfollowUserErrors[keyof UnfollowUserErrors];
+
+export type UnfollowUserResponses = {
+    /**
+     * The signed-in user doesn't follow the user.
+     */
+    204: void;
+};
+
+export type UnfollowUserResponse = UnfollowUserResponses[keyof UnfollowUserResponses];
+
+export type FollowUserData = {
+    body?: never;
+    path: {
+        /**
+         * The `id` of the user to follow. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/users/{id}/follow';
+};
+
+export type FollowUserErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * The `id` is the signed-in user's own.
+     */
+    422: CannotFollowYourselfError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type FollowUserError = FollowUserErrors[keyof FollowUserErrors];
+
+export type FollowUserResponses = {
+    /**
+     * The signed-in user follows the user.
+     */
+    204: void;
+};
+
+export type FollowUserResponse = FollowUserResponses[keyof FollowUserResponses];
 
 export type ReplaceAvatarData = {
     body: ProfileImageChoice;

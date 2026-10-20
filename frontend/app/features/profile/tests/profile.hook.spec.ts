@@ -22,6 +22,9 @@ function profileOf(id: number, name: string): Profile {
     interests: [],
     socialLinks: { linkedin: null, x: null },
     followedAuthors: [],
+    followerCount: 0,
+    followingCount: 0,
+    followedByMe: false,
   };
 }
 

@@ -26,6 +26,9 @@ beforeEach(() => {
       interests,
       socialLinks,
       followedAuthors: [],
+      followerCount: 0,
+      followingCount: 0,
+      followedByMe: false,
     })
   );
 });
