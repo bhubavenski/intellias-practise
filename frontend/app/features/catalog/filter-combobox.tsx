@@ -3,7 +3,7 @@ import { PlusIcon } from '@heroicons/react/24/outline';
 import type { ResultAsync } from 'neverthrow';
 import { useState, type ChangeEvent, type ReactNode } from 'react';
 import { Spinner } from '~/components/ui/spinner';
-import { useSearchResults } from '~/features/catalog/search-results.hook';
+import { useSearchResults } from './search-results.hook';
 
 type FilterComboboxProps<T> = {
   label: string;

@@ -2,12 +2,12 @@ import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import type { ResultAsync } from 'neverthrow';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { Book, BookArea, FeedPeriod, Tag } from '~/api/generated';
+import { ChosenFilter } from '~/components/ui/chosen-filter';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
 import { findBooks, findTags } from '~/features/catalog/catalog.data';
-import { ChosenFilter } from './chosen-filter';
+import { FilterCombobox } from '~/features/catalog/filter-combobox';
 import { DEFAULT_PERIODS, FEED_PERIODS, type FeedAddress } from './feed-address';
-import { FilterCombobox } from './filter-combobox';
 import { PillSelect } from './pill-select';
 
 type FeedFiltersProps = {

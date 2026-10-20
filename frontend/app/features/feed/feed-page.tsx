@@ -1,13 +1,13 @@
 import { FireIcon, MagnifyingGlassIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 import { EmptyState } from '~/components/ui/empty-state';
 import { ErrorAlert } from '~/components/ui/error-alert';
+import { LoadMore } from '~/components/ui/load-more';
 import { Spinner } from '~/components/ui/spinner';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
 import { FEED_TABS, type FeedTab } from './feed-address';
 import { FeedFilters } from './feed-filters';
 import { FeedPostCard } from './feed-post-card';
 import type { useFeed } from './feed.hook';
-import { MorePosts } from './more-posts';
 
 const TABS: TabItem<FeedTab>[] = Object.entries(FEED_TABS).map(([id, label]) => ({
   id: id as FeedTab,
@@ -101,7 +101,14 @@ export function FeedPage({ feed }: FeedPageProps) {
             ))}
           </ul>
         )}
-        {showsMore && <MorePosts isLoading={isLoadingMore} onLoadMore={feed.loadMore} />}
+        {showsMore && (
+          <LoadMore
+            label="Show more posts"
+            loadingLabel="Loading more posts…"
+            isLoading={isLoadingMore}
+            onLoadMore={feed.loadMore}
+          />
+        )}
       </div>
     </div>
   );
