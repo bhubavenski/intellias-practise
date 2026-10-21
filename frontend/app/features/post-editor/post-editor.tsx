@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type KeyboardEvent } from 'react';
-import type { User } from '~/api/generated';
+import type { Post, User } from '~/api/generated';
 import { PostContent } from '~/features/post/post-content';
 import { BookField } from './book-field';
 import { CoverDropZone } from './cover-drop-zone';
@@ -8,13 +8,13 @@ import { PostBodyEditor } from './post-body-editor';
 import { MAX_BODY_LENGTH, usePostEditor } from './post-editor.hook';
 import { TagListField } from './tag-list-field';
 
-type PostEditorProps = { author: User };
+type PostEditorProps = { author: User; editedPost?: Post };
 
 /**
  * The cover, the title, the summary and the body, with the tags and the book under them. The
  * preview shows the post as its page will; the editor stays underneath, hidden, with its history.
  */
-export function PostEditor({ author }: PostEditorProps) {
+export function PostEditor({ author, editedPost }: PostEditorProps) {
   const {
     draft,
     bodyEditorStart,
@@ -25,6 +25,7 @@ export function PostEditor({ author }: PostEditorProps) {
     isFocusMode,
     previewedAt,
     isPreviewing,
+    isEditing,
     isPublishing,
     changeTitle,
     changeSummary,
@@ -38,7 +39,7 @@ export function PostEditor({ author }: PostEditorProps) {
     setIsPreviewing,
     discard,
     publish,
-  } = usePostEditor(author);
+  } = usePostEditor(author, editedPost);
   const summaryField = useRef<HTMLTextAreaElement>(null);
   const titleIsInvalid = errors.title ? true : undefined;
   const previewSummary = draft.summary || null;
@@ -55,6 +56,7 @@ export function PostEditor({ author }: PostEditorProps) {
             body={draft.body}
             coverUrl={coverUrl}
             createdAt={previewedAt}
+            visibility={draft.visibility}
           />
         </article>
       )}
@@ -121,6 +123,7 @@ export function PostEditor({ author }: PostEditorProps) {
         onVisibilityChange={changeVisibility}
         isPreviewing={isPreviewing}
         onPreviewChange={setIsPreviewing}
+        isEditing={isEditing}
         isPublishing={isPublishing}
         onPublish={publish}
       />

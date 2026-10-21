@@ -24,31 +24,53 @@ afterEach(() => {
 
 describe('post drafts', () => {
   test('loads the draft that was saved', () => {
-    saveDraft(1, draft);
+    saveDraft({ userId: 1 }, draft);
 
-    expect(loadDraft(1)).toEqual(draft);
+    expect(loadDraft({ userId: 1 })).toEqual(draft);
   });
 
   test('keeps a draft for each user', () => {
-    saveDraft(1, draft);
+    saveDraft({ userId: 1 }, draft);
 
-    expect(loadDraft(2)).toBeUndefined();
+    expect(loadDraft({ userId: 2 })).toBeUndefined();
   });
 
-  test('forgets the draft once nothing is in it', () => {
-    saveDraft(1, draft);
+  test('forgets the draft once nothing is in it but spaces', () => {
+    saveDraft({ userId: 1 }, draft);
 
-    saveDraft(1, { ...EMPTY_DRAFT, visibility: 'private' });
+    saveDraft({ userId: 1 }, { ...EMPTY_DRAFT, title: '  ', body: '\n' });
 
     expect(localStorage.getItem('post-draft:1')).toBeNull();
   });
 
+  test('keeps a draft whose only change is the visibility', () => {
+    saveDraft({ userId: 1 }, { ...EMPTY_DRAFT, visibility: 'followers' });
+
+    expect(loadDraft({ userId: 1 })?.visibility).toBe('followers');
+  });
+
+  test("keeps the draft of an edit apart from the user's new post", () => {
+    saveDraft({ userId: 1, postId: 101 }, draft, EMPTY_DRAFT);
+
+    expect(loadDraft({ userId: 1, postId: 101 })).toEqual(draft);
+    expect(loadDraft({ userId: 1 })).toBeUndefined();
+  });
+
+  test('forgets the draft of an edit once it is back to the saved post', () => {
+    const savedPost: PostDraft = { ...draft, title: 'Halfway through Clean Code' };
+    saveDraft({ userId: 1, postId: 101 }, draft, savedPost);
+
+    saveDraft({ userId: 1, postId: 101 }, savedPost, savedPost);
+
+    expect(localStorage.getItem('post-draft:1:101')).toBeNull();
+  });
+
   test('forgets a discarded draft', () => {
-    saveDraft(1, draft);
+    saveDraft({ userId: 1 }, draft);
 
-    discardDraft(1);
+    discardDraft({ userId: 1 });
 
-    expect(loadDraft(1)).toBeUndefined();
+    expect(loadDraft({ userId: 1 })).toBeUndefined();
   });
 
   test.each([
@@ -57,7 +79,7 @@ describe('post drafts', () => {
   ])('loads no draft from %s', (_case, stored) => {
     localStorage.setItem('post-draft:1', stored);
 
-    expect(loadDraft(1)).toBeUndefined();
+    expect(loadDraft({ userId: 1 })).toBeUndefined();
   });
 
   test('returns STORAGE_UNAVAILABLE when the browser refuses to store the draft', () => {
@@ -65,7 +87,7 @@ describe('post drafts', () => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     });
 
-    const result = saveDraft(1, draft);
+    const result = saveDraft({ userId: 1 }, draft);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'STORAGE_UNAVAILABLE' });
   });
@@ -75,6 +97,6 @@ describe('post drafts', () => {
       throw new DOMException('Access is denied.', 'SecurityError');
     });
 
-    expect(loadDraft(1)).toBeUndefined();
+    expect(loadDraft({ userId: 1 })).toBeUndefined();
   });
 });

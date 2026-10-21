@@ -3,6 +3,7 @@ import { imageUrl } from '~/features/image/image.data';
 import { LikePostButton } from './like-post-button';
 import { PostComments } from './post-comments';
 import { PostContent } from './post-content';
+import { PostOwnerActions } from './post-owner-actions';
 import { RepostButton } from './repost-button';
 import type { RepostState } from './post.hook';
 
@@ -11,11 +12,14 @@ type PostArticleProps = {
   repostState: RepostState;
   onRepost: () => void;
   onSetLiked: (isLiked: boolean) => void;
+  /** Adds Edit and Delete, as on the author's own post. */
+  onDelete?: () => void;
 };
 
 /** A post on its own page, with its comments under it. */
-export function PostArticle({ post, repostState, onRepost, onSetLiked }: PostArticleProps) {
-  const { author, title, summary, body, coverImage, createdAt, likeCount, likedByMe } = post;
+export function PostArticle({ post, repostState, onRepost, onSetLiked, onDelete }: PostArticleProps) {
+  const { author, title, summary, body, coverImage, createdAt, visibility, likeCount, likedByMe } =
+    post;
   const coverUrl = coverImage ? imageUrl(coverImage.id) : undefined;
 
   return (
@@ -27,10 +31,14 @@ export function PostArticle({ post, repostState, onRepost, onSetLiked }: PostArt
         body={body}
         coverUrl={coverUrl}
         createdAt={createdAt}
+        visibility={visibility}
         action={
-          <div className="flex items-center gap-8 lg:justify-end">
+          <div className="flex flex-wrap items-center gap-x-8 gap-y-4 lg:justify-end">
             <LikePostButton likeCount={likeCount} likedByMe={likedByMe} onSetLiked={onSetLiked} />
             <RepostButton repostState={repostState} onRepost={onRepost} />
+            {onDelete && (
+              <PostOwnerActions postId={post.id} isRepost={post.isRepost} onDelete={onDelete} />
+            )}
           </div>
         }
       />

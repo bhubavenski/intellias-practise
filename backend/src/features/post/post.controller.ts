@@ -77,7 +77,10 @@ function sendPostError(ctx: Context, error: PostError) {
       return;
     case 'NOT_REPOSTABLE':
       ctx.status = 422;
-      ctx.body = { code: 'NOT_REPOSTABLE', message: 'Only a public post can be reposted' };
+      ctx.body = {
+        code: 'NOT_REPOSTABLE',
+        message: "A private post, or a repost of a post that's gone or hidden, can't be reposted",
+      };
       return;
     case 'UNKNOWN_BOOK':
       ctx.status = 422;

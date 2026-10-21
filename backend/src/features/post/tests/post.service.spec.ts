@@ -55,6 +55,7 @@ function makeAccess(overrides: Partial<PostAccess> = {}): PostAccess {
   return {
     authorId: ivanId,
     visibility: 'public',
+    isReadable: true,
     coverImageId: null,
     isRepost: false,
     repostOfId: null,
@@ -196,12 +197,22 @@ describe('createPost, reposting', () => {
   test('reposts a public post that the author may read, with or without a title', async () => {
     await postService.createPost(mariaId, makeNewPost({ title: null, repostOfId: originalId }));
 
-    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId);
+    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId, mariaId);
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       mariaId,
       expect.objectContaining({ title: null }),
       originalId
     );
+  });
+
+  test('reposts a post for followers that the author may read', async () => {
+    deps.postRepo.findAccess.mockImplementation(async () =>
+      ok(makeAccess({ visibility: 'followers' }))
+    );
+
+    await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+
+    expect(deps.postRepo.create).toHaveBeenCalledWith(mariaId, expect.anything(), originalId);
   });
 
   test('reposts the original of a repost', async () => {
@@ -216,7 +227,7 @@ describe('createPost, reposting', () => {
 
   test('returns UNKNOWN_POST for a post the author may not read, without storing', async () => {
     deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
+      ok(makeAccess({ visibility: 'followers', isReadable: false }))
     );
 
     const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
@@ -237,7 +248,14 @@ describe('createPost, reposting', () => {
 
   test.each([
     { original: undefined, what: 'whose original is gone' },
-    { original: makeAccess({ visibility: 'private' }), what: 'whose original is private now' },
+    {
+      original: makeAccess({ visibility: 'private' }),
+      what: "whose original is the author's own private post",
+    },
+    {
+      original: makeAccess({ visibility: 'followers', isReadable: false }),
+      what: "whose original is for the followers of a user the author doesn't follow",
+    },
   ])('returns NOT_REPOSTABLE for a repost $what', async ({ original }) => {
     deps.postRepo.findAccess.mockImplementation(async (id) =>
       ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : original)
@@ -296,7 +314,7 @@ describe('replacePost', () => {
 
   test("returns POST_NOT_FOUND for another user's private post, so that it isn't told", async () => {
     deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
+      ok(makeAccess({ visibility: 'private', isReadable: false }))
     );
 
     const result = await postService.replacePost(101, mariaId, makeDraft());
@@ -374,7 +392,7 @@ describe('likePost', () => {
 
   test("returns POST_NOT_FOUND for another user's private post, without liking it", async () => {
     deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
+      ok(makeAccess({ visibility: 'private', isReadable: false }))
     );
 
     const result = await postService.likePost(101, mariaId);
@@ -404,17 +422,16 @@ describe('unlikePost', () => {
 });
 
 describe('checkPostReadable', () => {
-  test("is ok for another user's public post, and the author's private one", async () => {
-    expect((await postService.checkPostReadable(101, mariaId)).isOk()).toBe(true);
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
-    );
-    expect((await postService.checkPostReadable(101, ivanId)).isOk()).toBe(true);
+  test('is ok for a post that the repo finds readable by the viewer', async () => {
+    const result = await postService.checkPostReadable(101, mariaId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(101, mariaId);
   });
 
-  test("returns POST_NOT_FOUND for another user's private post", async () => {
+  test('returns POST_NOT_FOUND for a post that the repo finds unreadable by the viewer', async () => {
     deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
+      ok(makeAccess({ visibility: 'followers', isReadable: false }))
     );
 
     expect((await postService.checkPostReadable(101, mariaId))._unsafeUnwrapErr()).toEqual({

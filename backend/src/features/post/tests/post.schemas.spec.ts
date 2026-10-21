@@ -62,8 +62,8 @@ describe('postDraftSchema', () => {
 
   test.each([
     {
-      body: { title: 'Notes', visibility: 'followers' },
-      why: 'a visibility other than public or private',
+      body: { title: 'Notes', visibility: 'friends' },
+      why: 'a visibility other than public, followers or private',
     },
     { body: { title: 'Notes', coverImageId: 'cover.jpg' }, why: 'a cover id that is not a UUID' },
     { body: { title: 'Notes', tags: ['  '] }, why: 'a tag that is empty once trimmed' },

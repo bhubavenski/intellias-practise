@@ -2,6 +2,7 @@ import { Field, Label, Switch } from '@headlessui/react';
 import { useState } from 'react';
 import type { Visibility } from '~/api/generated';
 import { Button } from '~/components/ui/button';
+import { VisibilitySelect } from './visibility-select';
 
 export type DraftStatus = 'empty' | 'saved' | 'not-saved';
 
@@ -18,6 +19,8 @@ type EditorStatusBarProps = {
   onVisibilityChange: (visibility: Visibility) => void;
   isPreviewing: boolean;
   onPreviewChange: (isPreviewing: boolean) => void;
+  /** Saves a post that's already published, and discards the changes instead of a draft. */
+  isEditing: boolean;
   isPublishing: boolean;
   onPublish: () => void;
 };
@@ -43,6 +46,7 @@ export function EditorStatusBar({
   onVisibilityChange,
   isPreviewing,
   onPreviewChange,
+  isEditing,
   isPublishing,
   onPublish,
 }: EditorStatusBarProps) {
@@ -51,9 +55,10 @@ export function EditorStatusBar({
   const characters = `${NUMBER_FORMAT.format(bodyLength)} / ${NUMBER_FORMAT.format(maxBodyLength)}`;
   const isOverLimit = bodyLength > maxBodyLength;
   const charactersClassName = isOverLimit ? 'text-red-600' : 'text-ink-400';
-  const isPrivate = visibility === 'private';
   const previewLabel = isPreviewing ? 'Edit' : 'Preview';
-  const publishLabel = isPublishing ? 'Publishing…' : 'Publish';
+  const publishLabel = publishButtonLabel();
+  const draftName = isEditing ? 'changes' : 'draft';
+  const savedText = isEditing ? 'Changes kept' : 'Draft saved';
   const hasDraft = draftStatus !== 'empty';
 
   return (
@@ -66,14 +71,14 @@ export function EditorStatusBar({
           </Switch>
         </Field>
         <span>{words}</span>
-        {draftStatus === 'saved' && <span className="text-ink-400">Draft saved</span>}
+        {draftStatus === 'saved' && <span className="text-ink-400">{savedText}</span>}
         {draftStatus === 'not-saved' && (
-          <span className="text-red-600">This browser can't keep the draft</span>
+          <span className="text-red-600">This browser can't keep the {draftName}</span>
         )}
         {hasDraft &&
           (isConfirmingDiscard ? (
             <span className="flex items-center gap-2">
-              Discard the draft?
+              Discard the {draftName}?
               <button
                 type="button"
                 onClick={discardDraft}
@@ -95,7 +100,7 @@ export function EditorStatusBar({
               onClick={confirmDiscard}
               className="cursor-pointer text-ink-400 hover:text-ink-950 hover:underline"
             >
-              Discard draft
+              Discard {draftName}
             </button>
           ))}
 
@@ -108,12 +113,7 @@ export function EditorStatusBar({
               {bodyError}
             </span>
           )}
-          <Field className="flex items-center gap-2">
-            <Switch checked={isPrivate} onChange={changeVisibility} className={SWITCH}>
-              <span className={SWITCH_KNOB} />
-            </Switch>
-            <Label className="cursor-pointer">Only me</Label>
-          </Field>
+          <VisibilitySelect visibility={visibility} onChange={onVisibilityChange} />
           <Button variant="secondary" onClick={togglePreview}>
             {previewLabel}
           </Button>
@@ -125,8 +125,9 @@ export function EditorStatusBar({
     </footer>
   );
 
-  function changeVisibility(isOnlyMe: boolean) {
-    onVisibilityChange(isOnlyMe ? 'private' : 'public');
+  function publishButtonLabel() {
+    if (isEditing) return isPublishing ? 'Saving…' : 'Save';
+    return isPublishing ? 'Publishing…' : 'Publish';
   }
 
   function togglePreview() {

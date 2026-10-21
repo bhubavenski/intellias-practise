@@ -3,12 +3,18 @@ import type { CallError } from '~/api/errors';
 import type {
   CreatePostError,
   RefreshError,
+  ReplacePostError,
   UploadImageError,
   ValidationIssue,
 } from '~/api/generated';
 import { COVER_SIZE_ERROR, COVER_TYPE_ERROR } from './cover-file';
 
-export type PublishFailure = UploadImageError | CreatePostError | RefreshError | CallError;
+export type PublishFailure =
+  | UploadImageError
+  | CreatePostError
+  | ReplacePostError
+  | RefreshError
+  | CallError;
 
 export type PostFieldErrors = Partial<Record<PostField, string>>;
 
@@ -42,6 +48,10 @@ export function publishFeedback(error: PublishFailure): PublishFeedback {
       return fieldError('cover', COVER_TYPE_ERROR);
     case 'INVALID_IMAGE':
       return fieldError('cover', "This file can't be read as an image. Choose another one.");
+    case 'POST_NOT_FOUND':
+      return notification("This post is gone, so the changes can't be saved.");
+    case 'NOT_POST_AUTHOR':
+      return notification('You can edit only your own posts.');
     case 'MISSING_ACCESS_TOKEN':
     case 'ACCESS_TOKEN_EXPIRED':
     case 'INVALID_ACCESS_TOKEN':
@@ -49,7 +59,7 @@ export function publishFeedback(error: PublishFailure): PublishFeedback {
     case 'REFRESH_TOKEN_EXPIRED':
     case 'INVALID_REFRESH_TOKEN':
       return notification(
-        'Your session has ended. Log out and log in again to publish; the draft stays here.'
+        'Your session has ended. Log out and log in again to publish; what you wrote stays here.'
       );
     case 'MISSING_IMAGE':
     case 'IMAGE_IN_USE':

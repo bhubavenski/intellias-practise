@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { errAsync, ok, okAsync, ResultAsync, type Result } from 'neverthrow';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { CreatePostError, GetPostError, Post } from '~/api/generated';
@@ -17,10 +19,18 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+function RouterWithQueries({ children }: { children: ReactNode }) {
+  return (
+    <MemoryRouter>
+      <QueryProvider>{children}</QueryProvider>
+    </MemoryRouter>
+  );
+}
+
 function renderUsePostPage(postId: number | undefined) {
   return renderHook(({ id }) => usePostPage(id), {
     initialProps: { id: postId },
-    wrapper: QueryProvider,
+    wrapper: RouterWithQueries,
   });
 }
 

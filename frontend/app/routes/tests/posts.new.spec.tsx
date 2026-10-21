@@ -106,13 +106,13 @@ describe('NewPostPage', () => {
     });
 
     test('restores the tags, the book and the visibility, without a cover', async () => {
-      saveDraft(SIGNED_IN_USER.id, {
+      saveDraft({ userId: SIGNED_IN_USER.id }, {
         title: 'Finished Clean Code',
         summary: '',
         body: 'On names',
         tags: ['Software engineering'],
         book: cleanCode,
-        visibility: 'private',
+        visibility: 'followers',
       });
 
       renderNewPostPage();
@@ -120,9 +120,7 @@ describe('NewPostPage', () => {
       const tags = await screen.findByRole('list', { name: 'Tags:' });
       within(tags).getByText('Software engineering');
       screen.getByText('Clean Code');
-      expect(screen.getByRole('switch', { name: 'Only me' }).getAttribute('aria-checked')).toBe(
-        'true'
-      );
+      expect(screen.getByRole('button', { name: 'Who sees it' }).textContent).toBe('Followers');
       screen.getByRole('button', { name: 'Browse File' });
     });
 
@@ -199,7 +197,8 @@ describe('NewPostPage', () => {
       await userEvent.keyboard('{Enter}');
       await userEvent.type(screen.getByPlaceholderText("A book's title or author"), 'clean');
       await userEvent.click(await screen.findByRole('option', { name: /Clean Code/ }));
-      await userEvent.click(screen.getByRole('switch', { name: 'Only me' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Who sees it' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Followers' }));
 
       await userEvent.click(publishButton());
 
@@ -210,7 +209,7 @@ describe('NewPostPage', () => {
         body: expect.stringMatching(/^## Names\s*$/),
         tags: ['Clean code'],
         bookKey: 'OL17618370W',
-        visibility: 'private',
+        visibility: 'followers',
         coverImageId: null,
       });
       expect(uploadImageFile).not.toHaveBeenCalled();

@@ -136,6 +136,20 @@ describe('visibility', () => {
     expect(asIvan.status).toBe(200);
   });
 
+  test("answers 200 for a post for followers to a user who follows its author, and 404 POST_NOT_FOUND to one who doesn't", async () => {
+    const petar = await signUp('petar');
+    await as(maria, request(app).put(`/users/${ivan.id}/follow`));
+    const published = await publish(ivan, { title: 'For my readers', visibility: 'followers' });
+
+    const asMaria = await as(maria, request(app).get(`/posts/${published.id}`));
+    const asPetar = await as(petar, request(app).get(`/posts/${published.id}`));
+
+    expect(asMaria.status).toBe(200);
+    expect(asMaria.body.post.visibility).toBe('followers');
+    expect(asPetar.status).toBe(404);
+    expect(asPetar.body.code).toBe('POST_NOT_FOUND');
+  });
+
   test("answers 404 POST_NOT_FOUND to an edit of another user's private post", async () => {
     const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
@@ -217,6 +231,15 @@ describe('reposts', () => {
 
     expect(response.status).toBe(422);
     expect(response.body.code).toBe('NOT_REPOSTABLE');
+  });
+
+  test("reposts another user's post for followers when the user follows them", async () => {
+    await as(maria, request(app).put(`/users/${ivan.id}/follow`));
+    const forFollowers = await publish(ivan, { title: 'For my readers', visibility: 'followers' });
+
+    const repost = await publish(maria, { repostOfId: forFollowers.id });
+
+    expect(repost.repostOf.id).toBe(forFollowers.id);
   });
 
   test("answers 422 UNKNOWN_POST to a repost of another user's private post", async () => {

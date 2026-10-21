@@ -912,8 +912,8 @@ paths:
         The cover is one of the user's own images, from `POST /images`, which no other post has. A
         valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
 
-        A post needs a title. With `repostOfId`, it's a repost of a public post that the user may
-        read, which may go without one. A repost of a repost reposts its original.
+        A post needs a title. With `repostOfId`, it's a repost of a post that the user may read and
+        that isn't private, which may go without one. A repost of a repost reposts its original.
       security:
         - bearerAuth: []
       requestBody:
@@ -949,7 +949,7 @@ paths:
             `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
             `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
             `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
-            gone or private.
+            gone, private, or one the user may not read.
           content:
             application/json:
               schema:
@@ -969,9 +969,8 @@ paths:
       operationId: getPost
       summary: Get a post
       description: |
-        Returns a public post to any signed-in user, and a private one to its author only. A private
-        post of another user gets 404, like one that doesn't exist, so that its existence isn't
-        told.
+        Returns the post to the users that its visibility lets see it. A post that the signed-in
+        user may not see gets 404, like one that doesn't exist, so that its existence isn't told.
       security:
         - bearerAuth: []
       responses:
@@ -1242,9 +1241,9 @@ paths:
       operationId: listUserPosts
       summary: Get a user's wall
       description: |
-        Returns the user's posts, the newest first, a page at a time: the user's own wall shows their
-        private posts too, another user's only the public ones. For the next page, pass the
-        `nextBefore` of this one as `before`. An `id` that isn't a positive integer gets 404 too.
+        Returns the user's posts that the signed-in user may see, as `Visibility` tells, the newest
+        first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`.
+        An `id` that isn't a positive integer gets 404 too.
       security:
         - bearerAuth: []
       parameters:
@@ -1311,9 +1310,9 @@ paths:
       operationId: listFollowingFeed
       summary: Get the posts of the users the signed-in user follows
       description: |
-        Returns the public posts and reposts of the users the signed-in user follows, without the
-        user's own, the newest first, a page at a time. For the next page, pass the `nextBefore` of
-        this one as `before`, with the same filters.
+        Returns the posts and reposts of the users the signed-in user follows, the public ones and
+        the ones for their followers, without the user's own, the newest first, a page at a time.
+        For the next page, pass the `nextBefore` of this one as `before`, with the same filters.
 
         The filters keep the posts that match every one given. A repost matches when it or the post
         it reposts does; `period` is about when the repost was made.
@@ -2276,7 +2275,7 @@ components:
             $ref: '#/components/schemas/InvalidQueryError'
     PostNotFound:
       description: |
-        There's no post with this `id`, or it's another user's private post.
+        There's no post with this `id`, or it's one the signed-in user may not see.
       content:
         application/json:
           schema:
@@ -2867,8 +2866,9 @@ components:
     Visibility:
       type: string
       description: |
-        Who sees a post: `public`, every signed-in user; `private`, only its author.
-      enum: [public, private]
+        Who sees a post: `public`, every signed-in user; `followers`, its author and the users who
+        follow them; `private`, only its author.
+      enum: [public, followers, private]
       examples: ['public']
 
     PostDraft:
@@ -3018,7 +3018,8 @@ components:
         repostOf:
           description: |
             The post this one reposts, which is never a repost itself. `null` for a post that isn't
-            a repost, and for a repost whose post was deleted or made private since.
+            a repost, and for a repost whose post was deleted since, or that the signed-in user may
+            not see.
           oneOf:
             - $ref: '#/components/schemas/Post'
             - type: 'null'
@@ -3525,7 +3526,7 @@ components:
           const: NOT_REPOSTABLE
         message:
           type: string
-          examples: ['Only a public post can be reposted']
+          examples: ["A private post, or a repost of a post that's gone or hidden, can't be reposted"]
 
     TooManyRequestsError:
       type: object

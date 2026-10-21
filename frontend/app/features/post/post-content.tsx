@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { User } from '~/api/generated';
+import type { User, Visibility } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
 import { MarkdownBody } from './markdown-body';
+import { VisibilityBadge } from './visibility-badge';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -17,6 +18,7 @@ type PostContentProps = {
   body: string;
   coverUrl?: string;
   createdAt: string;
+  visibility: Visibility;
   /** Shows above the summary. */
   action?: ReactNode;
 };
@@ -29,10 +31,12 @@ export function PostContent({
   body,
   coverUrl,
   createdAt,
+  visibility,
   action,
 }: PostContentProps) {
   const authorPath = `/users/${author.id}`;
   const publishedOn = DATE_FORMAT.format(new Date(createdAt));
+  const isHidden = visibility !== 'public';
 
   return (
     <>
@@ -49,8 +53,9 @@ export function PostContent({
             <h1 className="mt-2 text-3xl leading-tight font-semibold sm:text-5xl lg:text-6xl">
               {title}
             </h1>
-            <p className="mt-2 text-lg text-white/75">
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 text-lg text-white/75">
               <time dateTime={createdAt}>{publishedOn}</time>
+              {isHidden && <VisibilityBadge visibility={visibility} />}
             </p>
           </div>
           <div className="flex flex-col gap-6 lg:gap-14">

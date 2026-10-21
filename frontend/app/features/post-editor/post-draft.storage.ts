@@ -29,7 +29,7 @@ const postDraftSchema = z.object({
   body: z.string(),
   tags: z.array(z.string()),
   book: bookSchema.nullable(),
-  visibility: z.enum(['public', 'private']) satisfies z.ZodType<Visibility>,
+  visibility: z.enum(['public', 'followers', 'private']) satisfies z.ZodType<Visibility>,
 });
 
 /** A post as its author is writing it. The cover isn't kept: it's a file the page can't store. */
@@ -60,30 +60,45 @@ const removeItem = Result.fromThrowable(
 );
 const parseJson = Result.fromThrowable((text: string): unknown => JSON.parse(text), storageUnavailable);
 
-/** The user's draft, or none when there's none to restore or it can't be read. */
-export function loadDraft(userId: number): PostDraft | undefined {
-  return getItem(draftKey(userId))
+/** Where a draft is kept: a new post's, or the edit of the post with `postId`. */
+export type DraftSlot = { userId: number; postId?: number };
+
+/** The draft of the slot, or none when there's none to restore or it can't be read. */
+export function loadDraft(slot: DraftSlot): PostDraft | undefined {
+  return getItem(draftKey(slot))
     .andThen((text) => (text === null ? ok(undefined) : parseJson(text)))
     .map((json) => postDraftSchema.safeParse(json).data)
     .unwrapOr(undefined);
 }
 
-/** Keeps the user's draft, or forgets it once there's nothing in it. */
-export function saveDraft(userId: number, draft: PostDraft): Result<void, DraftStorageError> {
-  if (isEmptyDraft(draft)) return discardDraft(userId);
+/** Keeps the draft, or forgets it once it's back to `start`, where its writing began. */
+export function saveDraft(
+  slot: DraftSlot,
+  draft: PostDraft,
+  start: PostDraft = EMPTY_DRAFT
+): Result<void, DraftStorageError> {
+  if (isUnchangedDraft(draft, start)) return discardDraft(slot);
 
-  return setItem(draftKey(userId), JSON.stringify(draft));
+  return setItem(draftKey(slot), JSON.stringify(draft));
 }
 
-export function discardDraft(userId: number): Result<void, DraftStorageError> {
-  return removeItem(draftKey(userId));
+export function discardDraft(slot: DraftSlot): Result<void, DraftStorageError> {
+  return removeItem(draftKey(slot));
 }
 
-export function isEmptyDraft({ title, summary, body, tags, book }: PostDraft): boolean {
-  return title.trim() === '' && summary.trim() === '' && body.trim() === '' && tags.length === 0 && !book;
+/** Spaces around the text don't count as a change. */
+export function isUnchangedDraft(draft: PostDraft, start: PostDraft): boolean {
+  return (
+    draft.title.trim() === start.title.trim() &&
+    draft.summary.trim() === start.summary.trim() &&
+    draft.body.trim() === start.body.trim() &&
+    draft.tags.join('\n') === start.tags.join('\n') &&
+    draft.book?.openLibraryKey === start.book?.openLibraryKey &&
+    draft.visibility === start.visibility
+  );
 }
 
-/** Each user on the browser has a draft of their own. */
-function draftKey(userId: number) {
-  return `post-draft:${userId}`;
+/** Each user on the browser has a draft of their own for a new post, and one for each edit. */
+function draftKey({ userId, postId }: DraftSlot) {
+  return postId === undefined ? `post-draft:${userId}` : `post-draft:${userId}:${postId}`;
 }

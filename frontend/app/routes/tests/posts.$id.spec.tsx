@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Visibility } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchComments } from '~/features/post/comment.data';
-import { fetchPost, repostPost, setPostLiked } from '~/features/post/post.data';
+import { fetchPost, removePost, repostPost, setPostLiked } from '~/features/post/post.data';
 import { makePost } from '~/features/post/tests/make-post';
 import { renderWithSession } from '~/tests/render-with-session';
-import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
+import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import PostPage from '../posts.$id';
 
 vi.mock('~/features/auth/auth.data');
@@ -17,6 +18,11 @@ vi.mock('~/features/post/comment.data');
 vi.mock('~/features/post/post.data');
 
 const post = makePost(101, 'Finished Clean Code');
+
+const ownPost = {
+  ...post,
+  author: { id: SIGNED_IN_USER.id, name: SIGNED_IN_USER.name, avatar: null },
+};
 
 beforeEach(() => {
   fakeSignedIn();
@@ -61,6 +67,25 @@ describe('PostPage', () => {
     renderPostPage(101);
 
     expect(fetchPost).not.toHaveBeenCalled();
+  });
+
+  test.each<{ visibility: Visibility; label: string }>([
+    { visibility: 'followers', label: 'Followers' },
+    { visibility: 'private', label: 'Only me' },
+  ])('shows $label next to the date of a post for $visibility', async ({ visibility, label }) => {
+    vi.mocked(fetchPost).mockReturnValue(okAsync({ ...post, visibility }));
+
+    renderPostPage(101);
+
+    const date = await screen.findByText('Jun 07, 2022');
+    within(date.parentElement!).getByText(label);
+  });
+
+  test('shows nothing about who sees a public post', async () => {
+    renderPostPage(101);
+
+    const date = await screen.findByText('Jun 07, 2022');
+    expect(date.parentElement?.textContent).toBe('Jun 07, 2022');
   });
 
   test("shows the post's title, date, summary, cover and body", async () => {
@@ -151,6 +176,79 @@ describe('PostPage', () => {
     expect(screen.getByRole('button', { name: 'Repost' })).toHaveProperty('disabled', false);
   });
 
+  describe("the user's own post", () => {
+    test("links Edit to the post's editor, next to Delete", async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+
+      renderPostPage(101);
+
+      const edit = await screen.findByRole('link', { name: 'Edit' });
+      expect(edit.getAttribute('href')).toBe('/posts/101/edit');
+      screen.getByRole('button', { name: 'Delete' });
+    });
+
+    test('shows only Delete on a repost', async () => {
+      vi.mocked(fetchPost).mockReturnValue(
+        okAsync({ ...ownPost, title: null, isRepost: true, repostOf: post })
+      );
+
+      renderPostPage(101);
+
+      await screen.findByRole('button', { name: 'Delete' });
+      expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    });
+
+    test("shows neither Edit nor Delete on another user's post", async () => {
+      renderPostPage(101);
+
+      await screen.findByRole('heading', { level: 1, name: 'Finished Clean Code' });
+      expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    });
+
+    test("deletes the post once it's confirmed, and goes to the user's posts", async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      vi.mocked(removePost).mockReturnValue(okAsync(undefined));
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await screen.findByText('At /profile?tab=posts');
+      expect(removePost).toHaveBeenCalledExactlyOnceWith(101);
+    });
+
+    test('keeps the post when the deletion is cancelled', async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(removePost).not.toHaveBeenCalled();
+    });
+
+    test('notifies why the deletion failed for POST_NOT_FOUND, and keeps the dialog open', async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      vi.mocked(removePost).mockReturnValue(
+        errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
+      );
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith('This post is gone.')
+      );
+      screen.getByRole('dialog', { name: 'Delete this post?' });
+    });
+  });
+
   test("shows that the post doesn't exist for POST_NOT_FOUND", async () => {
     vi.mocked(fetchPost).mockReturnValue(
       errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
@@ -158,7 +256,7 @@ describe('PostPage', () => {
 
     renderPostPage(999);
 
-    await screen.findByText("This post doesn't exist, or it's private.");
+    await screen.findByText("This post doesn't exist, or you can't see it.");
   });
 
   test.each(['clean-code', '1.5', '0'])(
@@ -166,7 +264,7 @@ describe('PostPage', () => {
     async (id) => {
       renderPostPage(id);
 
-      await screen.findByText("This post doesn't exist, or it's private.");
+      await screen.findByText("This post doesn't exist, or you can't see it.");
       expect(fetchPost).not.toHaveBeenCalled();
     }
   );

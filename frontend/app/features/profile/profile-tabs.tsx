@@ -42,7 +42,9 @@ export function ProfileTabs({ userId, profileState, onSaved }: ProfileTabsProps)
         aria-labelledby={tabId(activeTab)}
         className="mt-5"
       >
-        {isPosts && <ProfilePosts userId={userId} noPostsText={noPostsText} />}
+        {isPosts && (
+          <ProfilePosts userId={userId} noPostsText={noPostsText} isOwnProfile={!!onSaved} />
+        )}
         {isAbout && <ProfileAbout profileState={profileState} />}
         {isSettings && onSaved && <ProfileSettings profileState={profileState} onSaved={onSaved} />}
       </div>

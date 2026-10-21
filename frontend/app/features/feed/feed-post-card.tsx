@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Avatar } from '~/components/avatar';
 import { imageUrl } from '~/features/image/image.data';
 import { MarkdownText } from '~/features/post/markdown-text';
+import { VisibilityBadge } from '~/features/post/visibility-badge';
 import { FeedLikeButton } from './feed-like-button';
 import type { FeedItem } from './feed.hook';
 
@@ -27,7 +28,7 @@ type FeedPostCardProps = {
  */
 export function FeedPostCard({ item, onSetLiked }: FeedPostCardProps) {
   const { post, repostedBy } = item;
-  const { author, book, title, likeCount, likedByMe, commentCount, repostCount } = post;
+  const { author, book, title, visibility, likeCount, likedByMe, commentCount, repostCount } = post;
   const postPath = `/posts/${post.id}`;
   const authorPath = `/users/${author.id}`;
   const reposterPath = repostedBy ? `/users/${repostedBy.id}` : '';
@@ -38,6 +39,7 @@ export function FeedPostCard({ item, onSetLiked }: FeedPostCardProps) {
   const preview = post.summary ?? <MarkdownText markdown={post.body} />;
   const stretchedLinkClass = "after:absolute after:inset-0 after:content-['']";
   const aboveCardLinkClass = 'relative z-10 hover:underline';
+  const isHidden = visibility !== 'public';
 
   return (
     <article className="relative border-b border-neutral-200 py-8 wrap-anywhere">
@@ -69,6 +71,12 @@ export function FeedPostCard({ item, onSetLiked }: FeedPostCardProps) {
             )}
             <span aria-hidden>·</span>
             <time dateTime={post.createdAt}>{publishedOn}</time>
+            {isHidden && (
+              <>
+                <span aria-hidden>·</span>
+                <VisibilityBadge visibility={visibility} />
+              </>
+            )}
           </p>
           {title && (
             <h2 className="mt-3 text-xl leading-tight font-bold tracking-tight text-neutral-950 sm:text-[1.75rem]">
