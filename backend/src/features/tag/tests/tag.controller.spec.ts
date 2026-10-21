@@ -56,11 +56,10 @@ describe('GET /tags', () => {
     expect(response.body.issues).toEqual([expect.objectContaining({ path: ['limit'] })]);
   });
 
-  test('answers 401 MISSING_ACCESS_TOKEN without a token, without searching', async () => {
+  test('searches without a token too', async () => {
     const response = await request(app).get('/tags').query({ query: 'law' });
 
-    expect(response.status).toBe(401);
-    expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
-    expect(tagService.searchTags).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ tags });
   });
 });

@@ -160,7 +160,7 @@ export function createApp(
     createProfileRouter(dependencies.profileService, CONFIG.JWT_SECRET).routes()
   );
 
-  app.use(createTagRouter(dependencies.tagService, CONFIG.JWT_SECRET).routes());
+  app.use(createTagRouter(dependencies.tagService).routes());
 
   app.use(
     createAuthorRouter(dependencies.authorService, CONFIG.JWT_SECRET).routes()
