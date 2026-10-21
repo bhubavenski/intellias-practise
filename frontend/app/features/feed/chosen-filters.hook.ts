@@ -1,8 +1,4 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
-import type { BookDetails } from '~/api/generated';
-import { unwrapOrThrow } from '~/api/query';
-import { withFreshAccessToken } from '~/features/auth/access-token';
-import { fetchBook } from '~/features/book/book.data';
+import { useBookTitle } from '~/features/book/book-title.hook';
 import { useTagIdsByName } from '~/features/catalog/tag-ids-by-name.hook';
 import type { FeedAddress } from './feed-address';
 import type { FeedFilterParams } from './feed.queries';
@@ -19,17 +15,10 @@ export type ChosenFilters = {
 /** The filters of the address, with the ids of its tags, which it keeps by name. */
 export function useChosenFilters(address: FeedAddress, isSignedIn: boolean): ChosenFilters {
   const { tagIds, hasUnknownTag } = useTagIdsByName(address.tagNames, isSignedIn);
-  const { bookKey } = address;
-  const book = useQuery<BookDetails>({
-    queryKey: ['book', bookKey],
-    queryFn:
-      isSignedIn && bookKey !== undefined
-        ? () => unwrapOrThrow(withFreshAccessToken(() => fetchBook(bookKey)))
-        : skipToken,
-  });
+  const bookTitle = useBookTitle(address.bookKey, isSignedIn);
   const params = tagIds ? toFilterParams(address, tagIds) : undefined;
 
-  return { params, hasUnknownTag, bookTitle: book.data?.title };
+  return { params, hasUnknownTag, bookTitle };
 }
 
 function toFilterParams(address: FeedAddress, tagIds: number[]): FeedFilterParams {

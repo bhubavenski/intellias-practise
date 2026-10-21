@@ -2,7 +2,15 @@ import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { PostAccess } from '../post.repo.ts';
-import type { FeedPeriod, NewPost, Post, PostDraft, PostMatch } from '../post.schemas.ts';
+import type {
+  FeedPeriod,
+  NewPost,
+  Post,
+  PostDraft,
+  PostMatch,
+  PostType,
+  WallPage,
+} from '../post.schemas.ts';
 import { createPostService, type PostDeps, type PostService } from '../post.service.ts';
 
 const ivanId = 1;
@@ -10,6 +18,7 @@ const mariaId = 2;
 const law = { id: 10, name: 'Law' };
 const coverId = '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01';
 const newCoverId = '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e';
+const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
 
 function makePost(overrides: Partial<Post> = {}): Post {
   return {
@@ -462,12 +471,20 @@ describe('deletePost', () => {
 });
 
 describe('listUserPosts', () => {
+  function makeWallPage(overrides: Partial<WallPage> = {}): WallPage {
+    return { match: noMatch, visibilities: [], before: undefined, limit: 20, ...overrides };
+  }
+
   test('asks for one post more than the page, and gives the last one’s id as nextBefore', async () => {
     deps.postRepo.findPosts.mockImplementation(async () =>
       ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
     );
 
-    const result = await postService.listUserPosts(ivanId, mariaId, { before: 40, limit: 2 });
+    const result = await postService.listUserPosts(
+      ivanId,
+      mariaId,
+      makeWallPage({ before: 40, limit: 2 })
+    );
 
     expect(result._unsafeUnwrap()).toEqual({
       posts: [makePost({ id: 30 }), makePost({ id: 20 })],
@@ -476,18 +493,46 @@ describe('listUserPosts', () => {
     expect(deps.postRepo.findPosts).toHaveBeenCalledWith({
       viewerId: mariaId,
       authorId: ivanId,
+      match: noMatch,
+      visibilities: [],
+      isRepost: undefined,
       before: 40,
       limit: 3,
     });
   });
 
+  test('passes the tags, the book, the areas and the visibilities to the repo', async () => {
+    const match: PostMatch = {
+      ...noMatch,
+      tagIds: [law.id],
+      bookKey: 'OL17618370W',
+      areas: ['architecture'],
+    };
+
+    await postService.listUserPosts(
+      ivanId,
+      ivanId,
+      makeWallPage({ match, visibilities: ['followers', 'private'] })
+    );
+
+    expect(deps.postRepo.findPosts).toHaveBeenCalledWith(
+      expect.objectContaining({ match, visibilities: ['followers', 'private'] })
+    );
+  });
+
+  test.each<{ type: PostType; isRepost: boolean }>([
+    { type: 'original', isRepost: false },
+    { type: 'repost', isRepost: true },
+  ])('asks for the posts with isRepost $isRepost for the type $type', async ({ type, isRepost }) => {
+    await postService.listUserPosts(ivanId, mariaId, makeWallPage({ type }));
+
+    expect(deps.postRepo.findPosts).toHaveBeenCalledWith(expect.objectContaining({ isRepost }));
+  });
+
   test('gives nextBefore null on the last page', async () => {
     deps.postRepo.findPosts.mockImplementation(async () => ok([makePost({ id: 30 })]));
 
-    const result = await postService.listUserPosts(ivanId, mariaId, {
-      before: undefined,
-      limit: 2,
-    });
+    const result = await postService.listUserPosts(ivanId, mariaId, makeWallPage({ limit: 2 }));
 
     expect(result._unsafeUnwrap().nextBefore).toBeNull();
   });
@@ -495,7 +540,7 @@ describe('listUserPosts', () => {
   test('returns USER_NOT_FOUND for a user that does not exist, without listing', async () => {
     deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
-    const result = await postService.listUserPosts(3, mariaId, { before: undefined, limit: 20 });
+    const result = await postService.listUserPosts(3, mariaId, makeWallPage());
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.postRepo.findPosts).not.toHaveBeenCalled();
@@ -504,7 +549,6 @@ describe('listUserPosts', () => {
 
 describe('the feeds', () => {
   const now = new Date('2026-10-20T12:00:00.000Z');
-  const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

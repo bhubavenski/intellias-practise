@@ -261,25 +261,55 @@ describe('PUT and DELETE /posts/:id/like', () => {
 });
 
 describe('GET /users/:id/posts', () => {
-  test('answers 200 with a page of the wall, 20 posts from the newest by default', async () => {
+  test('answers 200 with a page of the wall, 20 posts from the newest without filters by default', async () => {
     const response = await asIvan(request(app).get('/users/8/posts'));
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ posts: [postJson], nextBefore: null });
-    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, { limit: 20 });
+    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+      match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
+      visibilities: [],
+      limit: 20,
+    });
   });
 
-  test('passes before and limit from the query string', async () => {
-    await asIvan(request(app).get('/users/8/posts').query({ before: '120', limit: '5' }));
+  test('passes the filters, with repeated tags, areas and visibilities as lists, before and limit', async () => {
+    const filters = new URLSearchParams([
+      ['tagId', '3'],
+      ['tagId', '4'],
+      ['bookKey', 'OL17618370W'],
+      ['area', 'frontend'],
+      ['area', 'mobile'],
+      ['visibility', 'followers'],
+      ['visibility', 'private'],
+      ['type', 'original'],
+      ['before', '120'],
+      ['limit', '5'],
+    ]);
+
+    await asIvan(request(app).get(`/users/8/posts?${filters}`));
 
     expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+      match: {
+        query: undefined,
+        tagIds: [3, 4],
+        bookKey: 'OL17618370W',
+        areas: ['frontend', 'mobile'],
+      },
+      visibilities: ['followers', 'private'],
+      type: 'original',
       before: 120,
       limit: 5,
     });
   });
 
-  test('answers 400 INVALID_QUERY for a limit over 50, without listing', async () => {
-    const response = await asIvan(request(app).get('/users/8/posts').query({ limit: '51' }));
+  test.each<{ param: string; value: string }>([
+    { param: 'limit', value: '51' },
+    { param: 'visibility', value: 'friends' },
+    { param: 'type', value: 'quote' },
+    { param: 'area', value: 'cooking' },
+  ])('answers 400 INVALID_QUERY for $param=$value, without listing', async ({ param, value }) => {
+    const response = await asIvan(request(app).get('/users/8/posts').query({ [param]: value }));
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_QUERY');

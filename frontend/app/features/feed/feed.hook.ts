@@ -10,7 +10,7 @@ import { unwrapOrThrow } from '~/api/query';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { useAuth } from '~/features/auth/auth-provider';
-import { includesTagName, normalizeTagName } from '~/features/catalog/tag-names';
+import { withoutTagName, withTagName } from '~/features/catalog/tag-names';
 import { setPostLiked } from '~/features/post/post.data';
 import { useChosenFilters } from './chosen-filters.hook';
 import {
@@ -114,13 +114,11 @@ export function useFeed() {
   }
 
   function addTag(name: string) {
-    if (!includesTagName(address.tagNames, name)) show({ tagNames: [...address.tagNames, name] });
+    show({ tagNames: withTagName(address.tagNames, name) });
   }
 
   function removeTag(name: string) {
-    const normalized = normalizeTagName(name);
-    const tagNames = address.tagNames.filter((tagName) => normalizeTagName(tagName) !== normalized);
-    show({ tagNames });
+    show({ tagNames: withoutTagName(address.tagNames, name) });
   }
 
   function chooseBook(book: Book) {

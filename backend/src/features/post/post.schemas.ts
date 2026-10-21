@@ -51,18 +51,15 @@ export const newPostSchema = postDraftSchema
 
 export type NewPost = z.output<typeof newPostSchema>;
 
-export const wallQuerySchema = z.object({
-  before: rowIdParamSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-});
-
-export type WallPage = z.output<typeof wallQuerySchema>;
-
 export const FEED_PERIODS = ['day', 'week', 'month', 'year', 'all'] as const;
 
 export type FeedPeriod = (typeof FEED_PERIODS)[number];
 
-/** What a feed's filters keep: the posts that match every one given. */
+export const POST_TYPES = ['original', 'repost'] as const;
+
+export type PostType = (typeof POST_TYPES)[number];
+
+/** What the filters of a wall or a feed keep: the posts that match every one given. */
 export type PostMatch = {
   /** Normalized as `post.searchText` is. */
   query: string | undefined;
@@ -71,7 +68,7 @@ export type PostMatch = {
   areas: BookArea[];
 };
 
-const feedFiltersSchema = z.object({
+const postFiltersSchema = z.object({
   query: searchQuerySchema.shape.query.optional(),
   tagId: repeatedParam(rowIdParamSchema),
   bookKey: bookKeySchema.optional(),
@@ -79,16 +76,30 @@ const feedFiltersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-export const followingFeedQuerySchema = feedFiltersSchema
+export const wallQuerySchema = postFiltersSchema
+  .omit({ query: true })
+  .extend({
+    visibility: repeatedParam(z.enum(VISIBILITIES)),
+    type: z.enum(POST_TYPES).optional(),
+    before: rowIdParamSchema.optional(),
+  })
+  .transform(({ visibility, ...filters }) => ({
+    ...toPostPage(filters),
+    visibilities: visibility,
+  }));
+
+export type WallPage = z.output<typeof wallQuerySchema>;
+
+export const followingFeedQuerySchema = postFiltersSchema
   .extend({
     period: z.enum(FEED_PERIODS).default('all'),
     before: rowIdParamSchema.optional(),
   })
-  .transform(toFeedPage);
+  .transform(toPostPage);
 
 export type FollowingFeedPage = z.output<typeof followingFeedQuerySchema>;
 
-export const trendingFeedQuerySchema = feedFiltersSchema
+export const trendingFeedQuerySchema = postFiltersSchema
   .extend({
     period: z.enum(FEED_PERIODS).default('week'),
     rankedAt: z.iso
@@ -97,14 +108,17 @@ export const trendingFeedQuerySchema = feedFiltersSchema
       .optional(),
     offset: z.coerce.number().int().min(0).default(0),
   })
-  .transform(toFeedPage);
+  .transform(toPostPage);
 
 export type TrendingFeedPage = z.output<typeof trendingFeedQuerySchema>;
 
-type FeedFilters = Pick<z.output<typeof feedFiltersSchema>, 'query' | 'tagId' | 'bookKey' | 'area'>;
+type MatchFilters = Pick<
+  z.output<typeof postFiltersSchema>,
+  'query' | 'tagId' | 'bookKey' | 'area'
+>;
 
 /** The filters, named as the repo takes them, apart from the page. */
-function toFeedPage<T extends FeedFilters>({ query, tagId, bookKey, area, ...page }: T) {
+function toPostPage<T extends MatchFilters>({ query, tagId, bookKey, area, ...page }: T) {
   const match: PostMatch = { query, tagIds: tagId, bookKey, areas: area };
   return { match, ...page };
 }

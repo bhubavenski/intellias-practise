@@ -1,10 +1,28 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
-import type { ListUserPostsError, Post, RefreshError } from '~/api/generated';
+import type {
+  Book,
+  BookArea,
+  ListUserPostsError,
+  Post,
+  PostType,
+  RefreshError,
+  Visibility,
+} from '~/api/generated';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
-import { fetchUserPosts } from './profile-posts.data';
+import { useBookTitle } from '~/features/book/book-title.hook';
+import { useTagIdsByName } from '~/features/catalog/tag-ids-by-name.hook';
+import { withoutTagName, withTagName } from '~/features/catalog/tag-names';
+import {
+  hasProfilePostsFilters,
+  readProfilePostsAddress,
+  withProfilePostsAddress,
+  type ProfilePostsAddress,
+} from './profile-posts-address';
+import { fetchUserPosts, type WallFilterParams } from './profile-posts.data';
 
 export type PostsState =
   | { status: 'loading' }
@@ -13,13 +31,40 @@ export type PostsState =
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the posts.';
 
-/** Loads the newest page of the user's posts, and leaves out the ones deleted since. */
-export function useUserPosts(userId: number) {
+/** A profile shows only to a signed-in user, who may look up the tags and the book of a filter. */
+const IS_SIGNED_IN = true;
+
+/**
+ * The newest page of the user's posts that match the filters of the address, without the ones
+ * deleted since.
+ */
+export function useProfilePosts(userId: number) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const address = readProfilePostsAddress(searchParams);
+  const { tagIds, hasUnknownTag } = useTagIdsByName(address.tagNames, IS_SIGNED_IN);
+  const bookTitle = useBookTitle(address.bookKey, IS_SIGNED_IN);
+  const filters = tagIds && toWallFilters(address, tagIds);
+  // The filters are a new object on every render, so the effect compares them as text.
+  const filtersKey = JSON.stringify(filters);
   const [postsState, setPostsState] = useState<PostsState>({ status: 'loading' });
 
-  useEffect(loadPosts, [userId]);
+  useEffect(loadPosts, [userId, filtersKey, hasUnknownTag]);
 
-  return { postsState, leaveOut };
+  return {
+    address,
+    bookTitle,
+    isFiltered: hasProfilePostsFilters(address),
+    postsState,
+    leaveOut,
+    addTag,
+    removeTag,
+    chooseBook,
+    removeBook,
+    chooseArea,
+    chooseVisibility,
+    chooseType,
+    clearFilters,
+  };
 
   function leaveOut(deleted: Post) {
     setPostsState((state) => {
@@ -29,10 +74,18 @@ export function useUserPosts(userId: number) {
   }
 
   function loadPosts() {
-    // Posts that arrive after the page moved on to another user's are dropped.
-    let isCurrent = true;
+    // No post has a tag that the catalog doesn't.
+    if (hasUnknownTag) {
+      setPostsState({ status: 'loaded', posts: [] });
+      return;
+    }
+
     setPostsState({ status: 'loading' });
-    withFreshAccessToken(() => fetchUserPosts(userId)).match(
+    if (!filters) return;
+
+    // Posts that arrive after the page moved on to other filters or another user are dropped.
+    let isCurrent = true;
+    withFreshAccessToken(() => fetchUserPosts(userId, filters)).match(
       (posts) => {
         if (isCurrent) setPostsState({ status: 'loaded', posts });
       },
@@ -48,6 +101,59 @@ export function useUserPosts(userId: number) {
       isCurrent = false;
     };
   }
+
+  function show(changes: Partial<ProfilePostsAddress>) {
+    const params = withProfilePostsAddress(searchParams, { ...address, ...changes });
+    setSearchParams(params, { preventScrollReset: true });
+  }
+
+  function addTag(name: string) {
+    show({ tagNames: withTagName(address.tagNames, name) });
+  }
+
+  function removeTag(name: string) {
+    show({ tagNames: withoutTagName(address.tagNames, name) });
+  }
+
+  function chooseBook(book: Book) {
+    show({ bookKey: book.openLibraryKey });
+  }
+
+  function removeBook() {
+    show({ bookKey: undefined });
+  }
+
+  function chooseArea(area: BookArea | undefined) {
+    show({ area });
+  }
+
+  function chooseVisibility(visibility: Visibility | undefined) {
+    show({ visibility });
+  }
+
+  function chooseType(type: PostType | undefined) {
+    show({ type });
+  }
+
+  function clearFilters() {
+    show({
+      tagNames: [],
+      bookKey: undefined,
+      area: undefined,
+      visibility: undefined,
+      type: undefined,
+    });
+  }
+}
+
+function toWallFilters(address: ProfilePostsAddress, tagIds: number[]): WallFilterParams {
+  const filters: WallFilterParams = {};
+  if (tagIds.length > 0) filters.tagId = tagIds;
+  if (address.bookKey) filters.bookKey = address.bookKey;
+  if (address.area) filters.area = [address.area];
+  if (address.visibility) filters.visibility = [address.visibility];
+  if (address.type) filters.type = address.type;
+  return filters;
 }
 
 function postsErrorMessage(error: ListUserPostsError | RefreshError | CallError): string {

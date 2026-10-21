@@ -1,11 +1,14 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { errAsync, okAsync } from "neverthrow";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { QueryProvider } from "~/api/query-provider";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { Book, Post } from "~/api/generated";
+import type { Book, BookDetails, Post } from "~/api/generated";
 import { notify } from "~/components/notify";
+import { fetchBook } from "~/features/book/book.data";
+import { NO_RATINGS } from "~/features/book/tests/no-ratings";
+import { findTags } from "~/features/catalog/catalog.data";
 import { removePost } from "~/features/post/post.data";
 import { fetchUserPosts } from "../profile-posts.data";
 import { ProfilePosts } from "../profile-posts";
@@ -14,6 +17,8 @@ vi.mock("~/features/auth/auth.data");
 vi.mock("../profile-posts.data");
 vi.mock("~/components/notify");
 vi.mock("~/features/post/post.data");
+vi.mock("~/features/catalog/catalog.data");
+vi.mock("~/features/book/book.data");
 
 afterEach(() => {
   cleanup();
@@ -52,15 +57,22 @@ function makePost(overrides: Partial<Post> = {}): Post {
   };
 }
 
-function renderPosts({ isOwnProfile = false } = {}) {
+function CurrentSearch() {
+  const { search } = useLocation();
+
+  return <p>Search: {search}</p>;
+}
+
+function renderPosts({ isOwnProfile = false, url = "/profile" } = {}) {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <QueryProvider>
         <ProfilePosts
           userId={7}
           noPostsText="The posts you write will show here."
           isOwnProfile={isOwnProfile}
         />
+        <CurrentSearch />
       </QueryProvider>
     </MemoryRouter>,
   );
@@ -105,7 +117,7 @@ describe("ProfilePosts", () => {
     screen.getByRole("heading", { name: "Started Dune" });
     const bookLink = screen.getByRole("link", { name: "Clean Code" });
     expect(bookLink.getAttribute("href")).toBe("/books/OL17618370W");
-    expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(7);
+    expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(7, {});
   });
 
   test("shows the summary under the title, and the body for a post without a summary", async () => {
@@ -227,6 +239,103 @@ describe("ProfilePosts", () => {
 
     await screen.findByText("No posts yet");
     screen.getByText("The posts you write will show here.");
+  });
+
+  describe("filters", () => {
+    const cleanCodeDetails: BookDetails = {
+      ...cleanCode,
+      tags: [],
+      ratingSummary: NO_RATINGS,
+      myReview: null,
+    };
+
+    test("asks for the posts of the address's filters, with the id of the tag of its name", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(findTags).mockReturnValue(
+        okAsync([
+          { id: 6, name: "Testing tools" },
+          { id: 5, name: "Testing" },
+        ]),
+      );
+      const url =
+        "/profile?tab=posts&tag=testing&book=OL17618370W&area=architecture&visibility=private&type=repost";
+
+      renderPosts({ isOwnProfile: true, url });
+
+      await screen.findByRole("heading", { name: "Finished Clean Code" });
+      expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(7, {
+        tagId: [5],
+        bookKey: "OL17618370W",
+        area: ["architecture"],
+        visibility: ["private"],
+        type: "repost",
+      });
+    });
+
+    test("keeps a chosen type in the address next to the tab, and asks for its posts", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      renderPosts({ url: "/profile?tab=posts" });
+
+      const type = await screen.findByRole("combobox", { name: "Type" });
+      await userEvent.selectOptions(type, "Reposts");
+
+      await screen.findByText("Search: ?tab=posts&type=repost");
+      await waitFor(() =>
+        expect(fetchUserPosts).toHaveBeenLastCalledWith(7, { type: "repost" }),
+      );
+    });
+
+    test("asks for the posts of the visibility chosen on the user's own profile", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      renderPosts({ isOwnProfile: true });
+
+      const visibility = await screen.findByRole("combobox", { name: "Visibility" });
+      await userEvent.selectOptions(visibility, "Only me");
+
+      await waitFor(() =>
+        expect(fetchUserPosts).toHaveBeenLastCalledWith(7, { visibility: ["private"] }),
+      );
+    });
+
+    test("has no Visibility filter on another reader's profile", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      renderPosts();
+
+      await screen.findByRole("combobox", { name: "Type" });
+      expect(screen.queryByRole("combobox", { name: "Visibility" })).toBeNull();
+    });
+
+    test("names the address's book by its title, and removes it", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(fetchBook).mockReturnValue(okAsync(cleanCodeDetails));
+      renderPosts({ url: "/profile?book=OL17618370W&area=architecture" });
+
+      const removeBook = await screen.findByRole("button", {
+        name: "Remove the book Clean Code",
+      });
+      await userEvent.click(removeBook);
+
+      await screen.findByText("Search: ?area=architecture");
+    });
+
+    test("shows No posts match for a tag the catalog does not have, without asking for the posts", async () => {
+      vi.mocked(findTags).mockReturnValue(okAsync([{ id: 6, name: "Testing tools" }]));
+
+      renderPosts({ url: "/profile?tag=testing" });
+
+      await screen.findByText("No posts match");
+      expect(screen.queryByText("No posts yet")).toBeNull();
+      expect(fetchUserPosts).not.toHaveBeenCalled();
+    });
+
+    test("clears the filters from the empty list, and keeps the tab", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([]));
+      renderPosts({ url: "/profile?tab=posts&area=mobile&type=original" });
+
+      await userEvent.click(await screen.findByRole("button", { name: "Clear the filters" }));
+
+      await screen.findByText("Search: ?tab=posts");
+    });
   });
 
   test("notifies that something went wrong when the API answers INTERNAL_ERROR", async () => {

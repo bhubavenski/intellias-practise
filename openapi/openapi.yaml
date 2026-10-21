@@ -1349,8 +1349,11 @@ paths:
       summary: Get a user's wall
       description: |
         Returns the user's posts that the signed-in user may see, as `Visibility` tells, the newest
-        first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`.
-        An `id` that isn't a positive integer gets 404 too.
+        first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`,
+        with the same filters. An `id` that isn't a positive integer gets 404 too.
+
+        The filters keep the posts that match every one given. A repost matches the tags and the
+        book when it or the post it reposts does; `visibility` is about the repost's own.
       security:
         - bearerAuth: []
       parameters:
@@ -1363,6 +1366,25 @@ paths:
           examples:
             user:
               value: 1
+        - $ref: '#/components/parameters/PostTagIds'
+        - $ref: '#/components/parameters/PostBookKey'
+        - $ref: '#/components/parameters/PostBookAreas'
+        - name: visibility
+          in: query
+          required: false
+          description: |
+            Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+            `visibility=followers&visibility=private`.
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/Visibility'
+        - name: type
+          in: query
+          required: false
+          description: Keeps only the user's own posts, or only their reposts.
+          schema:
+            $ref: '#/components/schemas/PostType'
         - name: before
           in: query
           required: false
@@ -1427,9 +1449,9 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/FeedQuery'
-        - $ref: '#/components/parameters/FeedTagIds'
-        - $ref: '#/components/parameters/FeedBookKey'
-        - $ref: '#/components/parameters/FeedBookAreas'
+        - $ref: '#/components/parameters/PostTagIds'
+        - $ref: '#/components/parameters/PostBookKey'
+        - $ref: '#/components/parameters/PostBookAreas'
         - name: period
           in: query
           required: false
@@ -1501,9 +1523,9 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/FeedQuery'
-        - $ref: '#/components/parameters/FeedTagIds'
-        - $ref: '#/components/parameters/FeedBookKey'
-        - $ref: '#/components/parameters/FeedBookAreas'
+        - $ref: '#/components/parameters/PostTagIds'
+        - $ref: '#/components/parameters/PostBookKey'
+        - $ref: '#/components/parameters/PostBookAreas'
         - name: period
           in: query
           required: false
@@ -2291,7 +2313,7 @@ components:
         partOfAWord:
           value: 'refactor'
 
-    FeedTagIds:
+    PostTagIds:
       name: tagId
       in: query
       required: false
@@ -2304,7 +2326,7 @@ components:
           type: integer
           minimum: 1
 
-    FeedBookKey:
+    PostBookKey:
       name: bookKey
       in: query
       required: false
@@ -2316,7 +2338,7 @@ components:
         cleanCode:
           value: 'OL17618370W'
 
-    FeedBookAreas:
+    PostBookAreas:
       name: area
       in: query
       required: false
@@ -3161,6 +3183,13 @@ components:
           format: date-time
           description: The time of the last edit, or `createdAt` for a post never edited.
           examples: ['2026-10-19T09:30:00.000Z']
+
+    PostType:
+      type: string
+      description: |
+        What a post is: `original`, written by its author; `repost`, a repost of another post.
+      enum: [original, repost]
+      examples: ['repost']
 
     FeedPeriod:
       type: string

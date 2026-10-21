@@ -547,8 +547,11 @@ export const likeComment = <ThrowOnError extends boolean = false>(options: Optio
  * Get a user's wall
  *
  * Returns the user's posts that the signed-in user may see, as `Visibility` tells, the newest
- * first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`.
- * An `id` that isn't a positive integer gets 404 too.
+ * first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`,
+ * with the same filters. An `id` that isn't a positive integer gets 404 too.
+ *
+ * The filters keep the posts that match every one given. A repost matches the tags and the
+ * book when it or the post it reposts does; `visibility` is about the repost's own.
  *
  */
 export const listUserPosts = <ThrowOnError extends boolean = false>(options: Options<ListUserPostsData, ThrowOnError>): RequestResult<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError>({
