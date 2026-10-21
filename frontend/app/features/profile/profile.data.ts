@@ -7,6 +7,7 @@ import {
   getProfile,
   listFollowing,
   replaceAvatar,
+  replaceBio,
   replaceCover,
   replaceInterests,
   replaceSocialLinks,
@@ -19,6 +20,7 @@ import {
   type Image,
   type Profile,
   type ReplaceAvatarError,
+  type ReplaceBioError,
   type ReplaceCoverError,
   type ReplaceInterestsError,
   type ReplaceSocialLinksError,
@@ -54,6 +56,12 @@ export function setUserFollowed(
   const call = isFollowed ? followUser : unfollowUser;
 
   return send(call({ path: { id: userId } })).andThen(toResult);
+}
+
+export function saveBio(bio: string): ResultAsync<string, ReplaceBioError | CallError> {
+  return send(replaceBio({ body: { bio } }))
+    .andThen(toResult)
+    .map((saved) => saved.bio);
 }
 
 export function saveInterests(

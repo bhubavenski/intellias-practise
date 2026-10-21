@@ -3,10 +3,16 @@ import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Profile as ProfileData } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { renderWithSession } from '~/tests/render-with-session';
 import { signoutUser } from '~/features/auth/auth.data';
-import { fetchFollowing, fetchProfile, setUserFollowed } from '~/features/profile/profile.data';
+import {
+  fetchFollowing,
+  fetchProfile,
+  saveBio,
+  setUserFollowed,
+} from '~/features/profile/profile.data';
 import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import Profile from '../profile';
 
@@ -20,25 +26,25 @@ const maria = { user: { id: 8, name: 'maria' }, avatar: null };
 const petar = { user: { id: 9, name: 'petar' }, avatar: null };
 const socialLinks = { linkedin: null, x: 'https://x.com/ivan_petrov' };
 
+const ownProfile: ProfileData = {
+  user: SIGNED_IN_USER,
+  email: null,
+  bio: '',
+  avatar: null,
+  cover: null,
+  interests,
+  socialLinks,
+  followedAuthors: [],
+  followerCount: 0,
+  followingCount: 2,
+  followedByMe: false,
+  postCount: 0,
+  likeCount: 0,
+};
+
 beforeEach(() => {
   fakeSignedIn();
-  vi.mocked(fetchProfile).mockReturnValue(
-    okAsync({
-      user: SIGNED_IN_USER,
-      email: null,
-      bio: '',
-      avatar: null,
-      cover: null,
-      interests,
-      socialLinks,
-      followedAuthors: [],
-      followerCount: 0,
-      followingCount: 2,
-      followedByMe: false,
-      postCount: 0,
-      likeCount: 0,
-    })
-  );
+  vi.mocked(fetchProfile).mockReturnValue(okAsync(ownProfile));
 });
 
 afterEach(() => {
@@ -188,6 +194,96 @@ describe('Profile', () => {
       const dialog = await openFollowing();
 
       await within(dialog).findByText('You follow no one yet');
+    });
+  });
+
+  describe('the bio', () => {
+    function fakeProfileWithBio(bio: string) {
+      vi.mocked(fetchProfile).mockReturnValue(okAsync({ ...ownProfile, bio }));
+    }
+
+    test('edits the bio from its pencil, and shows it as the API stored it', async () => {
+      fakeProfileWithBio('I read about law.');
+      vi.mocked(saveBio).mockReturnValue(okAsync('I read about law and ethics.'));
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit bio' }));
+      const field = screen.getByRole('textbox', { name: 'Bio' });
+      expect(field).toHaveProperty('value', 'I read about law.');
+      await userEvent.type(field, ' And ethics.  ');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await screen.findByText('I read about law and ethics.');
+      expect(screen.queryByRole('textbox', { name: 'Bio' })).toBeNull();
+      expect(saveBio).toHaveBeenCalledExactlyOnceWith('I read about law. And ethics.  ');
+    });
+
+    test('counts the characters written, up to 400', async () => {
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a bio' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Bio' }), 'Law');
+
+      screen.getByText('3 / 400');
+      expect(screen.getByRole('textbox', { name: 'Bio' }).getAttribute('maxlength')).toBe('400');
+    });
+
+    test('adds a bio from Add a bio when there is none', async () => {
+      vi.mocked(saveBio).mockReturnValue(okAsync('I read about law.'));
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a bio' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Bio' }), 'I read about law.');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await screen.findByText('I read about law.');
+      expect(screen.queryByRole('button', { name: 'Add a bio' })).toBeNull();
+    });
+
+    test('removes the bio when the field is saved empty, and offers to add one', async () => {
+      fakeProfileWithBio('I read about law.');
+      vi.mocked(saveBio).mockReturnValue(okAsync(''));
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit bio' }));
+      await userEvent.clear(screen.getByRole('textbox', { name: 'Bio' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await screen.findByRole('button', { name: 'Add a bio' });
+      expect(saveBio).toHaveBeenCalledExactlyOnceWith('');
+    });
+
+    test('keeps the bio as it was when the edit is cancelled', async () => {
+      fakeProfileWithBio('I read about law.');
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit bio' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Bio' }), ' And ethics.');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      screen.getByText('I read about law.');
+      expect(saveBio).not.toHaveBeenCalled();
+    });
+
+    test('shows why the API refused the bio under the field, and keeps what was written', async () => {
+      vi.mocked(saveBio).mockReturnValue(
+        errAsync({
+          code: 'INVALID_BODY',
+          message: 'Invalid body',
+          issues: [{ code: 'too_big', path: ['bio'], message: 'Write up to 400 characters.' }],
+        })
+      );
+      renderProfile();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a bio' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Bio' }), 'I read about law.');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      await screen.findByText('Write up to 400 characters.');
+      expect(screen.getByRole('textbox', { name: 'Bio' })).toHaveProperty(
+        'value',
+        'I read about law.'
+      );
     });
   });
 

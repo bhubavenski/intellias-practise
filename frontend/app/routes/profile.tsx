@@ -41,6 +41,7 @@ export default function Profile() {
                 profileState={profileState}
                 avatar={<ProfileAvatar avatar={profile?.avatar} onSaved={showSavedAvatar} />}
                 onOpenFollowing={openFollowing}
+                onBioSaved={showSavedBio}
               />
             }
             tabs={<ProfileTabs userId={user.id} profileState={profileState} onSaved={setSection} />}
@@ -62,6 +63,10 @@ export default function Profile() {
 
   function closeFollowing() {
     setIsFollowingOpen(false);
+  }
+
+  function showSavedBio(saved: string) {
+    setSection('bio', saved);
   }
 
   function showSavedCover(saved: Image | null) {
