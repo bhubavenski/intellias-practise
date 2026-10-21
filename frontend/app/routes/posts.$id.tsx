@@ -47,7 +47,7 @@ export default function PostPage() {
         )}
         {isNotFound && (
           <p className="px-4 py-24 text-center text-lg text-ink-700">
-            This post doesn't exist, or it's private.
+            This post doesn't exist, or you can't see it.
           </p>
         )}
         {errorMessage && (

@@ -15,7 +15,8 @@ type PostArticleProps = {
 
 /** A post on its own page, with its comments under it. */
 export function PostArticle({ post, repostState, onRepost, onSetLiked }: PostArticleProps) {
-  const { author, title, summary, body, coverImage, createdAt, likeCount, likedByMe } = post;
+  const { author, title, summary, body, coverImage, createdAt, visibility, likeCount, likedByMe } =
+    post;
   const coverUrl = coverImage ? imageUrl(coverImage.id) : undefined;
 
   return (
@@ -27,6 +28,7 @@ export function PostArticle({ post, repostState, onRepost, onSetLiked }: PostArt
         body={body}
         coverUrl={coverUrl}
         createdAt={createdAt}
+        visibility={visibility}
         action={
           <div className="flex items-center gap-8 lg:justify-end">
             <LikePostButton likeCount={likeCount} likedByMe={likedByMe} onSetLiked={onSetLiked} />

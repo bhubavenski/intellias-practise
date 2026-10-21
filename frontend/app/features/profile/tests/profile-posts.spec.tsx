@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { errAsync, okAsync } from "neverthrow";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -124,6 +124,21 @@ describe("ProfilePosts", () => {
 
     const preview = await screen.findByText("Slow at first Then hard to put down.");
     expect(preview.querySelector("h2, strong")).toBeNull();
+  });
+
+  test("marks a post for its author's followers with Followers, and leaves a public one unmarked", async () => {
+    vi.mocked(fetchUserPosts).mockReturnValue(
+      okAsync([
+        makePost({ visibility: "followers" }),
+        makePost({ id: 102, title: "Started Dune" }),
+      ]),
+    );
+
+    renderPosts();
+
+    const [forFollowers, forEveryone] = await screen.findAllByRole("article");
+    within(forFollowers!).getByText("Followers");
+    expect(within(forEveryone!).queryByText("Everyone")).toBeNull();
   });
 
   test("shows the reposted post's title and book for a repost", async () => {

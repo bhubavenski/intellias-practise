@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Visibility } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchComments } from '~/features/post/comment.data';
 import { fetchPost, repostPost, setPostLiked } from '~/features/post/post.data';
@@ -61,6 +62,25 @@ describe('PostPage', () => {
     renderPostPage(101);
 
     expect(fetchPost).not.toHaveBeenCalled();
+  });
+
+  test.each<{ visibility: Visibility; label: string }>([
+    { visibility: 'followers', label: 'Followers' },
+    { visibility: 'private', label: 'Only me' },
+  ])('shows $label next to the date of a post for $visibility', async ({ visibility, label }) => {
+    vi.mocked(fetchPost).mockReturnValue(okAsync({ ...post, visibility }));
+
+    renderPostPage(101);
+
+    const date = await screen.findByText('Jun 07, 2022');
+    within(date.parentElement!).getByText(label);
+  });
+
+  test('shows nothing about who sees a public post', async () => {
+    renderPostPage(101);
+
+    const date = await screen.findByText('Jun 07, 2022');
+    expect(date.parentElement?.textContent).toBe('Jun 07, 2022');
   });
 
   test("shows the post's title, date, summary, cover and body", async () => {
@@ -158,7 +178,7 @@ describe('PostPage', () => {
 
     renderPostPage(999);
 
-    await screen.findByText("This post doesn't exist, or it's private.");
+    await screen.findByText("This post doesn't exist, or you can't see it.");
   });
 
   test.each(['clean-code', '1.5', '0'])(
@@ -166,7 +186,7 @@ describe('PostPage', () => {
     async (id) => {
       renderPostPage(id);
 
-      await screen.findByText("This post doesn't exist, or it's private.");
+      await screen.findByText("This post doesn't exist, or you can't see it.");
       expect(fetchPost).not.toHaveBeenCalled();
     }
   );

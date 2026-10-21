@@ -29,7 +29,7 @@ const postDraftSchema = z.object({
   body: z.string(),
   tags: z.array(z.string()),
   book: bookSchema.nullable(),
-  visibility: z.enum(['public', 'private']) satisfies z.ZodType<Visibility>,
+  visibility: z.enum(['public', 'followers', 'private']) satisfies z.ZodType<Visibility>,
 });
 
 /** A post as its author is writing it. The cover isn't kept: it's a file the page can't store. */

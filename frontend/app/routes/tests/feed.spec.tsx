@@ -126,6 +126,18 @@ describe('FeedRoute', () => {
       expect(fetchFollowingFeed).toHaveBeenCalledExactlyOnceWith({ before: undefined });
     });
 
+    test("marks a post for its author's followers with Followers next to its date", async () => {
+      vi.mocked(fetchFollowingFeed).mockReturnValue(
+        okAsync({ posts: [{ ...mariasPost, visibility: 'followers' }], nextBefore: null })
+      );
+
+      renderFeedPage();
+
+      const card = await findPostCard('Finished Clean Code');
+      const date = within(card).getByText('Jun 7, 2022');
+      within(date.parentElement!).getByText('Followers');
+    });
+
     test('shows a repost as the post it reposts, under its reposter, and a post reposted again once', async () => {
       vi.mocked(fetchFollowingFeed).mockReturnValue(
         okAsync({ posts: [petarsRepost, mariasPost], nextBefore: null })

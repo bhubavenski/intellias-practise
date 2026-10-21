@@ -2,6 +2,7 @@ import { Field, Label, Switch } from '@headlessui/react';
 import { useState } from 'react';
 import type { Visibility } from '~/api/generated';
 import { Button } from '~/components/ui/button';
+import { VisibilitySelect } from './visibility-select';
 
 export type DraftStatus = 'empty' | 'saved' | 'not-saved';
 
@@ -51,7 +52,6 @@ export function EditorStatusBar({
   const characters = `${NUMBER_FORMAT.format(bodyLength)} / ${NUMBER_FORMAT.format(maxBodyLength)}`;
   const isOverLimit = bodyLength > maxBodyLength;
   const charactersClassName = isOverLimit ? 'text-red-600' : 'text-ink-400';
-  const isPrivate = visibility === 'private';
   const previewLabel = isPreviewing ? 'Edit' : 'Preview';
   const publishLabel = isPublishing ? 'Publishing…' : 'Publish';
   const hasDraft = draftStatus !== 'empty';
@@ -108,12 +108,7 @@ export function EditorStatusBar({
               {bodyError}
             </span>
           )}
-          <Field className="flex items-center gap-2">
-            <Switch checked={isPrivate} onChange={changeVisibility} className={SWITCH}>
-              <span className={SWITCH_KNOB} />
-            </Switch>
-            <Label className="cursor-pointer">Only me</Label>
-          </Field>
+          <VisibilitySelect visibility={visibility} onChange={onVisibilityChange} />
           <Button variant="secondary" onClick={togglePreview}>
             {previewLabel}
           </Button>
@@ -124,10 +119,6 @@ export function EditorStatusBar({
       </div>
     </footer>
   );
-
-  function changeVisibility(isOnlyMe: boolean) {
-    onVisibilityChange(isOnlyMe ? 'private' : 'public');
-  }
 
   function togglePreview() {
     onPreviewChange(!isPreviewing);

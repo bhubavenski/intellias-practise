@@ -55,6 +55,7 @@ export function PostEditor({ author }: PostEditorProps) {
             body={draft.body}
             coverUrl={coverUrl}
             createdAt={previewedAt}
+            visibility={draft.visibility}
           />
         </article>
       )}

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { Post } from "~/api/generated";
 import { imageUrl } from "~/features/image/image.data";
 import { MarkdownText } from "~/features/post/markdown-text";
+import { VisibilityBadge } from "~/features/post/visibility-badge";
 import { PostBookLink } from "./post-book-link";
 
 type ProfilePostCardProps = { post: Post };
@@ -16,10 +17,17 @@ export function ProfilePostCard({ post }: ProfilePostCardProps) {
   const postPath = `/posts/${post.id}`;
   const stretchedLinkClass = "after:absolute after:inset-0 after:content-['']";
   const book = shown.book;
+  const isHidden = post.visibility !== "public";
 
   return (
     <article className="relative wrap-anywhere">
-      <div className="aspect-[4/3] overflow-hidden rounded-3xl bg-profile-featured">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-profile-featured">
+        {isHidden && (
+          <VisibilityBadge
+            visibility={post.visibility}
+            className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-sm font-medium text-neutral-800 shadow-sm"
+          />
+        )}
         {coverUrl ? (
           <img src={coverUrl} alt="" className="size-full object-cover" />
         ) : (
