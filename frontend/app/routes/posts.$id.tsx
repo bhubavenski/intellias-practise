@@ -3,8 +3,9 @@ import { ErrorAlert } from '~/components/ui/error-alert';
 import { Navbar } from '~/components/navbar';
 import { useSignedOutRedirect } from '~/features/auth/auth.hook';
 import { useAuth } from '~/features/auth/auth-provider';
+import { DeletePostDialog } from '~/features/post/delete-post-dialog';
 import { PostArticle } from '~/features/post/post-article';
-import { usePostPage } from '~/features/post/post.hook';
+import { postIdFromPath, usePostPage } from '~/features/post/post.hook';
 import type { Route } from './+types/posts.$id';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Post · Library Community' }];
@@ -16,17 +17,17 @@ export const links: Route.LinksFunction = () => [
   },
 ];
 
-/** A path id that isn't a positive integer can't be a post's. */
-const POST_ID = /^[1-9]\d*$/;
-
 export default function PostPage() {
   const { id } = useParams();
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const signedOutRedirect = useSignedOutRedirect();
-  const postId = id !== undefined && POST_ID.test(id) ? Number(id) : undefined;
+  const postId = postIdFromPath(id);
   const isSignedIn = status === 'signed-in';
-  const { postState, repostState, repost, setLiked } = usePostPage(isSignedIn ? postId : undefined);
+  const { postState, repostState, repost, setLiked, deletion } = usePostPage(
+    isSignedIn ? postId : undefined
+  );
   const post = postState.status === 'loaded' ? postState.post : undefined;
+  const isOwnPost = post !== undefined && post.author.id === user?.id;
   const isNotFound = postId === undefined || postState.status === 'not-found';
   const isLoading = !isNotFound && postState.status === 'loading';
   const errorMessage = postState.status === 'failed' ? postState.message : undefined;
@@ -43,6 +44,7 @@ export default function PostPage() {
             repostState={repostState}
             onRepost={repost}
             onSetLiked={setLiked}
+            onDelete={isOwnPost ? askToDeletePost : undefined}
           />
         )}
         {isNotFound && (
@@ -56,6 +58,16 @@ export default function PostPage() {
           </div>
         )}
       </main>
+      <DeletePostDialog
+        post={deletion.postToDelete}
+        isDeleting={deletion.isDeleting}
+        onCancel={deletion.cancelDeletion}
+        onConfirm={deletion.confirmDeletion}
+      />
     </div>
   );
+
+  function askToDeletePost() {
+    if (post) deletion.askToDelete(post);
+  }
 }

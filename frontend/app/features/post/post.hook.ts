@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
@@ -13,6 +14,7 @@ import type {
 import { unwrapOrThrow } from '~/api/query';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
+import { usePostDeletion } from './post-deletion.hook';
 import { fetchPost, repostPost, setPostLiked } from './post.data';
 
 export type PostState =
@@ -29,9 +31,13 @@ type LikeError = LikePostError | UnlikePostError | RefreshError | CallError;
 
 type LikeChange = { postId: number; isLiked: boolean };
 
-/** Loads the post of `postId` once it's known, and likes and reposts it. */
+/**
+ * Loads the post of `postId` once it's known, and likes and reposts it. Its author deletes it, and
+ * goes on to their profile.
+ */
 export function usePostPage(postId: number | undefined) {
-  const [postState, setPostState] = useState<PostState>({ status: 'loading' });
+  const navigate = useNavigate();
+  const { postState, setPostState } = useLoadedPost(postId);
   const [repostState, setRepostState] = useState<RepostState>({
     status: 'idle',
   });
@@ -47,29 +53,18 @@ export function usePostPage(postId: number | undefined) {
     },
   });
 
-  useEffect(loadPost, [postId]);
+  const deletion = usePostDeletion(showOwnPosts);
 
-  return { postState, repostState, repost, setLiked };
+  useEffect(forgetRepost, [postId]);
 
-  function loadPost() {
-    if (postId === undefined) return;
+  return { postState, repostState, repost, setLiked, deletion };
 
-    // A post that arrives after the page moved on to another post is dropped.
-    let isCurrent = true;
-    setPostState({ status: 'loading' });
+  function showOwnPosts() {
+    navigate('/profile?tab=posts');
+  }
+
+  function forgetRepost() {
     setRepostState({ status: 'idle' });
-    withFreshAccessToken(() => fetchPost(postId)).match(
-      (post) => {
-        if (isCurrent) setPostState({ status: 'loaded', post });
-      },
-      (error) => {
-        if (isCurrent) setPostState(failedPostState(error));
-      }
-    );
-
-    return () => {
-      isCurrent = false;
-    };
   }
 
   /** Shows the like at once; the API is told after. */
@@ -102,6 +97,40 @@ export function usePostPage(postId: number | undefined) {
       }
     );
   }
+}
+
+/** Loads the post of `postId` once it's known, again whenever it changes. */
+export function useLoadedPost(postId: number | undefined) {
+  const [postState, setPostState] = useState<PostState>({ status: 'loading' });
+
+  useEffect(loadPost, [postId]);
+
+  return { postState, setPostState };
+
+  function loadPost() {
+    if (postId === undefined) return;
+
+    // A post that arrives after the page moved on to another post is dropped.
+    let isCurrent = true;
+    setPostState({ status: 'loading' });
+    withFreshAccessToken(() => fetchPost(postId)).match(
+      (post) => {
+        if (isCurrent) setPostState({ status: 'loaded', post });
+      },
+      (error) => {
+        if (isCurrent) setPostState(failedPostState(error));
+      }
+    );
+
+    return () => {
+      isCurrent = false;
+    };
+  }
+}
+
+/** The post id in a page's path, which is a positive integer. */
+export function postIdFromPath(id: string | undefined): number | undefined {
+  return id !== undefined && /^[1-9]\d*$/.test(id) ? Number(id) : undefined;
 }
 
 function failedPostState(error: GetPostError | RefreshError | CallError): PostState {

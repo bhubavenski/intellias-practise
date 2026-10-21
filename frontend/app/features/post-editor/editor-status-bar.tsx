@@ -19,6 +19,8 @@ type EditorStatusBarProps = {
   onVisibilityChange: (visibility: Visibility) => void;
   isPreviewing: boolean;
   onPreviewChange: (isPreviewing: boolean) => void;
+  /** Saves a post that's already published, and discards the changes instead of a draft. */
+  isEditing: boolean;
   isPublishing: boolean;
   onPublish: () => void;
 };
@@ -44,6 +46,7 @@ export function EditorStatusBar({
   onVisibilityChange,
   isPreviewing,
   onPreviewChange,
+  isEditing,
   isPublishing,
   onPublish,
 }: EditorStatusBarProps) {
@@ -53,7 +56,9 @@ export function EditorStatusBar({
   const isOverLimit = bodyLength > maxBodyLength;
   const charactersClassName = isOverLimit ? 'text-red-600' : 'text-ink-400';
   const previewLabel = isPreviewing ? 'Edit' : 'Preview';
-  const publishLabel = isPublishing ? 'Publishing…' : 'Publish';
+  const publishLabel = publishButtonLabel();
+  const draftName = isEditing ? 'changes' : 'draft';
+  const savedText = isEditing ? 'Changes kept' : 'Draft saved';
   const hasDraft = draftStatus !== 'empty';
 
   return (
@@ -66,14 +71,14 @@ export function EditorStatusBar({
           </Switch>
         </Field>
         <span>{words}</span>
-        {draftStatus === 'saved' && <span className="text-ink-400">Draft saved</span>}
+        {draftStatus === 'saved' && <span className="text-ink-400">{savedText}</span>}
         {draftStatus === 'not-saved' && (
-          <span className="text-red-600">This browser can't keep the draft</span>
+          <span className="text-red-600">This browser can't keep the {draftName}</span>
         )}
         {hasDraft &&
           (isConfirmingDiscard ? (
             <span className="flex items-center gap-2">
-              Discard the draft?
+              Discard the {draftName}?
               <button
                 type="button"
                 onClick={discardDraft}
@@ -95,7 +100,7 @@ export function EditorStatusBar({
               onClick={confirmDiscard}
               className="cursor-pointer text-ink-400 hover:text-ink-950 hover:underline"
             >
-              Discard draft
+              Discard {draftName}
             </button>
           ))}
 
@@ -119,6 +124,11 @@ export function EditorStatusBar({
       </div>
     </footer>
   );
+
+  function publishButtonLabel() {
+    if (isEditing) return isPublishing ? 'Saving…' : 'Save';
+    return isPublishing ? 'Publishing…' : 'Publish';
+  }
 
   function togglePreview() {
     onPreviewChange(!isPreviewing);

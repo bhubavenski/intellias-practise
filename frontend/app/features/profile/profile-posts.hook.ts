@@ -13,13 +13,20 @@ export type PostsState =
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the posts.';
 
-/** Loads the newest page of the user's posts. */
-export function useUserPosts(userId: number): PostsState {
+/** Loads the newest page of the user's posts, and leaves out the ones deleted since. */
+export function useUserPosts(userId: number) {
   const [postsState, setPostsState] = useState<PostsState>({ status: 'loading' });
 
   useEffect(loadPosts, [userId]);
 
-  return postsState;
+  return { postsState, leaveOut };
+
+  function leaveOut(deleted: Post) {
+    setPostsState((state) => {
+      if (state.status !== 'loaded') return state;
+      return { status: 'loaded', posts: state.posts.filter((post) => post.id !== deleted.id) };
+    });
+  }
 
   function loadPosts() {
     // Posts that arrive after the page moved on to another user's are dropped.

@@ -1,14 +1,15 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { okAsync, type ResultAsync } from 'neverthrow';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { unwrapOrThrow } from '~/api/query';
-import type { Book, NewPost, Post, User, Visibility } from '~/api/generated';
+import type { Book, Post, PostDraft as PostFields, User, Visibility } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
-import { uploadImageFile } from '~/features/image/image.data';
-import { publishPost } from '~/features/post/post.data';
+import { feedKey } from '~/features/feed/feed.queries';
+import { imageUrl, uploadImageFile } from '~/features/image/image.data';
+import { publishPost, saveEditedPost } from '~/features/post/post.data';
 import { useBookFromAddress } from './book-from-address.hook';
 import { coverFileError } from './cover-file';
 import type { DraftStatus } from './editor-status-bar';
@@ -16,9 +17,10 @@ import type { BodyChange } from './post-body-editor';
 import {
   discardDraft,
   EMPTY_DRAFT,
-  isEmptyDraft,
+  isUnchangedDraft,
   loadDraft,
   saveDraft,
+  type DraftSlot,
   type PostDraft,
 } from './post-draft.storage';
 import { publishFeedback, type PostFieldErrors, type PublishFailure } from './publish-feedback';
@@ -34,8 +36,8 @@ const publishableDraftSchema = z.object({
     .max(MAX_BODY_LENGTH, `Write up to ${MAX_BODY_LENGTH} characters.`),
 });
 
-/** A chosen cover, and its address on the page while it's shown. */
-type Cover = { file: File; url: string };
+/** A file chosen as the cover, with its address on the page while it's shown, or the saved one. */
+type Cover = { file: File; url: string } | { imageId: string; url: string };
 
 /** Kept so that publishing again after a failure doesn't upload the same file twice. */
 type UploadedCover = { file: File; imageId: string };
@@ -44,19 +46,24 @@ type UploadedCover = { file: File; imageId: string };
 type BodyEditorStart = { key: number; markdown: string };
 
 /**
- * The post that `author` writes, kept as a draft on every change, its preview, and publishing it.
- * The cover isn't in the draft, and is uploaded only when the post is published.
+ * The post that `author` writes, or `editedPost` that they edit, kept as a draft on every change,
+ * its preview, and publishing it. The cover isn't in the draft, and is uploaded only when the post
+ * is published.
  */
-export function usePostEditor(author: User) {
+export function usePostEditor(author: User, editedPost?: Post) {
   const navigate = useNavigate();
-  const [draft, setDraft] = useState<PostDraft>(() => loadDraft(author.id) ?? EMPTY_DRAFT);
+  const queryClient = useQueryClient();
+  const draftSlot: DraftSlot = { userId: author.id, postId: editedPost?.id };
+  const startingDraft = editedPost ? draftOf(editedPost) : EMPTY_DRAFT;
+  const startingCover = editedPost ? savedCoverOf(editedPost) : undefined;
+  const [draft, setDraft] = useState<PostDraft>(() => loadDraft(draftSlot) ?? startingDraft);
   const [isDraftKept, setIsDraftKept] = useState(true);
   const [bodyEditorStart, setBodyEditorStart] = useState<BodyEditorStart>(() => ({
     key: 0,
     markdown: draft.body,
   }));
   const [wordCount, setWordCount] = useState(0);
-  const [cover, setCover] = useState<Cover>();
+  const [cover, setCover] = useState<Cover | undefined>(startingCover);
   const [errors, setErrors] = useState<PostFieldErrors>({});
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [previewedAt, setPreviewedAt] = useState<string>();
@@ -66,7 +73,7 @@ export function usePostEditor(author: User) {
     onSuccess: showPublishedPost,
     onError: showPublishFailure,
   });
-  useEffect(keepDraft, [author.id, draft]);
+  useEffect(keepDraft, [author.id, editedPost?.id, draft]);
   useBookFromAddress(changeBook);
   useEffect(releaseCoverUrl, [cover]);
   const draftStatus = currentDraftStatus();
@@ -81,6 +88,7 @@ export function usePostEditor(author: User) {
     isFocusMode,
     previewedAt,
     isPreviewing: previewedAt !== undefined,
+    isEditing: editedPost !== undefined,
     isPublishing: publishing.isPending,
     changeTitle,
     changeSummary,
@@ -97,17 +105,17 @@ export function usePostEditor(author: User) {
   };
 
   function keepDraft() {
-    setIsDraftKept(saveDraft(author.id, draft).isOk());
+    setIsDraftKept(saveDraft(draftSlot, draft, startingDraft).isOk());
   }
 
   function releaseCoverUrl() {
     return () => {
-      if (cover) URL.revokeObjectURL(cover.url);
+      if (cover && 'file' in cover) URL.revokeObjectURL(cover.url);
     };
   }
 
   function currentDraftStatus(): DraftStatus {
-    if (isEmptyDraft(draft)) return 'empty';
+    if (isUnchangedDraft(draft, startingDraft)) return 'empty';
     return isDraftKept ? 'saved' : 'not-saved';
   }
 
@@ -157,12 +165,12 @@ export function usePostEditor(author: User) {
     setPreviewedAt(isPreviewing ? new Date().toISOString() : undefined);
   }
 
+  /** A new post starts again empty, an edited one as it's saved. */
   function discard() {
-    discardDraft(author.id);
-    setDraft(EMPTY_DRAFT);
-    setBodyEditorStart(({ key }) => ({ key: key + 1, markdown: '' }));
-    setWordCount(0);
-    setCover(undefined);
+    discardDraft(draftSlot);
+    setDraft(startingDraft);
+    setBodyEditorStart(({ key }) => ({ key: key + 1, markdown: startingDraft.body }));
+    setCover(startingCover);
     setErrors({});
   }
 
@@ -179,13 +187,17 @@ export function usePostEditor(author: User) {
   }
 
   function sendPost(): ResultAsync<Post, PublishFailure> {
-    return coverImageId().andThen((imageId) =>
-      withFreshAccessToken(() => publishPost(newPost(imageId)))
-    );
+    return coverImageId().andThen((imageId) => {
+      const fields = postFields(imageId);
+      return withFreshAccessToken((): ResultAsync<Post, PublishFailure> =>
+        editedPost ? saveEditedPost(editedPost.id, fields) : publishPost(fields)
+      );
+    });
   }
 
   function coverImageId(): ResultAsync<string | null, PublishFailure> {
     if (!cover) return okAsync(null);
+    if ('imageId' in cover) return okAsync(cover.imageId);
     const { file } = cover;
     if (uploadedCover.current?.file === file) return okAsync(uploadedCover.current.imageId);
 
@@ -195,7 +207,7 @@ export function usePostEditor(author: User) {
     });
   }
 
-  function newPost(coverImageId: string | null): NewPost {
+  function postFields(coverImageId: string | null): PostFields {
     const { title, summary, body, tags, book, visibility } = draft;
     const bookKey = book?.openLibraryKey ?? null;
 
@@ -203,7 +215,8 @@ export function usePostEditor(author: User) {
   }
 
   function showPublishedPost(post: Post) {
-    discardDraft(author.id);
+    discardDraft(draftSlot);
+    queryClient.invalidateQueries({ queryKey: feedKey(author.id) });
     navigate(`/posts/${post.id}`);
   }
 
@@ -217,4 +230,19 @@ export function usePostEditor(author: User) {
     if (feedback.kind === 'fields') setErrors(feedback.errors);
     else notify.error(feedback.message);
   }
+}
+
+function draftOf({ title, summary, body, tags, book, visibility }: Post): PostDraft {
+  return {
+    title: title ?? '',
+    summary: summary ?? '',
+    body,
+    tags: tags.map((tag) => tag.name),
+    book,
+    visibility,
+  };
+}
+
+function savedCoverOf({ coverImage }: Post): Cover | undefined {
+  return coverImage ? { imageId: coverImage.id, url: imageUrl(coverImage.id) } : undefined;
 }

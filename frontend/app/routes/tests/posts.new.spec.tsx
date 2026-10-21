@@ -106,7 +106,7 @@ describe('NewPostPage', () => {
     });
 
     test('restores the tags, the book and the visibility, without a cover', async () => {
-      saveDraft(SIGNED_IN_USER.id, {
+      saveDraft({ userId: SIGNED_IN_USER.id }, {
         title: 'Finished Clean Code',
         summary: '',
         body: 'On names',

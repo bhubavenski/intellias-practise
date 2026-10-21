@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Visibility } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { fetchComments } from '~/features/post/comment.data';
-import { fetchPost, repostPost, setPostLiked } from '~/features/post/post.data';
+import { fetchPost, removePost, repostPost, setPostLiked } from '~/features/post/post.data';
 import { makePost } from '~/features/post/tests/make-post';
 import { renderWithSession } from '~/tests/render-with-session';
-import { fakeSessionLoading, fakeSignedIn, fakeSignedOut } from '~/tests/session';
+import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import PostPage from '../posts.$id';
 
 vi.mock('~/features/auth/auth.data');
@@ -18,6 +18,11 @@ vi.mock('~/features/post/comment.data');
 vi.mock('~/features/post/post.data');
 
 const post = makePost(101, 'Finished Clean Code');
+
+const ownPost = {
+  ...post,
+  author: { id: SIGNED_IN_USER.id, name: SIGNED_IN_USER.name, avatar: null },
+};
 
 beforeEach(() => {
   fakeSignedIn();
@@ -169,6 +174,79 @@ describe('PostPage', () => {
       expect(notify.error).toHaveBeenCalledExactlyOnceWith("This post can't be reposted.")
     );
     expect(screen.getByRole('button', { name: 'Repost' })).toHaveProperty('disabled', false);
+  });
+
+  describe("the user's own post", () => {
+    test("links Edit to the post's editor, next to Delete", async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+
+      renderPostPage(101);
+
+      const edit = await screen.findByRole('link', { name: 'Edit' });
+      expect(edit.getAttribute('href')).toBe('/posts/101/edit');
+      screen.getByRole('button', { name: 'Delete' });
+    });
+
+    test('shows only Delete on a repost', async () => {
+      vi.mocked(fetchPost).mockReturnValue(
+        okAsync({ ...ownPost, title: null, isRepost: true, repostOf: post })
+      );
+
+      renderPostPage(101);
+
+      await screen.findByRole('button', { name: 'Delete' });
+      expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    });
+
+    test("shows neither Edit nor Delete on another user's post", async () => {
+      renderPostPage(101);
+
+      await screen.findByRole('heading', { level: 1, name: 'Finished Clean Code' });
+      expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    });
+
+    test("deletes the post once it's confirmed, and goes to the user's posts", async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      vi.mocked(removePost).mockReturnValue(okAsync(undefined));
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await screen.findByText('At /profile?tab=posts');
+      expect(removePost).toHaveBeenCalledExactlyOnceWith(101);
+    });
+
+    test('keeps the post when the deletion is cancelled', async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(removePost).not.toHaveBeenCalled();
+    });
+
+    test('notifies why the deletion failed for POST_NOT_FOUND, and keeps the dialog open', async () => {
+      vi.mocked(fetchPost).mockReturnValue(okAsync(ownPost));
+      vi.mocked(removePost).mockReturnValue(
+        errAsync({ code: 'POST_NOT_FOUND', message: 'Post not found' })
+      );
+      renderPostPage(101);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith('This post is gone.')
+      );
+      screen.getByRole('dialog', { name: 'Delete this post?' });
+    });
   });
 
   test("shows that the post doesn't exist for POST_NOT_FOUND", async () => {

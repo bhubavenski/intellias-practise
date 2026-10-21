@@ -3,14 +3,19 @@ import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
   createPost,
+  deletePost,
   getPost,
   likePost,
+  replacePost,
   unlikePost,
   type CreatePostError,
+  type DeletePostError,
   type GetPostError,
   type LikePostError,
   type NewPost,
   type Post,
+  type PostDraft,
+  type ReplacePostError,
   type UnlikePostError,
 } from '~/api/generated';
 
@@ -39,4 +44,17 @@ export function publishPost(newPost: NewPost): ResultAsync<Post, CreatePostError
   return send(createPost({ body: newPost }))
     .andThen(toResult)
     .map(({ post }) => post);
+}
+
+export function saveEditedPost(
+  postId: number,
+  draft: PostDraft
+): ResultAsync<Post, ReplacePostError | CallError> {
+  return send(replacePost({ path: { id: postId }, body: draft }))
+    .andThen(toResult)
+    .map(({ post }) => post);
+}
+
+export function removePost(postId: number): ResultAsync<void, DeletePostError | CallError> {
+  return send(deletePost({ path: { id: postId } })).andThen(toResult);
 }
