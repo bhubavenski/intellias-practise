@@ -6,9 +6,12 @@ import { Button, ButtonLink } from '~/components/ui/button';
 import { ErrorAlert } from '~/components/ui/error-alert';
 import { PasswordField } from '~/components/ui/password-field';
 import { tabId, tabPanelId, Tabs, type TabItem } from '~/components/ui/tabs';
+import { TextAreaField } from '~/components/ui/text-area-field';
 import { TextField } from '~/components/ui/text-field';
 import { useRegisterForm, useSigninForm } from '~/features/auth/auth.hook';
 import { ReadingCircle } from '~/features/auth/reading-circle';
+import { MAX_BIO_LENGTH } from '~/features/profile/bio-form.hook';
+import { InterestsField } from '~/features/profile/interests-field';
 import type { Route } from './+types/register';
 
 export const meta: Route.MetaFunction = () => [{ title: 'Sign up or log in · Library Community' }];
@@ -75,11 +78,12 @@ function ShowcasePanel() {
 }
 
 function SignupForm() {
-  const { form, onSubmit, registeredUser } = useRegisterForm();
+  const { form, onSubmit, registeredUser, bioLength, interests, setInterests } = useRegisterForm();
   const {
     register,
     formState: { errors, isSubmitting },
   } = form;
+  const bioCounter = `${bioLength} / ${MAX_BIO_LENGTH}`;
 
   if (registeredUser) {
     return <Success>Welcome, {registeredUser.name}!</Success>;
@@ -129,6 +133,22 @@ function SignupForm() {
         error={errors.password?.message}
         {...register('password', { required: 'Enter a password' })}
       />
+      <fieldset className="mt-2 flex flex-col gap-5 border-t border-line pt-6">
+        <legend className="float-left mb-1 text-base font-medium text-ink-950">
+          About you <span className="font-normal text-ink-400">(optional)</span>
+        </legend>
+        <TextAreaField
+          label="Bio"
+          rows={3}
+          maxLength={MAX_BIO_LENGTH}
+          placeholder="What you read, and what you read it for"
+          hint="Other readers see it on your profile."
+          counter={bioCounter}
+          error={errors.bio?.message}
+          {...register('bio')}
+        />
+        <InterestsField names={interests} onChange={setInterests} error={errors.interests?.message} />
+      </fieldset>
     </AuthForm>
   );
 }

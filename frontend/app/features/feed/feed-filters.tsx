@@ -79,7 +79,7 @@ export function FeedFilters({
         <FilterCombobox<Tag>
           label="Add a tag"
           placeholder="Add a tag"
-          search={searchTags}
+          search={findTags}
           keyOf={keyOfTag}
           renderOption={nameOfTag}
           onChoose={addTag}
@@ -147,10 +147,6 @@ export function FeedFilters({
       </>
     );
   }
-}
-
-function searchTags(query: string): ResultAsync<Tag[], unknown> {
-  return withFreshAccessToken(() => findTags(query));
 }
 
 function searchBooks(query: string): ResultAsync<Book[], unknown> {

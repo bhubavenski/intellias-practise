@@ -1,12 +1,11 @@
 import type { ResultAsync } from 'neverthrow';
-import { withFreshAccessToken } from '~/features/auth/access-token';
 import { findTags } from './catalog.data';
 
 export const TAG_NAME_MAX_LENGTH = 50;
 
-/** The names of the tags that `findTags` finds, with a fresh access token. */
+/** The names of the tags that `findTags` finds. */
 export function searchTagNames(query: string): ResultAsync<string[], unknown> {
-  return withFreshAccessToken(() => findTags(query)).map((tags) => tags.map((tag) => tag.name));
+  return findTags(query).map((tags) => tags.map((tag) => tag.name));
 }
 
 /** A name as the API stores a tag's: trimmed, with its runs of whitespace collapsed. */

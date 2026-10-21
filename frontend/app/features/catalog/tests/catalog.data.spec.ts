@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('findTags', () => {
-  test('sends GET /tags with the query in the URL and the access token', async () => {
+  test('sends GET /tags with the query in the URL, without a token', async () => {
     setAccessToken('access-token');
     const fetch = fetchAnswering(jsonResponse(200, { tags: [] }));
 
@@ -23,7 +23,7 @@ describe('findTags', () => {
     }).toEqual({
       url: 'http://localhost:3000/tags?query=software%20arch',
       method: 'GET',
-      authorization: 'Bearer access-token',
+      authorization: null,
     });
   });
 

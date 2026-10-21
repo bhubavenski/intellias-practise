@@ -9,6 +9,8 @@ import {
   TAG_NAME_MAX_LENGTH,
 } from '~/features/catalog/tag-names';
 
+export const MAX_INTERESTS = 20;
+
 type InterestsFieldProps = {
   names: string[];
   onChange: (names: string[]) => void;
@@ -26,7 +28,7 @@ export function InterestsField({ names, onChange, error }: InterestsFieldProps) 
   return (
     <ChipCombobox
       label="Topics"
-      hint="Up to 20 topics. Choose one from the list, or add your own."
+      hint={`Up to ${MAX_INTERESTS} topics. Choose one from the list, or add your own.`}
       error={error}
       placeholder="Software architecture, law…"
       maxLength={TAG_NAME_MAX_LENGTH}

@@ -1,10 +1,16 @@
+import type { ResultAsync } from 'neverthrow';
 import { useState } from 'react';
-import { useForm, type FieldPath, type FieldValues, type UseFormReturn } from 'react-hook-form';
+import {
+  useController,
+  useForm,
+  type FieldPath,
+  type FieldValues,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
-  AuthSession,
   Credentials,
   GetMeError,
   RegisterError,
@@ -15,12 +21,21 @@ import type {
   ValidationIssue,
 } from '~/api/generated';
 import { notify } from '~/components/notify';
+import { MAX_INTERESTS } from '~/features/profile/interests-field';
+import { saveBio, saveInterests } from '~/features/profile/profile.data';
+import { withFreshAccessToken } from './access-token';
 import { registerUser, signinUser } from './auth.data';
 import { useAuth } from './auth-provider';
 
 const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try again.';
 
-const REGISTRATION_FIELDS: FieldPath<Registration>[] = ['name', 'email', 'password'];
+const PROFILE_START_NOT_SAVED =
+  "Your account is ready, but your bio or topics weren't saved. Add them on your profile.";
+
+/** A registration, and what the new user tells about themself if they like. */
+type SignupValues = Registration & { bio: string; interests: string[] };
+
+const REGISTRATION_FIELDS: FieldPath<SignupValues>[] = ['name', 'email', 'password'];
 const CREDENTIALS_FIELDS: FieldPath<Credentials>[] = ['name', 'password'];
 
 function showCallError<Fields extends FieldValues>(form: UseFormReturn<Fields>, error: CallError) {
@@ -39,23 +54,54 @@ function showIssues<Fields extends FieldValues>(
   }
 }
 
+/**
+ * Signs the user up, then saves the bio and the topics they gave, with the session the sign-up
+ * started. Those were checked before the account was created, so only an API failure keeps them
+ * from being saved; the account stays, and the user is told to add them on their profile.
+ */
 export function useRegisterForm() {
-  const form = useForm<Registration>({ defaultValues: { name: '', email: '', password: '' } });
+  const form = useForm<SignupValues>({
+    defaultValues: { name: '', email: '', password: '', bio: '', interests: [] },
+  });
+  const { field: interestsField } = useController({
+    name: 'interests',
+    control: form.control,
+    rules: { validate: hasAllowedInterestCount },
+  });
   const [registeredUser, setRegisteredUser] = useState<User>();
   const { startSession } = useAuth();
   const onSubmit = form.handleSubmit(register);
+  const bioLength = form.watch('bio').length;
 
-  return { form, onSubmit, registeredUser };
+  return {
+    form,
+    onSubmit,
+    registeredUser,
+    bioLength,
+    interests: interestsField.value,
+    setInterests: interestsField.onChange,
+  };
 
-  async function register(registration: Registration) {
-    const result = await registerUser(registration);
+  async function register({ name, email, password, bio, interests }: SignupValues) {
+    const result = await registerUser({ name, email, password });
+    if (result.isErr()) return showRegisterError(result.error);
 
-    result.match(welcome, showRegisterError);
+    startSession(result.value);
+    await saveProfileStart(bio, interests);
+    setRegisteredUser(result.value.user);
   }
 
-  function welcome(session: AuthSession) {
-    startSession(session);
-    setRegisteredUser(session.user);
+  async function saveProfileStart(bio: string, interests: string[]) {
+    const saves: ResultAsync<unknown, unknown>[] = [];
+    if (bio.trim() !== '') saves.push(withFreshAccessToken(() => saveBio(bio)));
+    if (interests.length > 0) saves.push(withFreshAccessToken(() => saveInterests(interests)));
+
+    const results = await Promise.all(saves);
+    if (results.some((saved) => saved.isErr())) notify.warning(PROFILE_START_NOT_SAVED);
+  }
+
+  function hasAllowedInterestCount(names: string[]) {
+    return names.length <= MAX_INTERESTS || `Choose up to ${MAX_INTERESTS} topics.`;
   }
 
   function showRegisterError(error: RegisterError | CallError) {
