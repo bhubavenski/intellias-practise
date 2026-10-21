@@ -334,14 +334,11 @@ export const replaceFollowedAuthors = <ThrowOnError extends boolean = false>(opt
  * Finds the tags whose name contains the query, or is close to it in spite of a typo. The
  * query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
  * exact match comes first, then the names that start with the query, then the rest, the
- * closest first; of two equal ones, the tag that more users have.
+ * closest first; of two equal ones, the tag that more users have. It needs no token: the
+ * catalog of tags is public.
  *
  */
-export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/tags',
-    ...options
-});
+export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({ url: '/tags', ...options });
 
 /**
  * Find authors by name

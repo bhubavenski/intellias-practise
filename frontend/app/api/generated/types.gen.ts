@@ -1693,14 +1693,6 @@ export type SearchTagsErrors = {
      */
     400: InvalidQueryError;
     /**
-     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
-     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
-     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
-     * token.
-     *
-     */
-    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
-    /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
