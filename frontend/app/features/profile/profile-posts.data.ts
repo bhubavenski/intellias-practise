@@ -2,7 +2,10 @@ import type { ResultAsync } from 'neverthrow';
 import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
+  countUserPosts,
   listUserPosts,
+  type CountUserPostsError,
+  type CountUserPostsResponse,
   type ListUserPostsData,
   type ListUserPostsError,
   type Post,
@@ -18,4 +21,11 @@ export function fetchUserPosts(
   return send(listUserPosts({ path: { id: userId }, query: filters }))
     .andThen(toResult)
     .map(({ posts }) => posts);
+}
+
+export function fetchUserPostCounts(
+  userId: number,
+  filters: WallFilterParams
+): ResultAsync<CountUserPostsResponse, CountUserPostsError | CallError> {
+  return send(countUserPosts({ path: { id: userId }, query: filters })).andThen(toResult);
 }

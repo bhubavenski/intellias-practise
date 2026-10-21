@@ -9,6 +9,7 @@ import type { Post } from '../post.schemas.ts';
 import type { PostService } from '../post.service.ts';
 
 const ivanId = 7;
+const law = { id: 10, name: 'Law' };
 const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
 const post: Post = {
   id: 101,
@@ -19,7 +20,7 @@ const post: Post = {
   body: '',
   coverImage: null,
   book: null,
-  tags: [{ id: 10, name: 'Law' }],
+  tags: [law],
   likeCount: 3,
   commentCount: 1,
   likedByMe: false,
@@ -45,6 +46,7 @@ beforeEach(() => {
     replacePost: vi.fn(async () => ok(post)),
     deletePost: vi.fn(async () => ok(undefined)),
     listUserPosts: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+    countUserPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
     likePost: vi.fn(async () => ok(undefined)),
     unlikePost: vi.fn(async () => ok(undefined)),
     checkPostReadable: vi.fn(),
@@ -323,6 +325,57 @@ describe('GET /users/:id/posts', () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ code: 'USER_NOT_FOUND', message: 'User not found' });
+  });
+});
+
+describe('GET /users/:id/posts/counts', () => {
+  test("answers 200 with the counts of the wall's tags and books, without filters by default", async () => {
+    const response = await asIvan(request(app).get('/users/8/posts/counts'));
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ tags: [{ tag: law, postCount: 2 }], books: [] });
+    expect(postService.countUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+      match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
+      visibilities: [],
+    });
+  });
+
+  test('passes the filters of the wall, without a page', async () => {
+    const filters = new URLSearchParams([
+      ['tagId', '3'],
+      ['bookKey', 'OL17618370W'],
+      ['area', 'frontend'],
+      ['visibility', 'private'],
+      ['type', 'repost'],
+      ['before', '120'],
+    ]);
+
+    await asIvan(request(app).get(`/users/8/posts/counts?${filters}`));
+
+    expect(postService.countUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+      match: { query: undefined, tagIds: [3], bookKey: 'OL17618370W', areas: ['frontend'] },
+      visibilities: ['private'],
+      type: 'repost',
+    });
+  });
+
+  test('answers 400 INVALID_QUERY for type=quote, without counting', async () => {
+    const response = await asIvan(
+      request(app).get('/users/8/posts/counts').query({ type: 'quote' })
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_QUERY');
+    expect(postService.countUserPosts).not.toHaveBeenCalled();
+  });
+
+  test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
+    postService.countUserPosts.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const response = await asIvan(request(app).get('/users/8/posts/counts'));
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('USER_NOT_FOUND');
   });
 });
 

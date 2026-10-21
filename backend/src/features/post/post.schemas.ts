@@ -68,27 +68,30 @@ export type PostMatch = {
   areas: BookArea[];
 };
 
+const pageLimitSchema = z.coerce.number().int().min(1).max(50).default(20);
+
 const postFiltersSchema = z.object({
   query: searchQuerySchema.shape.query.optional(),
   tagId: repeatedParam(rowIdParamSchema),
   bookKey: bookKeySchema.optional(),
   area: repeatedParam(bookAreaSchema),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
+  limit: pageLimitSchema,
 });
 
-export const wallQuerySchema = postFiltersSchema
-  .omit({ query: true })
-  .extend({
-    visibility: repeatedParam(z.enum(VISIBILITIES)),
-    type: z.enum(POST_TYPES).optional(),
-    before: rowIdParamSchema.optional(),
-  })
-  .transform(({ visibility, ...filters }) => ({
-    ...toPostPage(filters),
-    visibilities: visibility,
-  }));
+const wallFiltersSchema = postFiltersSchema.omit({ query: true, limit: true }).extend({
+  visibility: repeatedParam(z.enum(VISIBILITIES)),
+  type: z.enum(POST_TYPES).optional(),
+});
+
+export const wallQuerySchema = wallFiltersSchema
+  .extend({ before: rowIdParamSchema.optional(), limit: pageLimitSchema })
+  .transform(toWallPage);
 
 export type WallPage = z.output<typeof wallQuerySchema>;
+
+export const wallCountsQuerySchema = wallFiltersSchema.transform(toWallPage);
+
+export type WallFilters = z.output<typeof wallCountsQuerySchema>;
 
 export const followingFeedQuerySchema = postFiltersSchema
   .extend({
@@ -116,6 +119,11 @@ type MatchFilters = Pick<
   z.output<typeof postFiltersSchema>,
   'query' | 'tagId' | 'bookKey' | 'area'
 >;
+
+/** The wall's filters, named as the repo takes them, apart from the page. */
+function toWallPage<T extends z.output<typeof wallFiltersSchema>>({ visibility, ...filters }: T) {
+  return { ...toPostPage(filters), visibilities: visibility };
+}
 
 /** The filters, named as the repo takes them, apart from the page. */
 function toPostPage<T extends MatchFilters>({ query, tagId, bookKey, area, ...page }: T) {

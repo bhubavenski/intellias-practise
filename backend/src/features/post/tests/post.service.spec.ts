@@ -88,6 +88,7 @@ beforeEach(() => {
       findAccess: vi.fn(async () => ok(makeAccess())),
       findPosts: vi.fn(async () => ok([makePost()])),
       findTrendingPosts: vi.fn(async () => ok([makePost()])),
+      countWallPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
     },
     userService: { getUserById: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law])) },
@@ -544,6 +545,40 @@ describe('listUserPosts', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.postRepo.findPosts).not.toHaveBeenCalled();
+  });
+});
+
+describe('countUserPosts', () => {
+  test("counts the posts of the user's wall that the viewer may read, by the filters", async () => {
+    const match: PostMatch = { ...noMatch, tagIds: [law.id] };
+
+    const result = await postService.countUserPosts(ivanId, mariaId, {
+      match,
+      visibilities: ['followers'],
+      type: 'original',
+    });
+
+    expect(result._unsafeUnwrap()).toEqual({ tags: [{ tag: law, postCount: 2 }], books: [] });
+    expect(deps.postRepo.countWallPosts).toHaveBeenCalledExactlyOnceWith({
+      viewerId: mariaId,
+      authorId: ivanId,
+      match,
+      visibilities: ['followers'],
+      isRepost: false,
+    });
+  });
+
+  test('returns USER_NOT_FOUND for a user that does not exist, without counting', async () => {
+    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+
+    const result = await postService.countUserPosts(3, mariaId, {
+      match: noMatch,
+      visibilities: [],
+      type: undefined,
+    });
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
+    expect(deps.postRepo.countWallPosts).not.toHaveBeenCalled();
   });
 });
 

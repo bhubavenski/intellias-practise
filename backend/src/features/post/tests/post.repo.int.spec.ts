@@ -7,7 +7,7 @@ import { db } from '../../../db/db.ts';
 import { tagRepo, type Tag } from '../../tag/index.ts';
 import { userRepo } from '../../user/index.ts';
 import { contentLikeRepo } from '../content-like.repo.ts';
-import { postRepo, type PostFields } from '../post.repo.ts';
+import { postRepo, type PostFields, type WallFilter } from '../post.repo.ts';
 import type { Post, PostMatch } from '../post.schemas.ts';
 
 let ivanId: number;
@@ -230,6 +230,103 @@ describe('findPosts', () => {
     await createPost(ivanId);
 
     expect(await findPosts({ viewerId: ivanId, ids: [] })).toEqual([]);
+  });
+});
+
+describe('countWallPosts', () => {
+  const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
+  let cleanCodeId: number;
+  let kotlinId: number;
+
+  beforeEach(async () => {
+    [cleanCodeId, kotlinId] = (await insertBooks([
+      makeCatalogBook({ openLibraryKey: 'OL17618370W', title: 'Clean Code' }),
+      makeCatalogBook({ title: 'Kotlin in Action', area: 'languages' }),
+    ])) as [number, number];
+  });
+
+  async function countIvansWall(filter: Partial<WallFilter> = {}) {
+    const counts = await postRepo.countWallPosts({
+      viewerId: mariaId,
+      authorId: ivanId,
+      match: noMatch,
+      visibilities: [],
+      isRepost: undefined,
+      ...filter,
+    });
+    const { tags, books } = counts._unsafeUnwrap();
+    return {
+      tags: tags.map(({ tag, postCount }) => [tag.name, postCount]),
+      books: books.map(({ book, postCount }) => [book.title, postCount]),
+    };
+  }
+
+  test('counts the posts of each tag and of each book on the wall, the most first', async () => {
+    await createPost(ivanId, { tagIds: [law.id, ethics.id], bookId: cleanCodeId });
+    await createPost(ivanId, { tagIds: [law.id], bookId: cleanCodeId });
+    await createPost(ivanId, { bookId: kotlinId });
+    await createPost(mariaId, { tagIds: [ethics.id], bookId: kotlinId });
+
+    expect(await countIvansWall()).toEqual({
+      tags: [
+        ['Law', 2],
+        ['Ethics', 1],
+      ],
+      books: [
+        ['Clean Code', 2],
+        ['Kotlin in Action', 1],
+      ],
+    });
+  });
+
+  test("counts a repost by its original's tags and book", async () => {
+    const mariasPost = await createPost(mariaId, { tagIds: [ethics.id], bookId: kotlinId });
+    await postRepo.create(ivanId, makeFields(), mariasPost);
+
+    expect(await countIvansWall()).toEqual({
+      tags: [['Ethics', 1]],
+      books: [['Kotlin in Action', 1]],
+    });
+  });
+
+  test('counts the tags of the posts that match every filter, and the books of the posts that match the filters other than the book', async () => {
+    await createPost(ivanId, { tagIds: [law.id, ethics.id], bookId: cleanCodeId });
+    await createPost(ivanId, { tagIds: [law.id], bookId: kotlinId });
+    await createPost(ivanId, { tagIds: [ethics.id], bookId: kotlinId });
+
+    const counts = await countIvansWall({
+      match: { ...noMatch, tagIds: [law.id], bookKey: 'OL17618370W' },
+    });
+
+    expect(counts).toEqual({
+      tags: [
+        ['Ethics', 1],
+        ['Law', 1],
+      ],
+      books: [
+        ['Clean Code', 1],
+        ['Kotlin in Action', 1],
+      ],
+    });
+  });
+
+  test('leaves out the posts the viewer may not read, and the posts of another visibility or type', async () => {
+    await createPost(ivanId, { tagIds: [law.id], visibility: 'private' });
+    await createPost(ivanId, { tagIds: [ethics.id], visibility: 'followers' });
+    await follow(mariaId, ivanId);
+    await postRepo.create(ivanId, makeFields({ tagIds: [law.id] }), await createPost(mariaId));
+
+    const everyReadable = await countIvansWall();
+    const originalsForFollowers = await countIvansWall({
+      visibilities: ['followers'],
+      isRepost: false,
+    });
+
+    expect(everyReadable.tags).toEqual([
+      ['Ethics', 1],
+      ['Law', 1],
+    ]);
+    expect(originalsForFollowers.tags).toEqual([['Ethics', 1]]);
   });
 });
 

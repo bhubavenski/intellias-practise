@@ -881,6 +881,18 @@ export type PostBookKey = string;
  */
 export type PostBookAreas = Array<BookArea>;
 
+/**
+ * Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+ * `visibility=followers&visibility=private`.
+ *
+ */
+export type WallVisibilities = Array<Visibility>;
+
+/**
+ * Keeps only the user's own posts, or only their reposts.
+ */
+export type WallPostType = PostType;
+
 export type FeedLimit = number;
 
 export type RegisterData = {
@@ -2569,6 +2581,92 @@ export type ListUserPostsResponses = {
 };
 
 export type ListUserPostsResponse = ListUserPostsResponses[keyof ListUserPostsResponses];
+
+export type CountUserPostsData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: {
+        /**
+         * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * Keeps the posts about the book with this `openLibraryKey`.
+         */
+        bookKey?: string;
+        /**
+         * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+         * `visibility=followers&visibility=private`.
+         *
+         */
+        visibility?: Array<Visibility>;
+        /**
+         * Keeps only the user's own posts, or only their reposts.
+         */
+        type?: PostType;
+    };
+    url: '/users/{id}/posts/counts';
+};
+
+export type CountUserPostsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * There's no user with this `id`.
+     */
+    404: UserNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type CountUserPostsError = CountUserPostsErrors[keyof CountUserPostsErrors];
+
+export type CountUserPostsResponses = {
+    /**
+     * The counts.
+     */
+    200: {
+        /**
+         * The tags with the most posts first, then by name.
+         */
+        tags: Array<{
+            tag: Tag;
+            postCount: number;
+        }>;
+        /**
+         * The books with the most posts first, then by title.
+         */
+        books: Array<{
+            book: Book;
+            postCount: number;
+        }>;
+    };
+};
+
+export type CountUserPostsResponse = CountUserPostsResponses[keyof CountUserPostsResponses];
 
 export type ListFollowingFeedData = {
     body?: never;

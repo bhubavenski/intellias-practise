@@ -1,16 +1,19 @@
 import type { ChangeEvent } from 'react';
 import type { Book, BookArea, PostType, Visibility } from '~/api/generated';
+import { OptionCombobox } from '~/components/ui/option-combobox';
 import { PillSelect } from '~/components/ui/pill-select';
 import { VISIBILITY_OPTIONS } from '~/features/post/visibility-options';
 import { BookAreaSelect } from '~/features/post-filters/book-area-select';
 import { ChosenTagsAndBook } from '~/features/post-filters/chosen-tags-and-book';
 import { hasChosenTagsOrBook } from '~/features/post-filters/post-match-address';
-import { TagAndBookPickers } from '~/features/post-filters/tag-and-book-pickers';
+import type { BookOption, TagOption } from './profile-post-options.hook';
 import { POST_TYPE_NAMES, type ProfilePostsAddress } from './profile-posts-address';
 
 type ProfilePostFiltersProps = {
   address: ProfilePostsAddress;
   bookTitle: string | undefined;
+  tagOptions: TagOption[];
+  bookOptions: BookOption[];
   /** Adds the pill of the posts' visibility, as on the user's own profile. */
   showsVisibility: boolean;
   onAddTag: (name: string) => void;
@@ -23,12 +26,15 @@ type ProfilePostFiltersProps = {
 };
 
 /**
- * A row of pills: the type of the posts, who sees them, the area of their books, and a search
- * for a tag and for a book to add. The chosen tags and book show under them.
+ * A row of pills: the type of the posts, who sees them, the area of their books, and the tags and
+ * the books of the posts to add, with how many posts each would list. The chosen tags and book show
+ * under them.
  */
 export function ProfilePostFilters({
   address,
   bookTitle,
+  tagOptions,
+  bookOptions,
   showsVisibility,
   onAddTag,
   onRemoveTag,
@@ -65,7 +71,26 @@ export function ProfilePostFilters({
           </PillSelect>
         )}
         <BookAreaSelect area={address.area} onChange={onChooseArea} />
-        <TagAndBookPickers onAddTag={onAddTag} onChooseBook={onChooseBook} />
+        <OptionCombobox<TagOption>
+          label="Add a tag"
+          placeholder="Add a tag"
+          options={tagOptions}
+          keyOf={keyOfTagOption}
+          textOf={nameOfTagOption}
+          renderOption={renderTagOption}
+          noOptionsText="No tags to add"
+          onChoose={addTag}
+        />
+        <OptionCombobox<BookOption>
+          label="Add a book"
+          placeholder="Add a book"
+          options={bookOptions}
+          keyOf={keyOfBookOption}
+          textOf={textOfBookOption}
+          renderOption={renderBookOption}
+          noOptionsText="No books to add"
+          onChoose={chooseBook}
+        />
       </div>
       {hasChosenItems && (
         <div className="mt-3">
@@ -81,6 +106,37 @@ export function ProfilePostFilters({
     </div>
   );
 
+  function addTag({ tag }: TagOption) {
+    onAddTag(tag.name);
+  }
+
+  function chooseBook({ book }: BookOption) {
+    onChooseBook(book);
+  }
+
+  function renderTagOption({ tag, postCount }: TagOption) {
+    return (
+      <span className="flex justify-between gap-3">
+        <span className="truncate">{tag.name}</span>
+        <span className="text-neutral-500">{postCount}</span>
+      </span>
+    );
+  }
+
+  function renderBookOption({ book, postCount }: BookOption) {
+    const authors = book.authorNames.join(', ');
+
+    return (
+      <span className="flex justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{book.title}</span>
+          <span className="block truncate text-neutral-500">{authors}</span>
+        </span>
+        <span className="text-neutral-500">{postCount}</span>
+      </span>
+    );
+  }
+
   function chooseType(event: ChangeEvent<HTMLSelectElement>) {
     const chosen = event.target.value;
     onChooseType(chosen === '' ? undefined : (chosen as PostType));
@@ -90,4 +146,20 @@ export function ProfilePostFilters({
     const chosen = event.target.value;
     onChooseVisibility(chosen === '' ? undefined : (chosen as Visibility));
   }
+}
+
+function keyOfTagOption({ tag }: TagOption) {
+  return String(tag.id);
+}
+
+function nameOfTagOption({ tag }: TagOption) {
+  return tag.name;
+}
+
+function keyOfBookOption({ book }: BookOption) {
+  return book.openLibraryKey;
+}
+
+function textOfBookOption({ book }: BookOption) {
+  return `${book.title} ${book.authorNames.join(' ')}`;
 }

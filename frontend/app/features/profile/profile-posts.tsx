@@ -29,6 +29,8 @@ export function ProfilePosts({ userId, noPostsText, isOwnProfile }: ProfilePosts
       <ProfilePostFilters
         address={profilePosts.address}
         bookTitle={profilePosts.bookTitle}
+        tagOptions={profilePosts.tagOptions}
+        bookOptions={profilePosts.bookOptions}
         showsVisibility={isOwnProfile}
         onAddTag={profilePosts.addTag}
         onRemoveTag={profilePosts.removeTag}

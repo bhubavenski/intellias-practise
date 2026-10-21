@@ -5,8 +5,8 @@ import { PillSelect } from '~/components/ui/pill-select';
 import { BookAreaSelect } from '~/features/post-filters/book-area-select';
 import { ChosenTagsAndBook } from '~/features/post-filters/chosen-tags-and-book';
 import { hasChosenTagsOrBook } from '~/features/post-filters/post-match-address';
-import { TagAndBookPickers } from '~/features/post-filters/tag-and-book-pickers';
 import { DEFAULT_PERIODS, FEED_PERIODS, type FeedAddress } from './feed-address';
+import { TagAndBookPickers } from './tag-and-book-pickers';
 
 type FeedFiltersProps = {
   address: FeedAddress;
