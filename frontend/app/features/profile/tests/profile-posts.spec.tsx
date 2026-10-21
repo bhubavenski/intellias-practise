@@ -1,16 +1,17 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { errAsync, okAsync } from "neverthrow";
-import { MemoryRouter, useLocation } from "react-router";
-import { QueryProvider } from "~/api/query-provider";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Book, BookDetails, Post } from "~/api/generated";
 import { notify } from "~/components/notify";
 import { fetchBook } from "~/features/book/book.data";
 import { NO_RATINGS } from "~/features/book/tests/no-ratings";
 import { findTags } from "~/features/catalog/catalog.data";
 import { removePost } from "~/features/post/post.data";
-import { fetchUserPosts } from "../profile-posts.data";
+import { renderWithSession } from "~/tests/render-with-session";
+import { fakeSignedIn } from "~/tests/session";
+import { fetchUserPostCounts, fetchUserPosts } from "../profile-posts.data";
 import { ProfilePosts } from "../profile-posts";
 
 vi.mock("~/features/auth/auth.data");
@@ -19,6 +20,11 @@ vi.mock("~/components/notify");
 vi.mock("~/features/post/post.data");
 vi.mock("~/features/catalog/catalog.data");
 vi.mock("~/features/book/book.data");
+
+beforeEach(() => {
+  fakeSignedIn();
+  vi.mocked(fetchUserPostCounts).mockReturnValue(okAsync({ tags: [], books: [] }));
+});
 
 afterEach(() => {
   cleanup();
@@ -64,17 +70,16 @@ function CurrentSearch() {
 }
 
 function renderPosts({ isOwnProfile = false, url = "/profile" } = {}) {
-  render(
-    <MemoryRouter initialEntries={[url]}>
-      <QueryProvider>
-        <ProfilePosts
-          userId={7}
-          noPostsText="The posts you write will show here."
-          isOwnProfile={isOwnProfile}
-        />
-        <CurrentSearch />
-      </QueryProvider>
-    </MemoryRouter>,
+  renderWithSession(
+    <>
+      <ProfilePosts
+        userId={7}
+        noPostsText="The posts you write will show here."
+        isOwnProfile={isOwnProfile}
+      />
+      <CurrentSearch />
+    </>,
+    url,
   );
 }
 
@@ -248,6 +253,88 @@ describe("ProfilePosts", () => {
       ratingSummary: NO_RATINGS,
       myReview: null,
     };
+    const testing = { id: 5, name: "Testing" };
+    const java = { id: 8, name: "Java" };
+
+    test("offers the tags of the posts with how many posts each would list, and adds the chosen one", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(fetchUserPostCounts).mockReturnValue(
+        okAsync({
+          tags: [
+            { tag: testing, postCount: 3 },
+            { tag: java, postCount: 1 },
+          ],
+          books: [],
+        }),
+      );
+      renderPosts({ url: "/profile?tab=posts" });
+
+      await userEvent.click(await screen.findByRole("combobox", { name: "Add a tag" }));
+      const options = await screen.findAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual(["Testing3", "Java1"]);
+      await userEvent.click(options[0]!);
+
+      await screen.findByText("Search: ?tab=posts&tag=Testing");
+    });
+
+    test("offers the books of the posts, and chooses one", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(fetchUserPostCounts).mockReturnValue(
+        okAsync({ tags: [], books: [{ book: cleanCode, postCount: 2 }] }),
+      );
+      renderPosts();
+
+      await userEvent.click(await screen.findByRole("combobox", { name: "Add a book" }));
+      await userEvent.click(await screen.findByRole("option", { name: /Clean Code/ }));
+
+      await screen.findByText("Search: ?book=OL17618370W");
+    });
+
+    test("keeps the options that have what's typed", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(fetchUserPostCounts).mockReturnValue(
+        okAsync({
+          tags: [
+            { tag: testing, postCount: 3 },
+            { tag: java, postCount: 1 },
+          ],
+          books: [],
+        }),
+      );
+      renderPosts();
+
+      await userEvent.type(await screen.findByRole("combobox", { name: "Add a tag" }), "jav");
+
+      const options = await screen.findAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual(["Java1"]);
+    });
+
+    test("counts the options with the address's filters, and leaves the chosen tag and book out", async () => {
+      vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));
+      vi.mocked(findTags).mockReturnValue(okAsync([testing]));
+      vi.mocked(fetchUserPostCounts).mockReturnValue(
+        okAsync({
+          tags: [
+            { tag: testing, postCount: 1 },
+            { tag: java, postCount: 1 },
+          ],
+          books: [{ book: cleanCode, postCount: 1 }],
+        }),
+      );
+      renderPosts({ url: "/profile?tag=testing&book=OL17618370W&type=original" });
+
+      await userEvent.click(await screen.findByRole("combobox", { name: "Add a tag" }));
+      const tagOptions = await screen.findAllByRole("option");
+      expect(tagOptions.map((option) => option.textContent)).toEqual(["Java1"]);
+      await userEvent.keyboard("{Escape}");
+      await userEvent.click(screen.getByRole("combobox", { name: "Add a book" }));
+      await screen.findByText("No books to add");
+      expect(fetchUserPostCounts).toHaveBeenCalledWith(7, {
+        tagId: [5],
+        bookKey: "OL17618370W",
+        type: "original",
+      });
+    });
 
     test("asks for the posts of the address's filters, with the id of the tag of its name", async () => {
       vi.mocked(fetchUserPosts).mockReturnValue(okAsync([makePost()]));

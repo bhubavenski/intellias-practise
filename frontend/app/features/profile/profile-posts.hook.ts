@@ -13,6 +13,7 @@ import type {
 } from '~/api/generated';
 import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
+import { useAuth } from '~/features/auth/auth-provider';
 import { useBookTitle } from '~/features/book/book-title.hook';
 import { useTagIdsByName } from '~/features/catalog/tag-ids-by-name.hook';
 import { withoutTagName, withTagName } from '~/features/catalog/tag-names';
@@ -22,6 +23,7 @@ import {
   withProfilePostsAddress,
   type ProfilePostsAddress,
 } from './profile-posts-address';
+import { useProfilePostOptions } from './profile-post-options.hook';
 import { fetchUserPosts, type WallFilterParams } from './profile-posts.data';
 
 export type PostsState =
@@ -31,19 +33,27 @@ export type PostsState =
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the posts.';
 
-/** A profile shows only to a signed-in user, who may look up the tags and the book of a filter. */
-const IS_SIGNED_IN = true;
-
 /**
  * The newest page of the user's posts that match the filters of the address, without the ones
- * deleted since.
+ * deleted since, and the tags and the books to filter them by.
  */
 export function useProfilePosts(userId: number) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const viewerId = user?.id;
+  const isSignedIn = viewerId !== undefined;
   const address = readProfilePostsAddress(searchParams);
-  const { tagIds, hasUnknownTag } = useTagIdsByName(address.tagNames, IS_SIGNED_IN);
-  const bookTitle = useBookTitle(address.bookKey, IS_SIGNED_IN);
+  const { tagIds, hasUnknownTag } = useTagIdsByName(address.tagNames, isSignedIn);
+  const bookTitle = useBookTitle(address.bookKey, isSignedIn);
   const filters = tagIds && toWallFilters(address, tagIds);
+  // No post has a tag that the catalog doesn't, so it has no options either.
+  const optionFilters = hasUnknownTag ? undefined : filters;
+  const { tagOptions, bookOptions, recountOptions } = useProfilePostOptions(
+    userId,
+    viewerId,
+    optionFilters,
+    address
+  );
   // The filters are a new object on every render, so the effect compares them as text.
   const filtersKey = JSON.stringify(filters);
   const [postsState, setPostsState] = useState<PostsState>({ status: 'loading' });
@@ -53,6 +63,8 @@ export function useProfilePosts(userId: number) {
   return {
     address,
     bookTitle,
+    tagOptions,
+    bookOptions,
     isFiltered: hasProfilePostsFilters(address),
     postsState,
     leaveOut,
@@ -67,6 +79,7 @@ export function useProfilePosts(userId: number) {
   };
 
   function leaveOut(deleted: Post) {
+    recountOptions();
     setPostsState((state) => {
       if (state.status !== 'loaded') return state;
       return { status: 'loaded', posts: state.posts.filter((post) => post.id !== deleted.id) };

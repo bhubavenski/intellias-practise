@@ -1369,22 +1369,8 @@ paths:
         - $ref: '#/components/parameters/PostTagIds'
         - $ref: '#/components/parameters/PostBookKey'
         - $ref: '#/components/parameters/PostBookAreas'
-        - name: visibility
-          in: query
-          required: false
-          description: |
-            Keeps the posts of any of these visibilities. Repeat it for several, e.g.
-            `visibility=followers&visibility=private`.
-          schema:
-            type: array
-            items:
-              $ref: '#/components/schemas/Visibility'
-        - name: type
-          in: query
-          required: false
-          description: Keeps only the user's own posts, or only their reposts.
-          schema:
-            $ref: '#/components/schemas/PostType'
+        - $ref: '#/components/parameters/WallVisibilities'
+        - $ref: '#/components/parameters/WallPostType'
         - name: before
           in: query
           required: false
@@ -1420,6 +1406,86 @@ paths:
                     type: [integer, 'null']
                     description: The `before` of the next page, or `null` on the last page.
                     examples: [101]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: There's no user with this `id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /users/{id}/posts/counts:
+    get:
+      tags: [posts]
+      operationId: countUserPosts
+      summary: Count the posts of each tag and each book on a user's wall
+      description: |
+        Takes the filters of `GET /users/{id}/posts`, and answers for each tag and each book of the
+        posts the signed-in user may see how many posts the wall would list with it:
+
+        - A tag's count counts the posts that match every filter and also have that tag, since the
+          posts of a wall have all its tags.
+        - A book's count leaves out the `bookKey` filter, and counts the posts about that book that
+          match the other filters, so that the counts tell what choosing another book would show.
+
+        A repost counts with the tags and the book of the post it reposts too. Only the tags and the
+        books that some matching post has are listed. An `id` that isn't a positive integer gets 404
+        too.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            user:
+              value: 1
+        - $ref: '#/components/parameters/PostTagIds'
+        - $ref: '#/components/parameters/PostBookKey'
+        - $ref: '#/components/parameters/PostBookAreas'
+        - $ref: '#/components/parameters/WallVisibilities'
+        - $ref: '#/components/parameters/WallPostType'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags, books]
+                properties:
+                  tags:
+                    type: array
+                    description: The tags with the most posts first, then by name.
+                    items:
+                      type: object
+                      required: [tag, postCount]
+                      properties:
+                        tag:
+                          $ref: '#/components/schemas/Tag'
+                        postCount:
+                          type: integer
+                          examples: [4]
+                  books:
+                    type: array
+                    description: The books with the most posts first, then by title.
+                    items:
+                      type: object
+                      required: [book, postCount]
+                      properties:
+                        book:
+                          $ref: '#/components/schemas/Book'
+                        postCount:
+                          type: integer
+                          examples: [2]
         '400':
           $ref: '#/components/responses/BadQuery'
         '401':
@@ -2349,6 +2415,26 @@ components:
         type: array
         items:
           $ref: '#/components/schemas/BookArea'
+
+    WallVisibilities:
+      name: visibility
+      in: query
+      required: false
+      description: |
+        Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+        `visibility=followers&visibility=private`.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/Visibility'
+
+    WallPostType:
+      name: type
+      in: query
+      required: false
+      description: Keeps only the user's own posts, or only their reposts.
+      schema:
+        $ref: '#/components/schemas/PostType'
 
     FeedLimit:
       name: limit

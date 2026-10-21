@@ -401,6 +401,29 @@ describe('the wall', () => {
     expect(await wallIds({ type: 'repost' })).toEqual([repost.id]);
   });
 
+  test("GET /users/:id/posts/counts counts the posts of each of the wall's tags that match the filters", async () => {
+    const refactoring = await publish(ivan, {
+      title: 'Refactoring',
+      tags: ['Refactoring', 'Java'],
+    });
+    await publish(ivan, { title: 'Testing', tags: ['Java'] });
+    const refactoringId = String(refactoring.tags[0].id);
+
+    const counts = await as(
+      maria,
+      request(app).get(`/users/${ivan.id}/posts/counts`).query({ tagId: refactoringId })
+    );
+
+    expect(counts.status).toBe(200);
+    expect(counts.body).toEqual({
+      tags: [
+        { tag: { id: expect.any(Number), name: 'Java' }, postCount: 1 },
+        { tag: refactoring.tags[0], postCount: 1 },
+      ],
+      books: [],
+    });
+  });
+
   test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
     const response = await as(ivan, request(app).get(`/users/${maria.id + 1}/posts`));
 

@@ -45,7 +45,7 @@ A cover is one of the author's own images, which no other post has: the unique k
 
 A post may be about a book of the [catalog](../book/Book.md): its draft takes the work key of a book from `GET /books`. The book belongs to `content`, since notes and forum topics will be about books too.
 
-A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page. A wall takes the tag, book and area filters of the [feeds](#feeds), and two of its own: the visibilities, a repost's own and not its original's, and the type, the user's own posts or their reposts.
+A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page. A wall takes the tag, book and area filters of the [feeds](#feeds), and two of its own: the visibilities, a repost's own and not its original's, and the type, the user's own posts or their reposts. The wall's counts tell for each tag and each book of its posts how many posts the wall would list with it, as the [catalog's counts](../book/Book.md) do for the books.
 
 ## Reposts
 

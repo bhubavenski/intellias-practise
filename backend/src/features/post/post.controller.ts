@@ -13,6 +13,7 @@ import {
   newPostSchema,
   postDraftSchema,
   trendingFeedQuerySchema,
+  wallCountsQuerySchema,
   wallQuerySchema,
   type Post,
 } from './post.schemas.ts';
@@ -27,7 +28,9 @@ type PostError =
       >
     >;
 
-type WallError = InvalidQuery | ServiceError<Pick<PostService, 'listUserPosts'>>;
+type WallError =
+  | InvalidQuery
+  | ServiceError<Pick<PostService, 'listUserPosts' | 'countUserPosts'>>;
 
 type FeedError =
   | InvalidQuery
@@ -257,6 +260,25 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
       (wall) => {
         ctx.status = 200;
         ctx.body = wall;
+      },
+      (error) => sendWallError(ctx, error)
+    );
+  });
+
+  router.get('/users/:id/posts/counts', requireAuth, async (ctx) => {
+    const userId = rowIdParamSchema.safeParse(ctx.params.id);
+    // An id that can't be a user's is answered like an id nobody has.
+    if (!userId.success) return sendWallError(ctx, { type: 'USER_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const filters = yield* parseQuery(ctx.query, wallCountsQuerySchema);
+      return await postService.countUserPosts(userId.data, ctx.state.auth.userId, filters);
+    });
+
+    logicResult.match(
+      (counts) => {
+        ctx.status = 200;
+        ctx.body = counts;
       },
       (error) => sendWallError(ctx, error)
     );

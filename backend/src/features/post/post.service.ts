@@ -6,14 +6,16 @@ import type { ImageService, UnknownImage } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { contentLikeRepo } from './content-like.repo.ts';
-import type { PostAccess, postRepo, PostFields } from './post.repo.ts';
+import type { PostAccess, postRepo, PostFields, WallCounts } from './post.repo.ts';
 import type {
   FeedPeriod,
   FollowingFeedPage,
   NewPost,
   Post,
   PostDraft,
+  PostType,
   TrendingFeedPage,
+  WallFilters,
   WallPage,
 } from './post.schemas.ts';
 
@@ -42,7 +44,13 @@ export type DraftError = UserNotFound | UnknownImage | ImageInUse | UnknownBook;
 export type PostDeps = {
   postRepo: Pick<
     typeof postRepo,
-    'create' | 'update' | 'delete' | 'findAccess' | 'findPosts' | 'findTrendingPosts'
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'findAccess'
+    | 'findPosts'
+    | 'findTrendingPosts'
+    | 'countWallPosts'
   >;
   userService: Pick<UserService, 'getUserById'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
@@ -186,7 +194,6 @@ export function createPostService({
     ): Promise<Result<Wall, UserNotFound>> {
       return safeTry(async function* () {
         yield* await userService.getUserById(userId);
-        const isRepost = type === undefined ? undefined : type === 'repost';
 
         // One more than the page, to tell whether there's a next one.
         const found = yield* await postRepo.findPosts({
@@ -194,13 +201,33 @@ export function createPostService({
           authorId: userId,
           match,
           visibilities,
-          isRepost,
+          isRepost: isRepostOfType(type),
           before,
           limit: limit + 1,
         });
         const page = toPage(found, limit);
 
         return ok({ posts: page.items, nextBefore: page.next });
+      });
+    },
+
+    /** How many of the user's posts that the viewer may read each tag and each book would list. */
+    async countUserPosts(
+      userId: number,
+      viewerId: number,
+      { match, visibilities, type }: WallFilters
+    ): Promise<Result<WallCounts, UserNotFound>> {
+      return safeTry(async function* () {
+        yield* await userService.getUserById(userId);
+
+        const counts = yield* await postRepo.countWallPosts({
+          viewerId,
+          authorId: userId,
+          match,
+          visibilities,
+          isRepost: isRepostOfType(type),
+        });
+        return ok(counts);
       });
     },
 
@@ -327,6 +354,10 @@ export function createPostService({
 export type PostService = ReturnType<typeof createPostService>;
 
 /** When a period that ends at `end` starts; `all` has no start. */
+function isRepostOfType(type: PostType | undefined): boolean | undefined {
+  return type === undefined ? undefined : type === 'repost';
+}
+
 function periodStart(period: FeedPeriod, end: Date): Date | undefined {
   const start = new Date(end);
   switch (period) {

@@ -48,6 +48,23 @@ export type PostFilter = {
   limit?: number | undefined;
 };
 
+/** The posts of one author that `viewerId` may read, as their wall filters them. */
+export type WallFilter = {
+  viewerId: number;
+  authorId: number;
+  /** A repost matches when it or its original does. */
+  match: PostMatch;
+  /** A repost's own, not its original's. */
+  visibilities: Visibility[];
+  isRepost: boolean | undefined;
+};
+
+/** How many posts of a wall each tag and each book would list. */
+export type WallCounts = {
+  tags: { tag: Tag; postCount: number }[];
+  books: { book: Book; postCount: number }[];
+};
+
 /** Public posts that aren't reposts, with their ages counted up to `rankedAt`. */
 export type TrendingFilter = {
   viewerId: number;
@@ -296,6 +313,83 @@ class PostRepo extends BaseRepo<'post'> {
       // A post deleted between the two reads is left out.
       return rankedIds.flatMap((id) => postsById.get(id) ?? []);
     });
+  }
+
+  /**
+   * For each tag, the posts of the wall that match every filter and have the tag; for each book,
+   * the posts of the wall about the book that match the other filters. The most posts first.
+   */
+  countWallPosts(filter: WallFilter) {
+    return this.read<WallCounts>(async () => {
+      const byTag = await this.db
+        .selectFrom(this.wallMatches(filter, filter.match).as('wall'))
+        .innerJoin('content_tag_xref', 'content_tag_xref.contentId', 'wall.matchedId')
+        .innerJoin('tag', 'tag.id', 'content_tag_xref.tagId')
+        .select([
+          'tag.id',
+          'tag.name',
+          sql<number>`count(distinct wall."postId")::int`.as('postCount'),
+        ])
+        .groupBy(['tag.id', 'tag.name'])
+        .orderBy('postCount', 'desc')
+        .orderBy('tag.normalizedName')
+        .execute();
+
+      const withoutBook: PostMatch = { ...filter.match, bookKey: undefined };
+      const byBook = await this.db
+        .selectFrom(this.wallMatches(filter, withoutBook).as('wall'))
+        .innerJoin('content', 'content.id', 'wall.matchedId')
+        .innerJoin('book', 'book.id', 'content.bookId')
+        .select([
+          'book.openLibraryKey',
+          'book.title',
+          'book.authorNames',
+          'book.firstPublishYear',
+          'book.coverId',
+          'book.area',
+          sql<number>`count(distinct wall."postId")::int`.as('postCount'),
+        ])
+        .groupBy('book.id')
+        .orderBy('postCount', 'desc')
+        .orderBy('book.title')
+        .execute();
+
+      return {
+        tags: byTag.map(({ id, name, postCount }) => ({ tag: { id, name }, postCount })),
+        books: byBook.map(({ postCount, area, ...book }) => ({
+          // The table's CHECK allows only the areas.
+          book: toBook({ ...book, area: area as BookArea }),
+          postCount,
+        })),
+      };
+    });
+  }
+
+  /**
+   * The posts of the wall, each with the content that makes it match: the post itself, or the
+   * original of a repost. A repost whose original matches too shows twice.
+   */
+  private wallMatches(
+    { viewerId, authorId, visibilities, isRepost }: WallFilter,
+    match: PostMatch
+  ) {
+    let wall = this.db
+      .selectFrom('content')
+      .innerJoin('post', 'post.contentId', 'content.id')
+      .where(readableBy(viewerId))
+      .where('content.authorId', '=', authorId);
+    if (visibilities.length > 0) wall = wall.where('content.visibility', 'in', visibilities);
+    if (isRepost !== undefined) wall = wall.where('post.isRepost', '=', isRepost);
+
+    const matching = this.matchingIds(viewerId, match);
+    const itself = wall
+      .select(['content.id as postId', 'content.id as matchedId'])
+      .where('content.id', 'in', matching);
+    const original = wall
+      .select(['content.id as postId', 'post.repostOfId as matchedId'])
+      .where('post.repostOfId', 'in', matching)
+      .$narrowType<{ matchedId: number }>();
+    return itself.unionAll(original);
   }
 
   /** The ids of the posts that the viewer may read and that match every filter given. */
