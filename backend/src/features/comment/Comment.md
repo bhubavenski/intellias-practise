@@ -6,7 +6,8 @@ The comments under the posts, the replies to them, and their likes. Its routes a
 
 1. [Comments and replies](#comments-and-replies)
 2. [Who sees them](#who-sees-them)
-3. [Limitations](#limitations)
+3. [Who changes them](#who-changes-them)
+4. [Limitations](#limitations)
 
 ## Comments and replies
 
@@ -29,7 +30,11 @@ A post's comments and a comment's replies come a page at a time, the oldest firs
 
 A post's comments belong to its readers: the [post module](../post/Post.md)'s `checkPostReadable` decides, and a comment on a post that the viewer can't read answers 404 `COMMENT_NOT_FOUND`, as the post answers `POST_NOT_FOUND`, so that neither tells that it exists.
 
+## Who changes them
+
+Only a comment's author edits or deletes it. Another user who may read the comment gets 403 `NOT_COMMENT_AUTHOR`; one who may not gets 404 `COMMENT_NOT_FOUND`, as for a read. Deleting a comment takes its replies and likes with it, through `ON DELETE CASCADE`.
+
 ## Limitations
 
-- A comment can't be edited or deleted. Its author's account going takes it, and its replies, with it.
+- An edited comment isn't marked as edited, since a comment keeps only its `createdAt`. Marking it would take an `updatedAt` column, as a post has.
 - A comment whose author is gone takes the other users' replies with it, through `ON DELETE CASCADE`.

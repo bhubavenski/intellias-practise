@@ -11,9 +11,9 @@ const COUNT_FORMAT = new Intl.NumberFormat('en-US', {
 type PostCommentsProps = { postId: number; commentCount: number };
 
 export function PostComments({ postId, commentCount }: PostCommentsProps) {
-  const [addedCount, setAddedCount] = useState(0);
+  const [countChange, setCountChange] = useState(0);
   const { status, comments, hasMore, isLoadingMore, loadMore } = usePostComments(postId);
-  const count = COUNT_FORMAT.format(commentCount + addedCount);
+  const count = COUNT_FORMAT.format(commentCount + countChange);
   const isLoading = status === 'loading';
   const hasNoComments = status === 'loaded' && comments.length === 0;
 
@@ -41,7 +41,12 @@ export function PostComments({ postId, commentCount }: PostCommentsProps) {
         )}
         <ul className="flex flex-col gap-10">
           {comments.map((comment) => (
-            <CommentThread key={comment.id} comment={comment} onCommentAdded={countAddedComment} />
+            <CommentThread
+              key={comment.id}
+              comment={comment}
+              onCommentAdded={countAddedComment}
+              onCommentsDeleted={countDeletedComments}
+            />
           ))}
         </ul>
         {hasMore && (
@@ -59,6 +64,10 @@ export function PostComments({ postId, commentCount }: PostCommentsProps) {
   );
 
   function countAddedComment() {
-    setAddedCount((added) => added + 1);
+    setCountChange((change) => change + 1);
+  }
+
+  function countDeletedComments(deletedCount: number) {
+    setCountChange((change) => change - deletedCount);
   }
 }

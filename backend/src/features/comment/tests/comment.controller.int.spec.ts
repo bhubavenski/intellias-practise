@@ -120,6 +120,68 @@ describe('commenting', () => {
   });
 });
 
+describe('editing a comment', () => {
+  test('stores the new text, keeps the likes, and shows it in the list', async () => {
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
+    const comment = await commentOn(maria, postId, { text: 'Agreed' });
+    const commentId = comment.body.comment.id;
+    await as(ivan, request(app).put(`/comments/${commentId}/like`));
+
+    const edited = await as(maria, request(app).put(`/comments/${commentId}`)).send({
+      text: ' Changed my mind ',
+    });
+
+    const listed = await as(maria, request(app).get(`/posts/${postId}/comments`));
+    expect(edited.status).toBe(200);
+    expect(edited.body.comment).toMatchObject({
+      id: commentId,
+      text: 'Changed my mind',
+      likeCount: 1,
+    });
+    expect(listed.body.comments).toEqual([edited.body.comment]);
+  });
+
+  test("answers 403 NOT_COMMENT_AUTHOR to editing and deleting another user's comment, and changes nothing", async () => {
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
+    const comment = await commentOn(maria, postId, { text: 'Agreed' });
+    const commentId = comment.body.comment.id;
+
+    const edited = await as(ivan, request(app).put(`/comments/${commentId}`)).send({
+      text: 'Hijacked',
+    });
+    const deleted = await as(ivan, request(app).delete(`/comments/${commentId}`));
+
+    const listed = await as(maria, request(app).get(`/posts/${postId}/comments`));
+    expect([edited.status, deleted.status]).toEqual([403, 403]);
+    expect(edited.body.code).toBe('NOT_COMMENT_AUTHOR');
+    expect(listed.body.comments).toMatchObject([{ text: 'Agreed' }]);
+  });
+
+  test('answers 404 COMMENT_NOT_FOUND to editing a comment that is gone', async () => {
+    const response = await as(maria, request(app).put('/comments/999')).send({ text: 'Agreed' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('COMMENT_NOT_FOUND');
+  });
+});
+
+describe('deleting a comment', () => {
+  test('deletes it with its replies, and takes them off the count of the post', async () => {
+    const postId = await publish(ivan, { title: 'Finished Clean Code' });
+    const comment = await commentOn(maria, postId, { text: 'Agreed' });
+    const commentId = comment.body.comment.id;
+    await commentOn(ivan, postId, { text: 'Thanks', parentCommentId: commentId });
+
+    const deleted = await as(maria, request(app).delete(`/comments/${commentId}`));
+
+    const listed = await as(maria, request(app).get(`/posts/${postId}/comments`));
+    const post = await as(maria, request(app).get(`/posts/${postId}`));
+    expect(deleted.status).toBe(204);
+    expect(listed.body.comments).toEqual([]);
+    expect(post.body.post.commentCount).toBe(0);
+  });
+});
+
 describe("another user's private post", () => {
   test('answers 404 to listing, writing and replying to its comments, and to liking them', async () => {
     const postId = await publish(ivan, { title: 'Only for me', visibility: 'private' });

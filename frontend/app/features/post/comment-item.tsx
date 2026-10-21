@@ -1,12 +1,14 @@
 import { ChatBubbleOvalLeftEllipsisIcon, HandThumbUpIcon } from '@heroicons/react/24/outline';
 import { HandThumbUpIcon as LikedHandThumbUpIcon } from '@heroicons/react/24/solid';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Comment } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
 import { useAuth } from '~/features/auth/auth-provider';
+import { CommentEditForm } from './comment-edit-form';
 import { CommentMenu } from './comment-menu';
-import { useCommentLike } from './comment-mutations.hook';
+import { useCommentLike, useDeleteComment } from './comment-mutations.hook';
+import { DeleteCommentDialog } from './delete-comment-dialog';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -21,13 +23,18 @@ type CommentItemProps = {
   comment: Comment;
   /** Without it, there's no Reply button: a reply can't be replied to. */
   onReply?: () => void;
+  /** Runs once the author has deleted the comment, whose replies go with it. */
+  onDeleted?: () => void;
   /** What goes under the comment, such as its replies. */
   children?: ReactNode;
 };
 
-export function CommentItem({ comment, onReply, children }: CommentItemProps) {
+export function CommentItem({ comment, onReply, onDeleted, children }: CommentItemProps) {
   const { user } = useAuth();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const { setLiked } = useCommentLike(comment);
+  const { deleteComment, isDeleting } = useDeleteComment(comment, onDeleted);
   const { author, text, likeCount, likedByMe, createdAt } = comment;
   const authorPath = `/users/${author.id}`;
   const postedOn = DATE_FORMAT.format(new Date(createdAt));
@@ -47,9 +54,13 @@ export function CommentItem({ comment, onReply, children }: CommentItemProps) {
               {postedOn}
             </time>
           </p>
-          {isOwn && <CommentMenu />}
+          {isOwn && <CommentMenu onEdit={startEditing} onDelete={askToDelete} />}
         </div>
-        <p className="mt-2 text-base leading-relaxed whitespace-pre-line text-ink-700">{text}</p>
+        {isEditing ? (
+          <CommentEditForm comment={comment} onDone={stopEditing} />
+        ) : (
+          <p className="mt-2 text-base leading-relaxed whitespace-pre-line text-ink-700">{text}</p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <button
             type="button"
@@ -70,8 +81,34 @@ export function CommentItem({ comment, onReply, children }: CommentItemProps) {
         </div>
         {children}
       </div>
+      <DeleteCommentDialog
+        isOpen={isConfirmingDelete}
+        isDeleting={isDeleting}
+        onCancel={cancelDeletion}
+        onConfirm={confirmDeletion}
+      />
     </li>
   );
+
+  function startEditing() {
+    setIsEditing(true);
+  }
+
+  function stopEditing() {
+    setIsEditing(false);
+  }
+
+  function askToDelete() {
+    setIsConfirmingDelete(true);
+  }
+
+  function cancelDeletion() {
+    if (!isDeleting) setIsConfirmingDelete(false);
+  }
+
+  function confirmDeletion() {
+    deleteComment();
+  }
 
   function toggleLike() {
     setLiked(!likedByMe);

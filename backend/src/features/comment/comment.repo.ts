@@ -38,6 +38,30 @@ class CommentRepo extends BaseRepo<'comment'> {
     );
   }
 
+  findAuthorId(id: number) {
+    return this.read<number | undefined>(async () => {
+      const row = await this.db
+        .selectFrom('comment')
+        .select('authorId')
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return row?.authorId;
+    });
+  }
+
+  updateText(id: number, text: string) {
+    return this.read<void>(async () => {
+      await this.db.updateTable('comment').set({ text }).where('id', '=', id).execute();
+    });
+  }
+
+  /** Its replies and likes go with it. */
+  delete(id: number) {
+    return this.remove(async () => {
+      await this.db.deleteFrom('comment').where('id', '=', id).execute();
+    });
+  }
+
   /** The oldest first. */
   findComments({ viewerId, ids, contentId, parentCommentId, after, limit }: CommentFilter) {
     return this.read<Comment[]>(async () => {

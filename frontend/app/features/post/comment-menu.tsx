@@ -4,8 +4,10 @@ import { EllipsisVerticalIcon, PencilSquareIcon, TrashIcon } from '@heroicons/re
 const ITEM_CLASS_NAME =
   'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-base text-ink-950 data-focus:bg-comment-box';
 
+type CommentMenuProps = { onEdit: () => void; onDelete: () => void };
+
 /** What the author of a comment can do with it. */
-export function CommentMenu() {
+export function CommentMenu({ onEdit, onDelete }: CommentMenuProps) {
   return (
     <Menu as="div" className="relative">
       <MenuButton
@@ -14,15 +16,15 @@ export function CommentMenu() {
       >
         <EllipsisVerticalIcon aria-hidden className="size-6" />
       </MenuButton>
-      <MenuItems className="absolute right-0 z-10 mt-2 w-44 overflow-hidden rounded-2xl border border-comment-box-line bg-white py-1 shadow-lg focus:outline-none">
+      <MenuItems modal={false} className="absolute right-0 z-10 mt-2 w-44 overflow-hidden rounded-2xl border border-comment-box-line bg-white py-1 shadow-lg focus:outline-none">
         <MenuItem>
-          <button type="button" className={ITEM_CLASS_NAME}>
+          <button type="button" onClick={onEdit} className={ITEM_CLASS_NAME}>
             <PencilSquareIcon aria-hidden className="size-5" />
             Edit
           </button>
         </MenuItem>
         <MenuItem>
-          <button type="button" className={`${ITEM_CLASS_NAME} text-red-600`}>
+          <button type="button" onClick={onDelete} className={`${ITEM_CLASS_NAME} text-red-600`}>
             <TrashIcon aria-hidden className="size-5" />
             Delete
           </button>

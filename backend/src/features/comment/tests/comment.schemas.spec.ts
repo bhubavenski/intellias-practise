@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { commentDraftSchema, commentPageSchema } from '../comment.schemas.ts';
+import { commentDraftSchema, commentEditSchema, commentPageSchema } from '../comment.schemas.ts';
 
 describe('commentDraftSchema', () => {
   test('trims the text, and makes a comment on the post by default', () => {
@@ -25,6 +25,22 @@ describe('commentDraftSchema', () => {
     { parentCommentId: 0, why: 'that is not positive' },
   ])('rejects a parent id $why', ({ parentCommentId }) => {
     expect(commentDraftSchema.safeParse({ text: 'Agreed', parentCommentId }).success).toBe(false);
+  });
+});
+
+describe('commentEditSchema', () => {
+  test('trims the text, and drops a parent id', () => {
+    expect(commentEditSchema.parse({ text: '  Agreed \n', parentCommentId: 501 })).toEqual({
+      text: 'Agreed',
+    });
+  });
+
+  test('rejects an empty text, with the length it takes', () => {
+    const parsed = commentEditSchema.safeParse({ text: '   ' });
+
+    expect(parsed.error?.issues).toMatchObject([
+      { path: ['text'], message: 'Write 1 to 2000 characters.' },
+    ]);
   });
 });
 

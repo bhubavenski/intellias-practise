@@ -11,6 +11,8 @@ export function commentsErrorMessage(error: CommentsFailure): string {
       return 'This post is gone.';
     case 'COMMENT_NOT_FOUND':
       return 'This comment is gone.';
+    case 'NOT_COMMENT_AUTHOR':
+      return 'You can change only your own comments.';
     case 'UNKNOWN_COMMENT':
       return 'The comment you replied to is gone.';
     case 'REPLY_TO_REPLY':

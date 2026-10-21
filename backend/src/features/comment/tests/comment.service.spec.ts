@@ -41,7 +41,10 @@ beforeEach(() => {
     commentRepo: {
       create: vi.fn(async () => ok(501)),
       findPlacement: vi.fn(async () => ok({ contentId: postId, parentCommentId: null })),
+      findAuthorId: vi.fn(async () => ok(mariaId)),
       findComments: vi.fn(async () => ok([makeComment()])),
+      updateText: vi.fn(async () => ok(undefined)),
+      delete: vi.fn(async () => ok(undefined)),
     },
     commentLikeRepo: {
       like: vi.fn(async () => ok(undefined)),
@@ -133,6 +136,73 @@ describe('createComment', () => {
     });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: error });
+  });
+});
+
+describe('replaceComment', () => {
+  test('stores the new text of the own comment, and returns the comment as stored', async () => {
+    deps.commentRepo.findComments.mockImplementation(async () =>
+      ok([makeComment({ text: 'Changed my mind' })])
+    );
+
+    const result = await commentService.replaceComment(501, mariaId, { text: 'Changed my mind' });
+
+    expect(result._unsafeUnwrap()).toEqual(makeComment({ text: 'Changed my mind' }));
+    expect(deps.commentRepo.updateText).toHaveBeenCalledExactlyOnceWith(501, 'Changed my mind');
+    expect(deps.commentRepo.findComments).toHaveBeenCalledWith({ viewerId: mariaId, ids: [501] });
+  });
+
+  test("returns NOT_COMMENT_AUTHOR for another user's comment, without storing", async () => {
+    const result = await commentService.replaceComment(501, ivanId, { text: 'Changed my mind' });
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_COMMENT_AUTHOR' });
+    expect(deps.commentRepo.updateText).not.toHaveBeenCalled();
+  });
+
+  test('returns COMMENT_NOT_FOUND for a comment on a post the editor may not read, without storing', async () => {
+    deps.postService.checkPostReadable.mockImplementation(async () =>
+      err({ type: 'POST_NOT_FOUND' })
+    );
+
+    const result = await commentService.replaceComment(501, mariaId, { text: 'Changed my mind' });
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'COMMENT_NOT_FOUND' });
+    expect(deps.commentRepo.updateText).not.toHaveBeenCalled();
+  });
+
+  test('returns COMMENT_NOT_FOUND for an id that no comment has', async () => {
+    deps.commentRepo.findPlacement.mockImplementation(async () => ok(undefined));
+
+    const result = await commentService.replaceComment(501, mariaId, { text: 'Changed my mind' });
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'COMMENT_NOT_FOUND' });
+  });
+});
+
+describe('deleteComment', () => {
+  test('deletes the own comment', async () => {
+    const result = await commentService.deleteComment(501, mariaId);
+
+    expect(result.isOk()).toBe(true);
+    expect(deps.commentRepo.delete).toHaveBeenCalledExactlyOnceWith(501);
+  });
+
+  test("returns NOT_COMMENT_AUTHOR for another user's comment, without deleting", async () => {
+    const result = await commentService.deleteComment(501, ivanId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_COMMENT_AUTHOR' });
+    expect(deps.commentRepo.delete).not.toHaveBeenCalled();
+  });
+
+  test('returns COMMENT_NOT_FOUND for a comment on a post the editor may not read, without deleting', async () => {
+    deps.postService.checkPostReadable.mockImplementation(async () =>
+      err({ type: 'POST_NOT_FOUND' })
+    );
+
+    const result = await commentService.deleteComment(501, mariaId);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'COMMENT_NOT_FOUND' });
+    expect(deps.commentRepo.delete).not.toHaveBeenCalled();
   });
 });
 

@@ -126,6 +126,27 @@ describe('findPlacement', () => {
   });
 });
 
+describe('findAuthorId', () => {
+  test('returns the id of the comment author, and undefined for an id no comment has', async () => {
+    const id = await comment(mariaId, 'First');
+
+    expect((await commentRepo.findAuthorId(id))._unsafeUnwrap()).toBe(mariaId);
+    expect((await commentRepo.findAuthorId(id + 1))._unsafeUnwrap()).toBeUndefined();
+  });
+});
+
+describe('updateText', () => {
+  test('replaces the text of that comment only', async () => {
+    const id = await comment(mariaId, 'First');
+    const other = await comment(mariaId, 'Second');
+
+    await commentRepo.updateText(id, 'Changed my mind');
+
+    const found = await findComments({ viewerId: ivanId, ids: [id, other] });
+    expect(found.map(({ text }) => text)).toEqual(['Changed my mind', 'Second']);
+  });
+});
+
 describe('likes', () => {
   test("counts a like once however often it's given, and takes it back", async () => {
     const id = await comment(mariaId, 'First');
@@ -142,6 +163,18 @@ describe('likes', () => {
 });
 
 describe('deleting', () => {
+  test('deleting a comment deletes its replies and likes, and keeps its siblings', async () => {
+    const parent = await comment(mariaId, 'First');
+    const sibling = await comment(mariaId, 'Second');
+    await comment(ivanId, 'A reply', parent);
+    await commentLikeRepo.like(ivanId, parent);
+
+    await commentRepo.delete(parent);
+
+    const found = await findComments({ viewerId: ivanId, contentId: postId });
+    expect(found.map(({ id }) => id)).toEqual([sibling]);
+  });
+
   test('deleting a post deletes its comments and their replies', async () => {
     const parent = await comment(mariaId, 'First');
     await comment(ivanId, 'A reply', parent);

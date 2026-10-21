@@ -11,6 +11,10 @@ export const commentDraftSchema = z.object({
 
 export type CommentDraft = z.output<typeof commentDraftSchema>;
 
+export const commentEditSchema = commentDraftSchema.pick({ text: true });
+
+export type CommentEdit = z.output<typeof commentEditSchema>;
+
 export const commentPageSchema = z.object({
   after: rowIdParamSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),

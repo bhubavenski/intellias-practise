@@ -3,21 +3,25 @@ import type { ResultAsync } from 'neverthrow';
 import { unwrapOrThrow } from '~/api/query';
 import type {
   CreateCommentError,
+  DeleteCommentError,
   LikeCommentError,
   ListCommentsError,
   ListRepliesError,
   RefreshError,
+  ReplaceCommentError,
   UnlikeCommentError,
 } from '~/api/generated';
 import type { CallError } from '~/api/errors';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchComments, fetchReplies, type CommentsPage } from './comment.data';
 
-/** Every way that reading, writing or liking comments can fail. */
+/** Every way that reading, writing, changing or liking comments can fail. */
 export type CommentsFailure =
   | ListCommentsError
   | ListRepliesError
   | CreateCommentError
+  | ReplaceCommentError
+  | DeleteCommentError
   | LikeCommentError
   | UnlikeCommentError
   | RefreshError

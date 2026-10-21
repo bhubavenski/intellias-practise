@@ -7,7 +7,12 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
-import { commentDraftSchema, commentPageSchema, type Comment } from './comment.schemas.ts';
+import {
+  commentDraftSchema,
+  commentEditSchema,
+  commentPageSchema,
+  type Comment,
+} from './comment.schemas.ts';
 import type { CommentService } from './comment.service.ts';
 
 type CommentError = InvalidBody | InvalidQuery | ServiceError<CommentService>;
@@ -37,6 +42,10 @@ function sendCommentError(ctx: Context, error: CommentError) {
       ctx.status = 404;
       ctx.body = { code: 'COMMENT_NOT_FOUND', message: 'Comment not found' };
       return;
+    case 'NOT_COMMENT_AUTHOR':
+      ctx.status = 403;
+      ctx.body = { code: 'NOT_COMMENT_AUTHOR', message: 'Only the author may change the comment' };
+      return;
     case 'UNKNOWN_COMMENT':
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_COMMENT', message: 'The post has no such comment' };
@@ -53,9 +62,9 @@ function sendCommentError(ctx: Context, error: CommentError) {
 }
 
 /** Where the comment is, never its text. */
-function logCommentWritten(comment: Comment) {
+function logCommentWritten(message: string, comment: Comment) {
   const { logger, logContext } = getCurrentLogger();
-  logger.info('Comment written', {
+  logger.info(message, {
     source: LOG_SOURCE,
     context: {
       ...logContext,
@@ -64,6 +73,11 @@ function logCommentWritten(comment: Comment) {
       parentCommentId: comment.parentCommentId,
     },
   });
+}
+
+function logCommentDeleted(commentId: number) {
+  const { logger, logContext } = getCurrentLogger();
+  logger.info('Comment deleted', { source: LOG_SOURCE, context: { ...logContext, commentId } });
 }
 
 export function createCommentRouter(
@@ -103,9 +117,43 @@ export function createCommentRouter(
 
     logicResult.match(
       (comment) => {
-        logCommentWritten(comment);
+        logCommentWritten('Comment written', comment);
         ctx.status = 201;
         ctx.body = { comment };
+      },
+      (error) => sendCommentError(ctx, error)
+    );
+  });
+
+  router.put('/comments/:id', requireAuth, async (ctx) => {
+    const commentId = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+
+    const logicResult = await safeTry(async function* () {
+      const edit = yield* parseBody(ctx.request.body, commentEditSchema);
+      return await commentService.replaceComment(commentId.data, ctx.state.auth.userId, edit);
+    });
+
+    logicResult.match(
+      (comment) => {
+        logCommentWritten('Comment edited', comment);
+        ctx.status = 200;
+        ctx.body = { comment };
+      },
+      (error) => sendCommentError(ctx, error)
+    );
+  });
+
+  router.delete('/comments/:id', requireAuth, async (ctx) => {
+    const commentId = rowIdParamSchema.safeParse(ctx.params.id);
+    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+
+    const result = await commentService.deleteComment(commentId.data, ctx.state.auth.userId);
+
+    result.match(
+      () => {
+        logCommentDeleted(commentId.data);
+        ctx.status = 204;
       },
       (error) => sendCommentError(ctx, error)
     );

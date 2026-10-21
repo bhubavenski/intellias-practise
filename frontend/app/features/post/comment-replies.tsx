@@ -1,9 +1,9 @@
 import { CommentItem } from './comment-item';
 import { useReplies } from './comments.hook';
 
-type CommentRepliesProps = { commentId: number };
+type CommentRepliesProps = { commentId: number; onReplyDeleted: () => void };
 
-export function CommentReplies({ commentId }: CommentRepliesProps) {
+export function CommentReplies({ commentId, onReplyDeleted }: CommentRepliesProps) {
   const { status, comments, hasMore, isLoadingMore, loadMore } = useReplies(commentId, true);
   const isLoading = status === 'loading';
 
@@ -12,7 +12,7 @@ export function CommentReplies({ commentId }: CommentRepliesProps) {
       {isLoading && <p className="text-base text-comment-muted">Loading replies…</p>}
       <ul className="flex flex-col gap-6">
         {comments.map((reply) => (
-          <CommentItem key={reply.id} comment={reply} />
+          <CommentItem key={reply.id} comment={reply} onDeleted={onReplyDeleted} />
         ))}
       </ul>
       {hasMore && (
