@@ -823,9 +823,8 @@ paths:
         Finds the tags whose name contains the query, or is close to it in spite of a typo. The
         query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
         exact match comes first, then the names that start with the query, then the rest, the
-        closest first; of two equal ones, the tag that more users have.
-      security:
-        - bearerAuth: []
+        closest first; of two equal ones, the tag that more users have. It needs no token: the
+        catalog of tags is public.
       parameters:
         - name: query
           in: query
@@ -860,8 +859,6 @@ paths:
                       $ref: '#/components/schemas/Tag'
         '400':
           $ref: '#/components/responses/BadQuery'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
