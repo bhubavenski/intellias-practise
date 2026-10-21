@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
+import { db } from '../../../db/db.ts';
 import { userRepo } from '../../user/index.ts';
 import { userFollowRepo } from '../user-follow.repo.ts';
 
@@ -51,6 +53,43 @@ describe('follow, then findCounts', () => {
 
   test('throws for a user who follows themself, which the table does not allow', async () => {
     await expect(userFollowRepo.follow(ivanId, ivanId)).rejects.toThrow();
+  });
+});
+
+describe('findFollowed', () => {
+  async function followAt(followerId: number, followedId: number, createdAt: string) {
+    await db
+      .insertInto('user_follow_xref')
+      .values({ followerId, followedId, createdAt: new Date(createdAt) })
+      .execute();
+  }
+
+  async function findFollowed(followerId: number, limit = 20, offset = 0) {
+    return (await userFollowRepo.findFollowed(followerId, limit, offset))._unsafeUnwrap();
+  }
+
+  test('lists the users that the user follows, the one followed last first, with their avatars', async () => {
+    const avatar = await insertImageRow(mariaId);
+    await db.updateTable('user').set({ avatarImageId: avatar.id }).where('id', '=', mariaId).execute();
+    await followAt(ivanId, petarId, '2026-10-20T09:00:00Z');
+    await followAt(ivanId, mariaId, '2026-10-21T09:00:00Z');
+    await followAt(mariaId, petarId, '2026-10-21T10:00:00Z');
+
+    expect(await findFollowed(ivanId)).toEqual([
+      { user: { id: mariaId, name: 'maria' }, avatar: { id: avatar.id, width: 1600, height: 900 } },
+      { user: { id: petarId, name: 'petar' }, avatar: null },
+    ]);
+  });
+
+  test('returns at most `limit` users, after the first `offset`', async () => {
+    const stefanId = await createUserId('stefan');
+    await followAt(ivanId, mariaId, '2026-10-21T09:00:00Z');
+    await followAt(ivanId, petarId, '2026-10-20T09:00:00Z');
+    await followAt(ivanId, stefanId, '2026-10-19T09:00:00Z');
+
+    const page = await findFollowed(ivanId, 1, 1);
+
+    expect(page.map(({ user }) => user.name)).toEqual(['petar']);
   });
 });
 

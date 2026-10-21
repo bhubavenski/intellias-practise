@@ -29,6 +29,8 @@ The avatar and the cover are images of the [image module](../image/Image.md), wh
 
 A follow is a row of `user_follow_xref`, from the follower to the user they follow. As with a like, following again changes nothing, and so does unfollowing a user who isn't followed. A user can't follow themself: the service answers 422 `CANNOT_FOLLOW_YOURSELF`, and the table's CHECK keeps such a row out. A profile counts the user's followers and the users they follow, and tells the viewer whether they follow the user.
 
+The signed-in user lists the users they follow with `GET /me/following`, the one followed last first by the follow's `createdAt`. It pages by offset, so a client that unfollows a user from a page it shows asks for the next one with an offset smaller by one for each.
+
 ## Finding users
 
 `GET /users` finds the users whose name contains the query, also with a typo, through pg_trgm, as the authors' search does. The interests and the authors searched for split them in two, so that a page can show the users who share everything first, and the ones who share only part of it after them:

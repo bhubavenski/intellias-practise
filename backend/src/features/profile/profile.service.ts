@@ -9,6 +9,8 @@ import type { interestRepo } from './interest.repo.ts';
 import type { postCountRepo } from './post-count.repo.ts';
 import type { profileImageRepo } from './profile-image.repo.ts';
 import type {
+  FollowedUser,
+  FollowingPage,
   Profile,
   ProfileImageSlot,
   SocialLinks,
@@ -28,12 +30,17 @@ export type ProfileDeps = {
   socialLinkRepo: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
   interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
   followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
-  userFollowRepo: Pick<typeof userFollowRepo, 'follow' | 'unfollow' | 'findCounts'>;
+  userFollowRepo: Pick<
+    typeof userFollowRepo,
+    'follow' | 'unfollow' | 'findCounts' | 'findFollowed'
+  >;
   postCountRepo: Pick<typeof postCountRepo, 'findByUser'>;
   userSearchRepo: Pick<typeof userSearchRepo, 'search'>;
 };
 
 export type UserList = { users: UserListItem[]; nextOffset: number | null };
+
+export type FollowedUserList = { users: FollowedUser[]; nextOffset: number | null };
 
 export type UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
 
@@ -174,6 +181,20 @@ export function createProfileService({
      * Checks the user first, since a delete that removes nothing can't tell a missing user.
      * Unfollowing a user who isn't followed changes nothing.
      */
+    async listFollowing(
+      followerId: number,
+      { offset, limit }: FollowingPage
+    ): Promise<Result<FollowedUserList, never>> {
+      return safeTry(async function* () {
+        // One more than the page, to tell whether there's a next one.
+        const found = yield* await userFollowRepo.findFollowed(followerId, limit + 1, offset);
+        const hasNextPage = found.length > limit;
+        const nextOffset = hasNextPage ? offset + limit : null;
+
+        return ok({ users: found.slice(0, limit), nextOffset });
+      });
+    },
+
     async unfollowUser(followerId: number, followedId: number): Promise<Result<void, UnknownUser>> {
       const user = await userService.getUserById(followedId);
       if (user.isErr()) return err(UNKNOWN_USER);
