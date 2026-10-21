@@ -501,6 +501,60 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /me/following:
+    get:
+      tags: [profile]
+      operationId: listFollowing
+      summary: List the users the signed-in user follows
+      description: |
+        Returns the users that the signed-in user follows, the one followed last first, a page at a
+        time. For the next page, pass the `nextOffset` of this one as `offset`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: offset
+          in: query
+          required: false
+          description: How many of the users to skip, e.g. 40 for the third page of 20.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          examples:
+            thirdPage:
+              value: 40
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of the users.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, nextOffset]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FollowedUser'
+                  nextOffset:
+                    type: [integer, 'null']
+                    description: The `offset` of the next page, or `null` on the last page.
+                    examples: [20]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /me/avatar:
     put:
       tags: [profile]
@@ -769,9 +823,8 @@ paths:
         Finds the tags whose name contains the query, or is close to it in spite of a typo. The
         query is trimmed, lowercased and has its runs of spaces collapsed, as tag names are. The
         exact match comes first, then the names that start with the query, then the rest, the
-        closest first; of two equal ones, the tag that more users have.
-      security:
-        - bearerAuth: []
+        closest first; of two equal ones, the tag that more users have. It needs no token: the
+        catalog of tags is public.
       parameters:
         - name: query
           in: query
@@ -806,8 +859,6 @@ paths:
                       $ref: '#/components/schemas/Tag'
         '400':
           $ref: '#/components/responses/BadQuery'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -2562,6 +2613,19 @@ components:
           type: integer
           description: How many likes those posts got.
           examples: [140]
+
+    FollowedUser:
+      type: object
+      description: A user that the signed-in user follows, with their picture.
+      required: [user, avatar]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        avatar:
+          description: The user's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
 
     Tag:
       type: object

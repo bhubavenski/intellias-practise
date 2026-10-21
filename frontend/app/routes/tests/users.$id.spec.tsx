@@ -95,6 +95,7 @@ describe('UserProfile', () => {
 
     const overview = await screen.findByRole('region', { name: 'maria' });
     within(overview).getByText(bio);
+    expect(within(overview).queryByRole('button', { name: 'Edit bio' })).toBeNull();
     const linkedin = within(overview).getByRole('link', { name: 'LinkedIn' });
     expect(linkedin.getAttribute('href')).toBe(socialLinks.linkedin);
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull();

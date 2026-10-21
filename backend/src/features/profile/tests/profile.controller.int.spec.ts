@@ -397,6 +397,30 @@ describe('PUT and DELETE /users/:id/follow, then GET /users/:id/profile', () => 
     expect(profile).toMatchObject({ followerCount: 0, followedByMe: false });
   });
 
+  test('GET /me/following lists the users followed, the one followed last first, a page at a time', async () => {
+    const petar = await signUp('petar');
+    await followAs(ivan, maria.user.id);
+    await followAs(ivan, petar.user.id);
+
+    const listAs = (offset: number) =>
+      request(app)
+        .get('/me/following')
+        .query({ offset, limit: 1 })
+        .set('Authorization', `Bearer ${ivan.accessToken}`);
+    const firstPage = await listAs(0);
+    const secondPage = await listAs(firstPage.body.nextOffset);
+
+    expect(firstPage.status).toBe(200);
+    expect(firstPage.body).toEqual({
+      users: [{ user: petar.user, avatar: null }],
+      nextOffset: 1,
+    });
+    expect(secondPage.body).toEqual({
+      users: [{ user: maria.user, avatar: null }],
+      nextOffset: null,
+    });
+  });
+
   test('answers 404 USER_NOT_FOUND to a follow of an id nobody has', async () => {
     const response = await followAs(ivan, maria.user.id + 1);
 

@@ -4,7 +4,9 @@ import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
 import type { SocialLinks } from '~/api/generated';
 import {
   deleteUserAccount,
+  fetchFollowing,
   fetchProfile,
+  saveBio,
   saveInterests,
   saveProfileImage,
   saveSocialLinks,
@@ -117,6 +119,46 @@ describe('fetchProfile', () => {
     const result = await fetchProfile(8);
 
     expect(result._unsafeUnwrapErr()).toEqual(notFound);
+  });
+});
+
+describe('fetchFollowing', () => {
+  test('gets GET /me/following from the offset, and returns the page', async () => {
+    setAccessToken('access-token');
+    const page = { users: [{ user: { id: 8, name: 'maria' }, avatar: null }], nextOffset: 21 };
+    const fetch = fetchAnswering(jsonResponse(200, page));
+
+    const result = await fetchFollowing(20);
+
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect({ url: request.url, authorization: request.headers.get('Authorization') }).toEqual({
+      url: 'http://localhost:3000/me/following?offset=20',
+      authorization: 'Bearer access-token',
+    });
+    expect(result._unsafeUnwrap()).toEqual(page);
+  });
+});
+
+describe('saveBio', () => {
+  test('sends PUT /me/bio with the bio as JSON, and returns it as the API stored it', async () => {
+    setAccessToken('access-token');
+    const fetch = fetchAnswering(jsonResponse(200, { bio: 'I read about law.' }));
+
+    const result = await saveBio('  I read about law.  ');
+
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect({
+      url: request.url,
+      method: request.method,
+      authorization: request.headers.get('Authorization'),
+      body: await request.text(),
+    }).toEqual({
+      url: 'http://localhost:3000/me/bio',
+      method: 'PUT',
+      authorization: 'Bearer access-token',
+      body: JSON.stringify({ bio: '  I read about law.  ' }),
+    });
+    expect(result._unsafeUnwrap()).toBe('I read about law.');
   });
 });
 

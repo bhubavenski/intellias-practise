@@ -61,6 +61,7 @@ beforeEach(() => {
     replaceProfileImage: vi.fn(async () => ok(portrait)),
     followUser: vi.fn(async () => ok(undefined)),
     unfollowUser: vi.fn(async () => ok(undefined)),
+    listFollowing: vi.fn(async () => ok({ users: [], nextOffset: null })),
   };
   app = createApp({ profileService }).callback();
 });
@@ -113,6 +114,34 @@ describe('GET /users', () => {
       code: 'INVALID_QUERY',
       issues: [expect.objectContaining({ path: ['match'] })],
     });
+  });
+});
+
+describe('GET /me/following', () => {
+  function listFollowing(query: string) {
+    return request(app).get(`/me/following?${query}`).set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test("lists the signed-in user's follows from the first page of 20 by default", async () => {
+    const response = await listFollowing('');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ users: [], nextOffset: null });
+    expect(profileService.listFollowing).toHaveBeenCalledExactlyOnceWith(user.id, {
+      offset: 0,
+      limit: 20,
+    });
+  });
+
+  test('answers 400 INVALID_QUERY for a limit over 50, without listing', async () => {
+    const response = await listFollowing('limit=51');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_QUERY',
+      issues: [expect.objectContaining({ path: ['limit'] })],
+    });
+    expect(profileService.listFollowing).not.toHaveBeenCalled();
   });
 });
 

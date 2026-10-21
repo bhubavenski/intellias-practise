@@ -58,7 +58,7 @@ export function ReaderFilters({
         <FilterCombobox<Tag>
           label="Add an interest"
           placeholder="Add an interest"
-          search={searchTags}
+          search={findTags}
           keyOf={keyOfTag}
           renderOption={nameOfTag}
           onChoose={onAddTag}
@@ -113,10 +113,6 @@ export function ReaderFilters({
       </>
     );
   }
-}
-
-function searchTags(query: string): ResultAsync<Tag[], unknown> {
-  return withFreshAccessToken(() => findTags(query));
 }
 
 function searchAuthors(query: string): ResultAsync<Author[], unknown> {

@@ -10,6 +10,7 @@ import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
   bioSchema,
   followedAuthorsSchema,
+  followingQuerySchema,
   interestsSchema,
   profileImageChoiceSchema,
   socialLinksSchema,
@@ -25,6 +26,8 @@ type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
 type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'searchUsers'>>;
 
 type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
+
+type FollowingError = InvalidQuery | ServiceError<Pick<ProfileService, 'listFollowing'>>;
 
 type OwnProfileError =
   | InvalidBody
@@ -61,6 +64,19 @@ function sendUserSearchError(ctx: Context, error: UserSearchError) {
     default: {
       const unhandled: never = error.type;
       throw new Error('Unhandled user search error', { cause: unhandled });
+    }
+  }
+}
+
+function sendFollowingError(ctx: Context, error: FollowingError) {
+  switch (error.type) {
+    case 'INVALID_QUERY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    default: {
+      const unhandled: never = error.type;
+      throw new Error('Unhandled following error', { cause: unhandled });
     }
   }
 }
@@ -175,6 +191,21 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
         ctx.status = 204;
       },
       (error) => sendFollowError(ctx, error)
+    );
+  });
+
+  router.get('/me/following', requireAuth, async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const page = yield* parseQuery(ctx.query, followingQuerySchema);
+      return await profileService.listFollowing(ctx.state.auth.userId, page);
+    });
+
+    logicResult.match(
+      (list) => {
+        ctx.status = 200;
+        ctx.body = list;
+      },
+      (error) => sendFollowingError(ctx, error)
     );
   });
 

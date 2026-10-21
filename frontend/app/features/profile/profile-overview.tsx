@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import type { Profile } from '~/api/generated';
 import { ErrorAlert } from '~/components/ui/error-alert';
+import { ProfileBio } from './profile-bio';
 import { ProfileDetails } from './profile-details';
 import { AVATAR_PLACE } from './profile-layout';
 import { ProfileStats, type ProfileStat } from './profile-stats';
@@ -15,19 +16,28 @@ type ProfileOverviewProps = {
   avatar: ReactNode;
   /** What the viewer can do about the user, such as follow them. */
   actions?: ReactNode;
+  /** Makes the Following number open the list of the users followed, as on the user's own profile. */
+  onOpenFollowing?: () => void;
+  /** Makes the bio editable, as on the user's own profile, and gets it as the API stored it. */
+  onBioSaved?: (bio: string) => void;
 };
 
 const COMPACT_NUMBER = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 /** Who the user is, what they read about, where to reach them, and their numbers. */
-export function ProfileOverview({ name, profileState, avatar, actions }: ProfileOverviewProps) {
+export function ProfileOverview({
+  name,
+  profileState,
+  avatar,
+  actions,
+  onOpenFollowing,
+  onBioSaved,
+}: ProfileOverviewProps) {
   const headingId = useId();
   const handle = `@${name}`;
   const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
   const interestNames = profile?.interests.map((tag) => tag.name).join(' · ') ?? '';
   const hasInterests = interestNames !== '';
-  const bio = profile?.bio ?? '';
-  const hasBio = bio !== '';
   const email = profile?.email ?? null;
   const socialLinks = profile ? socialLinksToShow(profile.socialLinks) : [];
   const hasDetails = email !== null || socialLinks.length > 0;
@@ -51,11 +61,7 @@ export function ProfileOverview({ name, profileState, avatar, actions }: Profile
         {actions && <div className="mt-4 ml-auto @xl:pl-4 @5xl:mt-0 @5xl:pt-3">{actions}</div>}
       </div>
 
-      {hasBio && (
-        <p className="mt-5 max-w-2xl text-base leading-7 whitespace-pre-line text-neutral-900 wrap-anywhere">
-          {bio}
-        </p>
-      )}
+      {profile && <ProfileBio bio={profile.bio} onSaved={onBioSaved} />}
 
       {hasDetails && (
         <div className="mt-5">
@@ -79,7 +85,7 @@ export function ProfileOverview({ name, profileState, avatar, actions }: Profile
     return [
       { label: 'Posts', value: COMPACT_NUMBER.format(postCount) },
       { label: 'Followers', value: COMPACT_NUMBER.format(followerCount) },
-      { label: 'Following', value: COMPACT_NUMBER.format(followingCount) },
+      { label: 'Following', value: COMPACT_NUMBER.format(followingCount), onOpen: onOpenFollowing },
       { label: 'Likes', value: COMPACT_NUMBER.format(likeCount) },
     ];
   }

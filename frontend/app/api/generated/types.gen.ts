@@ -152,6 +152,17 @@ export type UserListItem = {
 };
 
 /**
+ * A user that the signed-in user follows, with their picture.
+ */
+export type FollowedUser = {
+    user: User;
+    /**
+     * The user's picture, or `null` when they have none.
+     */
+    avatar: Image | null;
+};
+
+/**
  * A tag from the shared catalog, which every user's interests pick from.
  */
 export type Tag = {
@@ -1345,6 +1356,56 @@ export type FollowUserResponses = {
 
 export type FollowUserResponse = FollowUserResponses[keyof FollowUserResponses];
 
+export type ListFollowingData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * How many of the users to skip, e.g. 40 for the third page of 20.
+         */
+        offset?: number;
+        limit?: number;
+    };
+    url: '/me/following';
+};
+
+export type ListFollowingErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ListFollowingError = ListFollowingErrors[keyof ListFollowingErrors];
+
+export type ListFollowingResponses = {
+    /**
+     * A page of the users.
+     */
+    200: {
+        users: Array<FollowedUser>;
+        /**
+         * The `offset` of the next page, or `null` on the last page.
+         */
+        nextOffset: number | null;
+    };
+};
+
+export type ListFollowingResponse = ListFollowingResponses[keyof ListFollowingResponses];
+
 export type ReplaceAvatarData = {
     body: ProfileImageChoice;
     path?: never;
@@ -1633,14 +1694,6 @@ export type SearchTagsErrors = {
      *
      */
     400: InvalidQueryError;
-    /**
-     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
-     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
-     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
-     * token.
-     *
-     */
-    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */

@@ -1,6 +1,5 @@
 import { skipToken, useQueries } from '@tanstack/react-query';
 import type { Tag } from '~/api/generated';
-import { withFreshAccessToken } from '~/features/auth/access-token';
 import { findTags } from './catalog.data';
 import { normalizeTagName } from './tag-names';
 
@@ -35,6 +34,6 @@ async function findTagByName(name: string): Promise<Tag | null> {
   const normalized = normalizeTagName(name);
   if (normalized.length < MIN_TAG_QUERY_LENGTH) return null;
 
-  const found = await withFreshAccessToken(() => findTags(normalized)).unwrapOr([]);
+  const found = await findTags(normalized).unwrapOr([]);
   return found.find((tag) => normalizeTagName(tag.name) === normalized) ?? null;
 }

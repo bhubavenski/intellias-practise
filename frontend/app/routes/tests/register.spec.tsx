@@ -5,13 +5,19 @@ import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { CallError } from '~/api/errors';
 import type { Credentials, RegisterError, Registration, SigninError } from '~/api/generated';
+import { notify } from '~/components/notify';
 import { fetchCurrentUser, registerUser, signinUser } from '~/features/auth/auth.data';
+import { findTags } from '~/features/catalog/catalog.data';
+import { saveBio, saveInterests } from '~/features/profile/profile.data';
 import { useAuth } from '~/features/auth/auth-provider';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedOut } from '~/tests/session';
 import Register from '../register';
 
 vi.mock('~/features/auth/auth.data');
+vi.mock('~/features/catalog/catalog.data');
+vi.mock('~/features/profile/profile.data');
+vi.mock('~/components/notify');
 
 beforeEach(() => {
   fakeSignedOut();
@@ -227,6 +233,97 @@ describe('Register', () => {
 
     const error = await screen.findByText('Something went wrong. Please try again.');
     expect(fieldLabelOf(error)).toBeUndefined();
+  });
+});
+
+describe('Register, about you', () => {
+  const law = { id: 3, name: 'Law' };
+
+  beforeEach(() => {
+    vi.mocked(registerUser).mockReturnValue(okAsync(registered));
+    vi.mocked(findTags).mockReturnValue(okAsync([law]));
+    vi.mocked(saveBio).mockReturnValue(okAsync('I read about law.'));
+    vi.mocked(saveInterests).mockReturnValue(okAsync([law]));
+  });
+
+  async function fillRegistration(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Name'), registration.name);
+    await user.type(screen.getByLabelText('Email'), registration.email);
+    await user.type(screen.getByLabelText('Password'), registration.password);
+  }
+
+  async function addTopic(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.type(screen.getByRole('combobox', { name: 'Topics' }), name);
+    await user.click(await screen.findByRole('option', { name }));
+  }
+
+  test('saves the bio and the topics given, once the account is created', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+    await fillRegistration(user);
+
+    await user.type(screen.getByLabelText('Bio'), 'I read about law.');
+    await addTopic(user, 'Law');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await screen.findByText('Welcome, ivan!');
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith(registration);
+    expect(saveBio).toHaveBeenCalledExactlyOnceWith('I read about law.');
+    expect(saveInterests).toHaveBeenCalledExactlyOnceWith(['Law']);
+    expect(vi.mocked(registerUser).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(saveBio).mock.invocationCallOrder[0]!
+    );
+  });
+
+  test('saves no bio and no topics when none are given', async () => {
+    await registerAs(registration);
+
+    await screen.findByText('Welcome, ivan!');
+    expect(saveBio).not.toHaveBeenCalled();
+    expect(saveInterests).not.toHaveBeenCalled();
+  });
+
+  test('counts the characters of the bio, up to 400', async () => {
+    const user = userEvent.setup();
+    renderRegister();
+
+    await user.type(screen.getByLabelText('Bio'), 'Law');
+
+    screen.getByText('3 / 400');
+    expect(screen.getByLabelText('Bio').getAttribute('maxlength')).toBe('400');
+  });
+
+  test('welcomes the user, and says to add the bio or topics on the profile, when they fail to save', async () => {
+    vi.mocked(saveInterests).mockReturnValue(
+      errAsync({ code: 'INTERNAL_ERROR', message: 'Internal server error' })
+    );
+    const user = userEvent.setup();
+    renderRegister();
+    await fillRegistration(user);
+
+    await addTopic(user, 'Law');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await screen.findByText('Welcome, ivan!');
+    expect(notify.warning).toHaveBeenCalledExactlyOnceWith(
+      "Your account is ready, but your bio or topics weren't saved. Add them on your profile."
+    );
+  });
+
+  test('asks for 20 topics at most, without creating the account', async () => {
+    vi.mocked(findTags).mockReturnValue(okAsync([]));
+    const user = userEvent.setup();
+    renderRegister();
+    await fillRegistration(user);
+
+    for (let topic = 1; topic <= 21; topic += 1) {
+      await user.type(screen.getByRole('combobox', { name: 'Topics' }), `Topic ${topic}`);
+      await user.click(await screen.findByRole('option', { name: `Add “Topic ${topic}”` }));
+    }
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await screen.findByText('Choose up to 20 topics.');
+    expect(registerUser).not.toHaveBeenCalled();
   });
 });
 

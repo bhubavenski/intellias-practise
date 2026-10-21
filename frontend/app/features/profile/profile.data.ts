@@ -5,17 +5,22 @@ import {
   deleteAccount,
   followUser,
   getProfile,
+  listFollowing,
   replaceAvatar,
+  replaceBio,
   replaceCover,
   replaceInterests,
   replaceSocialLinks,
   unfollowUser,
   type DeleteAccountError,
+  type FollowedUser,
   type FollowUserError,
   type GetProfileError,
+  type ListFollowingError,
   type Image,
   type Profile,
   type ReplaceAvatarError,
+  type ReplaceBioError,
   type ReplaceCoverError,
   type ReplaceInterestsError,
   type ReplaceSocialLinksError,
@@ -36,6 +41,14 @@ export function fetchProfile(userId: number): ResultAsync<Profile, GetProfileErr
     .map(({ profile }) => profile);
 }
 
+export type FollowedUserPage = { users: FollowedUser[]; nextOffset: number | null };
+
+export function fetchFollowing(
+  offset: number
+): ResultAsync<FollowedUserPage, ListFollowingError | CallError> {
+  return send(listFollowing({ query: { offset } })).andThen(toResult);
+}
+
 export function setUserFollowed(
   userId: number,
   isFollowed: boolean
@@ -43,6 +56,12 @@ export function setUserFollowed(
   const call = isFollowed ? followUser : unfollowUser;
 
   return send(call({ path: { id: userId } })).andThen(toResult);
+}
+
+export function saveBio(bio: string): ResultAsync<string, ReplaceBioError | CallError> {
+  return send(replaceBio({ body: { bio } }))
+    .andThen(toResult)
+    .map((saved) => saved.bio);
 }
 
 export function saveInterests(

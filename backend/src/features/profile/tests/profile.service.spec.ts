@@ -118,6 +118,7 @@ beforeEach(() => {
       follow: vi.fn(async () => ok(undefined)),
       unfollow: vi.fn(async () => ok(undefined)),
       findCounts: vi.fn(async () => ok({ followerCount: 3, followingCount: 5, followedByMe: true })),
+      findFollowed: vi.fn(async () => ok([])),
     },
     postCountRepo: { findByUser: vi.fn(async () => ok({ postCount: 8, likeCount: 140 })) },
     userSearchRepo: { search: vi.fn(async () => ok([])) },
@@ -436,6 +437,29 @@ describe('unfollowUser', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_USER' });
     expect(deps.userService.getUserById).toHaveBeenCalledWith(999);
     expect(deps.userFollowRepo.unfollow).not.toHaveBeenCalled();
+  });
+});
+
+describe('listFollowing', () => {
+  const maria = { user: { id: 2, name: 'maria' }, avatar: null };
+  const petar = { user: { id: 3, name: 'petar' }, avatar: null };
+  const stefan = { user: { id: 4, name: 'stefan' }, avatar: null };
+
+  test('asks for one user more than the page, and gives the offset of the next page', async () => {
+    deps.userFollowRepo.findFollowed.mockResolvedValue(ok([maria, petar, stefan]));
+
+    const result = await profileService.listFollowing(1, { offset: 20, limit: 2 });
+
+    expect(result._unsafeUnwrap()).toEqual({ users: [maria, petar], nextOffset: 22 });
+    expect(deps.userFollowRepo.findFollowed).toHaveBeenCalledExactlyOnceWith(1, 3, 20);
+  });
+
+  test('returns a null nextOffset on the last page', async () => {
+    deps.userFollowRepo.findFollowed.mockResolvedValue(ok([maria]));
+
+    const result = await profileService.listFollowing(1, { offset: 0, limit: 2 });
+
+    expect(result._unsafeUnwrap()).toEqual({ users: [maria], nextOffset: null });
   });
 });
 
