@@ -337,10 +337,11 @@ export type InvalidAccessTokenError = {
 };
 
 /**
- * Who sees a post: `public`, every signed-in user; `private`, only its author.
+ * Who sees a post: `public`, every signed-in user; `followers`, its author and the users who
+ * follow them; `private`, only its author.
  *
  */
-export type Visibility = 'public' | 'private';
+export type Visibility = 'public' | 'followers' | 'private';
 
 /**
  * A post as its author writes it.
@@ -420,7 +421,8 @@ export type Post = {
     isRepost: boolean;
     /**
      * The post this one reposts, which is never a repost itself. `null` for a post that isn't
-     * a repost, and for a repost whose post was deleted or made private since.
+     * a repost, and for a repost whose post was deleted since, or that the signed-in user may
+     * not see.
      *
      */
     repostOf: Post | null;
@@ -1778,7 +1780,7 @@ export type CreatePostErrors = {
      * `UNKNOWN_BOOK`: the catalog has no book with the `bookKey`.
      * `UNKNOWN_POST`: there's no post with the `repostOfId` that the user may read.
      * `NOT_REPOSTABLE`: the post with the `repostOfId` is private, or reposts a post that's
-     * gone or private.
+     * gone, private, or one the user may not read.
      *
      */
     422: UnknownImageError | UnknownBookError | UnknownPostError | NotRepostableError;
@@ -1827,7 +1829,7 @@ export type DeletePostErrors = {
      */
     403: NotPostAuthorError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -1870,7 +1872,7 @@ export type GetPostErrors = {
      */
     401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -1927,7 +1929,7 @@ export type ReplacePostErrors = {
      */
     403: NotPostAuthorError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -1982,7 +1984,7 @@ export type UnlikePostErrors = {
      */
     401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -2025,7 +2027,7 @@ export type LikePostErrors = {
      */
     401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -2079,7 +2081,7 @@ export type ListCommentsErrors = {
      */
     401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;
@@ -2136,7 +2138,7 @@ export type CreateCommentErrors = {
      */
     401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
     /**
-     * There's no post with this `id`, or it's another user's private post.
+     * There's no post with this `id`, or it's one the signed-in user may not see.
      *
      */
     404: PostNotFoundError;

@@ -361,8 +361,8 @@ export const getAuthor = <ThrowOnError extends boolean = false>(options: Options
  * The cover is one of the user's own images, from `POST /images`, which no other post has. A
  * valid token whose user no longer exists gets 401 `INVALID_ACCESS_TOKEN`.
  *
- * A post needs a title. With `repostOfId`, it's a repost of a public post that the user may
- * read, which may go without one. A repost of a repost reposts its original.
+ * A post needs a title. With `repostOfId`, it's a repost of a post that the user may read and
+ * that isn't private, which may go without one. A repost of a repost reposts its original.
  *
  */
 export const createPost = <ThrowOnError extends boolean = false>(options: Options<CreatePostData, ThrowOnError>): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError> => (options.client ?? client).post<CreatePostResponses, CreatePostErrors, ThrowOnError>({
@@ -389,9 +389,8 @@ export const deletePost = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Get a post
  *
- * Returns a public post to any signed-in user, and a private one to its author only. A private
- * post of another user gets 404, like one that doesn't exist, so that its existence isn't
- * told.
+ * Returns the post to the users that its visibility lets see it. A post that the signed-in
+ * user may not see gets 404, like one that doesn't exist, so that its existence isn't told.
  *
  */
 export const getPost = <ThrowOnError extends boolean = false>(options: Options<GetPostData, ThrowOnError>): RequestResult<GetPostResponses, GetPostErrors, ThrowOnError> => (options.client ?? client).get<GetPostResponses, GetPostErrors, ThrowOnError>({
@@ -511,9 +510,9 @@ export const likeComment = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Get a user's wall
  *
- * Returns the user's posts, the newest first, a page at a time: the user's own wall shows their
- * private posts too, another user's only the public ones. For the next page, pass the
- * `nextBefore` of this one as `before`. An `id` that isn't a positive integer gets 404 too.
+ * Returns the user's posts that the signed-in user may see, as `Visibility` tells, the newest
+ * first, a page at a time. For the next page, pass the `nextBefore` of this one as `before`.
+ * An `id` that isn't a positive integer gets 404 too.
  *
  */
 export const listUserPosts = <ThrowOnError extends boolean = false>(options: Options<ListUserPostsData, ThrowOnError>): RequestResult<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError> => (options.client ?? client).get<ListUserPostsResponses, ListUserPostsErrors, ThrowOnError>({
@@ -525,9 +524,9 @@ export const listUserPosts = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Get the posts of the users the signed-in user follows
  *
- * Returns the public posts and reposts of the users the signed-in user follows, without the
- * user's own, the newest first, a page at a time. For the next page, pass the `nextBefore` of
- * this one as `before`, with the same filters.
+ * Returns the posts and reposts of the users the signed-in user follows, the public ones and
+ * the ones for their followers, without the user's own, the newest first, a page at a time.
+ * For the next page, pass the `nextBefore` of this one as `before`, with the same filters.
  *
  * The filters keep the posts that match every one given. A repost matches when it or the post
  * it reposts does; `period` is about when the repost was made.
