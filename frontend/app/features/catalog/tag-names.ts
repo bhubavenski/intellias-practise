@@ -22,3 +22,14 @@ export function includesTagName(list: string[], name: string): boolean {
   const normalized = normalizeTagName(name);
   return list.some((listed) => normalizeTagName(listed) === normalized);
 }
+
+/** The list with the name added, unless it already has a name of the same tag. */
+export function withTagName(list: string[], name: string): string[] {
+  return includesTagName(list, name) ? list : [...list, name];
+}
+
+/** The list without the names of the same tag as `name`. */
+export function withoutTagName(list: string[], name: string): string[] {
+  const normalized = normalizeTagName(name);
+  return list.filter((listed) => normalizeTagName(listed) !== normalized);
+}

@@ -112,7 +112,7 @@ describe('UserProfile', () => {
     await user.click(screen.getByRole('tab', { name: 'About' }));
 
     within(screen.getByRole('region', { name: 'Interests' })).getByText('Ethics');
-    expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(8);
+    expect(fetchUserPosts).toHaveBeenCalledExactlyOnceWith(8, {});
   });
 
   test("shows the profile's skeleton while the profile loads", () => {

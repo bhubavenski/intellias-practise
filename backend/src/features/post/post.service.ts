@@ -178,19 +178,23 @@ export function createPostService({
       return readable.map(() => undefined);
     },
 
-    /** The user's posts that the viewer may read. */
+    /** The user's posts that the viewer may read, and that match the filters. */
     async listUserPosts(
       userId: number,
       viewerId: number,
-      { before, limit }: WallPage
+      { match, visibilities, type, before, limit }: WallPage
     ): Promise<Result<Wall, UserNotFound>> {
       return safeTry(async function* () {
         yield* await userService.getUserById(userId);
+        const isRepost = type === undefined ? undefined : type === 'repost';
 
         // One more than the page, to tell whether there's a next one.
         const found = yield* await postRepo.findPosts({
           viewerId,
           authorId: userId,
+          match,
+          visibilities,
+          isRepost,
           before,
           limit: limit + 1,
         });

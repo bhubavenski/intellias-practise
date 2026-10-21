@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { newPostSchema, postDraftSchema, wallQuerySchema } from '../post.schemas.ts';
+import {
+  newPostSchema,
+  postDraftSchema,
+  wallQuerySchema,
+  type PostMatch,
+} from '../post.schemas.ts';
 
 const coverImageId = '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01';
 
@@ -93,12 +98,27 @@ describe('newPostSchema', () => {
 });
 
 describe('wallQuerySchema', () => {
-  test('pages by 20 from the newest post by default', () => {
-    expect(wallQuerySchema.parse({})).toEqual({ limit: 20 });
+  const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
+
+  test('pages by 20 from the newest post, without filters, by default', () => {
+    expect(wallQuerySchema.parse({})).toEqual({ match: noMatch, visibilities: [], limit: 20 });
   });
 
-  test('takes before and limit from the query string', () => {
-    expect(wallQuerySchema.parse({ before: '120', limit: '50' })).toEqual({
+  test('takes the filters and the page from the query string, with a single tag, area and visibility as lists', () => {
+    const params = {
+      tagId: '3',
+      bookKey: 'OL17618370W',
+      area: 'frontend',
+      visibility: 'private',
+      type: 'repost',
+      before: '120',
+      limit: '50',
+    };
+
+    expect(wallQuerySchema.parse(params)).toEqual({
+      match: { ...noMatch, tagIds: [3], bookKey: 'OL17618370W', areas: ['frontend'] },
+      visibilities: ['private'],
+      type: 'repost',
       before: 120,
       limit: 50,
     });
@@ -109,6 +129,8 @@ describe('wallQuerySchema', () => {
     { params: { limit: '0' }, why: 'a limit under 1' },
     { params: { before: '0' }, why: 'a before that is not positive' },
     { params: { before: 'last' }, why: 'a before that is not a number' },
+    { params: { visibility: 'friends' }, why: 'a visibility that does not exist' },
+    { params: { type: 'quote' }, why: 'a type that does not exist' },
   ])('rejects $why', ({ params }) => {
     expect(wallQuerySchema.safeParse(params).success).toBe(false);
   });

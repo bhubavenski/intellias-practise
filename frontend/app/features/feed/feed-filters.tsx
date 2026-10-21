@@ -1,14 +1,12 @@
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import type { ResultAsync } from 'neverthrow';
 import type { ChangeEvent, FormEvent } from 'react';
-import type { Book, BookArea, FeedPeriod, Tag } from '~/api/generated';
-import { ChosenFilter } from '~/components/ui/chosen-filter';
-import { withFreshAccessToken } from '~/features/auth/access-token';
-import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
-import { findBooks, findTags } from '~/features/catalog/catalog.data';
-import { FilterCombobox } from '~/features/catalog/filter-combobox';
+import type { Book, BookArea, FeedPeriod } from '~/api/generated';
+import { PillSelect } from '~/components/ui/pill-select';
+import { BookAreaSelect } from '~/features/post-filters/book-area-select';
+import { ChosenTagsAndBook } from '~/features/post-filters/chosen-tags-and-book';
+import { hasChosenTagsOrBook } from '~/features/post-filters/post-match-address';
+import { TagAndBookPickers } from '~/features/post-filters/tag-and-book-pickers';
 import { DEFAULT_PERIODS, FEED_PERIODS, type FeedAddress } from './feed-address';
-import { PillSelect } from './pill-select';
 
 type FeedFiltersProps = {
   address: FeedAddress;
@@ -39,9 +37,7 @@ export function FeedFilters({
 }: FeedFiltersProps) {
   const period = address.period ?? DEFAULT_PERIODS[address.tab];
   const periodOptions = Object.entries(FEED_PERIODS).map(([value, label]) => ({ value, label }));
-  const areaOptions = Object.entries(BOOK_AREA_NAMES).map(([value, label]) => ({ value, label }));
-  const chosenBookLabel = bookTitle ?? 'A book';
-  const hasChosenItems = address.tagNames.length > 0 || address.bookKey !== undefined;
+  const hasChosenItems = hasChosenTagsOrBook(address);
 
   return (
     <div>
@@ -68,52 +64,19 @@ export function FeedFilters({
             </option>
           ))}
         </PillSelect>
-        <PillSelect label="Area" value={address.area ?? ''} onChange={chooseArea}>
-          <option value="">Any area</option>
-          {areaOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </PillSelect>
-        <FilterCombobox<Tag>
-          label="Add a tag"
-          placeholder="Add a tag"
-          search={findTags}
-          keyOf={keyOfTag}
-          renderOption={nameOfTag}
-          onChoose={addTag}
-        />
-        <FilterCombobox<Book>
-          label="Add a book"
-          placeholder="Add a book"
-          search={searchBooks}
-          keyOf={keyOfBook}
-          renderOption={renderBookOption}
-          onChoose={onChooseBook}
-        />
+        <BookAreaSelect area={address.area} onChange={onChooseArea} />
+        <TagAndBookPickers onAddTag={onAddTag} onChooseBook={onChooseBook} />
       </div>
       {hasChosenItems && (
-        <ul aria-label="Chosen filters" className="mt-3 flex flex-wrap gap-2">
-          {address.tagNames.map((name) => (
-            <li key={name}>
-              <ChosenFilter
-                label={name}
-                removeLabel={`Remove the tag ${name}`}
-                onRemove={() => onRemoveTag(name)}
-              />
-            </li>
-          ))}
-          {address.bookKey && (
-            <li>
-              <ChosenFilter
-                label={chosenBookLabel}
-                removeLabel={`Remove the book ${chosenBookLabel}`}
-                onRemove={onRemoveBook}
-              />
-            </li>
-          )}
-        </ul>
+        <div className="mt-3">
+          <ChosenTagsAndBook
+            tagNames={address.tagNames}
+            bookKey={address.bookKey}
+            bookTitle={bookTitle}
+            onRemoveTag={onRemoveTag}
+            onRemoveBook={onRemoveBook}
+          />
+        </div>
       )}
     </div>
   );
@@ -129,38 +92,4 @@ export function FeedFilters({
     // The tab's own default needs no place in the address.
     onChoosePeriod(chosen === DEFAULT_PERIODS[address.tab] ? undefined : chosen);
   }
-
-  function chooseArea(event: ChangeEvent<HTMLSelectElement>) {
-    const chosen = event.target.value;
-    onChooseArea(chosen === '' ? undefined : (chosen as BookArea));
-  }
-
-  function addTag(tag: Tag) {
-    onAddTag(tag.name);
-  }
-
-  function renderBookOption(book: Book) {
-    return (
-      <>
-        <span className="block truncate font-medium">{book.title}</span>
-        <span className="block truncate text-neutral-500">{book.authorNames.join(', ')}</span>
-      </>
-    );
-  }
-}
-
-function searchBooks(query: string): ResultAsync<Book[], unknown> {
-  return withFreshAccessToken(() => findBooks(query));
-}
-
-function keyOfTag(tag: Tag) {
-  return String(tag.id);
-}
-
-function nameOfTag(tag: Tag) {
-  return tag.name;
-}
-
-function keyOfBook(book: Book) {
-  return book.openLibraryKey;
 }

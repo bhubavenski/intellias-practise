@@ -380,6 +380,27 @@ describe('the wall', () => {
     expect(wall.body.posts).toEqual([hidden]);
   });
 
+  test("filters the author's wall by a tag, a visibility and the type", async () => {
+    await publish(ivan, { title: 'Public', tags: ['Refactoring'] });
+    const privateTagged = await publish(ivan, {
+      title: 'Private',
+      tags: ['Refactoring'],
+      visibility: 'private',
+    });
+    await publish(ivan, { title: 'Private, untagged', visibility: 'private' });
+    const mariasPost = await publish(maria, { title: 'Finished Clean Code' });
+    const repost = await publish(ivan, { repostOfId: mariasPost.id });
+    const wallIds = async (filters: Record<string, string>) => {
+      const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`).query(filters));
+      return wall.body.posts.map((post: { id: number }) => post.id);
+    };
+
+    const tagId = String(privateTagged.tags[0].id);
+
+    expect(await wallIds({ tagId, visibility: 'private' })).toEqual([privateTagged.id]);
+    expect(await wallIds({ type: 'repost' })).toEqual([repost.id]);
+  });
+
   test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
     const response = await as(ivan, request(app).get(`/users/${maria.id + 1}/posts`));
 

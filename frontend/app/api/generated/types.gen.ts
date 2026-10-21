@@ -446,6 +446,12 @@ export type Post = {
 };
 
 /**
+ * What a post is: `original`, written by its author; `repost`, a repost of another post.
+ *
+ */
+export type PostType = 'original' | 'repost';
+
+/**
  * How recent a feed's posts are: published in the last `day`, `week`, `month` or `year`, or
  * at `all` times.
  *
@@ -861,19 +867,19 @@ export type FeedQuery = string;
  * `tagId=43&tagId=12`.
  *
  */
-export type FeedTagIds = Array<number>;
+export type PostTagIds = Array<number>;
 
 /**
  * Keeps the posts about the book with this `openLibraryKey`.
  */
-export type FeedBookKey = string;
+export type PostBookKey = string;
 
 /**
  * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
  * `area=frontend&area=mobile`.
  *
  */
-export type FeedBookAreas = Array<BookArea>;
+export type PostBookAreas = Array<BookArea>;
 
 export type FeedLimit = number;
 
@@ -2488,6 +2494,32 @@ export type ListUserPostsData = {
         id: number;
     };
     query?: {
+        /**
+         * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+         * `tagId=43&tagId=12`.
+         *
+         */
+        tagId?: Array<number>;
+        /**
+         * Keeps the posts about the book with this `openLibraryKey`.
+         */
+        bookKey?: string;
+        /**
+         * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+         * `area=frontend&area=mobile`.
+         *
+         */
+        area?: Array<BookArea>;
+        /**
+         * Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+         * `visibility=followers&visibility=private`.
+         *
+         */
+        visibility?: Array<Visibility>;
+        /**
+         * Keeps only the user's own posts, or only their reposts.
+         */
+        type?: PostType;
         /**
          * Returns only the posts older than the post with this `id`.
          */

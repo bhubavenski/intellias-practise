@@ -39,6 +39,9 @@ export type PostFilter = {
   followedBy?: number | undefined;
   /** A repost matches when it or its original does. */
   match?: PostMatch | undefined;
+  /** Only the posts of any of these visibilities; a repost's own, not its original's. */
+  visibilities?: Visibility[] | undefined;
+  isRepost?: boolean | undefined;
   publishedSince?: Date | undefined;
   /** Only the posts older than this one. */
   before?: number | undefined;
@@ -155,6 +158,8 @@ class PostRepo extends BaseRepo<'post'> {
     authorId,
     followedBy,
     match,
+    visibilities,
+    isRepost,
     publishedSince,
     before,
     limit,
@@ -219,6 +224,10 @@ class PostRepo extends BaseRepo<'post'> {
           eb.or([eb('content.id', 'in', matching), eb('post.repostOfId', 'in', matching)])
         );
       }
+      if (visibilities !== undefined && visibilities.length > 0) {
+        query = query.where('content.visibility', 'in', visibilities);
+      }
+      if (isRepost !== undefined) query = query.where('post.isRepost', '=', isRepost);
       if (publishedSince !== undefined) {
         query = query.where('content.createdAt', '>=', publishedSince);
       }

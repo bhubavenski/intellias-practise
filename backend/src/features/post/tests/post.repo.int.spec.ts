@@ -195,6 +195,37 @@ describe('findPosts', () => {
     expect(found.map((post) => post.id)).toEqual([ids[2], ids[1]]);
   });
 
+  test("keeps the posts of any of the visibilities, by the repost's own visibility", async () => {
+    await createPost(ivanId);
+    const forFollowersId = await createPost(ivanId, { visibility: 'followers' });
+    const privateId = await createPost(ivanId, { visibility: 'private' });
+    const publicOriginalId = await createPost(mariaId);
+    const privateRepostId = (
+      await postRepo.create(ivanId, makeFields({ visibility: 'private' }), publicOriginalId)
+    )._unsafeUnwrap();
+
+    const found = await findPosts({
+      viewerId: ivanId,
+      authorId: ivanId,
+      visibilities: ['followers', 'private'],
+    });
+
+    expect(found.map((post) => post.id)).toEqual([privateRepostId, privateId, forFollowersId]);
+  });
+
+  test('keeps only the reposts for isRepost true, and only the originals for false', async () => {
+    const originalId = await createPost(ivanId);
+    const repostId = (
+      await postRepo.create(ivanId, makeFields(), await createPost(mariaId))
+    )._unsafeUnwrap();
+
+    const idsWith = async (isRepost: boolean) =>
+      (await findPosts({ viewerId: ivanId, authorId: ivanId, isRepost })).map((post) => post.id);
+
+    expect(await idsWith(true)).toEqual([repostId]);
+    expect(await idsWith(false)).toEqual([originalId]);
+  });
+
   test('finds nothing for no ids, without a query', async () => {
     await createPost(ivanId);
 
