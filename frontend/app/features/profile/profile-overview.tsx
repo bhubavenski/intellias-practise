@@ -15,12 +15,20 @@ type ProfileOverviewProps = {
   avatar: ReactNode;
   /** What the viewer can do about the user, such as follow them. */
   actions?: ReactNode;
+  /** Makes the Following number open the list of the users followed, as on the user's own profile. */
+  onOpenFollowing?: () => void;
 };
 
 const COMPACT_NUMBER = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 /** Who the user is, what they read about, where to reach them, and their numbers. */
-export function ProfileOverview({ name, profileState, avatar, actions }: ProfileOverviewProps) {
+export function ProfileOverview({
+  name,
+  profileState,
+  avatar,
+  actions,
+  onOpenFollowing,
+}: ProfileOverviewProps) {
   const headingId = useId();
   const handle = `@${name}`;
   const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
@@ -79,7 +87,7 @@ export function ProfileOverview({ name, profileState, avatar, actions }: Profile
     return [
       { label: 'Posts', value: COMPACT_NUMBER.format(postCount) },
       { label: 'Followers', value: COMPACT_NUMBER.format(followerCount) },
-      { label: 'Following', value: COMPACT_NUMBER.format(followingCount) },
+      { label: 'Following', value: COMPACT_NUMBER.format(followingCount), onOpen: onOpenFollowing },
       { label: 'Likes', value: COMPACT_NUMBER.format(likeCount) },
     ];
   }

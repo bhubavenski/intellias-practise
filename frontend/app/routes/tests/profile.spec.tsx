@@ -3,16 +3,21 @@ import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { notify } from '~/components/notify';
 import { renderWithSession } from '~/tests/render-with-session';
 import { signoutUser } from '~/features/auth/auth.data';
-import { fetchProfile } from '~/features/profile/profile.data';
+import { fetchFollowing, fetchProfile, setUserFollowed } from '~/features/profile/profile.data';
 import { fakeSessionLoading, fakeSignedIn, fakeSignedOut, SIGNED_IN_USER } from '~/tests/session';
 import Profile from '../profile';
 
 vi.mock('~/features/auth/auth.data');
 vi.mock('~/features/profile/profile.data');
+vi.mock('~/components/notify');
 
 const interests = [{ id: 1, name: 'Law' }];
+
+const maria = { user: { id: 8, name: 'maria' }, avatar: null };
+const petar = { user: { id: 9, name: 'petar' }, avatar: null };
 const socialLinks = { linkedin: null, x: 'https://x.com/ivan_petrov' };
 
 beforeEach(() => {
@@ -28,7 +33,7 @@ beforeEach(() => {
       socialLinks,
       followedAuthors: [],
       followerCount: 0,
-      followingCount: 0,
+      followingCount: 2,
       followedByMe: false,
       postCount: 0,
       likeCount: 0,
@@ -111,6 +116,79 @@ describe('Profile', () => {
     within(interestsSection).getByRole('button', { name: 'Edit Interests' });
     const linksSection = screen.getByRole('region', { name: 'Social links' });
     within(linksSection).getByRole('button', { name: 'Edit Social links' });
+  });
+
+  describe('the users followed', () => {
+    async function openFollowing() {
+      await userEvent.click(await screen.findByRole('button', { name: 'Following: 2' }));
+      return screen.findByRole('dialog', { name: 'Following' });
+    }
+
+    test('opens the users the user follows, with links to their profiles, from the Following number', async () => {
+      vi.mocked(fetchFollowing).mockReturnValue(okAsync({ users: [maria, petar], nextOffset: null }));
+      renderProfile();
+
+      const dialog = await openFollowing();
+
+      const link = await within(dialog).findByRole('link', { name: 'maria' });
+      expect(link.getAttribute('href')).toBe('/users/8');
+      within(dialog).getByRole('link', { name: 'petar' });
+      expect(fetchFollowing).toHaveBeenCalledExactlyOnceWith(0);
+    });
+
+    test('unfollows a user, keeps them in the list to follow again, and counts one user less', async () => {
+      vi.mocked(fetchFollowing).mockReturnValue(okAsync({ users: [maria, petar], nextOffset: null }));
+      vi.mocked(setUserFollowed).mockReturnValue(okAsync(undefined));
+      renderProfile();
+      const dialog = await openFollowing();
+
+      await userEvent.click(await within(dialog).findByRole('button', { name: 'Unfollow maria' }));
+
+      within(dialog).getByRole('button', { name: 'Follow maria' });
+      screen.getByRole('button', { name: 'Following: 1', hidden: true });
+      expect(setUserFollowed).toHaveBeenCalledExactlyOnceWith(8, false);
+    });
+
+    test('shows the user followed again when the API refuses the unfollow, and notifies why', async () => {
+      vi.mocked(fetchFollowing).mockReturnValue(okAsync({ users: [maria], nextOffset: null }));
+      vi.mocked(setUserFollowed).mockReturnValue(
+        errAsync({ code: 'USER_NOT_FOUND', message: 'User not found' })
+      );
+      renderProfile();
+      const dialog = await openFollowing();
+
+      await userEvent.click(await within(dialog).findByRole('button', { name: 'Unfollow maria' }));
+
+      await within(dialog).findByRole('button', { name: 'Unfollow maria' });
+      screen.getByRole('button', { name: 'Following: 2', hidden: true });
+      expect(notify.error).toHaveBeenCalledWith('This reader no longer exists.');
+    });
+
+    test('asks for the next page from fewer places when users were unfollowed from the list', async () => {
+      vi.mocked(fetchFollowing)
+        .mockReturnValueOnce(okAsync({ users: [maria, petar], nextOffset: 2 }))
+        .mockReturnValueOnce(
+          okAsync({ users: [{ user: { id: 10, name: 'stefan' }, avatar: null }], nextOffset: null })
+        );
+      vi.mocked(setUserFollowed).mockReturnValue(okAsync(undefined));
+      renderProfile();
+      const dialog = await openFollowing();
+      await userEvent.click(await within(dialog).findByRole('button', { name: 'Unfollow maria' }));
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Show more' }));
+
+      await within(dialog).findByRole('link', { name: 'stefan' });
+      expect(fetchFollowing).toHaveBeenLastCalledWith(1);
+    });
+
+    test('says so when the user follows no one', async () => {
+      vi.mocked(fetchFollowing).mockReturnValue(okAsync({ users: [], nextOffset: null }));
+      renderProfile();
+
+      const dialog = await openFollowing();
+
+      await within(dialog).findByText('You follow no one yet');
+    });
   });
 
   test('shows an error in the card when the profile fails to load', async () => {

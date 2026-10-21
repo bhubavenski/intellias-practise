@@ -5,14 +5,17 @@ import {
   deleteAccount,
   followUser,
   getProfile,
+  listFollowing,
   replaceAvatar,
   replaceCover,
   replaceInterests,
   replaceSocialLinks,
   unfollowUser,
   type DeleteAccountError,
+  type FollowedUser,
   type FollowUserError,
   type GetProfileError,
+  type ListFollowingError,
   type Image,
   type Profile,
   type ReplaceAvatarError,
@@ -34,6 +37,14 @@ export function fetchProfile(userId: number): ResultAsync<Profile, GetProfileErr
   return send(getProfile({ path: { id: userId } }))
     .andThen(toResult)
     .map(({ profile }) => profile);
+}
+
+export type FollowedUserPage = { users: FollowedUser[]; nextOffset: number | null };
+
+export function fetchFollowing(
+  offset: number
+): ResultAsync<FollowedUserPage, ListFollowingError | CallError> {
+  return send(listFollowing({ query: { offset } })).andThen(toResult);
 }
 
 export function setUserFollowed(

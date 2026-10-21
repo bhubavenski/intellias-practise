@@ -21,7 +21,7 @@ export function useProfile(userId: number | undefined) {
 
   useEffect(loadProfile, [userId]);
 
-  return { profileState, setSection, showFollowed };
+  return { profileState, setSection, showFollowed, countFollowing };
 
   function loadProfile() {
     if (userId === undefined) return;
@@ -50,6 +50,16 @@ export function useProfile(userId: number | undefined) {
       const profile = { ...current.profile };
       profile[section] = saved;
       return { status: 'loaded', profile };
+    });
+  }
+
+  /** Counts one user more or less among those that the profile's user follows. */
+  function countFollowing(isFollowed: boolean) {
+    setProfileState((current) => {
+      if (current.status !== 'loaded') return current;
+
+      const followingCount = current.profile.followingCount + (isFollowed ? 1 : -1);
+      return { status: 'loaded', profile: { ...current.profile, followingCount } };
     });
   }
 
