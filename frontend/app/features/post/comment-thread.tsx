@@ -5,10 +5,14 @@ import { CommentComposer } from './comment-composer';
 import { CommentItem } from './comment-item';
 import { CommentReplies } from './comment-replies';
 
-type CommentThreadProps = { comment: Comment; onCommentAdded: () => void };
+type CommentThreadProps = {
+  comment: Comment;
+  onCommentAdded: () => void;
+  onCommentsDeleted: (count: number) => void;
+};
 
 /** A comment on a post, with its replies, which load when they're opened. */
-export function CommentThread({ comment, onCommentAdded }: CommentThreadProps) {
+export function CommentThread({ comment, onCommentAdded, onCommentsDeleted }: CommentThreadProps) {
   const [isShowingReplies, setIsShowingReplies] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const { id, postId, replyCount } = comment;
@@ -18,7 +22,7 @@ export function CommentThread({ comment, onCommentAdded }: CommentThreadProps) {
   const chevronClassName = `size-4 transition ${isShowingReplies ? 'rotate-180' : ''}`;
 
   return (
-    <CommentItem comment={comment} onReply={toggleReplyComposer}>
+    <CommentItem comment={comment} onReply={toggleReplyComposer} onDeleted={countDeletedThread}>
       {isReplying && (
         <div className="mt-4">
           <CommentComposer
@@ -42,7 +46,7 @@ export function CommentThread({ comment, onCommentAdded }: CommentThreadProps) {
           {repliesLabel}
         </button>
       )}
-      {isShowingReplies && <CommentReplies commentId={id} />}
+      {isShowingReplies && <CommentReplies commentId={id} onReplyDeleted={countDeletedReply} />}
     </CommentItem>
   );
 
@@ -52,6 +56,14 @@ export function CommentThread({ comment, onCommentAdded }: CommentThreadProps) {
 
   function toggleReplies() {
     setIsShowingReplies((isShown) => !isShown);
+  }
+
+  function countDeletedThread() {
+    onCommentsDeleted(1 + replyCount);
+  }
+
+  function countDeletedReply() {
+    onCommentsDeleted(1);
   }
 
   function showNewReply() {

@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { notify } from '~/components/notify';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn } from '~/tests/session';
-import { addComment, fetchComments, fetchReplies, setCommentLiked } from '../comment.data';
+import {
+  addComment,
+  editComment,
+  fetchComments,
+  fetchReplies,
+  removeComment,
+  setCommentLiked,
+} from '../comment.data';
 import { PostComments } from '../post-comments';
 import { makeComment } from './make-comment';
 
@@ -160,6 +167,179 @@ describe('PostComments', () => {
         'Edit',
         'Delete',
       ]);
+    });
+  });
+
+  describe('editing a comment', () => {
+    async function startEditing(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        await screen.findByRole('button', { name: 'More actions for your comment' })
+      );
+      await user.click(screen.getByRole('menuitem', { name: 'Edit' }));
+      return screen.getByRole('textbox', { name: 'Edit your comment' }) as HTMLTextAreaElement;
+    }
+
+    test('opens a field with the text of the comment', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, text: 'Agreed' }));
+      renderPostComments(1);
+
+      const field = await startEditing(user);
+
+      expect(field.value).toBe('Agreed');
+    });
+
+    test('can be saved only once the text is changed', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, text: 'Agreed' }));
+      renderPostComments(1);
+      const field = await startEditing(user);
+      const saveButton = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+      expect(saveButton.disabled).toBe(true);
+
+      await user.type(field, '!');
+
+      expect(saveButton.disabled).toBe(false);
+    });
+
+    test('sends the new text, then loads the list again and closes the field', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, text: 'Agreed' }));
+      vi.mocked(editComment).mockReturnValue(
+        okAsync(makeComment(1, { author: MARIA, text: 'Agreed!' }))
+      );
+      renderPostComments(1);
+      const field = await startEditing(user);
+      await waitFor(() => expect(fetchComments).toHaveBeenCalledTimes(1));
+
+      await user.type(field, '!');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(screen.queryByRole('textbox', { name: 'Edit your comment' })).toBeNull()
+      );
+      expect(editComment).toHaveBeenCalledExactlyOnceWith(1, 'Agreed!');
+      expect(fetchComments).toHaveBeenCalledTimes(2);
+    });
+
+    test('keeps the field and notifies what failed when the API refuses the text', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, text: 'Agreed' }));
+      vi.mocked(editComment).mockReturnValue(
+        errAsync({ code: 'COMMENT_NOT_FOUND', message: 'Comment not found' })
+      );
+      renderPostComments(1);
+      const field = await startEditing(user);
+
+      await user.type(field, '!');
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith('This comment is gone.')
+      );
+      expect(field.value).toBe('Agreed!');
+    });
+
+    test('closes the field without sending when it is cancelled', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, text: 'Agreed' }));
+      renderPostComments(1);
+      const field = await startEditing(user);
+
+      await user.type(field, '!');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('textbox', { name: 'Edit your comment' })).toBeNull();
+      expect(screen.getByText('Agreed')).toBeTruthy();
+      expect(editComment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleting a comment', () => {
+    async function askToDelete(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        await screen.findByRole('button', { name: 'More actions for your comment' })
+      );
+      await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    }
+
+    test('asks to confirm, and deletes nothing when it is cancelled', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA }));
+      renderPostComments(1);
+
+      await askToDelete(user);
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(removeComment).not.toHaveBeenCalled();
+    });
+
+    test('deletes the comment once confirmed, then loads the list without it', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA }));
+      vi.mocked(removeComment).mockReturnValue(okAsync(undefined));
+      renderPostComments(1);
+      await askToDelete(user);
+      fakeCommentsPage();
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => expect(screen.queryByText('Comment number 1')).toBeNull());
+      expect(removeComment).toHaveBeenCalledExactlyOnceWith(1);
+    });
+
+    test('takes the comment and its replies off the count', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA, replyCount: 2 }));
+      vi.mocked(removeComment).mockReturnValue(okAsync(undefined));
+      renderPostComments(3);
+      await askToDelete(user);
+      fakeCommentsPage();
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+      expect(await screen.findByRole('heading', { name: 'Comments (0)' })).toBeTruthy();
+    });
+
+    test('takes one off the count for a reply', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(5, { replyCount: 1 }));
+      vi.mocked(fetchReplies).mockReturnValue(
+        okAsync({
+          comments: [makeComment(6, { parentCommentId: 5, author: MARIA })],
+          nextAfter: null,
+        })
+      );
+      vi.mocked(removeComment).mockReturnValue(okAsync(undefined));
+      renderPostComments(2);
+      await user.click(await screen.findByRole('button', { name: 'See 1 Reply' }));
+      await askToDelete(user);
+      vi.mocked(fetchReplies).mockReturnValue(okAsync({ comments: [], nextAfter: null }));
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+      expect(await screen.findByRole('heading', { name: 'Comments (1)' })).toBeTruthy();
+      expect(removeComment).toHaveBeenCalledExactlyOnceWith(6);
+    });
+
+    test('keeps the comment and notifies what failed when the API refuses it', async () => {
+      const user = userEvent.setup();
+      fakeCommentsPage(makeComment(1, { author: MARIA }));
+      vi.mocked(removeComment).mockReturnValue(
+        errAsync({ code: 'NOT_COMMENT_AUTHOR', message: 'Only the author may change the comment' })
+      );
+      renderPostComments(1);
+      await askToDelete(user);
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+          'You can change only your own comments.'
+        )
+      );
+      expect(screen.getByText('Comment number 1')).toBeTruthy();
     });
   });
 

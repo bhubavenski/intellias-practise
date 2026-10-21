@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
 import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
-import { addComment, fetchComments, fetchReplies, setCommentLiked } from '../comment.data';
+import {
+  addComment,
+  editComment,
+  fetchComments,
+  fetchReplies,
+  removeComment,
+  setCommentLiked,
+} from '../comment.data';
 import { makeComment } from './make-comment';
 
 afterEach(() => {
@@ -105,6 +112,63 @@ describe('addComment', () => {
     fetchAnswering(jsonResponse(422, body));
 
     const result = await addComment(101, { text: 'Agreed', parentCommentId: 6 });
+
+    expect(result._unsafeUnwrapErr()).toEqual(body);
+  });
+});
+
+describe('editComment', () => {
+  test('sends PUT /comments/{id} with the new text', async () => {
+    const fetch = fetchAnswering(jsonResponse(200, { comment: makeComment(5) }));
+
+    await editComment(5, 'Changed my mind');
+
+    const request = requestOf(fetch);
+    expect({ url: request.url, method: request.method, body: await request.json() }).toEqual({
+      url: 'http://localhost:3000/comments/5',
+      method: 'PUT',
+      body: { text: 'Changed my mind' },
+    });
+  });
+
+  test('returns the comment of a 200', async () => {
+    const comment = makeComment(5, { text: 'Changed my mind' });
+    fetchAnswering(jsonResponse(200, { comment }));
+
+    const result = await editComment(5, 'Changed my mind');
+
+    expect(result._unsafeUnwrap()).toEqual(comment);
+  });
+
+  test('returns NOT_COMMENT_AUTHOR of a 403', async () => {
+    const body = { code: 'NOT_COMMENT_AUTHOR', message: 'Only the author may change the comment' };
+    fetchAnswering(jsonResponse(403, body));
+
+    const result = await editComment(5, 'Changed my mind');
+
+    expect(result._unsafeUnwrapErr()).toEqual(body);
+  });
+});
+
+describe('removeComment', () => {
+  test('sends DELETE /comments/{id}', async () => {
+    const fetch = fetchAnswering(new Response(null, { status: 204 }));
+
+    const result = await removeComment(5);
+
+    const request = requestOf(fetch);
+    expect({ url: request.url, method: request.method }).toEqual({
+      url: 'http://localhost:3000/comments/5',
+      method: 'DELETE',
+    });
+    expect(result.isOk()).toBe(true);
+  });
+
+  test('returns COMMENT_NOT_FOUND of a 404', async () => {
+    const body = { code: 'COMMENT_NOT_FOUND', message: 'Comment not found' };
+    fetchAnswering(jsonResponse(404, body));
+
+    const result = await removeComment(5);
 
     expect(result._unsafeUnwrapErr()).toEqual(body);
   });

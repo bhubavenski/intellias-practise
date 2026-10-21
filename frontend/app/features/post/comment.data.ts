@@ -3,15 +3,19 @@ import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
   createComment,
+  deleteComment,
   likeComment,
   listComments,
   listReplies,
+  replaceComment,
   unlikeComment,
   type Comment,
   type CreateCommentError,
+  type DeleteCommentError,
   type LikeCommentError,
   type ListCommentsError,
   type ListRepliesError,
+  type ReplaceCommentError,
   type UnlikeCommentError,
 } from '~/api/generated';
 
@@ -40,6 +44,21 @@ export function addComment(
   return send(createComment({ path: { id: postId }, body: { text, parentCommentId } }))
     .andThen(toResult)
     .map(({ comment }) => comment);
+}
+
+export function editComment(
+  commentId: number,
+  text: string
+): ResultAsync<Comment, ReplaceCommentError | CallError> {
+  return send(replaceComment({ path: { id: commentId }, body: { text } }))
+    .andThen(toResult)
+    .map(({ comment }) => comment);
+}
+
+export function removeComment(
+  commentId: number
+): ResultAsync<void, DeleteCommentError | CallError> {
+  return send(deleteComment({ path: { id: commentId } })).andThen(toResult);
 }
 
 export function setCommentLiked(

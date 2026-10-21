@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetAuthorData, GetAuthorErrors, GetAuthorResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingData, ListFollowingErrors, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListFollowingResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceBioData, ReplaceBioErrors, ReplaceBioResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SearchUsersData, SearchUsersErrors, SearchUsersResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
+import type { CountBooksData, CountBooksErrors, CountBooksResponses, CreateCommentData, CreateCommentErrors, CreateCommentResponses, CreatePostData, CreatePostErrors, CreatePostResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteBookReviewData, DeleteBookReviewErrors, DeleteBookReviewResponses, DeleteCommentData, DeleteCommentErrors, DeleteCommentResponses, DeletePostData, DeletePostErrors, DeletePostResponses, FollowUserData, FollowUserErrors, FollowUserResponses, GetAuthorData, GetAuthorErrors, GetAuthorResponses, GetBookData, GetBookErrors, GetBookResponses, GetImageData, GetImageErrors, GetImageResponses, GetMeData, GetMeErrors, GetMeResponses, GetPostData, GetPostErrors, GetPostResponses, GetProfileData, GetProfileErrors, GetProfileResponses, LikeCommentData, LikeCommentErrors, LikeCommentResponses, LikePostData, LikePostErrors, LikePostResponses, ListBookReviewsData, ListBookReviewsErrors, ListBookReviewsResponses, ListCommentsData, ListCommentsErrors, ListCommentsResponses, ListFollowingData, ListFollowingErrors, ListFollowingFeedData, ListFollowingFeedErrors, ListFollowingFeedResponses, ListFollowingResponses, ListRepliesData, ListRepliesErrors, ListRepliesResponses, ListTrendingFeedData, ListTrendingFeedErrors, ListTrendingFeedResponses, ListUserPostsData, ListUserPostsErrors, ListUserPostsResponses, RecommendBooksData, RecommendBooksErrors, RecommendBooksResponses, RefreshData, RefreshErrors, RefreshResponses, RegisterData, RegisterErrors, RegisterResponses, ReplaceAvatarData, ReplaceAvatarErrors, ReplaceAvatarResponses, ReplaceBioData, ReplaceBioErrors, ReplaceBioResponses, ReplaceCommentData, ReplaceCommentErrors, ReplaceCommentResponses, ReplaceCoverData, ReplaceCoverErrors, ReplaceCoverResponses, ReplaceFollowedAuthorsData, ReplaceFollowedAuthorsErrors, ReplaceFollowedAuthorsResponses, ReplaceInterestsData, ReplaceInterestsErrors, ReplaceInterestsResponses, ReplacePostData, ReplacePostErrors, ReplacePostResponses, ReplaceSocialLinksData, ReplaceSocialLinksErrors, ReplaceSocialLinksResponses, SaveBookReviewData, SaveBookReviewErrors, SaveBookReviewResponses, SearchAuthorsData, SearchAuthorsErrors, SearchAuthorsResponses, SearchBooksData, SearchBooksErrors, SearchBooksResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SearchUsersData, SearchUsersErrors, SearchUsersResponses, SigninData, SigninErrors, SigninResponses, SignoutData, SignoutErrors, SignoutResponses, UnfollowUserData, UnfollowUserErrors, UnfollowUserResponses, UnlikeCommentData, UnlikeCommentErrors, UnlikeCommentResponses, UnlikePostData, UnlikePostErrors, UnlikePostResponses, UpdateEmailData, UpdateEmailErrors, UpdateEmailResponses, UploadImageData, UploadImageErrors, UploadImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -475,6 +475,32 @@ export const listComments = <ThrowOnError extends boolean = false>(options: Opti
 export const createComment = <ThrowOnError extends boolean = false>(options: Options<CreateCommentData, ThrowOnError>): RequestResult<CreateCommentResponses, CreateCommentErrors, ThrowOnError> => (options.client ?? client).post<CreateCommentResponses, CreateCommentErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/posts/{id}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a comment
+ *
+ * Deletes the comment, with its replies and likes. Only its author may.
+ */
+export const deleteComment = <ThrowOnError extends boolean = false>(options: Options<DeleteCommentData, ThrowOnError>): RequestResult<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCommentResponses, DeleteCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{id}',
+    ...options
+});
+
+/**
+ * Edit a comment
+ *
+ * Replaces the comment's text. Only its author may.
+ */
+export const replaceComment = <ThrowOnError extends boolean = false>(options: Options<ReplaceCommentData, ThrowOnError>): RequestResult<ReplaceCommentResponses, ReplaceCommentErrors, ThrowOnError> => (options.client ?? client).put<ReplaceCommentResponses, ReplaceCommentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/comments/{id}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

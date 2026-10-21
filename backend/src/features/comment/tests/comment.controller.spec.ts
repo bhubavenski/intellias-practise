@@ -33,6 +33,8 @@ beforeEach(() => {
     listReplies: vi.fn(async () => ok({ comments: [], nextAfter: null })),
     likeComment: vi.fn(async () => ok(undefined)),
     unlikeComment: vi.fn(async () => ok(undefined)),
+    replaceComment: vi.fn(async () => ok(comment)),
+    deleteComment: vi.fn(async () => ok(undefined)),
   };
   app = createApp({ commentService }).callback();
 });
@@ -99,6 +101,66 @@ describe('GET /posts/:id/comments', () => {
 
     expect(response.status).toBe(404);
     expect(commentService.listComments).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /comments/:id', () => {
+  test('answers 200 with the comment, edited from the trimmed text', async () => {
+    const response = await asIvan(request(app).put('/comments/501')).send({ text: ' Agreed ' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ comment: commentJson });
+    expect(commentService.replaceComment).toHaveBeenCalledExactlyOnceWith(501, ivanId, {
+      text: 'Agreed',
+    });
+  });
+
+  test('answers 400 INVALID_BODY for an empty text, without editing', async () => {
+    const response = await asIvan(request(app).put('/comments/501')).send({ text: ' ' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_BODY');
+    expect(commentService.replaceComment).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { error: 'NOT_COMMENT_AUTHOR', status: 403 },
+    { error: 'COMMENT_NOT_FOUND', status: 404 },
+  ] as const)('answers $status $error when the service returns it', async ({ error, status }) => {
+    commentService.replaceComment.mockImplementation(async () => err({ type: error }));
+
+    const response = await asIvan(request(app).put('/comments/501')).send({ text: 'Agreed' });
+
+    expect(response.status).toBe(status);
+    expect(response.body.code).toBe(error);
+  });
+
+  test('answers 404 COMMENT_NOT_FOUND for an id that is not a positive integer', async () => {
+    const response = await asIvan(request(app).put('/comments/first')).send({ text: 'Agreed' });
+
+    expect(response.status).toBe(404);
+    expect(commentService.replaceComment).not.toHaveBeenCalled();
+  });
+});
+
+describe('DELETE /comments/:id', () => {
+  test('answers 204 once the service deletes the comment', async () => {
+    const response = await asIvan(request(app).delete('/comments/501'));
+
+    expect(response.status).toBe(204);
+    expect(commentService.deleteComment).toHaveBeenCalledExactlyOnceWith(501, ivanId);
+  });
+
+  test.each([
+    { error: 'NOT_COMMENT_AUTHOR', status: 403 },
+    { error: 'COMMENT_NOT_FOUND', status: 404 },
+  ] as const)('answers $status $error when the service returns it', async ({ error, status }) => {
+    commentService.deleteComment.mockImplementation(async () => err({ type: error }));
+
+    const response = await asIvan(request(app).delete('/comments/501'));
+
+    expect(response.status).toBe(status);
+    expect(response.body.code).toBe(error);
   });
 });
 

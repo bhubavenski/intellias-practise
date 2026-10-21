@@ -597,6 +597,13 @@ export type CommentDraft = {
     parentCommentId?: number | null;
 };
 
+export type CommentEdit = {
+    /**
+     * Trimmed; 1 to 2000 characters.
+     */
+    text: string;
+};
+
 export type Comment = {
     id: number;
     postId: number;
@@ -692,6 +699,11 @@ export type BookNotFoundError = {
 
 export type CommentNotFoundError = {
     code: 'COMMENT_NOT_FOUND';
+    message: string;
+};
+
+export type NotCommentAuthorError = {
+    code: 'NOT_COMMENT_AUTHOR';
     message: string;
 };
 
@@ -2219,6 +2231,110 @@ export type CreateCommentResponses = {
 };
 
 export type CreateCommentResponse = CreateCommentResponses[keyof CreateCommentResponses];
+
+export type DeleteCommentData = {
+    body?: never;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}';
+};
+
+export type DeleteCommentErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The comment is another user's, so the signed-in user may only read it.
+     */
+    403: NotCommentAuthorError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type DeleteCommentError = DeleteCommentErrors[keyof DeleteCommentErrors];
+
+export type DeleteCommentResponses = {
+    /**
+     * The comment is deleted.
+     */
+    204: void;
+};
+
+export type DeleteCommentResponse = DeleteCommentResponses[keyof DeleteCommentResponses];
+
+export type ReplaceCommentData = {
+    body: CommentEdit;
+    path: {
+        /**
+         * The comment's `id`. One that isn't a positive integer gets 404.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/comments/{id}';
+};
+
+export type ReplaceCommentErrors = {
+    /**
+     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_JSON`: the body isn't valid JSON.
+     *
+     */
+    400: InvalidBodyError | InvalidJsonError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The comment is another user's, so the signed-in user may only read it.
+     */
+    403: NotCommentAuthorError;
+    /**
+     * There's no comment with this `id`, or it's on a post that the signed-in user can't read.
+     *
+     */
+    404: CommentNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type ReplaceCommentError = ReplaceCommentErrors[keyof ReplaceCommentErrors];
+
+export type ReplaceCommentResponses = {
+    /**
+     * The comment as it's stored.
+     */
+    200: {
+        comment: Comment;
+    };
+};
+
+export type ReplaceCommentResponse = ReplaceCommentResponses[keyof ReplaceCommentResponses];
 
 export type ListRepliesData = {
     body?: never;

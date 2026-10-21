@@ -1223,6 +1223,62 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /comments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    put:
+      tags: [comments]
+      operationId: replaceComment
+      summary: Edit a comment
+      description: Replaces the comment's text. Only its author may.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentEdit'
+      responses:
+        '200':
+          description: The comment as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comment]
+                properties:
+                  comment:
+                    $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotCommentAuthor'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [comments]
+      operationId: deleteComment
+      summary: Delete a comment
+      description: Deletes the comment, with its replies and likes. Only its author may.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The comment is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/NotCommentAuthor'
+        '404':
+          $ref: '#/components/responses/CommentNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /comments/{id}/replies:
     parameters:
       - $ref: '#/components/parameters/CommentId'
@@ -2350,6 +2406,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/CommentNotFoundError'
+    NotCommentAuthor:
+      description: The comment is another user's, so the signed-in user may only read it.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotCommentAuthorError'
     CommentPage:
       description: A page of comments.
       content:
@@ -3368,6 +3430,17 @@ components:
           description: The comment that this one replies to, of the same post.
           examples: [501]
 
+    CommentEdit:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Trimmed; 1 to 2000 characters.
+          examples: ['The chapter on names is the best one.']
+
     Comment:
       type: object
       required:
@@ -3551,6 +3624,16 @@ components:
         message:
           type: string
           examples: ['Comment not found']
+
+    NotCommentAuthorError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: NOT_COMMENT_AUTHOR
+        message:
+          type: string
+          examples: ['Only the author may change the comment']
 
     UnknownCommentError:
       type: object
