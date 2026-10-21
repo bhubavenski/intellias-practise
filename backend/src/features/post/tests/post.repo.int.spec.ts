@@ -37,6 +37,14 @@ function makeFields(overrides: Partial<PostFields> = {}): PostFields {
   };
 }
 
+async function createUserId(name: string) {
+  return (await userRepo.create(makeNewUser(name)))._unsafeUnwrap().id;
+}
+
+async function follow(followerId: number, followedId: number) {
+  await db.insertInto('user_follow_xref').values({ followerId, followedId }).execute();
+}
+
 async function createPost(authorId: number, overrides: Partial<PostFields> = {}) {
   return (await postRepo.create(authorId, makeFields(overrides)))._unsafeUnwrap();
 }
@@ -155,6 +163,19 @@ describe('findPosts', () => {
     expect(found.map((post) => post.id)).toEqual([privateId]);
   });
 
+  test("shows a post for followers to its author and to the author's followers only", async () => {
+    const petarId = await createUserId('petar');
+    await follow(mariaId, ivanId);
+    const forFollowersId = await createPost(ivanId, { visibility: 'followers' });
+
+    const idsSeenBy = async (viewerId: number) =>
+      (await findPosts({ viewerId, authorId: ivanId })).map((post) => post.id);
+
+    expect(await idsSeenBy(ivanId)).toEqual([forFollowersId]);
+    expect(await idsSeenBy(mariaId)).toEqual([forFollowersId]);
+    expect(await idsSeenBy(petarId)).toEqual([]);
+  });
+
   test("lists one author's posts, the newest first", async () => {
     const first = await createPost(ivanId);
     await createPost(mariaId);
@@ -212,7 +233,7 @@ describe('update', () => {
 });
 
 describe('findAccess', () => {
-  test("returns the post's author, visibility, cover and what it reposts", async () => {
+  test("returns the post's author, visibility, whether the viewer may read it, its cover and what it reposts", async () => {
     const cover = await insertImageRow(ivanId);
     const originalId = await createPost(mariaId);
     const id = (
@@ -223,17 +244,42 @@ describe('findAccess', () => {
       )
     )._unsafeUnwrap();
 
-    expect((await postRepo.findAccess(id))._unsafeUnwrap()).toEqual({
+    expect((await postRepo.findAccess(id, ivanId))._unsafeUnwrap()).toEqual({
       authorId: ivanId,
       visibility: 'private',
+      isReadable: true,
       coverImageId: cover.id,
       isRepost: true,
       repostOfId: originalId,
     });
   });
 
+  test("tells that a post for followers is readable by its author and the author's followers only", async () => {
+    const petarId = await createUserId('petar');
+    await follow(mariaId, ivanId);
+    const id = await createPost(ivanId, { visibility: 'followers' });
+
+    const isReadableBy = async (viewerId: number) =>
+      (await postRepo.findAccess(id, viewerId))._unsafeUnwrap()?.isReadable;
+
+    expect(await isReadableBy(ivanId)).toBe(true);
+    expect(await isReadableBy(mariaId)).toBe(true);
+    expect(await isReadableBy(petarId)).toBe(false);
+  });
+
+  test("tells that a private post is readable by its author only, also when the viewer follows them", async () => {
+    await follow(mariaId, ivanId);
+    const id = await createPost(ivanId, { visibility: 'private' });
+
+    const isReadableBy = async (viewerId: number) =>
+      (await postRepo.findAccess(id, viewerId))._unsafeUnwrap()?.isReadable;
+
+    expect(await isReadableBy(ivanId)).toBe(true);
+    expect(await isReadableBy(mariaId)).toBe(false);
+  });
+
   test('finds nothing for an id nobody has', async () => {
-    expect((await postRepo.findAccess(1))._unsafeUnwrap()).toBeUndefined();
+    expect((await postRepo.findAccess(1, ivanId))._unsafeUnwrap()).toBeUndefined();
   });
 });
 
@@ -280,6 +326,18 @@ describe('reposts', () => {
     const [asIvan] = await findPosts({ viewerId: ivanId, ids: [repostId] });
     expect(asMaria?.repostOf).toBeNull();
     expect(asIvan?.repostOf?.id).toBe(originalId);
+  });
+
+  test("shows a public repost of a post for followers without the original to a user who doesn't follow its author", async () => {
+    const petarId = await createUserId('petar');
+    await follow(mariaId, ivanId);
+    const originalId = await createPost(ivanId, { visibility: 'followers' });
+    const repostId = (await postRepo.create(mariaId, makeFields(), originalId))._unsafeUnwrap();
+
+    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [repostId] });
+    const [asPetar] = await findPosts({ viewerId: petarId, ids: [repostId] });
+    expect(asMaria?.repostOf?.id).toBe(originalId);
+    expect(asPetar).toMatchObject({ isRepost: true, repostOf: null });
   });
 });
 
@@ -350,17 +408,9 @@ describe('the feeds', () => {
   const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
   let petarId: number;
 
-  async function createUserId(name: string) {
-    return (await userRepo.create(makeNewUser(name)))._unsafeUnwrap().id;
-  }
-
   beforeEach(async () => {
     petarId = await createUserId('petar');
   });
-
-  async function follow(followerId: number, followedId: number) {
-    await db.insertInto('user_follow_xref').values({ followerId, followedId }).execute();
-  }
 
   async function publishHoursBeforeRanking(id: number, hours: number) {
     const createdAt = new Date(rankedAt.getTime() - hours * 60 * 60 * 1000);
@@ -381,16 +431,17 @@ describe('the feeds', () => {
   }
 
   describe('findPosts, followedBy', () => {
-    test('keeps the public posts of the users the user follows, without their own', async () => {
+    test("keeps the public posts and the posts for followers of the users the user follows, without their private ones or the user's own", async () => {
       await follow(ivanId, mariaId);
-      const mariasPost = await createPost(mariaId);
+      const mariasPublicPost = await createPost(mariaId);
+      const mariasPostForFollowers = await createPost(mariaId, { visibility: 'followers' });
       await createPost(mariaId, { visibility: 'private' });
       await createPost(petarId);
       await createPost(ivanId);
 
       const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followedBy: ivanId }));
 
-      expect(ids).toEqual([mariasPost]);
+      expect(ids).toEqual([mariasPostForFollowers, mariasPublicPost]);
     });
 
     test('keeps the reposts of the users the user follows', async () => {
@@ -479,6 +530,12 @@ describe('the feeds', () => {
 
       expect(await findMatching({ query: 'clean code' })).toEqual([]);
     });
+
+    test("leaves out a matching post for the followers of a user the viewer doesn't follow", async () => {
+      await createPost(petarId, { title: 'Finished Clean Code', visibility: 'followers' });
+
+      expect(await findMatching({ query: 'clean code' })).toEqual([]);
+    });
   });
 
   describe('findPosts, publishedSince', () => {
@@ -550,12 +607,16 @@ describe('the feeds', () => {
       expect(await findTrending()).toEqual([newer, older]);
     });
 
-    test('leaves out reposts, private posts and the posts published after rankedAt', async () => {
+    test('leaves out reposts, the posts for followers and private ones, also of a user the viewer follows, and the posts published after rankedAt', async () => {
+      await follow(ivanId, mariaId);
       const shown = await createPost(mariaId);
+      const forFollowers = await createPost(mariaId, { visibility: 'followers' });
       const privatePost = await createPost(mariaId, { visibility: 'private' });
       const petarsRepost = await repost(petarId, shown);
       const afterRanking = await createPost(mariaId);
-      for (const id of [shown, privatePost, petarsRepost]) await publishHoursBeforeRanking(id, 1);
+      for (const id of [shown, forFollowers, privatePost, petarsRepost]) {
+        await publishHoursBeforeRanking(id, 1);
+      }
       await publishHoursBeforeRanking(afterRanking, -1);
 
       expect(await findTrending()).toEqual([shown]);

@@ -7,7 +7,7 @@ import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
 
-export const VISIBILITIES = ['public', 'private'] as const;
+export const VISIBILITIES = ['public', 'followers', 'private'] as const;
 
 export type Visibility = (typeof VISIBILITIES)[number];
 

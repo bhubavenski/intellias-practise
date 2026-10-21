@@ -1,6 +1,7 @@
-import { sql } from 'kysely';
+import { expressionBuilder, sql } from 'kysely';
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { BaseRepo, escapeLike, transaction } from '../../lib/repo/index.ts';
+import type { DB } from '../../db/schema.generated.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
 import { toBook, type Book, type BookArea } from '../book/index.ts';
@@ -22,12 +23,14 @@ export type PostFields = {
 export type PostAccess = {
   authorId: number;
   visibility: Visibility;
+  /** Whether the viewer that the access was found for may read the post. */
+  isReadable: boolean;
   coverImageId: string | null;
   isRepost: boolean;
   repostOfId: number | null;
 };
 
-/** The posts that `viewerId` may read: public ones, and their own private ones. */
+/** The posts that `viewerId` may read, as `readableBy` tells. */
 export type PostFilter = {
   viewerId: number;
   ids?: number[] | undefined;
@@ -126,7 +129,7 @@ class PostRepo extends BaseRepo<'post'> {
     return contentRepo.delete(id);
   }
 
-  findAccess(id: number) {
+  findAccess(id: number, viewerId: number) {
     return this.read<PostAccess | undefined>(async () => {
       const found = await this.db
         .selectFrom('content')
@@ -134,6 +137,7 @@ class PostRepo extends BaseRepo<'post'> {
         .select([
           'content.authorId',
           'content.visibility',
+          readableBy(viewerId).$castTo<boolean>().as('isReadable'),
           'post.coverImageId',
           'post.isRepost',
           'post.repostOfId',
@@ -196,9 +200,7 @@ class PostRepo extends BaseRepo<'post'> {
           'content.createdAt',
           'content.updatedAt',
         ])
-        .where((eb) =>
-          eb.or([eb('content.visibility', '=', 'public'), eb('content.authorId', '=', viewerId)])
-        )
+        .where(readableBy(viewerId))
         .orderBy('content.id', 'desc');
 
       if (ids !== undefined) query = query.where('content.id', 'in', ids);
@@ -230,7 +232,7 @@ class PostRepo extends BaseRepo<'post'> {
     const found = rows.value;
     const tags = await contentTagRepo.findByContents(found.map((row) => row.id));
     // The originals are never reposts, so this reads one level. The viewer's filter applies to
-    // them too: an original made private since is left out.
+    // them too: an original that the viewer may not read is left out.
     const originals = await this.findPosts({ viewerId, ids: originalIdsOf(found) });
     if (originals.isErr()) return err(originals.error);
     const originalsById = new Map(originals.value.map((original) => [original.id, original]));
@@ -294,9 +296,7 @@ class PostRepo extends BaseRepo<'post'> {
       .innerJoin('post', 'post.contentId', 'content.id')
       .leftJoin('book', 'book.id', 'content.bookId')
       .select('content.id')
-      .where((eb) =>
-        eb.or([eb('content.visibility', '=', 'public'), eb('content.authorId', '=', viewerId)])
-      );
+      .where(readableBy(viewerId));
 
     // A typo is let through in the title and the summary only: a long body has a part close to
     // almost any short query.
@@ -342,6 +342,27 @@ class PostRepo extends BaseRepo<'post'> {
 }
 
 export const postRepo = new PostRepo();
+
+/**
+ * Whether `viewerId` may read the content: a public one, their own, or one for the followers of a
+ * user they follow.
+ */
+function readableBy(viewerId: number) {
+  const eb = expressionBuilder<DB, 'content'>();
+  const followedIds = eb
+    .selectFrom('user_follow_xref')
+    .select('user_follow_xref.followedId')
+    .where('user_follow_xref.followerId', '=', viewerId);
+
+  return eb.or([
+    eb('content.visibility', '=', 'public'),
+    eb('content.authorId', '=', viewerId),
+    eb.and([
+      eb('content.visibility', '=', 'followers'),
+      eb('content.authorId', 'in', followedIds),
+    ]),
+  ]);
+}
 
 type PostRow = {
   id: number;

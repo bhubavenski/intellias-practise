@@ -28,5 +28,5 @@ The file goes to MinIO under `<id>.webp` before the row is inserted, and is dele
 
 - An uploaded image that nothing shows stays. A cleanup of the old ones will come if the storage grows.
 - A deleted user's rows go with them, so their files are no longer served, but the files stay in MinIO until such a cleanup.
-- `GET /images/{id}` needs no token, so the cover of a private post shows to whoever has its URL. The id is a random UUID, which can't be guessed; that's acceptable until a private post's cover needs more.
+- `GET /images/{id}` needs no token, so the cover of a private post, or of one for followers, shows to whoever has its URL. The id is a random UUID, which can't be guessed; that's acceptable until such a post's cover needs more.
 - Uploads have no rate limit of their own.

@@ -94,7 +94,7 @@ export function createPostService({
       });
     },
 
-    /** Another user's private post isn't found, so that its existence isn't told. */
+    /** A post that the viewer may not read isn't found, so that its existence isn't told. */
     async getPost(id: number, viewerId: number): Promise<Result<Post, PostNotFound>> {
       const found = await postRepo.findPosts({ viewerId, ids: [id] });
       const post = found.unwrapOr([]).at(0);
@@ -178,7 +178,7 @@ export function createPostService({
       return readable.map(() => undefined);
     },
 
-    /** The user's own wall shows their private posts too, another user's only the public ones. */
+    /** The user's posts that the viewer may read. */
     async listUserPosts(
       userId: number,
       viewerId: number,
@@ -200,7 +200,10 @@ export function createPostService({
       });
     },
 
-    /** The public posts and reposts of the users the viewer follows, the newest first. */
+    /**
+     * The public posts and reposts of the users the viewer follows, and those for their
+     * followers, the newest first.
+     */
     async listFollowingFeed(
       viewerId: number,
       { match, period, before, limit }: FollowingFeedPage
@@ -250,16 +253,14 @@ export function createPostService({
     },
   };
 
-  /** Another user's private post isn't found, so that its existence isn't told. */
+  /** A post that the viewer may not read isn't found, so that its existence isn't told. */
   async function findReadable(
     id: number,
     viewerId: number
   ): Promise<Result<PostAccess, PostNotFound>> {
-    const found = await postRepo.findAccess(id);
+    const found = await postRepo.findAccess(id, viewerId);
     const access = found.unwrapOr(undefined);
-    const isReadable =
-      access !== undefined && (access.visibility === 'public' || access.authorId === viewerId);
-    return isReadable ? ok(access) : err(POST_NOT_FOUND);
+    return access?.isReadable ? ok(access) : err(POST_NOT_FOUND);
   }
 
   async function findChangeable(
@@ -286,7 +287,7 @@ export function createPostService({
 
   /**
    * The id that a repost of the post points to: the post's, or its original's when it's a repost
-   * itself. Only a public post that the author may read is reposted.
+   * itself. Any post that the author may read is reposted, apart from a private one.
    */
   async function findOriginal(
     postId: number,
@@ -295,13 +296,14 @@ export function createPostService({
     const reposted = await findReadable(postId, authorId);
     if (reposted.isErr()) return err(UNKNOWN_POST);
     if (!reposted.value.isRepost) {
-      return reposted.value.visibility === 'public' ? ok(postId) : err(NOT_REPOSTABLE);
+      return reposted.value.visibility !== 'private' ? ok(postId) : err(NOT_REPOSTABLE);
     }
 
     const originalId = reposted.value.repostOfId;
     if (originalId === null) return err(NOT_REPOSTABLE);
-    const original = (await postRepo.findAccess(originalId)).unwrapOr(undefined);
-    return original?.visibility === 'public' ? ok(originalId) : err(NOT_REPOSTABLE);
+    const original = await findReadable(originalId, authorId);
+    const isRepostable = original.isOk() && original.value.visibility !== 'private';
+    return isRepostable ? ok(originalId) : err(NOT_REPOSTABLE);
   }
 
   async function findBookId(bookKey: string | null): Promise<Result<number | null, UnknownBook>> {

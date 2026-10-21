@@ -31,10 +31,13 @@ Writing a post touches three tables, so [post.repo.ts](./post.repo.ts) does it i
 
 ## Who may do what
 
-|                        | Public post                                           | Private post                                                |
-| ---------------------- | ----------------------------------------------------- | ----------------------------------------------------------- |
-| Its author             | reads, edits, deletes                                 | reads, edits, deletes                                       |
-| Another signed-in user | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
+|                                  | Public post                                                     | Post for followers                                              | Private post                                                |
+| -------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------- |
+| Its author                       | reads, edits, deletes                                           | reads, edits, deletes                                           | reads, edits, deletes                                       |
+| A user who follows the author    | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
+| Another signed-in user           | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist     | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
+
+The rule is one SQL condition, `readableBy` in [post.repo.ts](./post.repo.ts), which the walls, the feeds, the search and `findAccess` share, so a post that a user may not read is never listed, found or opened. A follow is a row of `user_follow_xref` from the [profile module](../profile/Profile.md): who unfollows a user stops seeing their posts for followers at once.
 
 A like is a row of `content_like_xref`: a second like of the same post changes nothing, and so does taking back a like that isn't there. A post counts its likes and its comments, with the replies, and tells the viewer whether they like it. The [comment module](../comment/Comment.md) asks `checkPostReadable` before it shows or writes a post's comments.
 
@@ -53,19 +56,19 @@ flowchart LR
   repost(["POST /posts with repostOfId"]) --> readable{"may the user read it?"}
   readable -->|no| unknown([422 UNKNOWN_POST])
   readable -->|yes| isRepost{"is it a repost?"}
-  isRepost -->|no| public{"public?"}
-  isRepost -->|"yes: its original"| originalPublic{"still there, and public?"}
-  public -->|no| notRepostable([422 NOT_REPOSTABLE])
-  originalPublic -->|no| notRepostable
-  public -->|yes| stored([201])
-  originalPublic -->|yes| stored
+  isRepost -->|no| notPrivate{"not private?"}
+  isRepost -->|"yes: its original"| originalReadable{"still there, may the user<br/>read it, and not private?"}
+  notPrivate -->|no| notRepostable([422 NOT_REPOSTABLE])
+  originalReadable -->|no| notRepostable
+  notPrivate -->|yes| stored([201])
+  originalReadable -->|yes| stored
 ```
 
-A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who can't read an original made private since. An edit keeps what a post reposts, and lets a repost go without a title; any other post needs one, which the service checks, since the schema can't tell a repost from its body.
+A repost outlives its original: the foreign key sets `repostOfId` to null when the original is deleted, and `isRepost` still tells what the post is, so it shows with `repostOf` null, as it does to a viewer who may not read the original, e.g. a public repost of a post for the followers of a user they don't follow. An edit keeps what a post reposts, and lets a repost go without a title; any other post needs one, which the service checks, since the schema can't tell a repost from its body.
 
 ## Feeds
 
-The following feed lists the public posts and reposts of the users the viewer follows, from `user_follow_xref` of the [profile module](../profile/Profile.md), and pages by id like a wall. The trending feed lists every public post that isn't a repost: a repost's attention goes to its original, which counts it as three likes, so that a popular post shows once.
+The following feed lists the posts and reposts of the users the viewer follows, the public ones and those for their followers, from `user_follow_xref` of the [profile module](../profile/Profile.md), and pages by id like a wall. The trending feed lists every public post that isn't a repost: a repost's attention goes to its original, which counts it as three likes, so that a popular post shows once.
 
 ```mermaid
 flowchart LR
@@ -80,7 +83,6 @@ Both feeds take the same filters. The text is searched in `post.searchText`, the
 
 ## Limitations
 
-- Visibility is public or private. A `followers` visibility can build on following users when a page needs it.
 - The trending feed counts the place of every post of the period on each request. A table of the places, refreshed every few minutes, will come if that gets slow.
 - A post that gets likes, comments or reposts between two pages of the trending feed can move to a page already read, or one not read yet, and show twice or not at all, so a client leaves out a post it already shows. The table of places above would keep them still between its refreshes.
 - Deleting a cover happens after the post's transaction, since MinIO isn't part of it: a failure there leaves an image that no post shows.
