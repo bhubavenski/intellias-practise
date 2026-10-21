@@ -26,6 +26,7 @@ export function PostMenu({ postId, isRepost, onDelete, className = '' }: PostMen
         <EllipsisHorizontalIcon aria-hidden className="size-6" />
       </MenuButton>
       <MenuItems
+        modal={false}
         anchor="bottom end"
         className="z-20 w-44 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-1 text-neutral-900 shadow-lg [--anchor-gap:0.5rem] focus:outline-none"
       >
