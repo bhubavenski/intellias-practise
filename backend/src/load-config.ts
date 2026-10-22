@@ -8,7 +8,6 @@ const DOCKER_CONTAINER_SECRETS_DIR = '/run/secrets' as const;
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
 const ConfigSchema = z.object({
-  IN_CONTAINER: z.stringbool(),
   DB_HOST: z.string(),
   DB_PORT: z.coerce.number().int().min(1).max(65535),
   DB_NAME: z.string(),
@@ -23,6 +22,7 @@ const ConfigSchema = z.object({
     .default('http://localhost:5173'),
 
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  LOG_FORMAT: z.enum(['json', 'pretty']).default('json'),
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
 
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),

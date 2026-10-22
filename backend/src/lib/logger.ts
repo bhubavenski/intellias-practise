@@ -19,9 +19,9 @@ const serializeErrors = winston.format((entry) => {
 /** The format of every transport: one JSON line an entry. */
 export const logFormat = combine(timestamp(), serializeErrors(), json());
 
-/** On the host, the console prints each entry indented and in color instead, for a developer to read. */
+/** With LOG_FORMAT=pretty, the console prints each entry indented and in color, for a developer to read. */
 const consoleOptions: winston.transports.ConsoleTransportOptions = { stderrLevels: ['error'] };
-if (!CONFIG.IN_CONTAINER) consoleOptions.format = prettyPrint({ colorize: true });
+if (CONFIG.LOG_FORMAT === 'pretty') consoleOptions.format = prettyPrint({ colorize: true });
 
 export const logger = winston.createLogger({
   level: CONFIG.LOG_LEVEL,

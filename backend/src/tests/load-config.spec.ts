@@ -20,7 +20,6 @@ afterEach(() => {
 /** An override of `undefined` removes the variable. */
 function envWith(overrides: Record<string, string | undefined> = {}) {
   return {
-    IN_CONTAINER: 'false',
     DB_HOST: 'localhost',
     DB_PORT: '5432',
     DB_NAME: 'app',
@@ -34,7 +33,6 @@ function envWith(overrides: Record<string, string | undefined> = {}) {
 describe('loadConfig', () => {
   test('parses the variables and reads the secrets, with the defaults of the optional ones', () => {
     expect(loadConfig(envWith())).toEqual({
-      IN_CONTAINER: false,
       DB_HOST: 'localhost',
       DB_PORT: 5432,
       DB_NAME: 'app',
@@ -44,6 +42,7 @@ describe('loadConfig', () => {
       APP_PORT: 3000,
       CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
+      LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
@@ -70,10 +69,10 @@ describe('loadConfig', () => {
     });
   });
 
-  test('takes LOG_LEVEL and SLOW_QUERY_MS when they are set', () => {
-    const config = loadConfig(envWith({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: '200' }));
+  test('takes LOG_LEVEL, LOG_FORMAT and SLOW_QUERY_MS when they are set', () => {
+    const config = loadConfig(envWith({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: '200' }));
 
-    expect(config).toMatchObject({ LOG_LEVEL: 'debug', SLOW_QUERY_MS: 200 });
+    expect(config).toMatchObject({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: 200 });
   });
 
   test('takes AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
@@ -88,24 +87,13 @@ describe('loadConfig', () => {
     expect(config.CORS_ORIGIN).toBe('https://app.example.com');
   });
 
-  test.each([
-    ['true', true],
-    ['1', true],
-    ['yes', true],
-    ['false', false],
-    ['0', false],
-    ['no', false],
-  ])('reads IN_CONTAINER=%s as %s', (value, expected) => {
-    expect(loadConfig(envWith({ IN_CONTAINER: value })).IN_CONTAINER).toBe(expected);
-  });
-
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
     const config = loadConfig(envWith({ DB_PASSWORD: 'from-env' }));
 
     expect(config.DB_PASSWORD).toBe('s3cret');
   });
 
-  test.each(['IN_CONTAINER', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'APP_PORT'])(
+  test.each(['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'APP_PORT'])(
     'throws when %s is missing',
     (name) => {
       expect(() => loadConfig(envWith({ [name]: undefined }))).toThrow();
@@ -113,11 +101,11 @@ describe('loadConfig', () => {
   );
 
   test.each([
-    ['IN_CONTAINER', 'maybe'],
     ['DB_PORT', 'abc'],
     ['DB_PORT', '70000'],
     ['APP_PORT', '0'],
     ['LOG_LEVEL', 'verbose'],
+    ['LOG_FORMAT', 'color'],
     ['SLOW_QUERY_MS', '-1'],
     ['CORS_ORIGIN', 'localhost:5173'],
     ['AUTH_RATE_LIMIT_MAX', '0'],

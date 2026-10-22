@@ -7,7 +7,7 @@ import { findPendingMigrations } from './db/pending-migrations.ts';
 import { logger } from './lib/logger.ts';
 import { objectStorage } from './storage.ts';
 
-logger.info('[app] starting', { inContainer: CONFIG.IN_CONTAINER });
+logger.info('[app] starting');
 
 await setupDbConnection();
 await checkPendingMigrations();

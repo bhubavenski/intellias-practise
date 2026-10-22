@@ -13,7 +13,6 @@ services:
       - DB_NAME=postgres
       - DB_USERNAME=postgres
       - APP_PORT=3000
-      - IN_CONTAINER=true
       # The e2e tests run against this API and sign up far more users from one address than the
       # production limit allows
       - AUTH_RATE_LIMIT_MAX=1000000
