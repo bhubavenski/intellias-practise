@@ -27,8 +27,4 @@ export class Navbar {
   get logOutButton() {
     return this.banner.getByRole('button', { name: 'Log out' });
   }
-
-  get alert() {
-    return this.banner.getByRole('alert');
-  }
 }
