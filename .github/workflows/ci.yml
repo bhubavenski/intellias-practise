@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  # No branch filter: the PRs are stacked, so their base is the branch below them, not main.
+  pull_request:
+  push:
+    branches: [main, main-staging]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # The values of backend/test/.env, which git ignores; vitest.config.ts reads them from the
+    # environment as well. The unit tests need them too: they load the config.
+    env:
+      IN_CONTAINER: false
+      DB_HOST: localhost
+      DB_PORT: 5434
+      DB_NAME: library_community_test
+      DB_USERNAME: postgres
+      APP_PORT: 3000
+      SECRETS_DIR: ./test/secrets
+      STORAGE_ENDPOINT: http://localhost:9002
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:cycles
+      - run: npm run test:unit
+      - run: npm run test:db
+      - run: npm run test:int
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_API_URL: http://localhost:3000
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npx --yes @redocly/cli lint openapi/openapi.yaml
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run api:generate
+        working-directory: frontend
+      - name: Fail when the committed SDK differs from the one generated from the spec
+        run: git diff --exit-code -- frontend/app/api/generated
+
+  docker-build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - image: backend
+            build-args: ''
+          - image: frontend
+            build-args: VITE_API_URL=http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.image }}
+          build-args: ${{ matrix.build-args }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  # Slow, so it doesn't run on PRs.
+  e2e:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Create the secrets
+        run: |
+          mkdir -p backend/secrets docker/secrets
+          db_password=$(openssl rand -hex 32)
+          storage_secret_key=$(openssl rand -hex 32)
+          jwt_secret=$(openssl rand -hex 32)
+          echo "$db_password" > docker/secrets/db-password.txt
+          echo "$db_password" > backend/secrets/db_password
+          echo "$storage_secret_key" > docker/secrets/storage-secret-key.txt
+          echo "$storage_secret_key" > backend/secrets/storage_secret_key
+          echo "$jwt_secret" > docker/secrets/jwt-secret.txt
+          echo "$jwt_secret" > backend/secrets/jwt_secret
+          cp backend/env.example backend/.env.local
+      - name: Start the database and the storage
+        run: docker compose -f docker/docker-compose.yaml up -d --build --wait db storage
+      - name: Migrate and seed
+        working-directory: backend
+        run: |
+          npm ci
+          npm run db:migrate
+          npm run db:seed
+      # The API stops at startup while a migration is pending, so it starts after the migrations.
+      - name: Start the API
+        run: |
+          docker compose -f docker/docker-compose.yaml up -d --build backend
+          curl --silent --output /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://localhost:3000
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+      - name: Print the API's log
+        if: failure()
+        run: docker compose -f docker/docker-compose.yaml logs backend
+
+  ci:
+    if: always()
+    needs: [backend, frontend, contract, docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a job failed or was cancelled
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            exit 1
+          fi
