@@ -7,20 +7,10 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
-  // Only the post editor page imports Tiptap, so without this Vite finds it on the first visit to
-  // that page, bundles it then, and reloads the page, which swallows the first click on the link.
+  // Vite would otherwise find a page's dependencies on the first visit to that page, bundle them
+  // then, and reload the page, which swallows a click or breaks a test. Scanning every route at
+  // startup finds them all at once.
   optimizeDeps: {
-    include: [
-      "@tiptap/core",
-      "@tiptap/extensions",
-      "@tiptap/markdown",
-      "@tiptap/pm/model",
-      "@tiptap/pm/state",
-      "@tiptap/pm/view",
-      "@tiptap/react",
-      "@tiptap/react/menus",
-      "@tiptap/starter-kit",
-      "@tiptap/suggestion",
-    ],
+    entries: ["app/root.tsx", "app/routes/**/*.tsx"],
   },
 });

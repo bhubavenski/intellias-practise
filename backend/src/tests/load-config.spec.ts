@@ -17,22 +17,22 @@ afterEach(() => {
   fs.rmSync(secretsDir, { recursive: true, force: true });
 });
 
-/** An override of `undefined` removes the variable. */
-function envWith(overrides: Record<string, string | undefined> = {}) {
-  return {
+/** The config of the required variables and `overrides`; an `undefined` override removes one. */
+function loadConfigWith(overrides: Record<string, string | undefined> = {}) {
+  const env = {
     DB_HOST: 'localhost',
     DB_PORT: '5432',
     DB_NAME: 'app',
     DB_USERNAME: 'postgres',
     APP_PORT: '3000',
-    SECRETS_DIR: secretsDir,
     ...overrides,
   };
+  return loadConfig(env, secretsDir);
 }
 
 describe('loadConfig', () => {
   test('parses the variables and reads the secrets, with the defaults of the optional ones', () => {
-    expect(loadConfig(envWith())).toEqual({
+    expect(loadConfigWith()).toEqual({
       DB_HOST: 'localhost',
       DB_PORT: 5432,
       DB_NAME: 'app',
@@ -54,13 +54,11 @@ describe('loadConfig', () => {
   });
 
   test('takes the storage settings when they are set', () => {
-    const config = loadConfig(
-      envWith({
-        STORAGE_ENDPOINT: 'http://storage:9000',
-        STORAGE_ACCESS_KEY: 'backend',
-        STORAGE_BUCKET: 'covers',
-      })
-    );
+    const config = loadConfigWith({
+      STORAGE_ENDPOINT: 'http://storage:9000',
+      STORAGE_ACCESS_KEY: 'backend',
+      STORAGE_BUCKET: 'covers',
+    });
 
     expect(config).toMatchObject({
       STORAGE_ENDPOINT: 'http://storage:9000',
@@ -70,25 +68,32 @@ describe('loadConfig', () => {
   });
 
   test('takes LOG_LEVEL, LOG_FORMAT and SLOW_QUERY_MS when they are set', () => {
-    const config = loadConfig(envWith({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: '200' }));
+    const config = loadConfigWith({
+      LOG_LEVEL: 'debug',
+      LOG_FORMAT: 'pretty',
+      SLOW_QUERY_MS: '200',
+    });
 
     expect(config).toMatchObject({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: 200 });
   });
 
   test('takes AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
-    const config = loadConfig(envWith({ AUTH_RATE_LIMIT_MAX: '1000', AUTH_RATE_LIMIT_WINDOW_MS: '60000' }));
+    const config = loadConfigWith({
+      AUTH_RATE_LIMIT_MAX: '1000',
+      AUTH_RATE_LIMIT_WINDOW_MS: '60000',
+    });
 
     expect(config).toMatchObject({ AUTH_RATE_LIMIT_MAX: 1000, AUTH_RATE_LIMIT_WINDOW_MS: 60_000 });
   });
 
   test('keeps only the origin of CORS_ORIGIN', () => {
-    const config = loadConfig(envWith({ CORS_ORIGIN: 'https://app.example.com/books/' }));
+    const config = loadConfigWith({ CORS_ORIGIN: 'https://app.example.com/books/' });
 
     expect(config.CORS_ORIGIN).toBe('https://app.example.com');
   });
 
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
-    const config = loadConfig(envWith({ DB_PASSWORD: 'from-env' }));
+    const config = loadConfigWith({ DB_PASSWORD: 'from-env' });
 
     expect(config.DB_PASSWORD).toBe('s3cret');
   });
@@ -96,7 +101,7 @@ describe('loadConfig', () => {
   test.each(['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USERNAME', 'APP_PORT'])(
     'throws when %s is missing',
     (name) => {
-      expect(() => loadConfig(envWith({ [name]: undefined }))).toThrow();
+      expect(() => loadConfigWith({ [name]: undefined })).toThrow();
     }
   );
 
@@ -115,41 +120,37 @@ describe('loadConfig', () => {
     ['STORAGE_ENDPOINT', 'storage:9000'],
     ['STORAGE_BUCKET', 'ab'],
   ])('throws for %s=%s', (name, value) => {
-    expect(() => loadConfig(envWith({ [name]: value }))).toThrow();
+    expect(() => loadConfigWith({ [name]: value })).toThrow();
   });
 
   test('throws when the storage secret key is missing', () => {
     fs.rmSync(path.join(secretsDir, 'storage_secret_key'));
 
-    expect(() => loadConfig(envWith())).toThrow(/Missing secret "storage_secret_key"/);
+    expect(() => loadConfigWith()).toThrow(/Missing secret "storage_secret_key"/);
   });
 
   test('throws when the password secret is missing', () => {
     fs.rmSync(path.join(secretsDir, 'db_password'));
 
-    expect(() => loadConfig(envWith())).toThrow(/Missing secret "db_password"/);
+    expect(() => loadConfigWith()).toThrow(/Missing secret "db_password"/);
   });
 
   test('throws when the JWT secret is missing', () => {
     fs.rmSync(path.join(secretsDir, 'jwt_secret'));
 
-    expect(() => loadConfig(envWith())).toThrow(/Missing secret "jwt_secret"/);
+    expect(() => loadConfigWith()).toThrow(/Missing secret "jwt_secret"/);
   });
 
   test('throws when the password secret is a directory', () => {
     fs.rmSync(path.join(secretsDir, 'db_password'));
     fs.mkdirSync(path.join(secretsDir, 'db_password'));
 
-    expect(() => loadConfig(envWith())).toThrow(/is a directory, not a file/);
+    expect(() => loadConfigWith()).toThrow(/is a directory, not a file/);
   });
 
   test('throws when the password secret is empty', () => {
     fs.writeFileSync(path.join(secretsDir, 'db_password'), '  \n');
 
-    expect(() => loadConfig(envWith())).toThrow(/is empty/);
-  });
-
-  test("looks for the secret in /run/secrets when SECRETS_DIR isn't set", () => {
-    expect(() => loadConfig(envWith({ SECRETS_DIR: undefined }))).toThrow('/run/secrets/db_password');
+    expect(() => loadConfigWith()).toThrow(/is empty/);
   });
 });

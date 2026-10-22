@@ -15,8 +15,7 @@
     "db:fetch-books": "node src/db/fetch-open-library-books.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
-    "test:int": "vitest run --project integration",
-    "test:db": "node test/create-test-secrets.script.ts && docker compose -f ../docker/compose.yaml -f ../docker/compose.dev.yaml up -d --wait db-test storage-test"
+    "test:int": "vitest run --project integration"
   },
   "type": "module",
   "dependencies": {

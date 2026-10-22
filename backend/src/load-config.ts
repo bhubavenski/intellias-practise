@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import z from 'zod';
 
 const DOCKER_CONTAINER_SECRETS_DIR = '/run/secrets' as const;
@@ -36,24 +35,18 @@ const ConfigSchema = z.object({
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** `secretsDir` defaults to /run/secrets, where Docker mounts the secrets. */
-function readSecret(
-  name: string,
-  secretsDir: string = DOCKER_CONTAINER_SECRETS_DIR
-): string {
+function readSecret(name: string, secretsDir: string): string {
   const secretPath = `${secretsDir}/${name}`;
 
   if (!fs.existsSync(secretPath)) {
     throw new Error(
-      `Missing secret "${name}": no file found at ${secretPath}. Check your Docker Container secrets directory or if you want you can provide SECRETS_DIR Env variable managed by you as an alternative to docker secrets\n
-      Searched at: ${path.resolve(secretPath)}
-      `
+      `Missing secret "${name}": no file found at ${secretPath}. Check that the service lists it under "secrets:" in the Compose file.`
     );
   }
 
   if (!fs.statSync(secretPath).isFile()) {
     throw new Error(
-      `Invalid secret "${name}": ${secretPath} is a directory, not a file. Docker creates an empty directory when the path in the secret's "file:" entry does not exist on the host. That path is resolved relative to the directory of the compose file, not the project root, so check it in docker-compose.yaml.`
+      `Invalid secret "${name}": ${secretPath} is a directory, not a file. Docker creates an empty directory when the path in the secret's "file:" entry does not exist on the host. That path is resolved relative to the directory of the Compose file, not the project root.`
     );
   }
 
@@ -65,12 +58,15 @@ function readSecret(
   return value;
 }
 
-/** The secrets come from files in `env.SECRETS_DIR`, never from the variables themselves. */
-export function loadConfig(env: Record<string, string | undefined>): Config {
+/** The secrets come from their files in `secretsDir`, never from the variables themselves. */
+export function loadConfig(
+  env: Record<string, string | undefined>,
+  secretsDir: string = DOCKER_CONTAINER_SECRETS_DIR
+): Config {
   return ConfigSchema.parse({
     ...env,
-    DB_PASSWORD: readSecret('db_password', env.SECRETS_DIR),
-    JWT_SECRET: readSecret('jwt_secret', env.SECRETS_DIR),
-    STORAGE_SECRET_KEY: readSecret('storage_secret_key', env.SECRETS_DIR),
+    DB_PASSWORD: readSecret('db_password', secretsDir),
+    JWT_SECRET: readSecret('jwt_secret', secretsDir),
+    STORAGE_SECRET_KEY: readSecret('storage_secret_key', secretsDir),
   });
 }
