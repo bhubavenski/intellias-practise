@@ -143,7 +143,7 @@ jobs:
       - name: Start the API
         run: |
           docker compose -f docker/docker-compose.yaml up -d --build backend
-          curl --silent --output /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://localhost:3000
+          curl --silent --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000
       - run: npm ci
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
