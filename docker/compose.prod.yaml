@@ -1,0 +1,24 @@
+# Production: the images hold the compiled code and only the dependencies it needs to run.
+services:
+  backend:
+    build:
+      target: production
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+
+  storage:
+    restart: unless-stopped
+
+  frontend:
+    build:
+      target: production
+      args:
+        # The API's address, as the browser reaches it. The build inlines it into the bundle, so
+        # changing it needs a new image.
+        VITE_API_URL: http://localhost:3000
+    environment:
+      # The port react-router-serve listens on
+      - PORT=5173
+    restart: unless-stopped

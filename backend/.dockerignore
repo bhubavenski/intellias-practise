@@ -1,6 +1,4 @@
 node_modules
 dist
+logs
 .git
-docker
-secrets
-.env.local

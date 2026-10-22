@@ -1,0 +1,96 @@
+name: library-community
+
+# The services of both environments. Start them with compose.dev.yaml for development or with
+# compose.prod.yaml for production, which add what each one needs (see the readme).
+services:
+  backend:
+    build:
+      context: ../backend
+    ports:
+      - '3000:3000'
+    # The optional variables, with their defaults:
+    # - CORS_ORIGIN, http://localhost:5173: the frontend's origin, the only one allowed to call the
+    #   API with cookies. A path or a trailing slash is dropped.
+    # - LOG_LEVEL, info: the least severe level that's logged: debug, info, warn or error.
+    # - LOG_FORMAT, json: how the console prints the entries: json, one line of JSON each, or
+    #   pretty, indented and in color. The log files are always JSON.
+    # - SLOW_QUERY_MS, 500: queries slower than this many milliseconds are logged as a warning.
+    # - AUTH_RATE_LIMIT_MAX, 10, and AUTH_RATE_LIMIT_WINDOW_MS, 900000: how many requests one client
+    #   IP address may send to POST /register, and as many to POST /signin, in a window of that many
+    #   milliseconds that starts with its first request; the requests over it get 429. The counts
+    #   are kept in the memory of the API's process.
+    # - STORAGE_ACCESS_KEY, library-community: MinIO's user, its MINIO_ROOT_USER.
+    # - STORAGE_BUCKET, images: the images' bucket, created at startup when it doesn't exist.
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    # The backend reads each secret from its file in /run/secrets, never from a variable
+    secrets:
+      - db_password
+      - jwt_secret
+      - storage_secret_key
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+
+  db:
+    # Pinned: a new major version can't read the data an older one left in the volume
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      # Postgres 18+ keeps its data under /var/lib/postgresql (before 18 it was .../data)
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # S3-compatible storage for the uploaded images. MinIO no longer publishes images, so this builds
+  # its last release from source: see minio/Dockerfile.
+  storage:
+    build:
+      context: ./minio
+    environment:
+      MINIO_ROOT_USER: library-community
+      MINIO_ROOT_PASSWORD_FILE: /run/secrets/storage_secret_key
+    secrets:
+      - storage_secret_key
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ../frontend
+    ports:
+      - '5173:5173'
+    depends_on:
+      - backend
+
+volumes:
+  # Survives `docker compose down`; only `docker compose down -v` deletes it
+  db-data:
+  storage-data:
+
+secrets:
+  db_password:
+    file: ./secrets/db-password.txt
+  jwt_secret:
+    file: ./secrets/jwt-secret.txt
+  storage_secret_key:
+    file: ./secrets/storage-secret-key.txt

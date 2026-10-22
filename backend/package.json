@@ -1,23 +1,22 @@
 {
+  "name": "backend",
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc",
-    "start": "npm run build && node --env-file-if-exists=.env.local dist/src/app.js",
-    "start:debug": "npm run build && node --env-file-if-exists=.env.local --inspect=0.0.0.0:9227 dist/src/app.js",
-    "dev": "tsc -w & node --env-file-if-exists=.env.local --watch --watch-preserve-output dist/src/app.js",
+    "dev": "nodemon --watch src --watch knexfile.ts --ext ts --signal SIGTERM --exec \"tsc && node --inspect=0.0.0.0:9227 dist/src/app.js\"",
     "check:cycles": "npx madge --circular --extensions ts src",
-    "db:migrate": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:latest",
-    "db:rollback": "node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:rollback",
-    "db:types": "node --env-file-if-exists=.env.local node_modules/.bin/kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node --env-file-if-exists=.env.local src/db/generate-constraints.script.ts",
+    "db:migrate": "knex migrate:latest",
+    "db:rollback": "knex migrate:rollback",
+    "db:types": "kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node src/db/generate-constraints.script.ts",
     "db:update": "npm run db:migrate && npm run db:types",
-    "db:seed": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run",
-    "db:seed:demo": "node --env-file-if-exists=.env.local node_modules/.bin/knex seed:run --env demo",
-    "db:fetch-authors": "node --env-file-if-exists=.env.local src/db/fetch-open-library-authors.script.ts",
-    "db:fetch-books": "node --env-file-if-exists=.env.local src/db/fetch-open-library-books.script.ts",
+    "db:seed": "knex seed:run",
+    "db:seed:demo": "knex seed:run --env demo",
+    "db:fetch-authors": "node src/db/fetch-open-library-authors.script.ts",
+    "db:fetch-books": "node src/db/fetch-open-library-books.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
-    "test:db": "node test/create-test-secrets.script.ts && docker compose -f ../docker/docker-compose.yaml up -d --wait db-test storage-test"
+    "test:db": "node test/create-test-secrets.script.ts && docker compose -f ../docker/compose.yaml -f ../docker/compose.dev.yaml up -d --wait db-test storage-test"
   },
   "type": "module",
   "dependencies": {
@@ -54,6 +53,7 @@
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "kysely-codegen": "^0.20.0",
+    "nodemon": "^3.1.14",
     "supertest": "^7.3.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"

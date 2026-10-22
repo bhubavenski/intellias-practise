@@ -11,15 +11,19 @@ const connection = {
 
 const migrations = { directory: './src/db/migrations' };
 
-const config = {
-  development: {
-    client: 'pg',
-    connection,
-    migrations,
-    seeds: {
-      directory: './src/db/seeds',
-    },
+const appConfig = {
+  client: 'pg',
+  connection,
+  migrations,
+  seeds: {
+    directory: './src/db/seeds',
   },
+};
+
+const config = {
+  development: appConfig,
+  // The knex CLI picks the environment from NODE_ENV, which the production image sets.
+  production: appConfig,
   // Made-up readers, posts and comments to work with locally, by `npm run db:seed:demo`.
   demo: {
     client: 'pg',
