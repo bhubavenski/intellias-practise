@@ -87,9 +87,9 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 | `npm run db:migrate` | Runs the pending migrations only. |
 | `npm run db:types` | Regenerates both generated files only. |
 | `npm run db:rollback` | Undoes the last batch of migrations. |
-| `node --env-file-if-exists=.env.local node_modules/.bin/knex migrate:make <name> -x ts` | Creates a new, empty migration. |
+| `npx knex migrate:make <name> -x ts` | Creates a new, empty migration. |
 
-The knex CLI reads the connection settings from `.env.local`, which the npm scripts load for it. A plain `npx knex ...` fails without them.
+The commands run in the backend container, whose environment has the connection settings, e.g. `docker compose exec backend npm run db:update`.
 
 The app doesn't run the migrations on startup: run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
 

@@ -27,7 +27,7 @@ info:
     e.g. `PAYLOAD_TOO_LARGE`.
 servers:
   - url: http://localhost:3000
-    description: Local development, on the host or in Docker Compose
+    description: Local development, in Docker Compose
 tags:
   - name: auth
     description: Registering, signing in and out, and refreshing the access token
