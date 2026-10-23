@@ -27,6 +27,8 @@ const config: Config = {
 
   onBrokenLinks: 'throw',
 
+  plugins: ['./plugins/api-reference.ts'],
+
   // Even if you don't use internationalization, you can use this field to set
   // useful metadata like html lang. For example, if your site is Chinese, you
   // may want to replace "en" with "zh-Hans".
@@ -87,6 +89,7 @@ const config: Config = {
           position: 'left',
           label: 'Tutorial',
         },
+        {to: '/api', label: 'API', position: 'left'},
         {to: '/blog', label: 'Blog', position: 'left'},
         {
           href: 'https://github.com/facebook/docusaurus',

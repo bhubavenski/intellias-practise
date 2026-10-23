@@ -1,0 +1,12 @@
+/* Swagger UI has no dark theme, so it stays light in the site's dark mode too. */
+.swaggerUi {
+  color-scheme: light;
+  background-color: #fff;
+  border-radius: var(--ifm-global-radius);
+  padding: 1rem 0;
+}
+
+/* Docusaurus gives every `pre` a background, which hides the white text of the version badges. */
+.swaggerUi :global(.info .title pre.version) {
+  background-color: transparent;
+}
