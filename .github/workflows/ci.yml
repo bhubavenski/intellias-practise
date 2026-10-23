@@ -15,72 +15,35 @@ permissions:
   contents: read
 
 env:
-  NODE_VERSION: 24
+  # Every docker compose command runs with the development files, which hold the test services
+  COMPOSE_FILE: docker/compose.yaml:docker/compose.dev.yaml
 
 jobs:
   backend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
-    # The values of backend/test/.env, which git ignores; vitest.config.ts reads them from the
-    # environment as well. The unit tests need them too: they load the config.
-    env:
-      IN_CONTAINER: false
-      DB_HOST: localhost
-      DB_PORT: 5434
-      DB_NAME: library_community_test
-      DB_USERNAME: postgres
-      APP_PORT: 3000
-      SECRETS_DIR: ./test/secrets
-      STORAGE_ENDPOINT: http://localhost:9002
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-      - run: npm run check:cycles
-      - run: npm run test:unit
-      - run: npm run test:db
-      - run: npm run test:int
+      - run: docker compose build backend-test
+      - run: docker compose run --rm --no-deps backend-test npm run build
+      - run: docker compose run --rm --no-deps backend-test npm run check:cycles
+      # Starts the test database and the tests' MinIO first
+      - run: docker compose run --rm backend-test
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-        env:
-          VITE_API_URL: http://localhost:3000
+      - run: docker compose build frontend
+      - run: docker compose run --rm --no-deps frontend npm run typecheck
+      - run: docker compose run --rm --no-deps frontend npm test
 
   contract:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npx --yes @redocly/cli lint openapi/openapi.yaml
-      - run: npm ci
-        working-directory: frontend
-      - run: npm run api:generate
-        working-directory: frontend
+      - run: docker compose build frontend
+      - run: docker compose run --rm --no-deps frontend npx --yes @redocly/cli lint /openapi/openapi.yaml
+      - run: docker compose run --rm --no-deps frontend npm run api:generate
       - name: Fail when the committed SDK differs from the one generated from the spec
         run: git diff --exit-code -- frontend/app/api/generated
 
@@ -111,45 +74,25 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: |
-            backend/package-lock.json
-            frontend/package-lock.json
       - name: Create the secrets
         run: |
-          mkdir -p backend/secrets docker/secrets
-          db_password=$(openssl rand -hex 32)
-          storage_secret_key=$(openssl rand -hex 32)
-          jwt_secret=$(openssl rand -hex 32)
-          echo "$db_password" > docker/secrets/db-password.txt
-          echo "$db_password" > backend/secrets/db_password
-          echo "$storage_secret_key" > docker/secrets/storage-secret-key.txt
-          echo "$storage_secret_key" > backend/secrets/storage_secret_key
-          echo "$jwt_secret" > docker/secrets/jwt-secret.txt
-          echo "$jwt_secret" > backend/secrets/jwt_secret
-          cp backend/env.example backend/.env.local
-      - name: Start the database and the storage
-        run: docker compose -f docker/docker-compose.yaml up -d --build --wait db storage
+          mkdir -p docker/secrets
+          openssl rand -hex 32 > docker/secrets/db-password.txt
+          openssl rand -hex 32 > docker/secrets/storage-secret-key.txt
+          openssl rand -hex 32 > docker/secrets/jwt-secret.txt
+      - run: docker compose build backend e2e
+      # Starts the database and the storage first
       - name: Migrate and seed
-        working-directory: backend
         run: |
-          npm ci
-          npm run db:migrate
-          npm run db:seed
+          docker compose run --rm backend npm run db:migrate
+          docker compose run --rm backend npm run db:seed
       # The API stops at startup while a migration is pending, so it starts after the migrations.
       - name: Start the API
         run: |
-          docker compose -f docker/docker-compose.yaml up -d --build backend
+          docker compose up -d backend
           curl --silent --output /dev/null --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000
-      - run: npm ci
-        working-directory: frontend
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
-      - run: npm run test:e2e
-        working-directory: frontend
+      # CI passes GitHub's CI=true on to Playwright, for its CI settings
+      - run: docker compose run --rm -e CI e2e
       - name: Upload the Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -160,7 +103,7 @@ jobs:
             frontend/test-results
       - name: Print the API's log
         if: failure()
-        run: docker compose -f docker/docker-compose.yaml logs backend
+        run: docker compose logs backend
 
   ci:
     if: always()
