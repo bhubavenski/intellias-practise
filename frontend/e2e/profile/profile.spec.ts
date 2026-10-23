@@ -3,6 +3,7 @@ import {
   createSignedInUser,
   createUser,
   fakeApi,
+  followUser,
   newUser,
   refreshTokenCookie,
   saveInterests,
@@ -119,6 +120,31 @@ test.describe('Profile page', () => {
       'href',
       'https://x.com/ivan_petrov'
     );
+  });
+
+  test('unfollows a reader from the Following list, and the Following count drops to 0', async ({
+    page,
+    request,
+    profilePage,
+    readerPage,
+  }) => {
+    const reader = await createUser(request);
+    const user = await createSignedInUser(page);
+    await followUser(request, user, reader);
+    await profilePage.goto();
+
+    await profilePage.followingButton.click();
+    await profilePage.followingDialog
+      .getByRole('button', { name: `Unfollow ${reader.name}` })
+      .click();
+    await expect(
+      profilePage.followingDialog.getByRole('button', { name: `Follow ${reader.name}` })
+    ).toBeVisible();
+    await profilePage.followingDialog.getByRole('button', { name: 'Close' }).click();
+
+    await expect(profilePage.followingButton).toHaveText('0');
+    await readerPage.goto(reader.id);
+    await expect(readerPage.followButton).toHaveText('Follow');
   });
 
   test.describe('deleting the account', () => {

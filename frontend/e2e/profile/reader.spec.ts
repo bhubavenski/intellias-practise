@@ -1,6 +1,7 @@
 import {
   createSignedInUser,
   createUser,
+  followUser,
   saveInterests,
   saveSocialLinks,
   uniqueName,
@@ -29,5 +30,43 @@ test.describe("Another reader's profile", () => {
     await readerPage.openAbout();
     await expect(readerPage.interests.getByRole('listitem')).toHaveText([topic]);
     await expect(page.getByRole('button', { name: /^Edit/ })).toHaveCount(0);
+  });
+
+  test.describe('following', () => {
+    test('follows the reader, counts the follower, and still shows "Following" after a reload', async ({
+      page,
+      request,
+      readerPage,
+    }) => {
+      const reader = await createUser(request);
+      await createSignedInUser(page);
+      await readerPage.goto(reader.id);
+
+      await readerPage.followButton.click();
+      await expect(readerPage.followButton).toHaveText('Following');
+      await expect(readerPage.stat('Followers')).toHaveText('1');
+      await page.reload();
+
+      await expect(readerPage.followButton).toHaveText('Following');
+      await expect(readerPage.stat('Followers')).toHaveText('1');
+    });
+
+    test('unfollows a followed reader from their profile', async ({
+      page,
+      request,
+      readerPage,
+    }) => {
+      const reader = await createUser(request);
+      const user = await createSignedInUser(page);
+      await followUser(request, user, reader);
+      await readerPage.goto(reader.id);
+
+      await readerPage.followButton.click();
+      await expect(readerPage.followButton).toHaveText('Follow');
+      await page.reload();
+
+      await expect(readerPage.followButton).toHaveText('Follow');
+      await expect(readerPage.stat('Followers')).toHaveText('0');
+    });
   });
 });
