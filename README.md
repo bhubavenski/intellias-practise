@@ -118,7 +118,7 @@ The frontend calls the SDK through [app/api/client.ts](frontend/app/api/client.t
 
 ### How the frontend reaches the API
 
-The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`:
+The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
 
 - Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
 - When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](docker/compose.yaml).

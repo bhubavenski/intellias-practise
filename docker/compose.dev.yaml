@@ -13,6 +13,8 @@ services:
       # The e2e tests run against this API and sign up far more users from one address than the
       # production limit allows
       - AUTH_RATE_LIMIT_MAX=1000000
+      # `npm start` in my-website/
+      - DOCS_ORIGIN=http://localhost:3001
     volumes:
       - ../backend:/app
       # Keeps the image's node_modules, built for Linux, from being hidden by the host's
