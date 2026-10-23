@@ -91,7 +91,9 @@ test.describe('Session', () => {
 
       await navbar.logOutButton.click();
 
-      await expect(navbar.alert).toHaveText("Can't reach the server. Check your connection.");
+      await expect(page.getByRole('alert')).toHaveText(
+        "Can't reach the server. Check your connection."
+      );
       await expect(navbar.logOutButton).toBeEnabled();
       await expect(navbar.profileLink).toBeVisible();
     });

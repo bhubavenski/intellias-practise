@@ -825,6 +825,7 @@ paths:
         exact match comes first, then the names that start with the query, then the rest, the
         closest first; of two equal ones, the tag that more users have. It needs no token: the
         catalog of tags is public.
+      security: []
       parameters:
         - name: query
           in: query
