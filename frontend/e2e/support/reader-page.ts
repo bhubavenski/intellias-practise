@@ -18,6 +18,18 @@ export class ReaderPage {
     return this.page.locator('section', { has: this.heading });
   }
 
+  get followButton() {
+    return this.overview.getByRole('button', { name: /^Follow/ });
+  }
+
+  /** The number of a stat under the reader's name, such as their followers. */
+  stat(label: 'Posts' | 'Followers' | 'Following' | 'Likes') {
+    return this.overview
+      .locator('div:has(> dt)')
+      .filter({ has: this.page.getByRole('term').filter({ hasText: label }) })
+      .getByRole('definition');
+  }
+
   get interests() {
     return this.page.getByRole('region', { name: 'Interests' });
   }

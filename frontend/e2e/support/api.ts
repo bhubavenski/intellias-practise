@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import type { Visibility } from '~/api/generated';
 import { API_URL, BASE_URL } from './env';
 
 export type Credentials = { name: string; password: string };
@@ -34,6 +35,14 @@ export function uniqueName() {
   return `Playwright${toLetters(Date.now(), LATIN)}${toLetters(random, LATIN)}`;
 }
 
+/**
+ * A word of random letters, to search posts by. The search also finds similar words, and the names
+ * of `uniqueName()` are alike, since they start with the time.
+ */
+export function randomWord() {
+  return Array.from({ length: 12 }, () => LATIN[Math.floor(Math.random() * LATIN.length)]).join('');
+}
+
 export function newUser(): Registration {
   const name = uniqueName();
   return { name, email: `${name.toLowerCase()}@example.com`, password: 'secret-password-1' };
@@ -67,7 +76,12 @@ export async function saveSocialLinks(
   expect(response.status(), "saving the test user's social links").toBe(200);
 }
 
-export type NewPost = { title: string; summary?: string; body?: string };
+export type NewPost = {
+  title: string;
+  summary?: string;
+  body?: string;
+  visibility?: Visibility;
+};
 
 /** Publishes a post straight through the API, as the user, and returns its id. */
 export async function createPost(
@@ -82,6 +96,55 @@ export async function createPost(
   expect(response.status(), "publishing the test user's post").toBe(201);
   const { post: created } = await response.json();
   return created.id;
+}
+
+/** Reposts a post straight through the API, as the user, without a text of its own. */
+export async function repostPost(request: APIRequestContext, user: RegisteredUser, postId: number) {
+  const response = await request.post(`${API_URL}/posts`, {
+    data: { repostOfId: postId },
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), 'reposting the post as the test user').toBe(201);
+}
+
+/** Comments on a post straight through the API, as the user. */
+export async function addComment(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  postId: number,
+  text: string
+) {
+  const response = await request.post(`${API_URL}/posts/${postId}/comments`, {
+    data: { text },
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), 'commenting on the post as the test user').toBe(201);
+}
+
+/** Saves the user's review of a book straight through the API, with only its overall score. */
+export async function saveBookReview(
+  request: APIRequestContext,
+  user: RegisteredUser,
+  openLibraryKey: string,
+  overall: number
+) {
+  const response = await request.put(`${API_URL}/books/${openLibraryKey}/review`, {
+    data: { scores: { overall } },
+    headers: { Authorization: `Bearer ${user.accessToken}` },
+  });
+  expect(response.status(), "saving the test user's review").toBe(200);
+}
+
+/** Makes `follower` follow `followed` straight through the API. */
+export async function followUser(
+  request: APIRequestContext,
+  follower: RegisteredUser,
+  followed: RegisteredUser
+) {
+  const response = await request.put(`${API_URL}/users/${followed.id}/follow`, {
+    headers: { Authorization: `Bearer ${follower.accessToken}` },
+  });
+  expect(response.status(), 'following the reader as the test user').toBe(204);
 }
 
 /** Saves a user's interests straight through the API, as the user. */

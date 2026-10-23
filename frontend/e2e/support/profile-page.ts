@@ -38,6 +38,15 @@ export class ProfilePage {
     return this.page.getByRole('region', { name: 'Social links' });
   }
 
+  /** The number of users followed, a button that opens their list. */
+  get followingButton() {
+    return this.profileSection.getByRole('button', { name: /^Following:/ });
+  }
+
+  get followingDialog() {
+    return this.page.getByRole('dialog', { name: 'Following' });
+  }
+
   /** Opens the interests' form, types each query and chooses its option, and saves. */
   async saveInterests(choices: { query: string; option: string }[]) {
     await this.openSettings();

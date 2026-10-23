@@ -23,6 +23,21 @@ test.describe('New post page', () => {
     await expect(article.getByText('They take time.')).toBeVisible();
   });
 
+  test('publishes a post for followers only, and marks it so on the post page', async ({
+    page,
+  }) => {
+    await createSignedInUser(page);
+    await open(page, '/posts/new');
+
+    await page.getByRole('textbox', { name: 'Title' }).fill('Only for my followers');
+    await page.getByRole('button', { name: /^Who sees it/ }).click();
+    await page.getByRole('option', { name: 'Followers' }).click();
+    await page.getByRole('button', { name: 'Publish' }).click();
+
+    await expect(page).toHaveURL(/\/posts\/\d+$/);
+    await expect(page.getByRole('article').getByText('Followers', { exact: true })).toBeVisible();
+  });
+
   test('comes back to the editor from "Create Post" after logging in', async ({
     page,
     request,
