@@ -6,6 +6,7 @@ export default defineConfig({
     env: {
       // Far above what the tests send; the rate limit's own tests give createApp a small one.
       AUTH_RATE_LIMIT_MAX: '1000000',
+      DOCS_ORIGIN: 'http://localhost:3001',
     },
     projects: [
       {

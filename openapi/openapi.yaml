@@ -17,9 +17,10 @@ info:
       of JavaScript, and `SameSite=Strict`. Only `POST /refresh` and `POST /signout` read it
       (`refreshTokenCookie`).
 
-    **Calling it from a browser.** The API accepts requests with cookies only from one origin,
-    `CORS_ORIGIN`: the frontend's, `http://localhost:5173` by default. Send them with
-    `credentials: 'include'`, so that the browser stores and sends the cookie.
+    **Calling it from a browser.** The API accepts requests with cookies only from the frontend's
+    origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's,
+    `DOCS_ORIGIN`, when it's set. Send them with `credentials: 'include'`, so that the browser
+    stores and sends the cookie.
 
     **Errors.** Every error body has the same shape: a `code` to branch on, and a `message` for
     people, which may change. A body that fails validation also lists the `issues`. An error this
@@ -2462,8 +2463,8 @@ components:
       example: 'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly'
     RetryAfter:
       description: |
-        Whole seconds until the client's window ends and it may send requests again. A frontend on
-        `CORS_ORIGIN` can read it too.
+        Whole seconds until the client's window ends and it may send requests again. A page on
+        `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
       schema:
         type: integer
         minimum: 0

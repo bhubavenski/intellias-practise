@@ -11,6 +11,8 @@ services:
     # The optional variables, with their defaults:
     # - CORS_ORIGIN, http://localhost:5173: the frontend's origin, the only one allowed to call the
     #   API with cookies. A path or a trailing slash is dropped.
+    # - DOCS_ORIGIN, none: the docs site's origin, also allowed to call the API with cookies, so that
+    #   its API page can send requests. A path or a trailing slash is dropped.
     # - LOG_LEVEL, info: the least severe level that's logged: debug, info, warn or error.
     # - LOG_FORMAT, json: how the console prints the entries: json, one line of JSON each, or
     #   pretty, indented and in color. The log files are always JSON.

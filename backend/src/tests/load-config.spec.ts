@@ -86,10 +86,10 @@ describe('loadConfig', () => {
     expect(config).toMatchObject({ AUTH_RATE_LIMIT_MAX: 1000, AUTH_RATE_LIMIT_WINDOW_MS: 60_000 });
   });
 
-  test('keeps only the origin of CORS_ORIGIN', () => {
-    const config = loadConfigWith({ CORS_ORIGIN: 'https://app.example.com/books/' });
+  test.each(['CORS_ORIGIN', 'DOCS_ORIGIN'] as const)('keeps only the origin of %s', (name) => {
+    const config = loadConfigWith({ [name]: 'https://app.example.com/books/' });
 
-    expect(config.CORS_ORIGIN).toBe('https://app.example.com');
+    expect(config[name]).toBe('https://app.example.com');
   });
 
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
@@ -113,6 +113,7 @@ describe('loadConfig', () => {
     ['LOG_FORMAT', 'color'],
     ['SLOW_QUERY_MS', '-1'],
     ['CORS_ORIGIN', 'localhost:5173'],
+    ['DOCS_ORIGIN', 'localhost:3001'],
     ['AUTH_RATE_LIMIT_MAX', '0'],
     ['AUTH_RATE_LIMIT_MAX', '2.5'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
