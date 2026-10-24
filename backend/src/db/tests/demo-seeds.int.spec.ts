@@ -1,13 +1,13 @@
 import fs from 'node:fs/promises';
+import { sql } from 'kysely';
 import request from 'supertest';
-import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createAppWithFakes } from '../../../test/app-with-fakes.ts';
 import {
   createFakeObjectStorage,
   type FakeObjectStorage,
 } from '../../../test/fake-object-storage.ts';
-import { createTestKnex } from '../../../test/knex.ts';
-import { CONFIG } from '../../config.ts';
+import { db } from '../db.ts';
 import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
@@ -21,7 +21,6 @@ import { upsertAuthors } from '../seeds/authors.ts';
 import { seed as seedBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
 
-const knex = createTestKnex(CONFIG);
 let storage: FakeObjectStorage;
 
 const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
@@ -34,16 +33,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-afterAll(async () => {
-  await knex.destroy();
-});
-
 /** The authors that the demo readers follow, from the authors seed's file, without the rest. */
 async function seedFollowedAuthors() {
   const keys = new Set(DEMO_READERS.flatMap((reader) => reader.followedAuthorKeys));
   const authors: SeedAuthor[] = JSON.parse(await fs.readFile(AUTHORS_FILE, 'utf8'));
   await upsertAuthors(
-    knex,
+    db,
     authors.filter((author) => keys.has(author.openLibraryKey))
   );
 }
@@ -51,21 +46,29 @@ async function seedFollowedAuthors() {
 
 /** A demo reader's id, and an access token from signing in with the demo password. */
 async function signInAsDemoReader(app: ReturnType<typeof createAppWithFakes>, name: string) {
-  const [{ id }] = await knex('user').select('id').where('name', name);
+  const { id } = await db
+    .selectFrom('user')
+    .select('id')
+    .where('name', '=', name)
+    .executeTakeFirstOrThrow();
   const response = await request(app).post('/signin').send({ name, password: DEMO_PASSWORD });
-  return { id: id as number, accessToken: response.body.accessToken as string };
+  return { id, accessToken: response.body.accessToken as string };
+}
+
+function findUserByName(name: string) {
+  return db.selectFrom('user').select('id').where('name', '=', name).executeTakeFirst();
 }
 
 async function runDemoSeeds() {
-  await seedReaders(knex);
-  await seedPosts(knex, storage);
-  await seedCommentsAndLikes(knex);
-  await seedReviews(knex);
+  await seedReaders(db);
+  await seedPosts(db, storage);
+  await seedCommentsAndLikes(db);
+  await seedReviews(db);
 }
 
 async function countRows(table: string): Promise<number> {
-  const row = await knex(table).count({ count: '*' }).first();
-  return Number(row?.count);
+  const { rows } = await sql<{ count: string }>`select count(*) from ${sql.table(table)}`.execute(db);
+  return Number(rows[0]!.count);
 }
 
 async function countAllRows() {
@@ -97,9 +100,9 @@ const COVER_COUNT = DEMO_POSTS.filter((post) => post.cover !== null).length;
 describe('the demo seeds', () => {
   describe('after the tags, the authors and the books', () => {
     beforeEach(async () => {
-      await seedTags(knex);
+      await seedTags(db);
       await seedFollowedAuthors();
-      await seedBooks(knex);
+      await seedBooks(db);
     });
 
     test('lets every demo reader log in with the demo password', async () => {
@@ -161,9 +164,11 @@ describe('the demo seeds', () => {
     test('adds the written reviews, and more than 10 reviews without a text by each reader', async () => {
       await runDemoSeeds();
 
-      const reviews: { name: string; text: string }[] = await knex('book_review')
-        .join('user', 'user.id', 'book_review.userId')
-        .select('user.name', 'book_review.text');
+      const reviews = await db
+        .selectFrom('book_review')
+        .innerJoin('user', 'user.id', 'book_review.userId')
+        .select(['user.name', 'book_review.text'])
+        .execute();
 
       const written = reviews.filter((review) => review.text !== '');
       expect(written).toHaveLength(WRITTEN_REVIEWS.length);
@@ -198,21 +203,24 @@ describe('the demo seeds', () => {
 
     test("keeps a reader's account and the users who aren't demo readers when run again", async () => {
       await runDemoSeeds();
-      const [ivanBefore] = await knex('user').select('id').where('name', 'ivan');
-      await knex('user').insert({ name: 'teodor', password: 'hash', email: 'teodor@example.com' });
+      const ivanBefore = await findUserByName('ivan');
+      await db
+        .insertInto('user')
+        .values({ name: 'teodor', password: 'hash', email: 'teodor@example.com' })
+        .execute();
 
       await runDemoSeeds();
 
-      const [ivanAfter] = await knex('user').select('id').where('name', 'ivan');
-      expect(ivanAfter.id).toBe(ivanBefore.id);
-      expect(await knex('user').where('name', 'teodor').first()).toBeDefined();
+      const ivanAfter = await findUserByName('ivan');
+      expect(ivanAfter?.id).toBe(ivanBefore?.id);
+      expect(await findUserByName('teodor')).toBeDefined();
     });
   });
 
   test('fails with a message to run the tags seed first when it has not run', async () => {
     await seedFollowedAuthors();
 
-    await expect(seedReaders(knex)).rejects.toThrow(
+    await expect(seedReaders(db)).rejects.toThrow(
       'Could not find the tag "software engineering": run the seeds before it first'
     );
   });
@@ -220,7 +228,7 @@ describe('the demo seeds', () => {
   test('refuses to run with NODE_ENV=production, before writing anything', async () => {
     vi.stubEnv('NODE_ENV', 'production');
 
-    await expect(seedReaders(knex)).rejects.toThrow('they do not run in production');
+    await expect(seedReaders(db)).rejects.toThrow('they do not run in production');
     expect(await countRows('user')).toBe(0);
   });
 });

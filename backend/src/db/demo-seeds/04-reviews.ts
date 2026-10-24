@@ -1,6 +1,6 @@
 import type { Selectable } from 'kysely';
-import type { Knex } from 'knex';
-import type { Book as DbBook } from '../generated/schema.generated.ts';
+import type { Kysely } from 'kysely';
+import type { Book as DbBook, DB } from '../generated/schema.generated.ts';
 import { findDemoReaderIds, hoursAgo, idOf, refuseInProduction } from '../demo-data/lookups.ts';
 import { DEMO_READERS } from '../demo-data/readers.ts';
 import { makeDemoScores, stableFraction } from '../demo-data/review-scores.ts';
@@ -35,10 +35,10 @@ type ReviewRow = DemoScores & {
  * reviews, so that the best known books get several reviews. The books are picked the same way on
  * every run.
  */
-export async function seed(knex: Knex): Promise<void> {
+export async function seed(db: Kysely<DB>): Promise<void> {
   refuseInProduction();
-  const readerIds = await findDemoReaderIds(knex);
-  const knownBooks = await findWrittenReviewBooks(knex);
+  const readerIds = await findDemoReaderIds(db);
+  const knownBooks = await findWrittenReviewBooks(db);
   const knownBookIds = new Map([...knownBooks].map(([key, book]) => [key, book.id]));
 
   const rows = new Map<string, ReviewRow>();
@@ -47,7 +47,7 @@ export async function seed(knex: Knex): Promise<void> {
     const knownBooksScored = [...knownBooks.values()].filter(
       (book) => stableFraction(reader.name, book.openLibraryKey, 'known') < KNOWN_BOOK_SHARE
     );
-    const interestBooks = await pickScoredBooks(knex, userId, reader.name);
+    const interestBooks = await pickScoredBooks(db, userId, reader.name);
     for (const book of [...interestBooks, ...knownBooksScored]) {
       const place = stableFraction(reader.name, book.openLibraryKey, 'date');
       const createdAt = hoursAgo(place * REVIEW_PERIOD_HOURS);
@@ -69,11 +69,17 @@ export async function seed(knex: Knex): Promise<void> {
     rows.set(`${userId}/${bookId}`, review);
   }
 
-  await knex.transaction(async (trx) => {
-    await trx('book_review').whereIn('userId', [...readerIds.values()]).delete();
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .deleteFrom('book_review')
+      .where('userId', 'in', [...readerIds.values()])
+      .execute();
     const reviews = [...rows.values()];
     for (let start = 0; start < reviews.length; start += BATCH_SIZE) {
-      await trx('book_review').insert(reviews.slice(start, start + BATCH_SIZE));
+      await trx
+        .insertInto('book_review')
+        .values(reviews.slice(start, start + BATCH_SIZE))
+        .execute();
     }
   });
 }
@@ -84,15 +90,18 @@ export async function seed(knex: Knex): Promise<void> {
  * same books and a book gets several reviews.
  */
 async function pickScoredBooks(
-  knex: Knex,
+  db: Kysely<DB>,
   userId: number,
   readerName: string
 ): Promise<CatalogBookRow[]> {
-  const books: CatalogBookRow[] = await knex('book')
-    .distinct('book.id', 'book.openLibraryKey', 'book.firstPublishYear')
-    .join('book_tag_xref', 'book_tag_xref.bookId', 'book.id')
-    .join('user_tag_xref', 'user_tag_xref.tagId', 'book_tag_xref.tagId')
-    .where('user_tag_xref.userId', userId);
+  const books: CatalogBookRow[] = await db
+    .selectFrom('book')
+    .innerJoin('book_tag_xref', 'book_tag_xref.bookId', 'book.id')
+    .innerJoin('user_tag_xref', 'user_tag_xref.tagId', 'book_tag_xref.tagId')
+    .where('user_tag_xref.userId', '=', userId)
+    .select(['book.id', 'book.openLibraryKey', 'book.firstPublishYear'])
+    .distinct()
+    .execute();
 
   return books
     .map((book) => {
@@ -106,10 +115,12 @@ async function pickScoredBooks(
 }
 
 /** The books with written reviews, by key. */
-async function findWrittenReviewBooks(knex: Knex): Promise<Map<string, CatalogBookRow>> {
+async function findWrittenReviewBooks(db: Kysely<DB>): Promise<Map<string, CatalogBookRow>> {
   const keys = WRITTEN_REVIEWS.map((review) => review.bookKey);
-  const rows: CatalogBookRow[] = await knex('book')
-    .select('id', 'openLibraryKey', 'firstPublishYear')
-    .whereIn('openLibraryKey', keys);
+  const rows: CatalogBookRow[] = await db
+    .selectFrom('book')
+    .select(['id', 'openLibraryKey', 'firstPublishYear'])
+    .where('openLibraryKey', 'in', keys)
+    .execute();
   return new Map(rows.map((row) => [row.openLibraryKey, row]));
 }

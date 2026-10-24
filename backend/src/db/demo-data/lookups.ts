@@ -1,4 +1,5 @@
-import type { Knex } from 'knex';
+import type { Kysely } from 'kysely';
+import type { DB } from '../generated/schema.generated.ts';
 import { DEMO_READERS } from './readers.ts';
 import type { DemoPostRef } from './posts.ts';
 
@@ -21,14 +22,20 @@ export function hoursAfter(date: Date, hours: number): Date {
   return new Date(date.getTime() + hours * HOUR_MS);
 }
 
-/** The ids of the demo readers that exist, by name. */
-export async function findDemoReaderIds(knex: Knex): Promise<Map<string, number>> {
-  const rows: { id: number; name: string }[] = await knex('user')
-    .select('id', 'name')
-    .whereIn(
+/** The ids of the demo readers, by name. Stops when there are none, since the readers seed hasn't run. */
+export async function findDemoReaderIds(db: Kysely<DB>): Promise<Map<string, number>> {
+  const rows = await db
+    .selectFrom('user')
+    .select(['id', 'name'])
+    .where(
       'name',
+      'in',
       DEMO_READERS.map((reader) => reader.name)
-    );
+    )
+    .execute();
+  if (rows.length === 0) {
+    throw new Error('Could not find the demo readers: run the readers seed before it first');
+  }
   return new Map(rows.map((row) => [row.name, row.id]));
 }
 
@@ -46,18 +53,21 @@ export function postKeyOf({ author, title }: DemoPostRef): string {
 
 /** The demo readers' titled posts, by `postKeyOf`, with when they were published. */
 export async function findDemoPosts(
-  knex: Knex
+  db: Kysely<DB>
 ): Promise<Map<string, { id: number; createdAt: Date }>> {
-  const readerIds = await findDemoReaderIds(knex);
-  const rows: { id: number; createdAt: Date; author: string; title: string }[] = await knex(
-    'content'
-  )
-    .join('post', 'post.contentId', 'content.id')
-    .join('user', 'user.id', 'content.authorId')
-    .select('content.id', 'content.createdAt', 'user.name as author', 'post.title')
-    .whereIn('content.authorId', [...readerIds.values()])
-    .whereNotNull('post.title');
+  const readerIds = await findDemoReaderIds(db);
+  const rows = await db
+    .selectFrom('content')
+    .innerJoin('post', 'post.contentId', 'content.id')
+    .innerJoin('user', 'user.id', 'content.authorId')
+    .select(['content.id', 'content.createdAt', 'user.name as author', 'post.title'])
+    .where('content.authorId', 'in', [...readerIds.values()])
+    .where('post.title', 'is not', null)
+    .execute();
   return new Map(
-    rows.map((row) => [postKeyOf(row), { id: row.id, createdAt: new Date(row.createdAt) }])
+    rows.map((row) => [
+      postKeyOf({ author: row.author, title: row.title! }),
+      { id: row.id, createdAt: new Date(row.createdAt) },
+    ])
   );
 }

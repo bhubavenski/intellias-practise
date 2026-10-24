@@ -1,17 +1,19 @@
 import bcrypt from 'bcrypt';
-import type { Knex } from 'knex';
+import type { Kysely } from 'kysely';
 import { PASSWORD_SALT_ROUNDS } from '../../features/user/user.service.ts';
 import { findDemoReaderIds, idOf, refuseInProduction } from '../demo-data/lookups.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
+import type { DB } from '../generated/schema.generated.ts';
 
 /** The readers with their profiles: bio, links, interests, followed authors and readers. */
-export async function seed(knex: Knex): Promise<void> {
+export async function seed(db: Kysely<DB>): Promise<void> {
   refuseInProduction();
   const password = await bcrypt.hash(DEMO_PASSWORD, PASSWORD_SALT_ROUNDS);
 
-  await knex.transaction(async (trx) => {
-    await trx('user')
-      .insert(
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto('user')
+      .values(
         DEMO_READERS.map(({ name, email, emailIsPublic, bio }) => ({
           name,
           email,
@@ -20,18 +22,25 @@ export async function seed(knex: Knex): Promise<void> {
           password,
         }))
       )
-      .onConflict('name')
-      .merge(['email', 'emailIsPublic', 'bio', 'password']);
+      .onConflict((conflict) =>
+        conflict.column('name').doUpdateSet((eb) => ({
+          email: eb.ref('excluded.email'),
+          emailIsPublic: eb.ref('excluded.emailIsPublic'),
+          bio: eb.ref('excluded.bio'),
+          password: eb.ref('excluded.password'),
+        }))
+      )
+      .execute();
 
     const readerIds = await findDemoReaderIds(trx);
     const userIds = [...readerIds.values()];
     const tagIds = await findTagIds(trx);
     const authorIds = await findAuthorIds(trx);
 
-    await trx('user_social_link').whereIn('userId', userIds).delete();
-    await trx('user_tag_xref').whereIn('userId', userIds).delete();
-    await trx('user_author_xref').whereIn('userId', userIds).delete();
-    await trx('user_follow_xref').whereIn('followerId', userIds).delete();
+    await trx.deleteFrom('user_social_link').where('userId', 'in', userIds).execute();
+    await trx.deleteFrom('user_tag_xref').where('userId', 'in', userIds).execute();
+    await trx.deleteFrom('user_author_xref').where('userId', 'in', userIds).execute();
+    await trx.deleteFrom('user_follow_xref').where('followerId', 'in', userIds).execute();
 
     for (const reader of DEMO_READERS) {
       const userId = idOf(readerIds, reader.name, 'reader');
@@ -41,47 +50,53 @@ export async function seed(knex: Knex): Promise<void> {
         platform,
         url,
       }));
-      if (links.length > 0) await trx('user_social_link').insert(links);
+      if (links.length > 0) await trx.insertInto('user_social_link').values(links).execute();
 
       const interests = reader.interests.map((name, position) => ({
         userId,
         tagId: idOf(tagIds, name.toLowerCase(), 'tag'),
         position,
       }));
-      if (interests.length > 0) await trx('user_tag_xref').insert(interests);
+      if (interests.length > 0) await trx.insertInto('user_tag_xref').values(interests).execute();
 
       const followed = reader.followedAuthorKeys.map((key, position) => ({
         userId,
         authorId: idOf(authorIds, key, 'author'),
         position,
       }));
-      if (followed.length > 0) await trx('user_author_xref').insert(followed);
+      if (followed.length > 0) await trx.insertInto('user_author_xref').values(followed).execute();
 
       const followedReaders = reader.followedReaders.map((name) => ({
         followerId: userId,
         followedId: idOf(readerIds, name, 'reader'),
       }));
-      if (followedReaders.length > 0) await trx('user_follow_xref').insert(followedReaders);
+      if (followedReaders.length > 0) {
+        await trx.insertInto('user_follow_xref').values(followedReaders).execute();
+      }
     }
   });
 }
 
 /** The tags of the tags seed, by their normalized name. */
-async function findTagIds(knex: Knex): Promise<Map<string, number>> {
+async function findTagIds(db: Kysely<DB>): Promise<Map<string, number>> {
   const names = DEMO_READERS.flatMap((reader) => reader.interests).map((name) =>
     name.toLowerCase()
   );
-  const rows: { id: number; normalizedName: string }[] = await knex('tag')
-    .select('id', 'normalizedName')
-    .whereIn('normalizedName', names);
-  return new Map(rows.map((row) => [row.normalizedName, row.id]));
+  const rows = await db
+    .selectFrom('tag')
+    .select(['id', 'normalizedName'])
+    .where('normalizedName', 'in', names)
+    .execute();
+  return new Map(rows.map((row) => [row.normalizedName!, row.id]));
 }
 
 /** The authors of the authors seed, by their Open Library key. */
-async function findAuthorIds(knex: Knex): Promise<Map<string, number>> {
+async function findAuthorIds(db: Kysely<DB>): Promise<Map<string, number>> {
   const keys = DEMO_READERS.flatMap((reader) => reader.followedAuthorKeys);
-  const rows: { id: number; openLibraryKey: string }[] = await knex('author')
-    .select('id', 'openLibraryKey')
-    .whereIn('openLibraryKey', keys);
+  const rows = await db
+    .selectFrom('author')
+    .select(['id', 'openLibraryKey'])
+    .where('openLibraryKey', 'in', keys)
+    .execute();
   return new Map(rows.map((row) => [row.openLibraryKey, row.id]));
 }

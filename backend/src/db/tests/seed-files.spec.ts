@@ -18,9 +18,10 @@ async function seedFiles(): Promise<string[]> {
   return files.flat();
 }
 
-// Knex runs the seeds with Node's own TypeScript support, which can't load the app's modules that
-// need compiling, such as the repos. Vitest compiles every file, so only Node shows the error.
-test('loads every seed file in Node without compiling it, as knex runs the seeds', async () => {
+// The seed runner loads the seeds with Node's own TypeScript support, which can't load the app's
+// modules that need compiling, such as the repos. Vitest compiles every file, so only Node shows
+// the error.
+test('loads every seed file in Node without compiling it, as the seed runner does', async () => {
   const files = await seedFiles();
 
   const { stdout } = await run('node', [

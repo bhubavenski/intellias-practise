@@ -1,4 +1,4 @@
-import type { Knex } from 'knex';
+import type { Kysely } from 'kysely';
 import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import {
   findDemoPosts,
@@ -8,18 +8,19 @@ import {
   postKeyOf,
   refuseInProduction,
 } from '../demo-data/lookups.ts';
+import type { DB } from '../generated/schema.generated.ts';
 
 /** Replaces the demo readers' comments, replies and likes on the demo posts. */
-export async function seed(knex: Knex): Promise<void> {
+export async function seed(db: Kysely<DB>): Promise<void> {
   refuseInProduction();
 
-  await knex.transaction(async (trx) => {
+  await db.transaction().execute(async (trx) => {
     const readerIds = await findDemoReaderIds(trx);
     const userIds = [...readerIds.values()];
     const posts = await findDemoPosts(trx);
 
-    await trx('comment').whereIn('authorId', userIds).delete();
-    await trx('content_like_xref').whereIn('userId', userIds).delete();
+    await trx.deleteFrom('comment').where('authorId', 'in', userIds).execute();
+    await trx.deleteFrom('content_like_xref').where('userId', 'in', userIds).execute();
 
     for (const comment of DEMO_COMMENTS) {
       const post = posts.get(postKeyOf(comment.post));
@@ -55,13 +56,16 @@ export async function seed(knex: Knex): Promise<void> {
       if (post === undefined)
         throw new Error(`Could not find the post "${postKeyOf(ref)}" to like`);
 
-      await trx('content_like_xref').insert(
-        likedBy.map((name, index) => ({
-          userId: idOf(readerIds, name, 'reader'),
-          contentId: post.id,
-          createdAt: hoursAfter(post.createdAt, index + 1),
-        }))
-      );
+      await trx
+        .insertInto('content_like_xref')
+        .values(
+          likedBy.map((name, index) => ({
+            userId: idOf(readerIds, name, 'reader'),
+            contentId: post.id,
+            createdAt: hoursAfter(post.createdAt, index + 1),
+          }))
+        )
+        .execute();
     }
   });
 }
@@ -74,13 +78,17 @@ type NewComment = {
   createdAt: Date;
 };
 
-async function insertComment(knex: Knex, comment: NewComment): Promise<number> {
-  const [row]: { id: number }[] = await knex('comment').insert(comment).returning('id');
-  return row!.id;
+async function insertComment(db: Kysely<DB>, comment: NewComment): Promise<number> {
+  const row = await db
+    .insertInto('comment')
+    .values(comment)
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
 }
 
 async function likeComment(
-  knex: Knex,
+  db: Kysely<DB>,
   readerIds: Map<string, number>,
   commentId: number,
   likedBy: string[],
@@ -88,11 +96,14 @@ async function likeComment(
 ) {
   if (likedBy.length === 0) return;
 
-  await knex('comment_like_xref').insert(
-    likedBy.map((name, index) => ({
-      userId: idOf(readerIds, name, 'reader'),
-      commentId,
-      createdAt: hoursAfter(commentedAt, index + 1),
-    }))
-  );
+  await db
+    .insertInto('comment_like_xref')
+    .values(
+      likedBy.map((name, index) => ({
+        userId: idOf(readerIds, name, 'reader'),
+        commentId,
+        createdAt: hoursAfter(commentedAt, index + 1),
+      }))
+    )
+    .execute();
 }

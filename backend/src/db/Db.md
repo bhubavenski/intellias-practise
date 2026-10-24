@@ -24,10 +24,10 @@
 | [scripts/](./scripts/) | no | The generators and what they need: the three `*.script.ts` files, the code that picks authors and books out of Open Library's answers, and the list of books to leave out. |
 | [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
-| [seeds/](./seeds/) | no | The data that the app needs in the tables, one knex seed per table. The authors and the books come from the generated JSON files. |
-| [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since knex runs every file of a seeds directory. |
+| [seeds/](./seeds/) | no | The data that the app needs in the tables, one seed per table. The authors and the books come from the generated JSON files. |
+| [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since the seed runner runs every file of a seeds directory. |
 
-`db.ts`, knex and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
+`db.ts`, knex, the seed runner and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
 
 ## The database is the source of truth
 
@@ -107,7 +107,7 @@ There are two kinds of seeds:
 - [seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalogs of authors and books and the tags offered before users add their own. It runs in every environment, production too, after the migrations. A seed can run any number of times: [authors.ts](./seeds/authors.ts) and [books.ts](./seeds/books.ts) add the rows whose Open Library key is new and update the others, books.ts also replacing a book's tags with the file's, and [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet. Nothing deletes a row that a seed no longer has.
 - [demo-seeds/](./demo-seeds/) makes up readers with profiles who follow each other, posts with covers, reposts, comments, likes and book reviews, so that a local app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' posts, comments, likes and reviews, and keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags, the followed authors and the books, and MinIO, for the covers. They refuse to run with `NODE_ENV=production`, since anyone could sign in as a demo reader.
 
-Knex runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
+[run-seeds.script.ts](./scripts/run-seeds.script.ts) runs the files of a seeds folder in the order of their names, each one exporting `seed(db)` that gets a Kysely instance. Knex is for the migrations only. Node runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
 
 | Command | What it does |
 |---|---|

@@ -18,8 +18,8 @@ WORKDIR /app
 COPY ./package.json ./package-lock.json ./
 RUN npm ci --omit=dev
 
-# The TypeScript sources stay next to dist/: the knex CLI runs the migrations and the seeds from
-# them, and the app looks there for the migrations it hasn't run
+# The TypeScript sources stay next to dist/: the knex CLI runs the migrations and the seed runner the
+# seeds from them, and the app looks there for the migrations it hasn't run
 FROM node:24-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app

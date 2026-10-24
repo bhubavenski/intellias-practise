@@ -1,27 +1,27 @@
-import { afterAll, expect, test } from 'vitest';
-import { createTestKnex } from '../../../test/knex.ts';
-import { CONFIG } from '../../config.ts';
+import { expect, test } from 'vitest';
+import { db } from '../db.ts';
 import { seed, upsertAuthors } from '../seeds/authors.ts';
 
-const knex = createTestKnex(CONFIG);
-
-afterAll(async () => {
-  await knex.destroy();
-});
-
 async function countAuthors(): Promise<number> {
-  const row = await knex('author').count({ count: '*' }).first();
-  return Number(row?.count);
+  const row = await db
+    .selectFrom('author')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .executeTakeFirstOrThrow();
+  return Number(row.count);
 }
 
 async function authorsInTheCatalog() {
-  return knex('author').select('openLibraryKey', 'name', 'topWork').orderBy('openLibraryKey');
+  return db
+    .selectFrom('author')
+    .select(['openLibraryKey', 'name', 'topWork'])
+    .orderBy('openLibraryKey')
+    .execute();
 }
 
 test('updates an author whose key is in the catalog, and adds the new ones', async () => {
-  await upsertAuthors(knex, [{ openLibraryKey: 'OL1A', name: 'R. C. Martin', topWork: null }]);
+  await upsertAuthors(db, [{ openLibraryKey: 'OL1A', name: 'R. C. Martin', topWork: null }]);
 
-  await upsertAuthors(knex, [
+  await upsertAuthors(db, [
     { openLibraryKey: 'OL1A', name: 'Robert C. Martin', topWork: 'Clean Code' },
     { openLibraryKey: 'OL2A', name: 'Kent Beck', topWork: 'Extreme programming explained' },
   ]);
@@ -33,10 +33,10 @@ test('updates an author whose key is in the catalog, and adds the new ones', asy
 });
 
 test('loads every author of the seed file, and keeps one row each when run again', async () => {
-  await seed(knex);
+  await seed(db);
   const loaded = await countAuthors();
 
-  await seed(knex);
+  await seed(db);
 
   expect(loaded).toBeGreaterThan(10_000);
   expect(await countAuthors()).toBe(loaded);

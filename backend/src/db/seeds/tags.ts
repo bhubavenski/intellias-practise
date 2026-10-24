@@ -1,4 +1,5 @@
-import type { Knex } from 'knex';
+import type { Kysely } from 'kysely';
+import type { DB } from '../generated/schema.generated.ts';
 
 /** The subjects the community reads, offered before any user has added a tag of their own. */
 export const TAG_NAMES = [
@@ -34,14 +35,17 @@ export const TAG_NAMES = [
   'Classics',
 ];
 
-export async function seed(knex: Knex): Promise<void> {
-  await insertTags(knex, TAG_NAMES);
+export async function seed(db: Kysely<DB>): Promise<void> {
+  await insertTags(db, TAG_NAMES);
 }
 
 /** Adds the names that aren't a tag yet; a tag that a user already wrote differently is kept. */
-export async function insertTags(knex: Knex, names: string[]): Promise<void> {
-  await knex('tag')
-    .insert(names.map((name) => ({ name })))
-    .onConflict('normalizedName')
-    .ignore();
+export async function insertTags(db: Kysely<DB>, names: string[]): Promise<void> {
+  if (names.length === 0) return;
+
+  await db
+    .insertInto('tag')
+    .values(names.map((name) => ({ name })))
+    .onConflict((conflict) => conflict.column('normalizedName').doNothing())
+    .execute();
 }

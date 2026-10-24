@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Knex } from 'knex';
+import type { Kysely } from 'kysely';
 import sharp from 'sharp';
 import { objectKeyOf, STORED_TYPE } from '../../features/image/image.service.ts';
 import type { ObjectStorage } from '../../lib/object-storage.ts';
@@ -13,87 +13,94 @@ import {
   refuseInProduction,
 } from '../demo-data/lookups.ts';
 import { DEMO_POSTS, DEMO_REPOSTS, type DemoCover } from '../demo-data/posts.ts';
+import type { DB } from '../generated/schema.generated.ts';
 
 const COVER_WIDTH = 1600;
 const COVER_HEIGHT = 900;
 
-export async function seed(knex: Knex): Promise<void> {
+export async function seed(db: Kysely<DB>): Promise<void> {
   refuseInProduction();
   await objectStorage.ensureBucket();
-  await seedPosts(knex, objectStorage);
+  await seedPosts(db, objectStorage);
 }
 
 /**
  * Replaces the demo readers' posts, reposts and covers. Their likes and comments go with them, so
  * the comments seed runs after this one.
  */
-export async function seedPosts(knex: Knex, storage: ObjectStorage): Promise<void> {
-  const readerIds = await findDemoReaderIds(knex);
-  await deleteDemoContent(knex, storage, [...readerIds.values()]);
+export async function seedPosts(db: Kysely<DB>, storage: ObjectStorage): Promise<void> {
+  const readerIds = await findDemoReaderIds(db);
+  await deleteDemoContent(db, storage, [...readerIds.values()]);
 
-  const bookIds = await findBookIds(knex);
-  const tagIds = await findTagIds(knex);
+  const bookIds = await findBookIds(db);
+  const tagIds = await findTagIds(db);
 
   for (const post of DEMO_POSTS) {
     const authorId = idOf(readerIds, post.author, 'reader');
     const createdAt = hoursAgo(post.daysAgo * 24);
-    const coverImageId = post.cover ? await storeCover(knex, storage, authorId, post.cover) : null;
+    const coverImageId = post.cover ? await storeCover(db, storage, authorId, post.cover) : null;
     const bookId = post.bookKey === null ? null : idOf(bookIds, post.bookKey, 'book');
 
-    const contentId = await insertContent(knex, {
+    const contentId = await insertContent(db, {
       authorId,
       visibility: post.visibility,
       bookId,
       createdAt,
     });
-    await knex('post').insert({
-      contentId,
-      title: post.title,
-      summary: post.summary,
-      body: post.body,
-      coverImageId,
-      isRepost: false,
-    });
+    await db
+      .insertInto('post')
+      .values({
+        contentId,
+        title: post.title,
+        summary: post.summary,
+        body: post.body,
+        coverImageId,
+        isRepost: false,
+      })
+      .execute();
 
     const tags = post.tags.map((name, position) => ({
       contentId,
       tagId: idOf(tagIds, name.toLowerCase(), 'tag'),
       position,
     }));
-    if (tags.length > 0) await knex('content_tag_xref').insert(tags);
+    if (tags.length > 0) await db.insertInto('content_tag_xref').values(tags).execute();
   }
 
-  const posts = await findDemoPosts(knex);
+  const posts = await findDemoPosts(db);
   for (const repost of DEMO_REPOSTS) {
     const original = posts.get(postKeyOf(repost.repostOf));
     if (original === undefined) {
       throw new Error(`Could not find the post "${postKeyOf(repost.repostOf)}" to repost`);
     }
 
-    const contentId = await insertContent(knex, {
+    const contentId = await insertContent(db, {
       authorId: idOf(readerIds, repost.author, 'reader'),
       visibility: 'public',
       bookId: null,
       createdAt: hoursAgo(repost.daysAgo * 24),
     });
-    await knex('post').insert({
-      contentId,
-      title: null,
-      summary: null,
-      body: repost.body,
-      coverImageId: null,
-      repostOfId: original.id,
-      isRepost: true,
-    });
+    await db
+      .insertInto('post')
+      .values({
+        contentId,
+        title: null,
+        summary: null,
+        body: repost.body,
+        coverImageId: null,
+        repostOfId: original.id,
+        isRepost: true,
+      })
+      .execute();
   }
 }
 
 /** The posts first, so that no post still shows a cover when the covers are deleted. */
-async function deleteDemoContent(knex: Knex, storage: ObjectStorage, userIds: number[]) {
-  await knex('content').whereIn('authorId', userIds).delete();
+async function deleteDemoContent(db: Kysely<DB>, storage: ObjectStorage, userIds: number[]) {
+  await db.deleteFrom('content').where('authorId', 'in', userIds).execute();
 
-  const images: { id: string }[] = await knex('image').select('id').whereIn('ownerId', userIds);
-  await knex('image').whereIn('ownerId', userIds).delete();
+  const images = await db.selectFrom('image').select('id').where('ownerId', 'in', userIds).execute();
+  await db.deleteFrom('image').where('ownerId', 'in', userIds).execute();
   for (const { id } of images) await storage.delete(objectKeyOf(id));
 }
 
@@ -104,28 +111,33 @@ type NewContent = {
   createdAt: Date;
 };
 
-async function insertContent(knex: Knex, content: NewContent): Promise<number> {
-  const [row]: { id: number }[] = await knex('content')
-    .insert({ ...content, kind: 'post', updatedAt: content.createdAt })
-    .returning('id');
-  return row!.id;
+async function insertContent(db: Kysely<DB>, content: NewContent): Promise<number> {
+  const row = await db
+    .insertInto('content')
+    .values({ ...content, kind: 'post', updatedAt: content.createdAt })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
 }
 
 /**
  * Stores the cover as the upload stores an image: a WebP under its id, with its row. The repos and
- * the image service aren't used, since knex runs the seeds as TypeScript without compiling them.
+ * the image service aren't used, since the seeds run as TypeScript without compiling it.
  */
-async function storeCover(knex: Knex, storage: ObjectStorage, ownerId: number, cover: DemoCover) {
+async function storeCover(db: Kysely<DB>, storage: ObjectStorage, ownerId: number, cover: DemoCover) {
   const id = randomUUID();
   const file = await drawCover(cover);
   await storage.put(objectKeyOf(id), file, STORED_TYPE);
-  await knex('image').insert({
-    id,
-    ownerId,
-    width: COVER_WIDTH,
-    height: COVER_HEIGHT,
-    sizeBytes: file.length,
-  });
+  await db
+    .insertInto('image')
+    .values({
+      id,
+      ownerId,
+      width: COVER_WIDTH,
+      height: COVER_HEIGHT,
+      sizeBytes: file.length,
+    })
+    .execute();
   return id;
 }
 
@@ -148,18 +160,22 @@ function drawCover({ from, to }: DemoCover): Promise<Buffer> {
   return sharp(Buffer.from(svg)).webp({ quality: 85 }).toBuffer();
 }
 
-async function findBookIds(knex: Knex): Promise<Map<string, number>> {
+async function findBookIds(db: Kysely<DB>): Promise<Map<string, number>> {
   const keys = DEMO_POSTS.flatMap((post) => (post.bookKey === null ? [] : [post.bookKey]));
-  const rows: { id: number; openLibraryKey: string }[] = await knex('book')
-    .select('id', 'openLibraryKey')
-    .whereIn('openLibraryKey', keys);
+  const rows = await db
+    .selectFrom('book')
+    .select(['id', 'openLibraryKey'])
+    .where('openLibraryKey', 'in', keys)
+    .execute();
   return new Map(rows.map((row) => [row.openLibraryKey, row.id]));
 }
 
-async function findTagIds(knex: Knex): Promise<Map<string, number>> {
+async function findTagIds(db: Kysely<DB>): Promise<Map<string, number>> {
   const names = DEMO_POSTS.flatMap((post) => post.tags).map((name) => name.toLowerCase());
-  const rows: { id: number; normalizedName: string }[] = await knex('tag')
-    .select('id', 'normalizedName')
-    .whereIn('normalizedName', names);
-  return new Map(rows.map((row) => [row.normalizedName, row.id]));
+  const rows = await db
+    .selectFrom('tag')
+    .select(['id', 'normalizedName'])
+    .where('normalizedName', 'in', names)
+    .execute();
+  return new Map(rows.map((row) => [row.normalizedName!, row.id]));
 }
