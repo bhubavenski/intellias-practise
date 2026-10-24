@@ -1,4 +1,6 @@
+import type { Selectable } from 'kysely';
 import z from 'zod';
+import type { User as DbUser } from '../../db/generated/schema.generated.ts';
 import type { Image } from '../image/index.ts';
 
 export const userSchema = z.object({
@@ -9,9 +11,7 @@ export const userSchema = z.object({
 export interface User extends z.infer<typeof userSchema> {}
 
 /** `password` is the bcrypt hash, never the plain password. */
-export interface UserWithPasswordHash extends User {
-  password: string;
-}
+export type UserWithPasswordHash = Pick<Selectable<DbUser>, 'id' | 'name' | 'password'>;
 
 /** What the signed-in user sees of themselves: the email too, public or not. */
 export interface Account extends User {

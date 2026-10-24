@@ -1,7 +1,9 @@
+import type { Selectable } from 'kysely';
+import type { UserSocialLink } from '../../db/generated/schema.generated.ts';
 import { BaseRepo, transaction } from '../../lib/repo/index.ts';
 import type { SocialLinks, SocialPlatform } from './profile.schemas.ts';
 
-type SocialLinkRow = { platform: string; url: string };
+type SocialLinkRow = Pick<Selectable<UserSocialLink>, 'platform' | 'url'>;
 
 class SocialLinkRepo extends BaseRepo<'user_social_link'> {
   constructor() {
