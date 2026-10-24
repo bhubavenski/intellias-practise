@@ -19,6 +19,39 @@ services:
       - ../backend:/app
       # Keeps the image's node_modules, built for Linux, from being hidden by the host's
       - /app/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs the pending migrations and exits, before the backend starts. If a migration fails, the
+  # backend doesn't start. To skip this step, e.g. to roll back a migration that fails, run the
+  # backend's commands with --no-deps: `docker compose run --rm --no-deps backend npm run db:rollback`
+  migrate:
+    build:
+      context: ../backend
+      target: development
+    command: >
+      sh -c "npm run db:migrate &&
+           npm run db:seed &&
+           npm run db:seed:demo"
+    # The same variables and secrets as the backend: the knex config reads them through the app's
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_secret
+      - storage_secret_key
+    volumes:
+      - ../backend:/app
+      - /app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
 
   db:
     ports:
