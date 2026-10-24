@@ -2,7 +2,7 @@ import { Kysely, PostgresDialect, type LogEvent } from 'kysely';
 import { Pool } from 'pg';
 import { CONFIG } from '../config.js';
 import { getCurrentLogger } from '../lib/middleware/global-logger.ts';
-import type { DB } from './schema.generated.js';
+import type { DB } from './generated/schema.generated.js';
 
 export const db = new Kysely<DB>({
   dialect: new PostgresDialect({

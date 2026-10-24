@@ -192,7 +192,7 @@ It takes up to four files, shown here for the CHECK violation:
 
 1. [db-error.ts](./db-error.ts): map the code to a new `DbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
 2. [repo-error.ts](./repo-error.ts): add the error services will see, e.g. `InvalidValue` with the key it's on. Add it to `RepoError`, and export it from [index.ts](./index.ts).
-3. [entity-error-mapper.ts](./entity-error-mapper.ts): add a builder, e.g. `toInvalidValue(error)`. It needs the catalog only when it names a constraint's key: a serialization failure or a timeout has nothing to name. To name the key of a CHECK constraint, the catalog has to list them too: add `'c'` to the query and to the `kind` mapping in [generate-constraints.script.ts](../../db/generate-constraints.script.ts), and the new kind to `Constraint` in [constraints.ts](../../db/constraints.ts).
+3. [entity-error-mapper.ts](./entity-error-mapper.ts): add a builder, e.g. `toInvalidValue(error)`. It needs the catalog only when it names a constraint's key: a serialization failure or a timeout has nothing to name. To name the key of a CHECK constraint, the catalog has to list them too: add `'c'` to the query and to the `kind` mapping in [generate-constraints.script.ts](../../db/scripts/generate-constraints.script.ts), and the new kind to `Constraint` in [constraints.ts](../../db/constraints.ts).
 4. [base-repo.ts](./base-repo.ts): return it from a helper, i.e. a handler in `write` and a member of `WriteError`.
 
 When only some methods need the new error, skip step 4: those methods use `run`, with a handler for the type that calls the new builder in `this.errors`.

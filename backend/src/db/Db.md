@@ -17,11 +17,14 @@
 |---|---|---|
 | [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
 | [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
-| [schema.generated.ts](./schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
-| [constraints.generated.ts](./constraints.generated.ts) | by [generate-constraints.script.ts](./generate-constraints.script.ts) | Every unique and foreign key, by name. |
+| [generated/](./generated/) | yes | Everything the generators write; each file ends in `.generated`. Don't edit them. |
+| [generated/schema.generated.ts](./generated/schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
+| [generated/constraints.generated.ts](./generated/constraints.generated.ts) | by [generate-constraints.script.ts](./scripts/generate-constraints.script.ts) | Every unique and foreign key, by name. |
+| [generated/open-library-authors.generated.json](./generated/open-library-authors.generated.json), [generated/open-library-books.generated.json](./generated/open-library-books.generated.json) | by [fetch-open-library-authors.script.ts](./scripts/fetch-open-library-authors.script.ts) and [fetch-open-library-books.script.ts](./scripts/fetch-open-library-books.script.ts) | The authors and the books that the seeds load. |
+| [scripts/](./scripts/) | no | The generators and what they need: the three `*.script.ts` files, the code that picks authors and books out of Open Library's answers, and the list of books to leave out. |
 | [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
-| [seeds/](./seeds/) | the authors' and the books' files, by [fetch-open-library-authors.script.ts](./fetch-open-library-authors.script.ts) and [fetch-open-library-books.script.ts](./fetch-open-library-books.script.ts) | The data that the app needs in the tables, one knex seed per table. |
+| [seeds/](./seeds/) | no | The data that the app needs in the tables, one knex seed per table. The authors and the books come from the generated JSON files. |
 | [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since knex runs every file of a seeds directory. |
 
 `db.ts`, knex and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
@@ -33,8 +36,8 @@ The schema is written once, in the migrations. Everything TypeScript knows about
 ```mermaid
 flowchart LR
     MIG["migrations/*.ts"] -->|npm run db:migrate| PG[("Postgres")]
-    PG -->|kysely-codegen| SCHEMA["schema.generated.ts<br/>tables and columns"]
-    PG -->|generate-constraints.script.ts| CONS["constraints.generated.ts<br/>unique and foreign keys"]
+    PG -->|kysely-codegen| SCHEMA["generated/schema.generated.ts<br/>tables and columns"]
+    PG -->|scripts/generate-constraints.script.ts| CONS["generated/constraints.generated.ts<br/>unique and foreign keys"]
     SCHEMA --> TYPES["database.ts, db.ts"]
     CONS --> CTS["constraints.ts"]
 ```
@@ -45,7 +48,7 @@ The generated files are committed. Don't edit them: the next run overwrites them
 
 ## Constraint catalog
 
-[constraints.generated.ts](./constraints.generated.ts) lists every unique and foreign key of the database, keyed by its name in Postgres:
+[generated/constraints.generated.ts](./generated/constraints.generated.ts) lists every unique and foreign key of the database, keyed by its name in Postgres:
 
 ```ts
 export const constraints = {

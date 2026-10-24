@@ -1,11 +1,11 @@
 /**
- * Writes ./seeds/open-library-books.json from Open Library's Search API: each topic's most read
+ * Writes generated/open-library-books.generated.json from Open Library's Search API: each topic's most read
  * programming books. Run with `npm run db:fetch-books`.
  */
 
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logger } from '../lib/logger.ts';
+import { logger } from '../../lib/logger.ts';
 import { EXCLUDED_BOOKS } from './excluded-open-library-books.ts';
 import {
   collectBooks,
@@ -15,7 +15,7 @@ import {
   type TopicWorks,
 } from './open-library-books.ts';
 
-const OUT_FILE = new URL('./seeds/open-library-books.json', import.meta.url);
+const OUT_FILE = new URL('../generated/open-library-books.generated.json', import.meta.url);
 
 const TOPICS: Topic[] = [
   {
@@ -257,7 +257,7 @@ const excludedKeys = new Set(Object.keys(EXCLUDED_BOOKS));
 const books = collectBooks(found, { minReaders: MIN_READERS, excludedKeys });
 fs.writeFileSync(OUT_FILE, renderBooks(books));
 logger.info('[seed] wrote the books', {
-  file: 'src/db/seeds/open-library-books.json',
+  file: 'src/db/generated/open-library-books.generated.json',
   books: books.length,
 });
 

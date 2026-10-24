@@ -8,7 +8,7 @@ import { DEMO_COMMENTS } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_READERS } from '../demo-data/readers.ts';
 import { WRITTEN_REVIEWS } from '../demo-data/reviews.ts';
-import type { SeedBook } from '../open-library-books.ts';
+import type { SeedBook } from '../scripts/open-library-books.ts';
 
 const replies = DEMO_COMMENTS.flatMap((comment) => comment.replies);
 
@@ -44,7 +44,7 @@ describe('the demo data passes the checks of the API that the seeds skip', () =>
 const catalogKeys = new Set(
   (
     JSON.parse(
-      fs.readFileSync(new URL('../seeds/open-library-books.json', import.meta.url), 'utf8')
+      fs.readFileSync(new URL('../generated/open-library-books.generated.json', import.meta.url), 'utf8')
     ) as SeedBook[]
   ).map((book) => book.openLibraryKey)
 );

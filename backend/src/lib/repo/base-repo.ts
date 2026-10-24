@@ -10,7 +10,7 @@ import { getCurrentLogger } from '../middleware/global-logger.ts';
 import { toDbError, type DbError } from './db-error.js';
 import { EntityErrorMapper } from './entity-error-mapper.js';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
-import type { DB } from '../../db/schema.generated.ts';
+import type { DB } from '../../db/generated/schema.generated.ts';
 
 /** DbError types without a handler are thrown. */
 type DbErrorHandlers<E> = {

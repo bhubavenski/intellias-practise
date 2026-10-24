@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'vitest';
 import { createTestKnex } from '../../../test/knex.ts';
 import { CONFIG } from '../../config.ts';
-import type { SeedBook } from '../open-library-books.ts';
+import type { SeedBook } from '../scripts/open-library-books.ts';
 import { seed, upsertBooks } from '../seeds/books.ts';
 import { insertTags } from '../seeds/tags.ts';
 

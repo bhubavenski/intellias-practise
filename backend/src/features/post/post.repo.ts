@@ -1,7 +1,7 @@
 import { expressionBuilder, sql } from 'kysely';
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { BaseRepo, escapeLike, transaction } from '../../lib/repo/index.ts';
-import type { DB } from '../../db/schema.generated.ts';
+import type { DB } from '../../db/generated/schema.generated.ts';
 import { contentTagRepo } from './content-tag.repo.ts';
 import { contentRepo } from './content.repo.ts';
 import { toBook, type Book, type BookArea } from '../book/index.ts';

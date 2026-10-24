@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { collectAuthors, subjectPageSchema, type SubjectWork } from '../open-library-authors.ts';
+import { collectAuthors, subjectPageSchema, type SubjectWork } from '../scripts/open-library-authors.ts';
 
 function makeWork(title: string, editions: number, authors: [key: string, name: string][]) {
   const work: SubjectWork = {

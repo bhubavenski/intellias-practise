@@ -1,5 +1,5 @@
 import type { ColumnName, TableName } from './database.js';
-import { constraints as generated } from './constraints.generated.js';
+import { constraints as generated } from './generated/constraints.generated.js';
 
 type Constraint = {
   [T in TableName]: {

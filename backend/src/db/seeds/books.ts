@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { searchTextOf } from '../../features/book/book.schemas.ts';
-import type { SeedBook } from '../open-library-books.ts';
+import type { SeedBook } from '../scripts/open-library-books.ts';
 import { insertTags } from './tags.ts';
 
-const BOOKS_FILE = new URL('./open-library-books.json', import.meta.url);
+const BOOKS_FILE = new URL('../generated/open-library-books.generated.json', import.meta.url);
 
 /** Keeps a query's parameters under Postgres's limit of 65,535. */
 const BATCH_SIZE = 1000;

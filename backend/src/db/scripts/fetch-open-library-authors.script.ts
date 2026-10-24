@@ -1,11 +1,11 @@
 /**
- * Writes ./seeds/open-library-authors.json from Open Library's Subjects API: the authors of each
+ * Writes generated/open-library-authors.generated.json from Open Library's Subjects API: the authors of each
  * subject's works with the most editions. Run with `npm run db:fetch-authors`.
  */
 
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logger } from '../lib/logger.ts';
+import { logger } from '../../lib/logger.ts';
 import {
   collectAuthors,
   subjectPageSchema,
@@ -13,7 +13,7 @@ import {
   type SubjectWork,
 } from './open-library-authors.ts';
 
-const OUT_FILE = new URL('./seeds/open-library-authors.json', import.meta.url);
+const OUT_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
 /** The professional and study literature the community reads. */
 const SUBJECTS = [
@@ -53,7 +53,7 @@ for (const subject of SUBJECTS) {
 const authors = collectAuthors(works);
 fs.writeFileSync(OUT_FILE, renderAuthors(authors));
 logger.info('[seed] wrote the authors', {
-  file: 'src/db/seeds/open-library-authors.json',
+  file: 'src/db/generated/open-library-authors.generated.json',
   authors: authors.length,
 });
 

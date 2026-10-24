@@ -16,7 +16,7 @@ import { seed as seedReaders } from '../demo-seeds/01-readers.ts';
 import { seedPosts } from '../demo-seeds/02-posts.ts';
 import { seed as seedCommentsAndLikes } from '../demo-seeds/03-comments-and-likes.ts';
 import { seed as seedReviews } from '../demo-seeds/04-reviews.ts';
-import type { SeedAuthor } from '../open-library-authors.ts';
+import type { SeedAuthor } from '../scripts/open-library-authors.ts';
 import { upsertAuthors } from '../seeds/authors.ts';
 import { seed as seedBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
@@ -24,7 +24,7 @@ import { seed as seedTags } from '../seeds/tags.ts';
 const knex = createTestKnex(CONFIG);
 let storage: FakeObjectStorage;
 
-const AUTHORS_FILE = new URL('../seeds/open-library-authors.json', import.meta.url);
+const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
 beforeEach(() => {
   storage = createFakeObjectStorage();

@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import type { Knex } from 'knex';
-import type { SeedAuthor } from '../open-library-authors.ts';
+import type { SeedAuthor } from '../scripts/open-library-authors.ts';
 
-const AUTHORS_FILE = new URL('./open-library-authors.json', import.meta.url);
+const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
 /** Keeps a query's parameters under Postgres's limit of 65,535. */
 const BATCH_SIZE = 1000;

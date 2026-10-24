@@ -5,7 +5,7 @@ import {
   type CollectOptions,
   type SearchWork,
   type Topic,
-} from '../open-library-books.ts';
+} from '../scripts/open-library-books.ts';
 
 const python: Topic = { tagName: 'Python', area: 'languages', query: 'title:python' };
 const dataScience: Topic = { tagName: 'Data science', area: 'ai', query: 'title:"data science"' };

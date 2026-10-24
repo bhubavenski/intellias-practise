@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
-import type { DB } from '../../../db/schema.generated.js';
+import type { DB } from '../../../db/generated/schema.generated.js';
 import { logger } from '../../logger.ts';
 import { BaseRepo } from '../base-repo.js';
 

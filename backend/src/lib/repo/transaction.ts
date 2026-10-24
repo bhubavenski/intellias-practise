@@ -3,7 +3,7 @@ import type { Transaction } from 'kysely';
 
 import { db } from '../../db/db.js';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
-import type { DB } from '../../db/schema.generated.ts';
+import type { DB } from '../../db/generated/schema.generated.ts';
 
 /** Kysely rolls back only on a thrown error, so an err Result is thrown inside it with this. */
 class Rollback<E> {

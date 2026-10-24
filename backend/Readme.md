@@ -50,7 +50,7 @@ The scripts run in the backend container: `docker compose exec backend npm run <
 
 ## Migrations and generated types
 
-The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/schema.generated.ts` (the table types) and `src/db/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalogs of authors and books, and locally `npm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/generated/schema.generated.ts` (the table types) and `src/db/generated/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalogs of authors and books, and locally `npm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
 
 ## Tests
 

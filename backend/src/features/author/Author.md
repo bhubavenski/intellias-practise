@@ -13,11 +13,11 @@ An author keeps their key at Open Library, which is unique, and the title of the
 
 ```mermaid
 flowchart LR
-  ol[(Open Library's Subjects API)] -->|npm run db:fetch-authors| file["seeds/open-library-authors.json<br/>committed"]
+  ol[(Open Library's Subjects API)] -->|npm run db:fetch-authors| file["db/generated/open-library-authors.generated.json<br/>committed"]
   file -->|npm run db:seed| table[(author)]
 ```
 
-[fetch-open-library-authors.script.ts](../../db/fetch-open-library-authors.script.ts) takes the 1000 works with the most editions in each of its subjects, the professional and study literature the community reads, and keeps each of their authors once. The file is committed, so every database gets the same authors without a request to Open Library, and a new run's diff shows the authors that changed. The [seeds](../../db/Db.md#seeds) load it.
+[fetch-open-library-authors.script.ts](../../db/scripts/fetch-open-library-authors.script.ts) takes the 1000 works with the most editions in each of its subjects, the professional and study literature the community reads, and keeps each of their authors once. The file is committed, so every database gets the same authors without a request to Open Library, and a new run's diff shows the authors that changed. The [seeds](../../db/Db.md#seeds) load it.
 
 ## Limitations
 

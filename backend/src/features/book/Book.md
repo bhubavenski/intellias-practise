@@ -16,13 +16,13 @@ A book is a work of Open Library, by its key, such as `OL17618370W`, with an are
 
 ```mermaid
 flowchart LR
-  ol[(Open Library's Search API)] -->|npm run db:fetch-books| file["seeds/open-library-books.json<br/>committed"]
+  ol[(Open Library's Search API)] -->|npm run db:fetch-books| file["db/generated/open-library-books.generated.json<br/>committed"]
   file -->|npm run db:seed| tables[(book, book_tag_xref, tag)]
 ```
 
-[fetch-open-library-books.script.ts](../../db/fetch-open-library-books.script.ts) searches Open Library once for each of its topics, such as React or Machine learning, and takes the 100 works that most of Open Library's readers have, among those with at least 3. Every search keeps to English books about computing that aren't fiction, since a title alone also finds novels and plays: "typescript" is also the word for a typed manuscript.
+[fetch-open-library-books.script.ts](../../db/scripts/fetch-open-library-books.script.ts) searches Open Library once for each of its topics, such as React or Machine learning, and takes the 100 works that most of Open Library's readers have, among those with at least 3. Every search keeps to English books about computing that aren't fiction, since a title alone also finds novels and plays: "typescript" is also the word for a typed manuscript.
 
-A book gets a tag for each topic that found it, and the area that most of those topics are in, so that a book on Kali Linux, found by Linux, Security and Ethical hacking, is a security book. A review of the file left out the works that don't teach programming, such as memoirs, popular science and conference proceedings; [excluded-open-library-books.ts](../../db/excluded-open-library-books.ts) keeps them out of the next runs.
+A book gets a tag for each topic that found it, and the area that most of those topics are in, so that a book on Kali Linux, found by Linux, Security and Ethical hacking, is a security book. A review of the file left out the works that don't teach programming, such as memoirs, popular science and conference proceedings; [excluded-open-library-books.ts](../../db/scripts/excluded-open-library-books.ts) keeps them out of the next runs.
 
 The file is committed, so every database gets the same books without a request to Open Library, and a new run's diff shows the books that changed. The [seeds](../../db/Db.md#seeds) load it, with the tags it names.
 
