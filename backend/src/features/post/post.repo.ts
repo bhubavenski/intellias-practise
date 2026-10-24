@@ -150,7 +150,7 @@ class PostRepo extends BaseRepo<'post'> {
   }
 
   findAccess(id: number, viewerId: number) {
-    return this.read<PostAccess | undefined>(async () => {
+    return this.run<PostAccess | undefined>(async () => {
       const found = await this.db
         .selectFrom('content')
         .innerJoin('post', 'post.contentId', 'content.id')
@@ -183,7 +183,7 @@ class PostRepo extends BaseRepo<'post'> {
   }: PostFilter): Promise<Result<Post[], never>> {
     if (ids?.length === 0) return ok([]);
 
-    const rows = await this.read(() => {
+    const rows = await this.run(() => {
       let query = this.db
         .selectFrom('content')
         .innerJoin('post', 'post.contentId', 'content.id')
@@ -281,7 +281,7 @@ class PostRepo extends BaseRepo<'post'> {
     offset,
     limit,
   }: TrendingFilter): Promise<Result<Post[], never>> {
-    const ranked = await this.read(() => {
+    const ranked = await this.run(() => {
       const hoursOld = sql<number>`extract(epoch from (${rankedAt}::timestamptz - content."createdAt")) / 3600`;
       const score = sql<number>`(${LIKE_COUNT} + 2 * ${COMMENT_COUNT} + 3 * ${REPOST_COUNT}) / power(${hoursOld} + 2, 1.5)`;
       let query = this.db
@@ -320,7 +320,7 @@ class PostRepo extends BaseRepo<'post'> {
    * the posts of the wall about the book that match the other filters. The most posts first.
    */
   countWallPosts(filter: WallFilter) {
-    return this.read<WallCounts>(async () => {
+    return this.run<WallCounts>(async () => {
       const byTag = await this.db
         .selectFrom(this.wallMatches(filter, filter.match).as('wall'))
         .innerJoin('content_tag_xref', 'content_tag_xref.contentId', 'wall.matchedId')

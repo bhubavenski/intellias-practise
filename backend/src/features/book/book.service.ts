@@ -139,11 +139,7 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
       return safeTry(async function* () {
         const bookId = yield* await findStoredBookId(openLibraryKey);
 
-        const deleted = await bookReviewRepo.delete(userId, bookId);
-        // Nothing references a review.
-        if (deleted.isErr()) {
-          throw new Error('A review could not be deleted', { cause: deleted.error });
-        }
+        await bookReviewRepo.delete(userId, bookId);
         return ok(undefined);
       });
     },

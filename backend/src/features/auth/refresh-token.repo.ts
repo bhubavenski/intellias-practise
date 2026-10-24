@@ -10,7 +10,7 @@ class RefreshTokenRepo extends BaseRepo<'refresh_token'> {
   }
 
   async exists(id: string) {
-    const found = await this.read(() =>
+    const found = await this.run(() =>
       this.db.selectFrom('refresh_token').select('id').where('id', '=', id).executeTakeFirst()
     );
     return found.map((row) => row !== undefined);

@@ -20,11 +20,11 @@ class TestRepo extends BaseRepo<'user'> {
   }
 
   findSomething<T>(operation: () => Promise<T>) {
-    return this.read(operation);
+    return this.run(operation);
   }
 
   findLabeled<T>(operation: () => Promise<T>) {
-    return this.read(operation, { debugLabel: 'byLabel' });
+    return this.run(operation, { debugLabel: 'byLabel' });
   }
 
   save<T>(operation: () => Promise<T>) {
@@ -36,7 +36,9 @@ class TestRepo extends BaseRepo<'user'> {
   }
 
   delete<T>(operation: () => Promise<T>) {
-    return this.remove(operation);
+    return this.run(operation, {
+      handlers: { FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error) },
+    });
   }
 
   saveWithHandlers<T>(operation: () => Promise<T>) {
@@ -48,7 +50,7 @@ class TestRepo extends BaseRepo<'user'> {
 
 const testRepo = new TestRepo();
 
-describe('read', () => {
+describe('run without handlers', () => {
   test("returns the query's value as ok", async () => {
     const result = await testRepo.findSomething(async () => 42);
 
@@ -113,17 +115,15 @@ describe('write', () => {
   });
 });
 
-describe('remove', () => {
-  test('returns IN_USE when another row still references the row', async () => {
+describe('run', () => {
+  test('returns IN_USE from a foreign key handler built with toInUse', async () => {
     vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 
     const result = await testRepo.delete(() => Promise.reject(pgError('23503', 'post_author_fkey')));
 
     expect(result.isErr() && result.error).toMatchObject({ type: 'IN_USE', entity: 'user' });
   });
-});
 
-describe('run', () => {
   test('returns the errors its handlers map', async () => {
     const result = await testRepo.saveWithHandlers(() => Promise.reject(pgError('23502')));
 

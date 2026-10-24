@@ -9,7 +9,7 @@ class SocialLinkRepo extends BaseRepo<'user_social_link'> {
   }
 
   async findByUser(userId: number) {
-    const rows = await this.read(() =>
+    const rows = await this.run(() =>
       this.db
         .selectFrom('user_social_link')
         .select(['platform', 'url'])

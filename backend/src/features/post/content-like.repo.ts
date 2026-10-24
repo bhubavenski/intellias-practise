@@ -18,7 +18,7 @@ class ContentLikeRepo extends BaseRepo<'content_like_xref'> {
 
   /** Removing a like that isn't there changes nothing. */
   unlike(userId: number, contentId: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db
         .deleteFrom('content_like_xref')
         .where('userId', '=', userId)

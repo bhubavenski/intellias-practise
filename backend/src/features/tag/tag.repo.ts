@@ -41,7 +41,7 @@ class TagRepo extends BaseRepo<'tag'> {
     const contains = `%${escapeLike(query)}%`;
     const startsWith = `${escapeLike(query)}%`;
 
-    return this.read<Tag[]>(() =>
+    return this.run<Tag[]>(() =>
       this.db
         .selectFrom('tag')
         .leftJoin('user_tag_xref', 'user_tag_xref.tagId', 'tag.id')

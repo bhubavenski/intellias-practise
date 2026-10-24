@@ -144,11 +144,8 @@ export function createPostService({
       return safeTry(async function* () {
         const access = yield* await findChangeable(id, editorId);
 
-        const deleted = await postRepo.delete(id);
         // Nothing keeps a content row from being deleted: what points to it goes with it.
-        if (deleted.isErr()) {
-          throw new Error('A post could not be deleted', { cause: deleted.error });
-        }
+        await postRepo.delete(id);
 
         if (access.coverImageId !== null) await imageService.deleteImage(access.coverImageId);
         return ok(undefined);
@@ -171,11 +168,7 @@ export function createPostService({
       return safeTry(async function* () {
         yield* await findReadable(id, userId);
 
-        const unliked = await contentLikeRepo.unlike(userId, id);
-        // Nothing references a like.
-        if (unliked.isErr()) {
-          throw new Error('A like could not be removed', { cause: unliked.error });
-        }
+        await contentLikeRepo.unlike(userId, id);
         return ok(undefined);
       });
     },

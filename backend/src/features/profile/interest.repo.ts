@@ -7,7 +7,7 @@ class InterestRepo extends BaseRepo<'user_tag_xref'> {
   }
 
   findByUser(userId: number) {
-    return this.read<Tag[]>(() =>
+    return this.run<Tag[]>(() =>
       this.db
         .selectFrom('user_tag_xref')
         .innerJoin('tag', 'tag.id', 'user_tag_xref.tagId')

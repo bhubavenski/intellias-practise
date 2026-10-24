@@ -14,7 +14,7 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findByName(name: string) {
-    return this.read<UserWithPasswordHash | undefined>(() =>
+    return this.run<UserWithPasswordHash | undefined>(() =>
       this.db
         .selectFrom('user')
         .select(['id', 'name', 'password'])
@@ -24,7 +24,7 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findById(id: number) {
-    return this.read<User | undefined>(() =>
+    return this.run<User | undefined>(() =>
       this.db
         .selectFrom('user')
         .select(['id', 'name'])
@@ -34,7 +34,7 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   findAccountById(id: number) {
-    return this.read<Account | undefined>(async () => {
+    return this.run<Account | undefined>(async () => {
       const row = await this.db
         .selectFrom('user')
         .leftJoin('image', 'image.id', 'user.avatarImageId')
@@ -57,7 +57,7 @@ class UserRepo extends BaseRepo<'user'> {
   }
 
   async findPasswordHashById(id: number) {
-    const found = await this.read(() =>
+    const found = await this.run(() =>
       this.db.selectFrom('user').select('password').where('id', '=', id).executeTakeFirst()
     );
     return found.map((row) => row?.password);

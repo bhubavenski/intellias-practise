@@ -27,7 +27,7 @@ class UserSearchRepo extends BaseRepo<'user'> {
     const searchedCount = tagIds.length + authorKeys.length;
     if (match === 'partial' && searchedCount === 0) return ok([]);
 
-    return this.read(async () => {
+    return this.run(async () => {
       let found = this.db
         .selectFrom('user')
         .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')

@@ -76,7 +76,7 @@ Every failure is first classified by `normalizeDbError` in [db-error.ts](./db-er
 | `NormalizedDbError`     | From                                                                       | Today                            | Why                                                                                                                            |
 | ----------------------- | -------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `DUPLICATE_KEY`         | 23505 unique violation                                                     | returned by `write`              | Caused by the data. Only the database can check uniqueness reliably: a `SELECT` before the `INSERT` races with other requests. |
-| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation, or 23001 when the key is `ON DELETE RESTRICT` | returned by `write` and `remove` | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write.                      |
+| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation, or 23001 when the key is `ON DELETE RESTRICT` | returned by `write`, and by `run` when it has a handler | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write.                      |
 | `NOT_NULL_VIOLATION`    | 23502                                                                      | thrown                           | Validation should have caught it before the query, so it means a bug.                                                          |
 | `DEADLOCK`              | 40P01                                                                      | thrown                           | Infrastructure.                                                                                                                |
 | `TIMEOUT_ERROR`         | 57014                                                                      | thrown                           | Infrastructure.                                                                                                                |
@@ -103,7 +103,7 @@ Between the second and the third stage, the helper decides whether the error is 
 flowchart TD
     SVC["*.service.ts<br/>calls a repo method"]
     REPO["*.repo.ts<br/>passes its query to a helper"]
-    BASE["base-repo.ts<br/>read / write / remove / run"]
+    BASE["base-repo.ts<br/>write / run"]
     KY["db.ts<br/>Kysely runs the query"]
     PG[("Postgres")]
     OK(["Result.ok → service"])
@@ -137,20 +137,20 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 
 ## Choosing a helper
 
-| Helper   | For             | Returns as `Result.err`                                                          | Everything else |
-| -------- | --------------- | -------------------------------------------------------------------------------- | --------------- |
-| `read`   | SELECT          | nothing: a SELECT changes no data, so none of today's expected errors can happen | thrown          |
-| `write`  | INSERT / UPDATE | `DUPLICATE_KEY` with `key`, `INVALID_REF` with `key`                             | thrown          |
-| `remove` | DELETE          | `IN_USE` with `by`, the table that still references the row                      | thrown          |
-| `run`    | anything else   | only the types you give `handlers` for                                           | thrown          |
+| Helper  | For                                          | Returns as `Result.err`                              | Everything else |
+| ------- | -------------------------------------------- | ---------------------------------------------------- | --------------- |
+| `write` | INSERT / UPDATE                              | `DUPLICATE_KEY` with `key`, `INVALID_REF` with `key` | thrown          |
+| `run`   | SELECT, DELETE, and anything else            | only the types you give `handlers` for               | thrown          |
+
+Without `handlers`, `run` never returns an error: every failure is thrown. That is right for a SELECT, which changes no data, so none of today's expected errors can happen, and for a DELETE whose row nothing blocks.
 
 `write` returns only the errors the table can have. A table without unique keys in the catalog has no `DUPLICATE_KEY` in its type, and a duplicate is thrown like any other failure. The same goes for foreign keys and `INVALID_REF`.
 
 When a method can violate only some of the keys, narrow them with `unique` / `references`. They accept only the table's real keys. `updateEmail` in [user.repo.ts](../../features/user/user.repo.ts) changes only the email, so it passes `{ unique: ['email'] }`, and returns `DuplicateKey<'email'>`.
 
-`remove` returns `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds.
+A DELETE can return `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds. `imageRepo.delete` in [image.repo.ts](../../features/image/image.repo.ts) is the one that returns it: it gives `run` a `FOREIGN_KEY_VIOLATION` handler that builds the error with `this.errors.toInUse`.
 
-`run` is the escape hatch: you choose which `NormalizedDbError` types it returns, and build them with `this.errors`:
+`run` is for everything `write` doesn't cover: you choose which `NormalizedDbError` types it returns, and build them with `this.errors`:
 
 ```ts
 this.run(() => this.db.insertInto('user').values(user).execute(), {

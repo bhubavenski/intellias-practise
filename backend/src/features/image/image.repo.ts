@@ -13,7 +13,7 @@ class ImageRepo extends BaseRepo<'image'> {
   }
 
   findById(id: string) {
-    return this.read<StoredImage | undefined>(() =>
+    return this.run<StoredImage | undefined>(() =>
       this.db
         .selectFrom('image')
         .select(['id', 'ownerId', 'width', 'height', 'sizeBytes'])
@@ -24,9 +24,12 @@ class ImageRepo extends BaseRepo<'image'> {
 
   /** `IN_USE` while a post or a user shows the image. */
   delete(id: string) {
-    return this.remove(async () => {
-      await this.db.deleteFrom('image').where('id', '=', id).execute();
-    });
+    return this.run(
+      async () => {
+        await this.db.deleteFrom('image').where('id', '=', id).execute();
+      },
+      { handlers: { FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error) } }
+    );
   }
 }
 

@@ -49,7 +49,7 @@ class BookReviewRepo extends BaseRepo<'book_review'> {
 
   /** Removing a review that isn't there changes nothing. */
   delete(userId: number, bookId: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db
         .deleteFrom('book_review')
         .where('userId', '=', userId)
@@ -59,14 +59,14 @@ class BookReviewRepo extends BaseRepo<'book_review'> {
   }
 
   findById(id: number) {
-    return this.read(async () => {
+    return this.run(async () => {
       const row = await this.selectReviews().where('book_review.id', '=', id).executeTakeFirst();
       return row && toReview(row);
     });
   }
 
   findByUser(userId: number, bookId: number) {
-    return this.read(async () => {
+    return this.run(async () => {
       const row = await this.selectReviews()
         .where('book_review.userId', '=', userId)
         .where('book_review.bookId', '=', bookId)
@@ -77,7 +77,7 @@ class BookReviewRepo extends BaseRepo<'book_review'> {
 
   /** A page of the book's reviews, the newest first, older than the review `before`. */
   findPage(bookId: number, before: number | undefined, limit: number) {
-    return this.read<ReviewPage>(async () => {
+    return this.run<ReviewPage>(async () => {
       let select = this.selectReviews().where('book_review.bookId', '=', bookId);
       if (before !== undefined) select = select.where('book_review.id', '<', before);
 

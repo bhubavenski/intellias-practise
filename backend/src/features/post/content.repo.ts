@@ -31,7 +31,7 @@ class ContentRepo extends BaseRepo<'content'> {
 
   /** Its kind's row, its tags, and later its likes and comments, go with it. */
   delete(id: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db.deleteFrom('content').where('id', '=', id).execute();
     });
   }

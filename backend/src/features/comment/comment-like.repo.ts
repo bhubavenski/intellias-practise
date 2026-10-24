@@ -18,7 +18,7 @@ class CommentLikeRepo extends BaseRepo<'comment_like_xref'> {
 
   /** Removing a like that isn't there changes nothing. */
   unlike(userId: number, commentId: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db
         .deleteFrom('comment_like_xref')
         .where('userId', '=', userId)

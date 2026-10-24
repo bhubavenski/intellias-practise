@@ -8,7 +8,7 @@ class ContentTagRepo extends BaseRepo<'content_tag_xref'> {
 
   /** Each content's tags, in their order. A content without tags has no entry. */
   async findByContents(contentIds: number[]) {
-    const rows = await this.read(async () => {
+    const rows = await this.run(async () => {
       if (contentIds.length === 0) return [];
       return this.db
         .selectFrom('content_tag_xref')

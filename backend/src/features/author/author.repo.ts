@@ -16,7 +16,7 @@ class AuthorRepo extends BaseRepo<'author'> {
     const contains = `%${escapeLike(query)}%`;
     const startsWith = `${escapeLike(query)}%`;
 
-    return this.read<Author[]>(() =>
+    return this.run<Author[]>(() =>
       this.db
         .selectFrom('author')
         .select(['id', 'name', 'openLibraryKey', 'topWork'])
@@ -34,7 +34,7 @@ class AuthorRepo extends BaseRepo<'author'> {
   }
 
   findByKey(openLibraryKey: string) {
-    return this.read<Author | undefined>(() =>
+    return this.run<Author | undefined>(() =>
       this.db
         .selectFrom('author')
         .select(['id', 'name', 'openLibraryKey', 'topWork'])

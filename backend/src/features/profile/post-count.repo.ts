@@ -15,7 +15,7 @@ class PostCountRepo extends BaseRepo<'user'> {
 
   /** `undefined` when there's no user with this id. */
   findByUser(userId: number) {
-    return this.read<PostCounts | undefined>(() =>
+    return this.run<PostCounts | undefined>(() =>
       this.db
         .selectFrom('user')
         .select([POST_COUNT.as('postCount'), LIKE_COUNT.as('likeCount')])

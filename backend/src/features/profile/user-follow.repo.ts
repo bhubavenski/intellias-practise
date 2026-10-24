@@ -22,7 +22,7 @@ class UserFollowRepo extends BaseRepo<'user_follow_xref'> {
 
   /** Unfollowing a user who isn't followed changes nothing. */
   unfollow(followerId: number, followedId: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db
         .deleteFrom('user_follow_xref')
         .where('followerId', '=', followerId)
@@ -37,7 +37,7 @@ class UserFollowRepo extends BaseRepo<'user_follow_xref'> {
     limit: number,
     offset: number
   ): Promise<Result<FollowedUser[], never>> {
-    const rows = await this.read(() =>
+    const rows = await this.run(() =>
       this.db
         .selectFrom('user_follow_xref')
         .innerJoin('user', 'user.id', 'user_follow_xref.followedId')
@@ -66,7 +66,7 @@ class UserFollowRepo extends BaseRepo<'user_follow_xref'> {
   }
 
   findCounts(userId: number, viewerId: number) {
-    return this.read<FollowCounts>(() =>
+    return this.run<FollowCounts>(() =>
       this.db
         .selectNoFrom([
           sql<number>`(select count(*)::int from user_follow_xref f where f."followedId" = ${userId})`.as(

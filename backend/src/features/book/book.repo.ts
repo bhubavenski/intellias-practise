@@ -48,7 +48,7 @@ class BookRepo extends BaseRepo<'book'> {
   }
 
   findIdByKey(openLibraryKey: string) {
-    return this.read(async () => {
+    return this.run(async () => {
       const found = await this.db
         .selectFrom('book')
         .select('id')
@@ -59,7 +59,7 @@ class BookRepo extends BaseRepo<'book'> {
   }
 
   findByKey(openLibraryKey: string) {
-    return this.read<StoredBook | undefined>(async () => {
+    return this.run<StoredBook | undefined>(async () => {
       const found = await this.db
         .selectFrom('book')
         .select(['book.id', ...CATALOG_COLUMNS])
@@ -71,7 +71,7 @@ class BookRepo extends BaseRepo<'book'> {
 
   /** The book's tags, by name. */
   findTags(bookId: number) {
-    return this.read<Tag[]>(() =>
+    return this.run<Tag[]>(() =>
       this.db
         .selectFrom('book_tag_xref')
         .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
@@ -89,7 +89,7 @@ class BookRepo extends BaseRepo<'book'> {
    * `rating`.
    */
   search(filters: BookFilters, order: BookOrder, limit: number, offset: number) {
-    return this.read<BookPage>(async () => {
+    return this.run<BookPage>(async () => {
       const matching = this.matchingBooks(filters);
 
       const counted = await matching
@@ -126,7 +126,7 @@ class BookRepo extends BaseRepo<'book'> {
    * for each tag, the books that match every filter and have the tag.
    */
   count(filters: BookFilters) {
-    return this.read<BookCounts>(async () => {
+    return this.run<BookCounts>(async () => {
       const byArea = await this.matchingBooks({ ...filters, areas: [] })
         .select(['book.area', sql<number>`count(*)::int`.as('bookCount')])
         .groupBy('book.area')
@@ -166,7 +166,7 @@ class BookRepo extends BaseRepo<'book'> {
 
   /** The scores of the book's reviews on each scale. */
   findRatingSummary(bookId: number) {
-    return this.read<RatingSummary>(async () => {
+    return this.run<RatingSummary>(async () => {
       const row = await this.db
         .selectFrom('book_review')
         .select(
@@ -193,7 +193,7 @@ class BookRepo extends BaseRepo<'book'> {
    * first, then as `rating` orders them.
    */
   recommend(userId: number, limit: number) {
-    return this.read<ListedBook[]>(async () => {
+    return this.run<ListedBook[]>(async () => {
       const rows = await this.withRatingStats()
         .selectFrom('book')
         .leftJoin('stats', 'stats.bookId', 'book.id')
@@ -227,7 +227,7 @@ class BookRepo extends BaseRepo<'book'> {
 
   /** The tags of each book that are among the user's interests, by name. */
   findTagsAmongInterests(userId: number, bookIds: number[]) {
-    return this.read<Map<number, Tag[]>>(async () => {
+    return this.run<Map<number, Tag[]>>(async () => {
       if (bookIds.length === 0) return new Map<number, Tag[]>();
 
       const rows = await this.db

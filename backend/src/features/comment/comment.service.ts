@@ -96,11 +96,8 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
       return safeTry(async function* () {
         yield* await findChangeable(commentId, editorId);
 
-        const deleted = await commentRepo.delete(commentId);
         // Nothing keeps a comment from being deleted: what points to it goes with it.
-        if (deleted.isErr()) {
-          throw new Error('A comment could not be deleted', { cause: deleted.error });
-        }
+        await commentRepo.delete(commentId);
         return ok(undefined);
       });
     },
@@ -164,11 +161,7 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
       return safeTry(async function* () {
         yield* await findReadable(commentId, userId);
 
-        const unliked = await commentLikeRepo.unlike(userId, commentId);
-        // Nothing references a like.
-        if (unliked.isErr()) {
-          throw new Error('A like could not be removed', { cause: unliked.error });
-        }
+        await commentLikeRepo.unlike(userId, commentId);
         return ok(undefined);
       });
     },

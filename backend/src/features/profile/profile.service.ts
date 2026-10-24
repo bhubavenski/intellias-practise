@@ -199,11 +199,7 @@ export function createProfileService({
       const user = await userService.getUserById(followedId);
       if (user.isErr()) return err(UNKNOWN_USER);
 
-      const unfollowed = await userFollowRepo.unfollow(followerId, followedId);
-      // Nothing references a follow.
-      if (unfollowed.isErr()) {
-        throw new Error('A follow could not be removed', { cause: unfollowed.error });
-      }
+      await userFollowRepo.unfollow(followerId, followedId);
       return ok(undefined);
     },
 

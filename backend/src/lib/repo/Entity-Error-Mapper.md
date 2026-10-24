@@ -17,7 +17,7 @@
 ## Where it sits
 
 - Each repo has one, built by `BaseRepo`'s constructor for the repo's table and kept in `this.errors`.
-- `write` and `remove` call it for the errors they return. A repo calls it itself only in a `run` handler.
+- `write` calls it for the errors it returns. A repo calls it itself in a `run` handler.
 - It isn't exported from [index.ts](./index.ts): services see only the errors it builds, never the mapper.
 - It only sees the errors a helper expects. Today those are all unique and foreign key violations ([what counts as expected](./Repo.md#what-counts-as-expected)), which is why all of its builders read the constraint catalog. Deadlocks, timeouts, lost connections and the rest are thrown before they reach it.
 
@@ -25,7 +25,7 @@
 
 `BaseRepo` decides _whether_ an error is expected, i.e. which `NormalizedDbError` types a helper returns. The mapper decides _what the error says_: which entity, and what it's about. Keeping the two apart means:
 
-- `run` handlers build the same errors as `write` and `remove` (`this.errors.toDuplicateKey(...)`), without a second copy of the lookup;
+- `run` handlers build the same errors as `write` (`this.errors.toDuplicateKey(...)`), without a second copy of the lookup;
 - the class is bound to one table (`EntityErrorMapper<'user'>`), so `entity` is always right, and it accepts only that table's keys.
 
 ## Why it needs the constraint catalog

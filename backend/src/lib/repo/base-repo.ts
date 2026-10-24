@@ -14,7 +14,7 @@ import type { DB } from '../../db/generated/schema.generated.ts';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
 import { normalizeDbError, type NormalizedDbError } from './db-error.js';
 import { EntityErrorMapper } from './entity-error-mapper.js';
-import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
+import type { DuplicateKey, InvalidRef } from './repo-error.js';
 
 /** NormalizedDbError types without a handler are thrown. */
 type DbErrorHandlers<E> = {
@@ -71,11 +71,6 @@ export abstract class BaseRepo<Table extends TableName> {
     return bound;
   }
 
-  /** Always `ok`: every failure of a SELECT is thrown. */
-  protected read<T>(operation: () => Promise<T>, options: QueryOptions = {}) {
-    return this.execute<T, never>(operation, options, callerMethodName());
-  }
-
   /**
    * Returns `DUPLICATE_KEY` / `INVALID_REF` only for the keys the table has, and throws any other
    * failure. `unique` / `references` narrow the keys the errors name.
@@ -110,20 +105,6 @@ export abstract class BaseRepo<Table extends TableName> {
     return this.execute<T, WriteError<U, F>>(
       operation,
       { ...queryOptions, handlers },
-      callerMethodName()
-    );
-  }
-
-  /** Returns `IN_USE` when another row still references the row, and throws any other failure. */
-  protected remove<T>(operation: () => Promise<T>, options: QueryOptions = {}) {
-    return this.execute<T, InUse>(
-      operation,
-      {
-        ...options,
-        handlers: {
-          FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error),
-        },
-      },
       callerMethodName()
     );
   }

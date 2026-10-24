@@ -14,7 +14,7 @@ class ProfileImageRepo extends BaseRepo<'user'> {
 
   /** `undefined` when there's no user with this id. */
   findByUser(userId: number) {
-    return this.read<ProfileImages | undefined>(async () => {
+    return this.run<ProfileImages | undefined>(async () => {
       const row = await this.db
         .selectFrom('user')
         .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')

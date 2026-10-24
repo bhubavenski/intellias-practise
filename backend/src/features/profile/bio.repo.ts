@@ -7,7 +7,7 @@ class BioRepo extends BaseRepo<'user'> {
 
   /** `undefined` when there's no user with this id. */
   async findByUser(userId: number) {
-    const found = await this.read(() =>
+    const found = await this.run(() =>
       this.db.selectFrom('user').select('bio').where('id', '=', userId).executeTakeFirst()
     );
     return found.map((row) => row?.bio);

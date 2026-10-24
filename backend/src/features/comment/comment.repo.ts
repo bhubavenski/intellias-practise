@@ -29,7 +29,7 @@ class CommentRepo extends BaseRepo<'comment'> {
   }
 
   findPlacement(id: number) {
-    return this.read<CommentPlacement | undefined>(() =>
+    return this.run<CommentPlacement | undefined>(() =>
       this.db
         .selectFrom('comment')
         .select(['contentId', 'parentCommentId'])
@@ -39,7 +39,7 @@ class CommentRepo extends BaseRepo<'comment'> {
   }
 
   findAuthorId(id: number) {
-    return this.read<number | undefined>(async () => {
+    return this.run<number | undefined>(async () => {
       const row = await this.db
         .selectFrom('comment')
         .select('authorId')
@@ -50,21 +50,21 @@ class CommentRepo extends BaseRepo<'comment'> {
   }
 
   updateText(id: number, text: string) {
-    return this.read<void>(async () => {
+    return this.run<void>(async () => {
       await this.db.updateTable('comment').set({ text }).where('id', '=', id).execute();
     });
   }
 
   /** Its replies and likes go with it. */
   delete(id: number) {
-    return this.remove(async () => {
+    return this.run(async () => {
       await this.db.deleteFrom('comment').where('id', '=', id).execute();
     });
   }
 
   /** The oldest first. */
   findComments({ viewerId, ids, contentId, parentCommentId, after, limit }: CommentFilter) {
-    return this.read<Comment[]>(async () => {
+    return this.run<Comment[]>(async () => {
       if (ids?.length === 0) return [];
 
       let query = this.db

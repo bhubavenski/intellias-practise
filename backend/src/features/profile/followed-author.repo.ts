@@ -7,7 +7,7 @@ class FollowedAuthorRepo extends BaseRepo<'user_author_xref'> {
   }
 
   findByUser(userId: number) {
-    return this.read<Author[]>(() =>
+    return this.run<Author[]>(() =>
       this.db
         .selectFrom('user_author_xref')
         .innerJoin('author', 'author.id', 'user_author_xref.authorId')
