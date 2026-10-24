@@ -1,20 +1,26 @@
+import type { Kysely } from 'kysely';
 import { err, ok, type Result } from 'neverthrow';
 import { performance } from 'node:perf_hooks';
 import { getCallSites } from 'node:util';
-import type { Kysely } from 'kysely';
 import { CONFIG } from '../../config.js';
-import { keysOf, type ReferenceKeysOf, type UniqueKeysOf } from '../../db/constraints.js';
+import {
+  keysOf,
+  type ReferenceKeysOf,
+  type UniqueKeysOf,
+} from '../../db/constraints.js';
 import type { TableName } from '../../db/database.js';
 import { db } from '../../db/db.js';
+import type { DB } from '../../db/generated/schema.generated.ts';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
-import { toDbError, type DbError } from './db-error.js';
+import { normalizeDbError, type NormalizedDbError } from './db-error.js';
 import { EntityErrorMapper } from './entity-error-mapper.js';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
-import type { DB } from '../../db/generated/schema.generated.ts';
 
 /** DbError types without a handler are thrown. */
 type DbErrorHandlers<E> = {
-  [K in DbError['type']]?: (dbError: Extract<DbError, { type: K }>) => E;
+  [K in NormalizedDbError['type']]?: (
+    dbError: Extract<NormalizedDbError, { type: K }>
+  ) => E;
 };
 
 type QueryOptions = {
@@ -28,12 +34,14 @@ type RunOptions<E> = QueryOptions & {
 
 type ErrorIfKeys<K, E> = [K] extends [never] ? never : E;
 
-type WriteError<U extends string, F extends string> = ErrorIfKeys<U, DuplicateKey<U>> | ErrorIfKeys<F, InvalidRef<F>>;
+type WriteError<U extends string, F extends string> =
+  | ErrorIfKeys<U, DuplicateKey<U>>
+  | ErrorIfKeys<F, InvalidRef<F>>;
 
 /** Typed per DbError type so that `R` is inferred from every handler, not just the first. */
 type TypedHandlers<R> = {
-  [K in keyof R & DbError['type']]: (
-    dbError: Extract<DbError, { type: K }>
+  [K in keyof R & NormalizedDbError['type']]: (
+    dbError: Extract<NormalizedDbError, { type: K }>
   ) => R[K];
 };
 
@@ -121,7 +129,10 @@ export abstract class BaseRepo<Table extends TableName> {
   }
 
   /** Returns only the DbError types in `handlers`, and throws any other failure. */
-  protected run<T, R extends Partial<Record<DbError['type'], unknown>> = {}>(
+  protected run<
+    T,
+    R extends Partial<Record<NormalizedDbError['type'], unknown>> = {},
+  >(
     operation: () => Promise<T>,
     options: QueryOptions & { handlers?: TypedHandlers<R> } = {}
   ) {
@@ -143,9 +154,9 @@ export abstract class BaseRepo<Table extends TableName> {
     try {
       return ok(await operation());
     } catch (caught) {
-      const dbError = toDbError(caught);
+      const dbError = normalizeDbError(caught);
       const handle = options.handlers?.[dbError.type] as
-        | ((e: DbError) => E)
+        | ((e: NormalizedDbError) => E)
         | undefined;
 
       if (handle) {
@@ -157,7 +168,10 @@ export abstract class BaseRepo<Table extends TableName> {
         logger.warn(
           `A failed query on ${this.table} has no label, since the calling method ` +
             `couldn't be detected (e.g. an arrow function property). Pass { debugLabel } to the helper.`,
-          { source: { file: 'base-repo.ts' }, context: { ...logContext, table: this.table } }
+          {
+            source: { file: 'base-repo.ts' },
+            context: { ...logContext, table: this.table },
+          }
         );
       }
 

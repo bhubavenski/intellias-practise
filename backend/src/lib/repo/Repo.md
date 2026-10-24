@@ -2,7 +2,11 @@
 
 [← Readme](../../../Readme.md)
 
-How features read and write their tables, and what happens when a query fails: the failure either becomes an error a service can act on, or it's thrown and answered with a 500. Either way, no database detail reaches the domain. It lives in `src/lib/repo/` and builds on `src/db/` ([Db.md](../../db/Db.md)).
+How features read and write their tables, and what happens when a query fails: the failure either becomes an error a service can act on, or it's thrown and answered[^1] with a 500. Either way, no database detail reaches the domain. It lives in `src/lib/repo/` and builds on `src/db/` ([Db.md](../../db/Db.md)).
+
+TODO:
+[^1]: Answer to what/who?
+
 
 1. [Why this layer exists](#why-this-layer-exists)
 2. [The main rule](#the-main-rule)
@@ -23,12 +27,25 @@ Without it, every service that queries the database would have to:
 
 - wrap its queries in `try / catch`;
 - know Postgres error codes, e.g. that `23505` means a duplicate;
-- know constraint names, e.g. that `user_name_key` is the unique name of a user;
-- decide each time which failures the client should hear about and which are bugs.
+- know constraint names, e.g. that `user_name_key` is the unique name of a user; [^2]
+- decide each time which failures the client should hear about and which are bugs. [^3]
+
+TODO:
+[^2]: better said: know how table definitions looks like
 
 That spreads database details through the business logic, and a renamed constraint breaks a service without the compiler noticing.
 
 The repo layer keeps all of that in one place. A feature's repo extends `BaseRepo`, runs its queries through BaseRepo's helpers, and returns a `Result` whose error says in the domain's words what went wrong: `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. Postgres codes and constraint names never leave `src/lib/repo/`.
+
+TODO:
+
+Corrections: A repository class for a given feature extends ...
+
+Addition: here the repository chooses about which errors are expcted and should be returned and which are nexpected and should be thrown. 
+
+---
+<This sould go in Patterns explanation> Expected errors means that somewhere up the stack, there is a branching logic for this type of Error.
+Everything that is returned is part of the bussiness logic and rules, thats why services only work with Results and not with thrown stuff. Everything that is thrown means that it is not a part of the bussiness logic. <Explain more what a bussiness logic is>
 
 ## The main rule
 
@@ -42,7 +59,13 @@ The repo layer keeps all of that in one place. A feature's repo extends `BaseRep
 
 **Why a `Result` for the expected ones** ([neverthrow](https://github.com/supermacro/neverthrow)): the errors become part of the return type. `userRepo.create` returns `Result<User, DuplicateKey<'email' | 'name'>>`, the service turns each key into an error of its own, and the controller doesn't compile until it accepts every error it can get. A thrown error has no type, so nothing would remind the caller to handle it.
 
+TODO:
+gradually introduce the userRepo.create() example here and explain deeper which keys you are talking about
+
 **Why throw the unexpected ones:** no caller can do anything better with them than answer 500, so handling them in every call would repeat the same code. One handler at the top does it for every route.
+
+TODO:
+this should go in explaining the Result pattern
 
 Neither kind lets database details into the domain. An expected error is translated into a `RepoError`. An unexpected one is never inspected by domain code: its message names only the query and the kind of failure (`user.create failed [TIMEOUT_ERROR]`), and the driver error stays in `cause`, for the log.
 

@@ -1,6 +1,6 @@
 import { DatabaseError } from 'pg';
 
-export type DbError =
+export type NormalizedDbError =
   | { type: 'CONNECTION_ERROR'; error: NodeJS.ErrnoException }
   | { type: 'TIMEOUT_ERROR'; error: DatabaseError }
   | { type: 'DEADLOCK'; error: DatabaseError }
@@ -10,9 +10,13 @@ export type DbError =
   | { type: 'QUERY_ERROR'; error: DatabaseError }
   | { type: 'UNKNOWN_ERROR'; error: unknown };
 
-const CONNECTION_ERROR_CODES = new Set(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']);
+const CONNECTION_ERROR_CODES = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+]);
 
-export function toDbError(error: unknown): DbError {
+export function normalizeDbError(error: unknown): NormalizedDbError {
   if (error instanceof DatabaseError) {
     const pgError = error;
 

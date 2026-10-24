@@ -1,6 +1,6 @@
 import { DatabaseError } from 'pg';
 import { describe, expect, test } from 'vitest';
-import { toDbError } from '../db-error.js';
+import { normalizeDbError } from '../db-error.js';
 
 function pgError(code: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code });
@@ -18,7 +18,7 @@ describe('toDbError', () => {
   ])('classifies PostgreSQL code %s as %s', (code, type) => {
     const error = pgError(code);
 
-    expect(toDbError(error)).toEqual({ type, error });
+    expect(normalizeDbError(error)).toEqual({ type, error });
   });
 
   test.each(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'])(
@@ -26,15 +26,21 @@ describe('toDbError', () => {
     (code) => {
       const error = Object.assign(new Error('connect failed'), { code });
 
-      expect(toDbError(error)).toEqual({ type: 'CONNECTION_ERROR', error });
+      expect(normalizeDbError(error)).toEqual({
+        type: 'CONNECTION_ERROR',
+        error,
+      });
     }
   );
 
   test.each([
-    ['an error with another code', Object.assign(new Error('no file'), { code: 'ENOENT' })],
+    [
+      'an error with another code',
+      Object.assign(new Error('no file'), { code: 'ENOENT' }),
+    ],
     ['an error without a code', new Error('boom')],
     ['a value that is not an error', 'boom'],
   ])('classifies %s as UNKNOWN_ERROR', (_, error) => {
-    expect(toDbError(error)).toEqual({ type: 'UNKNOWN_ERROR', error });
+    expect(normalizeDbError(error)).toEqual({ type: 'UNKNOWN_ERROR', error });
   });
 });
