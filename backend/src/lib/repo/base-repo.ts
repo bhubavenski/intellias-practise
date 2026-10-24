@@ -16,7 +16,7 @@ import { normalizeDbError, type NormalizedDbError } from './db-error.js';
 import { EntityErrorMapper } from './entity-error-mapper.js';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
 
-/** DbError types without a handler are thrown. */
+/** NormalizedDbError types without a handler are thrown. */
 type DbErrorHandlers<E> = {
   [K in NormalizedDbError['type']]?: (
     dbError: Extract<NormalizedDbError, { type: K }>
@@ -38,7 +38,7 @@ type WriteError<U extends string, F extends string> =
   | ErrorIfKeys<U, DuplicateKey<U>>
   | ErrorIfKeys<F, InvalidRef<F>>;
 
-/** Typed per DbError type so that `R` is inferred from every handler, not just the first. */
+/** Typed per NormalizedDbError type so that `R` is inferred from every handler, not just the first. */
 type TypedHandlers<R> = {
   [K in keyof R & NormalizedDbError['type']]: (
     dbError: Extract<NormalizedDbError, { type: K }>
@@ -128,7 +128,7 @@ export abstract class BaseRepo<Table extends TableName> {
     );
   }
 
-  /** Returns only the DbError types in `handlers`, and throws any other failure. */
+  /** Returns only the NormalizedDbError types in `handlers`, and throws any other failure. */
   protected run<
     T,
     R extends Partial<Record<NormalizedDbError['type'], unknown>> = {},

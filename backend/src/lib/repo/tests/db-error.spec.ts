@@ -6,7 +6,7 @@ function pgError(code: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code });
 }
 
-describe('toDbError', () => {
+describe('normalizeDbError', () => {
   test.each([
     ['23505', 'DUPLICATE_KEY'],
     ['23503', 'FOREIGN_KEY_VIOLATION'],

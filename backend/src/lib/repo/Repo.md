@@ -7,7 +7,6 @@ How features read and write their tables, and what happens when a query fails: t
 TODO:
 [^1]: Answer to what/who?
 
-
 1. [Why this layer exists](#why-this-layer-exists)
 2. [The main rule](#the-main-rule)
    - [What counts as expected](#what-counts-as-expected)
@@ -41,9 +40,10 @@ TODO:
 
 Corrections: A repository class for a given feature extends ...
 
-Addition: here the repository chooses about which errors are expcted and should be returned and which are nexpected and should be thrown. 
+Addition: here the repository chooses about which errors are expcted and should be returned and which are nexpected and should be thrown.
 
 ---
+
 <This sould go in Patterns explanation> Expected errors means that somewhere up the stack, there is a branching logic for this type of Error.
 Everything that is returned is part of the bussiness logic and rules, thats why services only work with Results and not with thrown stuff. Everything that is thrown means that it is not a part of the bussiness logic. <Explain more what a bussiness logic is>
 
@@ -51,11 +51,11 @@ Everything that is returned is part of the bussiness logic and rules, thats why 
 
 **Expected errors are returned, unexpected ones are thrown.**
 
-| | Expected | Unexpected |
-|---|---|---|
-| What | Something the caller can react to: a taken name, a reference to a missing row | Connection loss, timeouts, deadlocks, bugs |
-| How it leaves the repo | `Result.err` with a `RepoError` | A thrown `Error`, with the driver error as its `cause` |
-| Who handles it | The service or controller, case by case | [global-exception.ts](../middleware/global-exception.ts): logs it and answers 500 |
+|                        | Expected                                                                      | Unexpected                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| What                   | Something the caller can react to: a taken name, a reference to a missing row | Connection loss, timeouts, deadlocks, bugs                                        |
+| How it leaves the repo | `Result.err` with a `RepoError`                                               | A thrown `Error`, with the driver error as its `cause`                            |
+| Who handles it         | The service or controller, case by case                                       | [global-exception.ts](../middleware/global-exception.ts): logs it and answers 500 |
 
 **Why a `Result` for the expected ones** ([neverthrow](https://github.com/supermacro/neverthrow)): the errors become part of the return type. `userRepo.create` returns `Result<User, DuplicateKey<'email' | 'name'>>`, the service turns each key into an error of its own, and the controller doesn't compile until it accepts every error it can get. A thrown error has no type, so nothing would remind the caller to handle it.
 
@@ -71,33 +71,33 @@ Neither kind lets database details into the domain. An expected error is transla
 
 ### What counts as expected
 
-Every failure is first classified by `toDbError` in [db-error.ts](./db-error.ts). The helpers then decide which of these types they return. The criterion: an error is expected when it's caused by the data, and the caller can react to it in a meaningful way.
+Every failure is first classified by `normalizeDbError` in [db-error.ts](./db-error.ts). The helpers then decide which of these types they return. The criterion: an error is expected when it's caused by the data, and the caller can react to it in a meaningful way.
 
-| `DbError` | From | Today | Why |
-|---|---|---|---|
-| `DUPLICATE_KEY` | 23505 unique violation | returned by `write` | Caused by the data. Only the database can check uniqueness reliably: a `SELECT` before the `INSERT` races with other requests. |
-| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation, or 23001 when the key is `ON DELETE RESTRICT` | returned by `write` and `remove` | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write. |
-| `NOT_NULL_VIOLATION` | 23502 | thrown | Validation should have caught it before the query, so it means a bug. |
-| `DEADLOCK` | 40P01 | thrown | Infrastructure. |
-| `TIMEOUT_ERROR` | 57014 | thrown | Infrastructure. |
-| `CONNECTION_ERROR` | `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT` | thrown | Infrastructure. |
-| `QUERY_ERROR` | any other Postgres code | thrown | Usually a bug, e.g. a malformed query. |
-| `UNKNOWN_ERROR` | anything that isn't a Postgres error | thrown | A bug. |
+| `NormalizedDbError`     | From                                                                       | Today                            | Why                                                                                                                            |
+| ----------------------- | -------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `DUPLICATE_KEY`         | 23505 unique violation                                                     | returned by `write`              | Caused by the data. Only the database can check uniqueness reliably: a `SELECT` before the `INSERT` races with other requests. |
+| `FOREIGN_KEY_VIOLATION` | 23503 foreign key violation, or 23001 when the key is `ON DELETE RESTRICT` | returned by `write` and `remove` | Caused by the data. Only the database knows whether the referenced row exists at the moment of the write.                      |
+| `NOT_NULL_VIOLATION`    | 23502                                                                      | thrown                           | Validation should have caught it before the query, so it means a bug.                                                          |
+| `DEADLOCK`              | 40P01                                                                      | thrown                           | Infrastructure.                                                                                                                |
+| `TIMEOUT_ERROR`         | 57014                                                                      | thrown                           | Infrastructure.                                                                                                                |
+| `CONNECTION_ERROR`      | `ECONNREFUSED`, `ECONNRESET`, `ETIMEDOUT`                                  | thrown                           | Infrastructure.                                                                                                                |
+| `QUERY_ERROR`           | any other Postgres code                                                    | thrown                           | Usually a bug, e.g. a malformed query.                                                                                         |
+| `UNKNOWN_ERROR`         | anything that isn't a Postgres error                                       | thrown                           | A bug.                                                                                                                         |
 
-So today the expected errors are the two constraint violations. That's a policy, not a limit of the design: any `DbError` type can become expected, see [Adding a new expected error](#adding-a-new-expected-error).
+So today the expected errors are the two constraint violations. That's a policy, not a limit of the design: any `NormalizedDbError` type can become expected, see [Adding a new expected error](#adding-a-new-expected-error).
 
 ## How an error travels
 
 A failed query passes through four stages. Each one drops a database detail that the next one doesn't need.
 
-| Stage | Built in | Knows | Example |
-|---|---|---|---|
-| Driver error | `pg` | the SQLSTATE code and, depending on the error, the constraint's name and row values in `detail` | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
-| `DbError` | [db-error.ts](./db-error.ts) | what kind of failure it is, for any table | `{ type: 'DUPLICATE_KEY', error }` |
-| `RepoError` | [entity-error-mapper.ts](./entity-error-mapper.ts) | which entity, and what the error is about: one of its keys, or the table that still references it | `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause }` |
-| HTTP response | the feature's controller | the status and the error body of the spec | `409 { code: 'NAME_TAKEN', message: 'User with this name already exists' }` |
+| Stage               | Built in                                           | Knows                                                                                             | Example                                                                                       |
+| ------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Driver error        | `pg`                                               | the SQLSTATE code and, depending on the error, the constraint's name and row values in `detail`   | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
+| `NormalizedDbError` | [db-error.ts](./db-error.ts)                       | what kind of failure it is, for any table                                                         | `{ type: 'DUPLICATE_KEY', error }`                                                            |
+| `RepoError`         | [entity-error-mapper.ts](./entity-error-mapper.ts) | which entity, and what the error is about: one of its keys, or the table that still references it | `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause }`                               |
+| HTTP response       | the feature's controller                           | the status and the error body of the spec                                                         | `409 { code: 'NAME_TAKEN', message: 'User with this name already exists' }`                   |
 
-Between the second and the third stage, the helper decides whether the error is expected ([what counts as expected](#what-counts-as-expected)): only the `DbError` types it has a handler for become a `RepoError`, the rest are thrown.
+Between the second and the third stage, the helper decides whether the error is expected ([what counts as expected](#what-counts-as-expected)): only the `NormalizedDbError` types it has a handler for become a `RepoError`, the rest are thrown.
 
 ```mermaid
 flowchart TD
@@ -107,7 +107,7 @@ flowchart TD
     KY["db.ts<br/>Kysely runs the query"]
     PG[("Postgres")]
     OK(["Result.ok → service"])
-    DBERR["db-error.ts<br/>toDbError: pg code → DbError type"]
+    DBERR["db-error.ts<br/>normalizeDbError: pg code → NormalizedDbError type"]
     Q{"does the helper<br/>expect this type?"}
     MAPPER["entity-error-mapper.ts<br/>names what the error is about,<br/>using the constraint catalog"]
     RERR["repo-error.ts<br/>DuplicateKey / InvalidRef / InUse"]
@@ -137,12 +137,12 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 
 ## Choosing a helper
 
-| Helper | For | Returns as `Result.err` | Everything else |
-|---|---|---|---|
-| `read` | SELECT | nothing: a SELECT changes no data, so none of today's expected errors can happen | thrown |
-| `write` | INSERT / UPDATE | `DUPLICATE_KEY` with `key`, `INVALID_REF` with `key` | thrown |
-| `remove` | DELETE | `IN_USE` with `by`, the table that still references the row | thrown |
-| `run` | anything else | only the types you give `handlers` for | thrown |
+| Helper   | For             | Returns as `Result.err`                                                          | Everything else |
+| -------- | --------------- | -------------------------------------------------------------------------------- | --------------- |
+| `read`   | SELECT          | nothing: a SELECT changes no data, so none of today's expected errors can happen | thrown          |
+| `write`  | INSERT / UPDATE | `DUPLICATE_KEY` with `key`, `INVALID_REF` with `key`                             | thrown          |
+| `remove` | DELETE          | `IN_USE` with `by`, the table that still references the row                      | thrown          |
+| `run`    | anything else   | only the types you give `handlers` for                                           | thrown          |
 
 `write` returns only the errors the table can have. A table without unique keys in the catalog has no `DUPLICATE_KEY` in its type, and a duplicate is thrown like any other failure. The same goes for foreign keys and `INVALID_REF`.
 
@@ -150,11 +150,13 @@ When a method can violate only some of the keys, narrow them with `unique` / `re
 
 `remove` returns `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds.
 
-`run` is the escape hatch: you choose which `DbError` types it returns, and build them with `this.errors`:
+`run` is the escape hatch: you choose which `NormalizedDbError` types it returns, and build them with `this.errors`:
 
 ```ts
 this.run(() => this.db.insertInto('user').values(user).execute(), {
-  handlers: { DUPLICATE_KEY: (e) => this.errors.toDuplicateKey(e.error, ['name']) },
+  handlers: {
+    DUPLICATE_KEY: (e) => this.errors.toDuplicateKey(e.error, ['name']),
+  },
 });
 ```
 
@@ -164,11 +166,11 @@ Every helper takes an optional `{ debugLabel }` for the message of the errors it
 
 The errors a service can get back:
 
-| RepoError | From Postgres | Means | Extra field |
-|---|---|---|---|
-| `DUPLICATE_KEY` | 23505 unique violation | a unique value is taken | `key`: the unique key, e.g. `'name'` |
-| `INVALID_REF` | 23503 on INSERT / UPDATE | a foreign key points to a missing row | `key`: the foreign key column |
-| `IN_USE` | 23503 or 23001 on DELETE | another row still references this one | `by`: the referencing table |
+| RepoError       | From Postgres            | Means                                 | Extra field                          |
+| --------------- | ------------------------ | ------------------------------------- | ------------------------------------ |
+| `DUPLICATE_KEY` | 23505 unique violation   | a unique value is taken               | `key`: the unique key, e.g. `'name'` |
+| `INVALID_REF`   | 23503 on INSERT / UPDATE | a foreign key points to a missing row | `key`: the foreign key column        |
+| `IN_USE`        | 23503 or 23001 on DELETE | another row still references this one | `by`: the referencing table          |
 
 `DUPLICATE_KEY` keeps its Postgres name because it means the same thing everywhere. The foreign key error is renamed because its meaning depends on the operation.
 
@@ -205,15 +207,15 @@ const result = await transaction(async (trx) => {
 
 Any failure can become an expected error, not only a constraint violation. For example:
 
-| Failure | Today | Could become |
-|---|---|---|
-| CHECK violation (23514) | a `QUERY_ERROR`, thrown | 400: the value breaks a rule of the table |
-| Serialization failure (40001) in a `SERIALIZABLE` transaction | a `QUERY_ERROR`, thrown | a signal to run the transaction again |
-| `TIMEOUT_ERROR` (57014) | thrown | 503: try again later |
+| Failure                                                       | Today                   | Could become                              |
+| ------------------------------------------------------------- | ----------------------- | ----------------------------------------- |
+| CHECK violation (23514)                                       | a `QUERY_ERROR`, thrown | 400: the value breaks a rule of the table |
+| Serialization failure (40001) in a `SERIALIZABLE` transaction | a `QUERY_ERROR`, thrown | a signal to run the transaction again     |
+| `TIMEOUT_ERROR` (57014)                                       | thrown                  | 503: try again later                      |
 
 It takes up to four files, shown here for the CHECK violation:
 
-1. [db-error.ts](./db-error.ts): map the code to a new `DbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
+1. [db-error.ts](./db-error.ts): map the code to a new `NormalizedDbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
 2. [repo-error.ts](./repo-error.ts): add the error services will see, e.g. `InvalidValue` with the key it's on. Add it to `RepoError`, and export it from [index.ts](./index.ts).
 3. [entity-error-mapper.ts](./entity-error-mapper.ts): add a builder, e.g. `toInvalidValue(error)`. It needs the catalog only when it names a constraint's key: a serialization failure or a timeout has nothing to name. To name the key of a CHECK constraint, the catalog has to list them too: add `'c'` to the query and to the `kind` mapping in [generate-constraints.script.ts](../../db/scripts/generate-constraints.script.ts), and the new kind to `Constraint` in [constraints.ts](../../db/constraints.ts).
 4. [base-repo.ts](./base-repo.ts): return it from a helper, i.e. a handler in `write` and a member of `WriteError`.
@@ -222,14 +224,14 @@ When only some methods need the new error, skip step 4: those methods use `run`,
 
 ## Files
 
-| File | Exported from `index.ts` | What it does |
-|---|---|---|
-| [index.ts](./index.ts) | – | The public API. Features import from here only. |
-| [base-repo.ts](./base-repo.ts) | yes | `BaseRepo`: the class every repo extends, with the helpers. |
-| [repo-error.ts](./repo-error.ts) | types | `DuplicateKey`, `InvalidRef`, `InUse`: the errors services see. |
-| [transaction.ts](./transaction.ts) | yes | `transaction()`: runs several repo calls in one transaction. |
-| [entity-error-mapper.ts](./entity-error-mapper.ts) | no | Builds `RepoError`s, reading what each is about (a key or a referencing table) from the constraint catalog. See [Entity-Error-Mapper.md](./Entity-Error-Mapper.md). |
-| [db-error.ts](./db-error.ts) | no | Maps Postgres error codes to `DbError` types (`DUPLICATE_KEY`, ...). |
+| File                                               | Exported from `index.ts` | What it does                                                                                                                                                        |
+| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [index.ts](./index.ts)                             | –                        | The public API. Features import from here only.                                                                                                                     |
+| [base-repo.ts](./base-repo.ts)                     | yes                      | `BaseRepo`: the class every repo extends, with the helpers.                                                                                                         |
+| [repo-error.ts](./repo-error.ts)                   | types                    | `DuplicateKey`, `InvalidRef`, `InUse`: the errors services see.                                                                                                     |
+| [transaction.ts](./transaction.ts)                 | yes                      | `transaction()`: runs several repo calls in one transaction.                                                                                                        |
+| [entity-error-mapper.ts](./entity-error-mapper.ts) | no                       | Builds `RepoError`s, reading what each is about (a key or a referencing table) from the constraint catalog. See [Entity-Error-Mapper.md](./Entity-Error-Mapper.md). |
+| [db-error.ts](./db-error.ts)                       | no                       | Maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...).                                                                                      |
 
 From `src/db/` ([Db.md](../../db/Db.md)) it uses `db.ts` (the Kysely instance), `database.ts` (`TableName`, `ColumnName`) and `constraints.ts` (the constraint catalog).
 
@@ -247,8 +249,8 @@ flowchart TD
         BASE["base-repo.ts<br/>BaseRepo + helpers"]
         TRX["transaction.ts<br/>transaction()"]
         RERR["repo-error.ts<br/>RepoError types"]
-        DBERR["db-error.ts<br/>pg code → DbError"]
-        MAPPER["entity-error-mapper.ts<br/>DbError → RepoError"]
+        DBERR["db-error.ts<br/>pg code → NormalizedDbError"]
+        MAPPER["entity-error-mapper.ts<br/>NormalizedDbError → RepoError"]
     end
 
     subgraph db["src/db/"]
@@ -278,13 +280,13 @@ flowchart TD
 
 Set with `LOG_LEVEL` (`debug` | `info` | `warn` | `error`, default `info`) and `SLOW_QUERY_MS` (default `500`).
 
-| Level | When |
-|---|---|
-| warn | A violated constraint isn't in the catalog, e.g. a migration changed it without `npm run db:types` after it. |
-| warn | A violated constraint's key isn't among the keys the method expects: the `unique` / `references` it passed to `write`, or the keys it gave `this.errors` in a `run` handler. |
-| warn | A failed query has no label, because the calling method couldn't be detected. |
-| warn | A query took longer than `SLOW_QUERY_MS`. |
-| debug | A transaction rolled back because its work returned `err`. |
+| Level | When                                                                                                                                                                         |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| warn  | A violated constraint isn't in the catalog, e.g. a migration changed it without `npm run db:types` after it.                                                                 |
+| warn  | A violated constraint's key isn't among the keys the method expects: the `unique` / `references` it passed to `write`, or the keys it gave `this.errors` in a `run` handler. |
+| warn  | A failed query has no label, because the calling method couldn't be detected.                                                                                                |
+| warn  | A query took longer than `SLOW_QUERY_MS`.                                                                                                                                    |
+| debug | A transaction rolled back because its work returned `err`.                                                                                                                   |
 
 Thrown errors aren't logged here: the global exception handler logs them, with their cause.
 

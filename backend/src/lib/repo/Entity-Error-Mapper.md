@@ -23,7 +23,7 @@
 
 ## Why it's a separate class
 
-`BaseRepo` decides *whether* an error is expected, i.e. which `DbError` types a helper returns. The mapper decides *what the error says*: which entity, and what it's about. Keeping the two apart means:
+`BaseRepo` decides _whether_ an error is expected, i.e. which `NormalizedDbError` types a helper returns. The mapper decides _what the error says_: which entity, and what it's about. Keeping the two apart means:
 
 - `run` handlers build the same errors as `write` and `remove` (`this.errors.toDuplicateKey(...)`), without a second copy of the lookup;
 - the class is bound to one table (`EntityErrorMapper<'user'>`), so `entity` is always right, and it accepts only that table's keys.
@@ -32,12 +32,12 @@
 
 On a unique or foreign key violation, Postgres reports which constraint or unique index was violated, but not on which column:
 
-| Field of the driver error | Example | Usable for the key? |
-|---|---|---|
-| `constraint` | `'user_name_key'` | yes: a stable name |
-| `table` | `'user'` | no: the repo knows its table anyway |
-| `column` | – | no: Postgres sets it only for NOT NULL violations |
-| `detail` | `'Key (name)=(ivan) already exists.'` | no: it's translated to the server's language, and it holds row values |
+| Field of the driver error | Example                               | Usable for the key?                                                   |
+| ------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `constraint`              | `'user_name_key'`                     | yes: a stable name                                                    |
+| `table`                   | `'user'`                              | no: the repo knows its table anyway                                   |
+| `column`                  | –                                     | no: Postgres sets it only for NOT NULL violations                     |
+| `detail`                  | `'Key (name)=(ivan) already exists.'` | no: it's translated to the server's language, and it holds row values |
 
 So the mapper looks the name up in the constraint catalog, a list of every unique and foreign key that is generated from the database ([Db.md](../../db/Db.md#constraint-catalog)).
 
@@ -47,11 +47,11 @@ So the design doesn't depend on how constraints are named. It depends on the cat
 
 ## The three builders
 
-| Builder | For | Driver error | Catalog entry it looks for | Fills |
-|---|---|---|---|---|
-| `toDuplicateKey` | INSERT / UPDATE | 23505 unique violation | `kind: 'unique'`, on this table | `key`: its columns |
-| `toInvalidRef` | INSERT / UPDATE | 23503 foreign key violation | `kind: 'foreign'`, on this table | `key`: its columns |
-| `toInUse` | DELETE | 23503 foreign key violation, or 23001 for `ON DELETE RESTRICT` | `kind: 'foreign'`, **pointing to** this table | `by`: the table that holds it |
+| Builder          | For             | Driver error                                                   | Catalog entry it looks for                    | Fills                         |
+| ---------------- | --------------- | -------------------------------------------------------------- | --------------------------------------------- | ----------------------------- |
+| `toDuplicateKey` | INSERT / UPDATE | 23505 unique violation                                         | `kind: 'unique'`, on this table               | `key`: its columns            |
+| `toInvalidRef`   | INSERT / UPDATE | 23503 foreign key violation                                    | `kind: 'foreign'`, on this table              | `key`: its columns            |
+| `toInUse`        | DELETE          | 23503 foreign key violation, or 23001 for `ON DELETE RESTRICT` | `kind: 'foreign'`, **pointing to** this table | `by`: the table that holds it |
 
 The two foreign key builders read the same Postgres error from opposite sides. Take a `session` table whose `userId` points to `user`:
 
@@ -77,9 +77,9 @@ this.errors.toDuplicateKey(error);
 
 The mapper never throws because it can't name a key. It returns the error with `key` (or `by`) `undefined`, and logs a warning. There are two cases:
 
-| Case | Cause | Warning |
-|---|---|---|
-| The constraint isn't in the catalog | A migration added or renamed it without `npm run db:types` after it, or it's a primary key, which the catalog leaves out. | `[repo] unique constraint not found in src/db/constraints.ts` |
+| Case                                                            | Cause                                                                                                                                  | Warning                                                                     |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| The constraint isn't in the catalog                             | A migration added or renamed it without `npm run db:types` after it, or it's a primary key, which the catalog leaves out.              | `[repo] unique constraint not found in src/db/constraints.ts`               |
 | It's in the catalog, but not among the `keys` the caller passed | The method narrowed its keys (`unique: [...]` in `write`, or the list in a `run` handler), and a constraint outside them was violated. | `[repo] unique constraint on 'email', which the repo method doesn't expect` |
 
 Why it doesn't throw: the error is still a correct `DUPLICATE_KEY`, only its detail is missing. The caller still knows that a value is taken, and can find out which: `createUser` in [user.service.ts](../../features/user/user.service.ts) looks the name up. The warning tells the developer that the code and the schema disagree.
@@ -89,7 +89,7 @@ Why it doesn't throw: the error is still a correct `DUPLICATE_KEY`, only its det
 The keys come from the same catalog, as types defined in [constraints.ts](../../db/constraints.ts):
 
 ```ts
-UniqueKeysOf<'user'>;    // 'email' | 'name'
+UniqueKeysOf<'user'>; // 'email' | 'name'
 ReferenceKeysOf<'user'>; // never: user has no foreign keys
 ```
 
@@ -114,7 +114,7 @@ toDuplicateKey<K extends UniqueKeysOf<T> = UniqueKeysOf<T>>(error: DatabaseError
 
 ## Extending it
 
-A new builder is one of up to four steps: the error may also need a `DbError` type, a `RepoError` type, and a helper that returns it. See [Adding a new expected error](./Repo.md#adding-a-new-expected-error).
+A new builder is one of up to four steps: the error may also need a `NormalizedDbError` type, a `RepoError` type, and a helper that returns it. See [Adding a new expected error](./Repo.md#adding-a-new-expected-error).
 
 A builder doesn't have to name a key or read the catalog. A NOT NULL violation already carries its column in the driver error's `column`, and a serialization failure has nothing to name: its type is all the caller needs.
 
