@@ -1,4 +1,6 @@
+import type { Selectable } from 'kysely';
 import type { Knex } from 'knex';
+import type { Book as DbBook } from '../generated/schema.generated.ts';
 import { findDemoReaderIds, hoursAgo, idOf, refuseInProduction } from '../demo-data/lookups.ts';
 import { DEMO_READERS } from '../demo-data/readers.ts';
 import { makeDemoScores, stableFraction } from '../demo-data/review-scores.ts';
@@ -17,7 +19,7 @@ const KNOWN_BOOK_SHARE = 0.4;
 /** The made-up reviews are spread over the last 90 days. */
 const REVIEW_PERIOD_HOURS = 90 * 24;
 
-type CatalogBookRow = { id: number; openLibraryKey: string; firstPublishYear: number | null };
+type CatalogBookRow = Pick<Selectable<DbBook>, 'id' | 'openLibraryKey' | 'firstPublishYear'>;
 
 type ReviewRow = DemoScores & {
   userId: number;
