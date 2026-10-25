@@ -1,4 +1,5 @@
 /**
+ * TODO: this seems like explanation of Cursor mechanisum. It is good to say that
  * A page of rows that were read with one row more than `limit`, to tell whether there's a next
  * page: then `next` is the id of the page's last row, which the next page starts after.
  */

@@ -21,6 +21,7 @@ import { createApp } from '../src/create-app.ts';
 import { createFakeObjectStorage } from './fake-object-storage.ts';
 
 /**
+ * TODO: `createAppWithFakes` is misleading name, because the only fake thing about this `app` is the `objectStorage`, nothing else, but the name implies that all of the app components are faked. Better one could be `createAppWithFakeObjStorage`
  * The app with its real services and database, but the images' files kept in memory, so that no
  * test reaches MinIO.
  */

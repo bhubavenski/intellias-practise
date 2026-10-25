@@ -98,6 +98,7 @@ A failed query passes through four stages. Each one drops a database detail that
 | HTTP response       | the feature's controller                           | the status and the error body of the spec                                                         | `409 { code: 'NAME_TAKEN', message: 'User with this name already exists' }`                   |
 
 Between the second and the third stage, the helper decides whether the error is expected ([what counts as expected](#what-counts-as-expected)): only the `NormalizedDbError` types it has a handler for become a `RepoError`, the rest are thrown.
+TODO: should be more clear about how the helper method and its normalizedDbError arg works together
 
 ```mermaid
 flowchart TD
@@ -145,6 +146,8 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 Without `handlers`, `run` never returns an error: every failure is thrown. That is right for a SELECT, which changes no data, so none of today's expected errors can happen, and for a DELETE whose row nothing blocks.
 
 `write` returns only the errors the table can have. A table without unique keys in the catalog has no `DUPLICATE_KEY` in its type, and a duplicate is thrown like any other failure. The same goes for foreign keys and `INVALID_REF`.
+TODO: remoev the thrown example here, it is not correct. Or add example like: in case of changed schema, but not updated typing the error will be thrown
+Add that the methods can also tell exactly which columns they are targeting and this way narrowing the error even more
 
 When a method can violate only some of the keys, narrow them with `unique` / `references`. They accept only the table's real keys. `updateEmail` in [user.repo.ts](../../features/user/user.repo.ts) changes only the email, so it passes `{ unique: ['email'] }`, and returns `DuplicateKey<'email'>`.
 
