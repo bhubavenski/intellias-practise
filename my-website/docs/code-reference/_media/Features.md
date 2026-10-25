@@ -1,0 +1,57 @@
+# Features
+
+[← Readme](../../Readme.md)
+
+`src/features/` groups the code into modules: one folder per part of the app, with its routes, logic, queries, schemas and tests side by side.
+
+## Modules
+
+### [Authentication](./auth/Auth.md)
+
+Registering, signing in and out, and the access and refresh tokens. Its `createAuthMiddleware`, from [auth/index.ts](./auth/index.ts), guards the routes that need a signed-in user.
+
+### [User](./user/User.md)
+
+Users, their credentials and their email: looking a user up, saving one with the password hashed, changing the email, and deleting one after checking the password. Its routes serve the signed-in user's own account. Other modules use the `UserService` that `createUserService` builds, from [user/index.ts](./user/index.ts).
+
+### [Profile](./profile/Profile.md)
+
+What a user shows the other signed-in users about themselves, such as their avatar and cover, and how they change it, the users they follow, and finding users by name and by the interests and authors they share.
+
+### [Tag](./tag/Tag.md)
+
+The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
+
+### [Author](./author/Author.md)
+
+The shared catalog of authors that users follow, from Open Library: finding authors by name, or one by their key.
+
+### [Image](./image/Image.md)
+
+The images that users upload, such as a post's cover or a user's avatar: checking and storing them in MinIO, and serving them.
+
+### [Post](./post/Post.md)
+
+The posts on the users' walls: publishing, reading, editing and deleting them, by who may see them, and the feeds of the posts of the users followed and of the posts that draw the most attention.
+
+### [Book](./book/Book.md)
+
+The catalog of programming books that the library lists and posts are about, by area and tag, with the readers' reviews and recommendations by interest.
+
+### [Comment](./comment/Comment.md)
+
+The comments under the posts and the replies to them, one level deep, and their likes, for the readers of the post.
+
+## Inside a module
+
+```mermaid
+flowchart LR
+  app[create-app.ts] --> controller --> service --> repo --> db[(PostgreSQL)]
+```
+
+The controller handles HTTP, the service holds the logic, and the repo reads and writes a table. A module has only the layers it needs. Other modules use a module only through its `index.ts`.
+
+## See also
+
+- [Repo.md](../lib/repo/Repo.md): how a module's repo reads and writes its tables
+- [Db.md](../db/Db.md): the database, its generated types and the migrations

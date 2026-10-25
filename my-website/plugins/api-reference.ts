@@ -27,7 +27,7 @@ export default function apiReferencePlugin(context: LoadContext): Plugin<OpenApi
     async contentLoaded({content, actions}) {
       const specModule = await actions.createData('openapi.json', JSON.stringify(content));
       actions.addRoute({
-        path: `${context.baseUrl}api`,
+        path: `${context.baseUrl}open-api`,
         component: '@site/src/components/ApiReference',
         modules: {spec: specModule},
         exact: true,
