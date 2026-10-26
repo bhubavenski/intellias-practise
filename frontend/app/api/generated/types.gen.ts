@@ -11,6 +11,11 @@ export type Credentials = {
 
 export type Registration = {
     name: string;
+    /**
+     * At least 8 characters, with at least one letter, in any alphabet, and one digit. Only a
+     * new password has to follow these rules: `POST /signin` and `DELETE /me` take any password.
+     *
+     */
     password: string;
     /**
      * Stored as it's written. Emails that differ only in case are the same one, so another
