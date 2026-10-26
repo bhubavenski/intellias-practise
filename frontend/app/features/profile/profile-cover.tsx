@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Image } from '~/api/generated';
 import { imageUrl } from '~/features/image/image.data';
-import { ProfileBannerArt } from './profile-banner-art';
 import { BANNER_SHAPE } from './profile-layout';
 
 type ProfileCoverProps = {
@@ -11,18 +10,16 @@ type ProfileCoverProps = {
   children?: ReactNode;
 };
 
-const BANNER = `relative overflow-hidden ${BANNER_SHAPE}`;
+const BANNER = `relative overflow-hidden bg-neutral-200 ${BANNER_SHAPE}`;
 
-/** The user's cover picture, or the default art without one. */
+/** The user's cover picture, or plain gray without one. */
 export function ProfileCover({ cover, children }: ProfileCoverProps) {
   const coverUrl = cover ? imageUrl(cover.id) : undefined;
 
   return (
     <div className={BANNER}>
-      {coverUrl ? (
+      {coverUrl && (
         <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
-      ) : (
-        <ProfileBannerArt />
       )}
       {children}
     </div>

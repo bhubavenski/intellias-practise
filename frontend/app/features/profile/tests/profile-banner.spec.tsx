@@ -46,7 +46,7 @@ describe('ProfileBanner', () => {
     expect(image?.getAttribute('src')).toBe(`http://localhost:3000/images/${shelfPhoto.id}`);
   });
 
-  test('shows the default art, without an image, for a user without a cover', () => {
+  test('shows no image for a user without a cover', () => {
     const { container } = renderProfileBanner(null);
 
     expect(container.querySelector('img')).toBeNull();
