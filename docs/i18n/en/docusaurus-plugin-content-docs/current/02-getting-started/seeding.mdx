@@ -1,0 +1,88 @@
+---
+sidebar_position: 2
+title: Starting data
+---
+
+# Starting data
+
+Once the migrations create the tables, the database is empty. The data loaded into it comes in two kinds:
+
+- **The starting data** is the catalog of authors and books and the tags that users choose from before they add their own. The app needs it in every mode.
+- **The demo data** is sample readers with profiles, posts with covers, comments, likes and book reviews. With it, the app has something to show before anyone signs up.
+
+Every demo reader signs in with the password `123`. Their names include `ivan`, `maria` and `elena`.
+
+The data commands are safe to run again:
+
+- The starting data adds the new authors, books and tags and updates the existing ones. Nothing is deleted.
+- The demo data replaces the demo readers' posts, comments, likes and reviews, and keeps their accounts. A demo reader who has already signed in stays signed in.
+
+## Trying out
+
+In this mode you don't need to load the data yourself. At every start, the `migrate` service runs the migrations, loads the starting and the demo data, and stops. The API starts only after it has finished successfully.
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+```
+
+The line `migrate-1 exited with code 0` in the logs means the data is loaded. After it, the logs may go quiet if the services were already running: the system is waiting for requests.
+
+To load the data again without stopping the system, run only `migrate`:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml run --rm migrate
+```
+
+### Starting over
+
+If you want a database without signed-up users and their posts, delete its volume and start again. The tables and the data are created anew:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml down
+docker volume rm library-community_db-data
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+```
+
+The uploaded images stay in the storage. To delete them too, run `down -v` instead of the first two commands.
+
+## Production
+
+Production has no `migrate` service, so the migrations and the data are loaded with separate commands before the system starts:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed:demo
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
+```
+
+The demo data is optional. If you don't want sample readers, skip the third command.
+
+:::warning
+The demo readers' password is in the project's code. Anyone who knows it can sign in as a demo reader in production too.
+:::
+
+### Starting over
+
+:::danger
+This deletes all signed-up users, their posts and their comments.
+:::
+
+First save a copy of the database:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml exec db pg_dump -U postgres postgres > backup.sql
+```
+
+Then stop the system and delete the database's volume:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml down
+docker volume rm library-community_db-data
+```
+
+Finally, run the four commands from the start of this section.
+
+:::note
+Both modes use the same database volume when they run on one machine. Deleting it in one mode deletes the other's data too.
+:::
