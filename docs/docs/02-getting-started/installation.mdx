@@ -61,7 +61,7 @@ openssl rand -hex 32 > docker/secrets/storage-secret-key.txt
 <Tabs>
   <TabItem value="dev" label="Пробване" default>
 
-Този режим е подходящ, ако искате да разгледате приложението. Той позволява и демо данни: примерни читатели, публикации и коментари.
+Този режим е подходящ, ако искате да разгледате приложението. Той зарежда и демо данни: примерни читатели, публикации и коментари.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
@@ -70,11 +70,12 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
   </TabItem>
   <TabItem value="prod" label="Продукция">
 
-В този режим образите съдържат само компилирания код и зависимостите, нужни за работа. Демо данните не се зареждат, а командата за тях отказва да се изпълни.
+В този режим образите съдържат само компилирания код и зависимостите, нужни за работа. Демо данните се зареждат с третата команда.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed:demo
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
 ```
 

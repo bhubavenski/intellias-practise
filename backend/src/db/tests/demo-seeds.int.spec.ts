@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { sql } from 'kysely';
 import request from 'supertest';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../test/app-with-fakes.ts';
 import {
   createFakeObjectStorage,
@@ -27,10 +27,6 @@ const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json',
 
 beforeEach(() => {
   storage = createFakeObjectStorage();
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
 });
 
 /** The authors that the demo readers follow, from the authors seed's file, without the rest. */
@@ -223,12 +219,5 @@ describe('the demo seeds', () => {
     await expect(seedReaders(db)).rejects.toThrow(
       'Could not find the tag "software engineering": run the seeds before it first'
     );
-  });
-
-  test('refuses to run with NODE_ENV=production, before writing anything', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-
-    await expect(seedReaders(db)).rejects.toThrow('they do not run in production');
-    expect(await countRows('user')).toBe(0);
   });
 });

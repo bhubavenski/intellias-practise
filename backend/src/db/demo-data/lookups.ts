@@ -5,15 +5,6 @@ import type { DemoPostRef } from './posts.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** The demo seeds make up readers with a known password, which a production database must not get. */
-export function refuseInProduction(): void {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'The demo seeds add readers with a known password; they do not run in production'
-    );
-  }
-}
-
 export function hoursAgo(hours: number): Date {
   return new Date(Date.now() - hours * HOUR_MS);
 }

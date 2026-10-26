@@ -6,14 +6,11 @@ import {
   hoursAfter,
   idOf,
   postKeyOf,
-  refuseInProduction,
 } from '../demo-data/lookups.ts';
 import type { DB } from '../generated/schema.generated.ts';
 
 /** Replaces the demo readers' comments, replies and likes on the demo posts. */
 export async function seed(db: Kysely<DB>): Promise<void> {
-  refuseInProduction();
-
   await db.transaction().execute(async (trx) => {
     const readerIds = await findDemoReaderIds(trx);
     const userIds = [...readerIds.values()];

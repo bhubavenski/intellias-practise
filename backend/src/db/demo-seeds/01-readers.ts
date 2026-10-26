@@ -1,13 +1,12 @@
 import bcrypt from 'bcrypt';
 import type { Kysely } from 'kysely';
 import { PASSWORD_SALT_ROUNDS } from '../../features/user/user.service.ts';
-import { findDemoReaderIds, idOf, refuseInProduction } from '../demo-data/lookups.ts';
+import { findDemoReaderIds, idOf } from '../demo-data/lookups.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 import type { DB } from '../generated/schema.generated.ts';
 
 /** The readers with their profiles: bio, links, interests, followed authors and readers. */
 export async function seed(db: Kysely<DB>): Promise<void> {
-  refuseInProduction();
   const password = await bcrypt.hash(DEMO_PASSWORD, PASSWORD_SALT_ROUNDS);
 
   await db.transaction().execute(async (trx) => {

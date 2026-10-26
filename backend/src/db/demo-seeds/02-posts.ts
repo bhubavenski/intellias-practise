@@ -10,7 +10,6 @@ import {
   hoursAgo,
   idOf,
   postKeyOf,
-  refuseInProduction,
 } from '../demo-data/lookups.ts';
 import { DEMO_POSTS, DEMO_REPOSTS, type DemoCover } from '../demo-data/posts.ts';
 import type { DB } from '../generated/schema.generated.ts';
@@ -19,7 +18,6 @@ const COVER_WIDTH = 1600;
 const COVER_HEIGHT = 900;
 
 export async function seed(db: Kysely<DB>): Promise<void> {
-  refuseInProduction();
   await objectStorage.ensureBucket();
   await seedPosts(db, objectStorage);
 }

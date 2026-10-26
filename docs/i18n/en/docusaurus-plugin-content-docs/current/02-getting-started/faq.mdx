@@ -57,10 +57,6 @@ PostgreSQL takes the password from `db-password.txt` only when it creates the vo
 
 In two Docker volumes: `db-data` (the database) and `storage-data` (the images). `docker compose down` keeps them. Only `docker compose down -v` deletes them.
 
-## Why does the demo data command refuse to run?
-
-The production images run with `NODE_ENV=production`, and the demo data is only for trying the app out locally. Load it in the mode for trying out.
-
 ## How do I delete the sample users from the tests?
 
 If you have run the browser tests, they sign up users whose names start with `Playwright` and `Читател`. Delete them in the database:

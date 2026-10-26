@@ -105,14 +105,14 @@ A table that joins two tables many to many is named after them, with the suffix 
 There are two kinds of seeds:
 
 - [seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalogs of authors and books and the tags offered before users add their own. It runs in every environment, production too, after the migrations. A seed can run any number of times: [authors.ts](./seeds/authors.ts) and [books.ts](./seeds/books.ts) add the rows whose Open Library key is new and update the others, books.ts also replacing a book's tags with the file's, and [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet. Nothing deletes a row that a seed no longer has.
-- [demo-seeds/](./demo-seeds/) makes up readers with profiles who follow each other, posts with covers, reposts, comments, likes and book reviews, so that a local app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' posts, comments, likes and reviews, and keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags, the followed authors and the books, and MinIO, for the covers. They refuse to run with `NODE_ENV=production`, since anyone could sign in as a demo reader.
+- [demo-seeds/](./demo-seeds/) makes up readers with profiles who follow each other, posts with covers, reposts, comments, likes and book reviews, so that the app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' posts, comments, likes and reviews, and keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags, the followed authors and the books, and MinIO, for the covers. They run in production too, so anyone who knows `DEMO_PASSWORD` can sign in there as a demo reader.
 
 [run-seeds.script.ts](./scripts/run-seeds.script.ts) runs the files of a seeds folder in the order of their names, each one exporting `seed(db)` that gets a Kysely instance. Knex is for the migrations only. Node runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
 
 | Command | What it does |
 |---|---|
 | `npm run db:seed` | Runs the seeds. |
-| `npm run db:seed:demo` | Runs the demo seeds. Not for production. |
+| `npm run db:seed:demo` | Runs the demo seeds. |
 | `npm run db:fetch-authors` | Rewrites the authors' file from Open Library. [Author.md](../features/author/Author.md#where-the-authors-come-from) says which authors it takes. |
 | `npm run db:fetch-books` | Rewrites the books' file from Open Library. [Book.md](../features/book/Book.md#where-the-books-come-from) says which books it takes. |
 

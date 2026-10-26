@@ -1,7 +1,7 @@
 import type { Selectable } from 'kysely';
 import type { Kysely } from 'kysely';
 import type { Book as DbBook, DB } from '../generated/schema.generated.ts';
-import { findDemoReaderIds, hoursAgo, idOf, refuseInProduction } from '../demo-data/lookups.ts';
+import { findDemoReaderIds, hoursAgo, idOf } from '../demo-data/lookups.ts';
 import { DEMO_READERS } from '../demo-data/readers.ts';
 import { makeDemoScores, stableFraction } from '../demo-data/review-scores.ts';
 import {
@@ -36,7 +36,6 @@ type ReviewRow = DemoScores & {
  * every run.
  */
 export async function seed(db: Kysely<DB>): Promise<void> {
-  refuseInProduction();
   const readerIds = await findDemoReaderIds(db);
   const knownBooks = await findWrittenReviewBooks(db);
   const knownBookIds = new Map([...knownBooks].map(([key, book]) => [key, book.id]));

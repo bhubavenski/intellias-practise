@@ -102,9 +102,10 @@ To build and start the production images, pass both files:
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed:demo
 ```
 
-The production image sets `NODE_ENV=production`, so the demo seeds refuse to run. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
+The demo readers sign in with the password of [readers.ts](backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
 
 ### The API contract
 

@@ -42,7 +42,7 @@ The scripts run in the backend container: `docker compose exec backend npm run <
 | `npm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `npm run db:update` | `db:migrate`, then `db:types`. |
 | `npm run db:seed` | Loads the seeds, the data the app needs such as the catalogs of authors and books, into the database. It can run again. |
-| `npm run db:seed:demo` | Adds made-up readers, posts and comments to work with locally. Not for production. It can run again. |
+| `npm run db:seed:demo` | Adds made-up readers, posts and comments, so that the app has something to show. It can run again. |
 | `npm run db:fetch-authors` | Rewrites the authors' seed file from Open Library. |
 | `npm run db:fetch-books` | Rewrites the books' seed file from Open Library. |
 | `npm test` | Runs the unit and the integration tests. |
@@ -50,7 +50,7 @@ The scripts run in the backend container: `docker compose exec backend npm run <
 
 ## Migrations and generated types
 
-The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/generated/schema.generated.ts` (the table types) and `src/db/generated/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalogs of authors and books, and locally `npm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `npm run db:update`: it migrates, then regenerates `src/db/generated/schema.generated.ts` (the table types) and `src/db/generated/constraints.generated.ts` (the unique and foreign keys) from the database. Then `npm run db:seed` loads the seeds, such as the catalogs of authors and books, and `npm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
 
 ## Tests
 

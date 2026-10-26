@@ -61,7 +61,7 @@ Choose the mode you need:
 <Tabs>
   <TabItem value="dev" label="Trying out" default>
 
-This mode suits you if you want to look around the app. It also allows demo data: sample readers, posts and comments.
+This mode suits you if you want to look around the app. It also loads demo data: sample readers, posts and comments.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
@@ -70,11 +70,12 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
   </TabItem>
   <TabItem value="prod" label="Production">
 
-In this mode the images hold only the compiled code and the dependencies needed to run. Demo data isn't loaded, and the command for it refuses to run.
+In this mode the images hold only the compiled code and the dependencies needed to run. The third command loads the demo data.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed:demo
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
 ```
 
