@@ -36,5 +36,5 @@ The refresh tokens go with the user through the foreign key of `refresh_token` (
 ## Limitations
 
 - What happens to a deleted user's posts and comments is open: it's decided with the tables that hold them, since a foreign key to `user` without `ON DELETE CASCADE` would make `DELETE /me` fail with a 500.
-- The email isn't verified, so a user can sign up with an address that isn't theirs, and its owner then gets `EMAIL_TAKEN`. Verification will come with the first feature that sends mail.
+- The email isn't verified, so a user can sign up with an address that isn't theirs, and its owner then gets `USER_TAKEN` on `POST /register` and `EMAIL_TAKEN` on `PUT /me/email`. Verification will come with the first feature that sends mail.
 - The deleted user's access token still passes the auth middleware until it expires, at most 15 minutes later, as after sign-out ([Auth.md](../auth/Auth.md#limitations)). `/me` answers it with 401, since it looks the user up, and so has to any later route that needs the user.

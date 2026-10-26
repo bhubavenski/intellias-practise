@@ -73,21 +73,20 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
-  test.each<{ error: NameTaken | EmailTaken; taken: string; message: string }>([
-    { error: { type: 'NAME_TAKEN' }, taken: 'name', message: 'User with this name already exists' },
-    {
-      error: { type: 'EMAIL_TAKEN' },
-      taken: 'email',
-      message: 'User with this email already exists',
-    },
-  ])('returns 409 $error.type for a taken $taken', async ({ error, message }) => {
-    authService.register.mockImplementation(async () => err(error));
+  test.each<NameTaken | EmailTaken>([{ type: 'NAME_TAKEN' }, { type: 'EMAIL_TAKEN' }])(
+    'returns 409 USER_TAKEN for $type',
+    async (error) => {
+      authService.register.mockImplementation(async () => err(error));
 
-    const response = await request(app).post('/register').send(registration);
+      const response = await request(app).post('/register').send(registration);
 
-    expect(response.status).toBe(409);
-    expect(response.body).toEqual({ code: error.type, message });
-  });
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({
+        code: 'USER_TAKEN',
+        message: 'User with this name or email already exists',
+      });
+    }
+  );
 
   test('returns 400 for a body that is not valid JSON, without registering', async () => {
     const response = await request(app)

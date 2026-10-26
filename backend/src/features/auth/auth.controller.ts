@@ -49,17 +49,11 @@ function sendAuthError(ctx: Context, error: AuthError) {
       };
       return;
     case 'NAME_TAKEN':
-      ctx.status = 409;
-      ctx.body = {
-        code: 'NAME_TAKEN',
-        message: 'User with this name already exists',
-      };
-      return;
     case 'EMAIL_TAKEN':
       ctx.status = 409;
       ctx.body = {
-        code: 'EMAIL_TAKEN',
-        message: 'User with this email already exists',
+        code: 'USER_TAKEN',
+        message: 'User with this name or email already exists',
       };
       return;
     case 'TOKEN_EXPIRED':
@@ -164,7 +158,10 @@ export function createAuthRouter(authService: AuthService, rateLimit: RateLimit)
           accessToken,
         };
       },
-      (error) => sendAuthError(ctx, error)
+      (error) => {
+        logRegisterConflict(error);
+        sendAuthError(ctx, error);
+      }
     );
   });
 
@@ -232,6 +229,14 @@ export function createAuthRouter(authService: AuthService, rateLimit: RateLimit)
 function logInfo(message: string, fields: Record<string, unknown> = {}) {
   const { logger, logContext } = getCurrentLogger();
   logger.info(message, { source: LOG_SOURCE, context: { ...logContext, ...fields } });
+}
+
+/** Both reasons answer USER_TAKEN, so that the answer doesn't tell which names and emails exist. */
+function logRegisterConflict(error: AuthError) {
+  const isTaken = error.type === 'NAME_TAKEN' || error.type === 'EMAIL_TAKEN';
+  if (!isTaken) return;
+
+  logInfo('Registration conflict', { reason: error.type });
 }
 
 /** Both reasons answer WRONG_CREDENTIALS, so that the answer doesn't tell which names exist. */

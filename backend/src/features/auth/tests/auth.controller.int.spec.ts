@@ -64,19 +64,19 @@ describe('POST /register', () => {
     expect(saved.name).toBe(name);
   });
 
-  test('answers 409 NAME_TAKEN for a taken name', async () => {
+  test('answers 409 USER_TAKEN for a taken name', async () => {
     await request(app).post('/register').send(data);
 
     const response = await request(app).post('/register').send({ ...data, email: uniqueEmail() });
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
-      code: 'NAME_TAKEN',
-      message: 'User with this name already exists',
+      code: 'USER_TAKEN',
+      message: 'User with this name or email already exists',
     });
   });
 
-  test('answers 409 EMAIL_TAKEN for a taken email written in another case', async () => {
+  test('answers 409 USER_TAKEN for a taken email written in another case', async () => {
     await request(app).post('/register').send(data);
 
     const response = await request(app)
@@ -85,18 +85,18 @@ describe('POST /register', () => {
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({
-      code: 'EMAIL_TAKEN',
-      message: 'User with this email already exists',
+      code: 'USER_TAKEN',
+      message: 'User with this name or email already exists',
     });
   });
 
-  test('answers 409 NAME_TAKEN when both the name and the email are taken', async () => {
+  test('answers 409 USER_TAKEN when both the name and the email are taken', async () => {
     await request(app).post('/register').send(data);
 
     const response = await request(app).post('/register').send(data);
 
     expect(response.status).toBe(409);
-    expect(response.body.code).toBe('NAME_TAKEN');
+    expect(response.body.code).toBe('USER_TAKEN');
   });
 });
 

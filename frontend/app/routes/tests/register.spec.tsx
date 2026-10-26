@@ -144,26 +144,15 @@ describe('Register', () => {
     await screen.findByText('Welcome, ivan!');
   });
 
-  test('shows NAME_TAKEN under the name', async () => {
+  test('shows USER_TAKEN above the button', async () => {
     vi.mocked(registerUser).mockReturnValue(
-      errAsync({ code: 'NAME_TAKEN', message: 'User with this name already exists' })
+      errAsync({ code: 'USER_TAKEN', message: 'User with this name or email already exists' })
     );
 
     await registerAs(registration);
 
-    const error = await screen.findByText('User with this name already exists');
-    expect(fieldLabelOf(error)).toBe('Name');
-  });
-
-  test('shows EMAIL_TAKEN under the email', async () => {
-    vi.mocked(registerUser).mockReturnValue(
-      errAsync({ code: 'EMAIL_TAKEN', message: 'User with this email already exists' })
-    );
-
-    await registerAs(registration);
-
-    const error = await screen.findByText('User with this email already exists');
-    expect(fieldLabelOf(error)).toBe('Email');
+    const error = await screen.findByText('User with this name or email already exists');
+    expect(fieldLabelOf(error)).toBeUndefined();
   });
 
   test('shows the issues of INVALID_BODY under their fields, and the rest above the button', async () => {

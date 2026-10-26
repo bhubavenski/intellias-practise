@@ -108,11 +108,8 @@ export function useRegisterForm() {
     if ('type' in error) return showCallError(form, error);
 
     switch (error.code) {
-      case 'NAME_TAKEN':
-        form.setError('name', { message: error.message });
-        return;
-      case 'EMAIL_TAKEN':
-        form.setError('email', { message: error.message });
+      case 'USER_TAKEN':
+        form.setError('root', { message: error.message });
         return;
       case 'INVALID_BODY':
         showIssues(form, REGISTRATION_FIELDS, error.issues);

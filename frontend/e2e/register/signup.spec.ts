@@ -125,7 +125,7 @@ test.describe('Sign up', () => {
       await expect(page.getByText(`Welcome, ${user.name}!`)).toBeVisible();
     });
 
-    test('shows an error under the name when it’s taken', async ({
+    test('shows an error above the button when the name is taken, and keeps the fields', async ({
       request,
       registerPage,
     }) => {
@@ -133,15 +133,12 @@ test.describe('Sign up', () => {
 
       await registerPage.signUp({ ...newUser(), name: existing.name, password: 'another-password' });
 
-      await expect(registerPage.name).toHaveAccessibleDescription(
-        'User with this name already exists'
-      );
+      await expect(registerPage.alert).toHaveText('User with this name or email already exists');
       await expect(registerPage.name).toHaveValue(existing.name);
       await expect(registerPage.password).toHaveValue('another-password');
-      await expect(registerPage.alert).toBeHidden();
     });
 
-    test('shows an error under the email when it’s taken', async ({
+    test('shows the same error above the button when the email is taken', async ({
       request,
       registerPage,
     }) => {
@@ -149,10 +146,7 @@ test.describe('Sign up', () => {
 
       await registerPage.signUp({ ...newUser(), email: existing.email.toUpperCase() });
 
-      await expect(registerPage.email).toHaveAccessibleDescription(
-        'User with this email already exists'
-      );
-      await expect(registerPage.alert).toBeHidden();
+      await expect(registerPage.alert).toHaveText('User with this name or email already exists');
     });
 
     test('"Go to the home page" leads to the landing page', async ({ page, registerPage }) => {

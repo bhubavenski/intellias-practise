@@ -62,8 +62,7 @@ describe('registerUser', () => {
   });
 
   test.each([
-    [409, { code: 'NAME_TAKEN', message: 'User with this name already exists' }],
-    [409, { code: 'EMAIL_TAKEN', message: 'User with this email already exists' }],
+    [409, { code: 'USER_TAKEN', message: 'User with this name or email already exists' }],
     [
       400,
       {

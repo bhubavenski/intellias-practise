@@ -18,7 +18,7 @@ describe('send', () => {
   });
 
   test('passes an error response through, for the caller to read', async () => {
-    const error = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
+    const error = { code: 'USER_TAKEN', message: 'User with this name or email already exists' };
     const result = { data: undefined, error, request, response: response(409) };
 
     const sent = await send(Promise.resolve(result));
@@ -51,7 +51,7 @@ describe('toResult', () => {
   });
 
   test('gives the error body of another status as it is', () => {
-    const error = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
+    const error = { code: 'USER_TAKEN', message: 'User with this name or email already exists' };
 
     expect(toResult({ data: undefined, error, response: response(409) })._unsafeUnwrapErr()).toBe(
       error

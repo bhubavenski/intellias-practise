@@ -277,8 +277,8 @@ export type InvalidJsonError = {
     message: string;
 };
 
-export type NameTakenError = {
-    code: 'NAME_TAKEN';
+export type UserTakenError = {
+    code: 'USER_TAKEN';
     message: string;
 };
 
@@ -912,12 +912,11 @@ export type RegisterErrors = {
      */
     400: InvalidBodyError | InvalidJsonError;
     /**
-     * `NAME_TAKEN`: another user has the name.
-     * `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
-     * answer is `NAME_TAKEN`.
+     * Another user has the name, or the email in any case. Both get the same answer, so that it
+     * doesn't tell which names and emails exist.
      *
      */
-    409: NameTakenError | EmailTakenError;
+    409: UserTakenError;
     /**
      * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
      * operation than the API allows in a time window, so the request wasn't handled. The window

@@ -95,7 +95,7 @@ A failed query passes through four stages. Each one drops a database detail that
 | Driver error        | `pg`                                               | the SQLSTATE code and, depending on the error, the constraint's name and row values in `detail`   | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
 | `NormalizedDbError` | [db-error.ts](./db-error.ts)                       | what kind of failure it is, for any table                                                         | `{ type: 'DUPLICATE_KEY', error }`                                                            |
 | `RepoError`         | [entity-error-mapper.ts](./entity-error-mapper.ts) | which entity, and what the error is about: one of its keys, or the table that still references it | `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause }`                               |
-| HTTP response       | the feature's controller                           | the status and the error body of the spec                                                         | `409 { code: 'NAME_TAKEN', message: 'User with this name already exists' }`                   |
+| HTTP response       | the feature's controller                           | the status and the error body of the spec                                                         | `409 { code: 'USER_TAKEN', message: 'User with this name or email already exists' }`          |
 
 Between the second and the third stage, the helper decides whether the error is expected ([what counts as expected](#what-counts-as-expected)): only the `NormalizedDbError` types it has a handler for become a `RepoError`, the rest are thrown.
 TODO: should be more clear about how the helper method and its normalizedDbError arg works together
@@ -185,9 +185,9 @@ Every error also has `entity` (the table) and `cause` (the driver error). `cause
 
 1. [user.repo.ts](../../features/user/user.repo.ts) `create` returns `err({ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause })`.
 2. [user.service.ts](../../features/user/user.service.ts) `createUser` picks its error by `key`: `{ type: 'NAME_TAKEN' }`. [auth.service.ts](../../features/auth/auth.service.ts) `register` passes it up as it is.
-3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response: `sendAuthError` answers `NAME_TAKEN` with 409 `NAME_TAKEN`.
+3. [auth.controller.ts](../../features/auth/auth.controller.ts) turns it into a response: `sendAuthError` answers `NAME_TAKEN` and `EMAIL_TAKEN` alike, with 409 `USER_TAKEN`, so that the client can't tell which one is taken. The log keeps the reason.
 
-For `key: 'email'` and for the fallback, `key: undefined`, `createUser` looks the name up before it returns `EMAIL_TAKEN`: Postgres reports only one of the keys a row violates, in an order it doesn't promise, and a taken name has to answer `NAME_TAKEN` whatever the email. Its switch over `key` is exhaustive, so a new unique key of `user` stops it from compiling until it has a case.
+For `key: 'email'` and for the fallback, `key: undefined`, `createUser` looks the name up before it returns `EMAIL_TAKEN`: Postgres reports only one of the keys a row violates, in an order it doesn't promise, and a taken name has to give `NAME_TAKEN` whatever the email. Its switch over `key` is exhaustive, so a new unique key of `user` stops it from compiling until it has a case.
 
 The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../service-error.ts)). If the user service started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
 

@@ -78,15 +78,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           description: |
-            `NAME_TAKEN`: another user has the name.
-            `EMAIL_TAKEN`: another user has the email, in any case. When the name is taken too, the
-            answer is `NAME_TAKEN`.
+            Another user has the name, or the email in any case. Both get the same answer, so that it
+            doesn't tell which names and emails exist.
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/NameTakenError'
-                  - $ref: '#/components/schemas/EmailTakenError'
+                $ref: '#/components/schemas/UserTakenError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -2959,15 +2956,15 @@ components:
           type: string
           examples: ['The body is not valid JSON']
 
-    NameTakenError:
+    UserTakenError:
       type: object
       required: [code, message]
       properties:
         code:
-          const: NAME_TAKEN
+          const: USER_TAKEN
         message:
           type: string
-          examples: ['User with this name already exists']
+          examples: ['User with this name or email already exists']
 
     EmailTakenError:
       type: object
