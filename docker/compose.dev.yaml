@@ -3,6 +3,9 @@
 # types, land in the repo.
 services:
   backend:
+    # A tag of its own: under the default name, a production build replaces this image, and `up`
+    # without --build then runs the production one
+    image: library-community-backend:dev
     build:
       target: development
     ports:
@@ -65,6 +68,7 @@ services:
       - '9001:9001'
 
   frontend:
+    image: library-community-frontend:dev
     build:
       target: development
     environment:
