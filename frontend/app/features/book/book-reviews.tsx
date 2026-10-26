@@ -1,8 +1,10 @@
 import type { RatingSummary } from '~/api/generated';
 import { Spinner } from '~/components/ui/spinner';
 import type { ReviewList } from './book-page.hook';
+import { FewReviewsWarning } from './few-reviews-warning';
 import { RatingSummaryList } from './rating-summary-list';
 import { ReviewCard } from './review-card';
+import { ENOUGH_REVIEWS } from './review-scales';
 
 type BookReviewsProps = { summary: RatingSummary; reviewList: ReviewList };
 
@@ -12,12 +14,20 @@ export function BookReviews({ summary, reviewList }: BookReviewsProps) {
   const hasReviews = reviews.length > 0;
   const isEmpty = status === 'loaded' && !hasReviews;
   const moreLabel = isLoadingMore ? 'Loading…' : 'Show more reviews';
+  // Every review has an overall score, so its count is the number of reviews.
+  const reviewCount = summary.overall.count;
+  const hasFewReviews = reviewCount > 0 && reviewCount < ENOUGH_REVIEWS;
 
   return (
     <section aria-labelledby="book-reviews-heading">
       <h2 id="book-reviews-heading" className="text-xl font-semibold">
         Reviews
       </h2>
+      {hasFewReviews && (
+        <div className="mt-6">
+          <FewReviewsWarning reviewCount={reviewCount} />
+        </div>
+      )}
       <div className="mt-6">
         <RatingSummaryList summary={summary} />
       </div>

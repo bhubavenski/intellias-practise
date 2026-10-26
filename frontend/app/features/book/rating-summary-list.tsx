@@ -1,9 +1,13 @@
 import type { RatingSummary } from '~/api/generated';
-import { DETAIL_SCALES, type ReviewScale } from './review-scales';
+import { DETAIL_SCALES, levelForAverage, type DetailScale } from './review-scales';
+import { ScaleLevelsInfo } from './scale-levels-info';
 
 type RatingSummaryProps = { summary: RatingSummary };
 
-/** The average of every scale but the overall score, on a bar from its low end to its high end. */
+/**
+ * The average of every scale but the overall score, on a bar from its low end to its high end,
+ * with what the average's level says about the book.
+ */
 export function RatingSummaryList({ summary }: RatingSummaryProps) {
   const rows = DETAIL_SCALES.map((scale) => toRow(scale));
 
@@ -25,18 +29,25 @@ export function RatingSummaryList({ summary }: RatingSummaryProps) {
             <span>{row.low}</span>
             <span>{row.high}</span>
           </div>
+          {row.level && (
+            <div className="mt-2 flex items-center gap-1 text-sm">
+              {row.level.verdict}
+              <ScaleLevelsInfo scaleName={row.name} levels={row.levels} currentLevel={row.level} />
+            </div>
+          )}
         </li>
       ))}
     </ul>
   );
 
-  function toRow(scale: ReviewScale) {
+  function toRow(scale: DetailScale) {
     const { average, count } = summary[scale.key];
     const averageText = average === null ? 'No scores yet' : average.toFixed(1);
     const countText = count === 0 ? '' : ` (${count})`;
     const fill = average === null ? 0 : ((average - 1) / 4) * 100;
     const fillStyle = { width: `${fill}%` };
+    const level = average === null ? null : levelForAverage(scale.levels, average);
 
-    return { ...scale, averageText, countText, fillStyle };
+    return { ...scale, averageText, countText, fillStyle, level };
   }
 }

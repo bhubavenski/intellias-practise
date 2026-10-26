@@ -36,9 +36,8 @@ export class BookPage {
   async saveReview(overall: number, text: string) {
     await this.reviewButton.click();
     await this.reviewDialog
-      .getByRole('group', { name: 'Overall (required)' })
-      .getByText(String(overall), { exact: true })
-      .click();
+      .getByRole('slider', { name: 'Overall (required)' })
+      .fill(String(overall));
     await this.reviewDialog.getByRole('textbox', { name: 'Your review (optional)' }).fill(text);
     await this.reviewDialog.getByRole('button', { name: 'Submit' }).click();
   }

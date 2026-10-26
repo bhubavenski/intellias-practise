@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync } from 'neverthrow';
 import { Route, Routes, useLocation } from 'react-router';
@@ -185,8 +185,8 @@ describe('BookRoute', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: /Leave a review/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Review Clean Code' });
-      const overall = within(dialog).getByRole('group', { name: 'Overall (required)' });
-      await userEvent.click(within(overall).getByLabelText('4'));
+      const overall = within(dialog).getByRole('slider', { name: 'Overall (required)' });
+      fireEvent.change(overall, { target: { value: '4' } });
       await userEvent.type(within(dialog).getByRole('textbox'), 'Still worth it.');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
 
@@ -222,8 +222,8 @@ describe('BookRoute', () => {
 
       await userEvent.click(await screen.findByRole('button', { name: /Leave a review/ }));
       const dialog = await screen.findByRole('dialog');
-      const overall = within(dialog).getByRole('group', { name: 'Overall (required)' });
-      await userEvent.click(within(overall).getByLabelText('5'));
+      const overall = within(dialog).getByRole('slider', { name: 'Overall (required)' });
+      fireEvent.change(overall, { target: { value: '5' } });
       await userEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
 
       await waitFor(() =>
