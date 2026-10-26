@@ -1,0 +1,19 @@
+---
+sidebar_label: 'Future Plans'
+sidebar_position: 10
+---
+
+# Plans
+
+This page presents the future plans for the app's development: what will be added, removed or changed:
+
+- Handling taken ports automatically
+  So that the app doesn't have to rely on fixed ports, we will add logic that suggests a new port on its own when the old one is taken.
+- Running migrations automatically
+  If there are pending migrations and the backend doesn't continue, a prompt will ask whether to apply the migrations, instead of needing a manual step
+- Installation tool
+  We will create a CLI installation tool that makes it easier to set up the project from the very start, instead of creating and passing env files or secrets by hand, and setting up ports and mounted folders.
+- Connect to an observability tool for logging
+- Add Nginx, which handles HTTPS and sends the requests to the right services
+- Add Redis
+- Problem Details for HTTP APIs

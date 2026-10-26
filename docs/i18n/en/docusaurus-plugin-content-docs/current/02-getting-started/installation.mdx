@@ -1,0 +1,111 @@
+---
+sidebar_position: 1
+title: Installation
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Installation
+
+This page shows how to start Library Community on your machine. The whole system (the app, the API, the database and the image storage) runs in Docker containers, so you don't need to install Node.js or PostgreSQL.
+
+All commands run from the project root.
+
+## Requirements
+
+- **Docker with Compose v2.** Check with `docker compose version`.
+- **Git**, to get the code.
+- Free ports **3000** and **5173**. The mode for trying out also needs **5433**, **9000** and **9001**.
+
+## Step 1. Get the code
+
+```sh
+git clone https://github.com/bhubavenski/intellias-practise
+cd intellias-project
+```
+
+## Step 2. Create the secrets
+
+The system reads its passwords and keys from files. Create three files in the `docker/secrets/` folder, each with a long random string:
+
+```sh
+mkdir -p docker/secrets
+openssl rand -hex 32 > docker/secrets/db-password.txt
+openssl rand -hex 32 > docker/secrets/jwt-secret.txt
+openssl rand -hex 32 > docker/secrets/storage-secret-key.txt
+```
+
+:::info
+If you don't have `openssl`, write another long random string into each file. What each file is for is described in [Configuration](./configuration.mdx).
+:::
+
+## Step 3. Start the system
+
+The system works when it has:
+
+- a built database schema, that is, created tables (the migrations);
+- loaded starting data, such as the catalog of authors and books;
+- running services: the app, the API, the database and the image storage.
+
+The commands below come in this order: first the migrations, then the starting data and finally the start. The commands for migrations and for data start the database and the image storage if they aren't running yet.
+
+:::warning
+The migrations must run before the start
+
+The app doesn't run the migrations on its own at startup. On top of that, a safety check doesn't let the API start while a migration is pending.
+:::
+
+Choose the mode you need:
+
+<Tabs>
+  <TabItem value="dev" label="Trying out" default>
+
+This mode suits you if you want to look around the app. It also allows demo data: sample readers, posts and comments.
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+```
+
+  </TabItem>
+  <TabItem value="prod" label="Production">
+
+In this mode the images hold only the compiled code and the dependencies needed to run. Demo data isn't loaded, and the command for it refuses to run.
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
+```
+
+:::warning
+The production configuration is set up for the `localhost` address. Before you use it on a server, read [Configuration](./configuration.mdx).
+:::
+
+  </TabItem>
+</Tabs>
+
+The command for starting data is safe to run again.
+
+:::note
+The first build takes longer because the image storage (MinIO) is compiled from source code.
+:::
+
+## Check
+
+Check that the services are running:
+
+```sh
+docker compose -f docker/compose.yaml ps
+```
+
+Then open **http://localhost:5173**. You should see the Library Community home page.
+
+:::caution
+Open the app through `localhost`, not through `127.0.0.1`. The browser counts them as different addresses, and the requests to the API are refused.
+:::
+
+## Next steps
+
+- [Configuration](./configuration.mdx): secrets, variables, ports and setup for a server.
+- [Frequently asked questions](./faq.mdx): what to do if something doesn't work.

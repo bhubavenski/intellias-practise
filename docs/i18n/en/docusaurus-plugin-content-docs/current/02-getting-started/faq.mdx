@@ -1,0 +1,70 @@
+---
+sidebar_position: 3
+title: Frequently asked questions
+---
+
+# Frequently asked questions
+
+Answers to the questions that come up most often during installation and use. For the settings, see [Configuration](./configuration.mdx).
+
+## Do I need Node.js or PostgreSQL?
+
+No. The system runs entirely in Docker containers, and to start it you only need Docker with Compose v2.
+
+## The app stops right after it starts
+
+Read the reason in the API's logs:
+
+```sh
+docker compose logs backend
+```
+
+When a setting or a secret is missing or invalid, the message names it. If there is no message about a setting, see the next two questions.
+
+## The API doesn't start because of a pending migration
+
+At startup the API checks for pending migrations and, if there are any, doesn't start. It doesn't run them on its own, so after a `git pull` that brought a new migration, run them by hand and start again:
+
+```sh
+docker compose run --rm backend npm run db:migrate
+docker compose up -d
+```
+
+## Error about a missing secret
+
+If the path to a secret file doesn't exist, Docker creates an empty folder in its place. Delete the folder, create the file from step 2 of [Installation](./installation.mdx) and start again.
+
+## The app loads, but signing in and requests don't work
+
+Check two things:
+
+- Do you open it through `localhost` and not through `127.0.0.1`? The browser counts `127.0.0.1:5173` as a different address, and the requests to the API are refused.
+- Does `CORS_ORIGIN` match the address where you open the app?
+
+## The port is taken
+
+Stop the program that uses the port, or stop another instance of the system with `docker compose down`. The system uses 3000 and 5173, and in the mode for trying out also 5433, 9000 and 9001.
+
+## The first build is very slow
+
+This is normal. The image storage (MinIO) is compiled from source code, which takes about a minute or more. Later builds use the cache.
+
+## I changed the database password, but the app doesn't connect
+
+PostgreSQL takes the password from `db-password.txt` only when it creates the volume. Change it in the database itself as well, or delete the volume. Details are in [Configuration](./configuration.mdx).
+
+## Where is the data kept, and is it lost when the system stops?
+
+In two Docker volumes: `db-data` (the database) and `storage-data` (the images). `docker compose down` keeps them. Only `docker compose down -v` deletes them.
+
+## Why does the demo data command refuse to run?
+
+The production images run with `NODE_ENV=production`, and the demo data is only for trying the app out locally. Load it in the mode for trying out.
+
+## How do I delete the sample users from the tests?
+
+If you have run the browser tests, they sign up users whose names start with `Playwright` and `Читател`. Delete them in the database:
+
+```sql
+delete from "user" where name like 'Playwright%' or name like 'Читател%';
+```

@@ -1,0 +1,18 @@
+# What happens when the backend starts
+1. The environment variables and the secrets are validated. If they are missing or in the wrong format, the app stops and reports the exact error.
+2. The connection to the database is validated
+4. The database schema is validated
+3. The connection to MinIO is validated
+4. The machine's network connection is validated. If there is a problem, the app stops and reports an error.
+
+# What happens when it shuts down
+1. The network resources are released: the server stops accepting requests, and the connection to the database is closed
+
+# How to start the project
+
+All you need is Docker V2 installed. To check whether it is, run:
+`docker -v`
+If you have the command, a text with its version appears; otherwise, please install it.
+
+Now, to build and start the project, run:
+`docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build`

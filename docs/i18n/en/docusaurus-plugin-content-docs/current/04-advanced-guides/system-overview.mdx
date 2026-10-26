@@ -1,0 +1,181 @@
+---
+sidebar_label: 'Architecture'
+sidebar_position: 1
+---
+
+# System overview
+
+## Purpose
+
+This document describes the system's architecture: its main components, how they communicate and how the backend is organized inside.
+
+The focus is on the overall structure of the app, not on how single features behave. For details about them, see Feature modules.
+
+## Architecture in short
+
+The app is made of a frontend with React Router, a backend API, a PostgreSQL database and MinIO object storage. The services run in separate containers managed by Docker Compose.
+
+The frontend communicates with the backend over HTTP. The API contract is defined in an OpenAPI specification, which the backend implements and from which the frontend's HTTP client is generated.
+
+The backend handles the business logic, uses PostgreSQL to store structured data and MinIO to store the uploaded images. It also connects to Open Library to get information about authors.
+
+```mermaid
+flowchart LR
+    User(["User's browser"])
+
+    subgraph App["Library Community"]
+        style App fill:#ffffff,stroke:#9ca3af,color:#1f2937
+        direction LR
+        Frontend["Frontend<br/>React Router + Vite"]
+        Backend["Backend API<br/>Koa + Koa-router"]
+        DB[("PostgreSQL")]
+        MinIO[("MinIO<br/>Image storage")]
+
+        Frontend <-->|"HTTP / generated OpenAPI client"| Backend
+        Backend <--> DB
+        Backend <--> MinIO
+    end
+
+    OpenLibrary["Open Library<br/>External service"]
+
+    User <--> Frontend
+    Backend <--> OpenLibrary
+```
+
+## System components
+
+### Frontend
+
+The frontend is built with React Router and Vite. It provides the user interface that users work with in their browsers.
+
+It communicates with the backend API through an HTTP client generated from the OpenAPI specification. This helps keep the client's requests and expected responses in line with the API contract.
+
+### Backend API
+
+The backend is built with **Koa** and **Koa Router** and provides the app's HTTP API.
+
+Koa handles the HTTP requests through middleware, and Koa Router organizes the routes and sends the requests to the matching handler functions.
+
+The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The backend also coordinates the work with MinIO and the external connection to Open Library.
+
+### PostgreSQL
+
+PostgreSQL stores the app's structured data, including users, posts, comments and other related data.
+
+The backend accesses the database through repositories, which wrap the queries that read and write data.
+
+### MinIO
+
+MinIO provides object storage for the uploaded images, for example post covers and user avatars.
+
+The backend validates and processes the uploaded images, saves them in MinIO and uses the records in the database to decide which stored images can be served through the API.
+
+### Open Library
+
+Open Library is the app's external source of information about authors. The `author` module uses it to search for authors by name and to get an author by their key.
+
+## Communication between the components
+
+The main flow of a request is:
+
+1. The user works with the frontend in the browser.
+2. The frontend sends an HTTP request to the backend through the generated API client.
+3. The backend handles the request through the matching route and the app's logic.
+4. When needed, the backend reads or writes data in PostgreSQL, stores or fetches images through MinIO, or sends a request to Open Library for information about an author.
+5. The backend returns an HTTP response, which the frontend uses to update the interface.
+
+The frontend has no direct access to PostgreSQL. The backend is the one that accesses the database.
+
+### API contract
+
+The OpenAPI specification defines the API contract, including the endpoints, the schemas of the requests and responses, and the error codes.
+
+The backend implements this contract, and the frontend's HTTP client is generated from the same specification. Changes to the API must go into the specification first, so that the implementation and the generated client stay in line.
+
+See the OpenAPI specification for the full API contract.
+
+## Backend architecture
+
+### Environment check (Safety System)
+
+The backend has a Safety System that runs checks while the app is running to validate whether the environment is in a state where the app can work.
+
+These checks run both in development and in production. They include checking the connection to PostgreSQL and the state of the database migrations.
+
+The Safety System is part of the backend's reliability mechanisms: its goal is to find problems in the environment that could stop the backend from working correctly.
+
+---
+
+The backend is organized by feature areas in `src/features/`. Each module brings together its routes, app logic, database queries, schemas and tests.
+
+The main modules are:
+
+- **Authentication (`auth`)**: sign-up, sign-in, sign-out and renewing tokens.
+- **User (`user`)**: user accounts, sign-in details, email changes and deleting accounts.
+- **Profile (`profile`)**: information about users that others can see, avatars, covers and following.
+- **Tags (`tag`)**: a shared catalog of tags.
+- **Authors (`author`)**: searching for and getting information about authors through Open Library.
+- **Images (`image`)**: validating, processing, storing and serving images.
+- **Posts (`post`)**: creating, reading, editing and deleting posts, visibility rules and post feeds.
+- **Books (`book`)**: the catalog of programming books, reviews and recommendations by interests.
+- **Comments (`comment`)**: comments, replies and likes.
+
+The modules expose their public interfaces through their `index.ts` files. The other modules use these interfaces instead of depending directly on another module's inner implementation.
+
+Inside one module, the typical flow of a request and of data access is:
+
+`Controller → Service → Repository → PostgreSQL`
+
+The Controller handles the HTTP requests, the Service holds the app's logic, and the Repository wraps the database access. Each module uses only the layers it needs, so this sequence is a common pattern, not a required structure for every operation.
+
+See Feature modules for the descriptions of the modules and the links to their detailed documentation.
+
+## Image storage
+
+The image files and their records in the database are stored separately:
+
+- MinIO stores the processed image files.
+- PostgreSQL stores their matching records.
+- The backend coordinates the upload and serves the images through the API.
+
+Uploaded images are validated and converted to WebP before they are stored. The images endpoint serves an image only if a matching record exists in the database.
+
+See the documentation of the Images feature module for the upload flow, the validation rules and the known limitations.
+
+## Authentication
+
+The backend uses signed JSON Web Tokens (JWT) for authentication.
+
+The access token is sent in the `Authorization` HTTP header. The refresh token is stored in an `httpOnly` cookie and tracked in PostgreSQL, so that it can be revoked when the user signs out.
+
+Routes that need a signed-in user use middleware that checks the access token. When the check passes, the middleware passes the user's identity on to the next handler functions.
+
+See the Authentication documentation for the token lifecycle, the request flow and the security limitations.
+
+## Startup and environments
+
+The app's services are defined with Docker Compose:
+
+- `frontend`: the React Router app.
+- `backend`: the HTTP API.
+- `db`: PostgreSQL.
+- `storage`: MinIO.
+
+The main Compose file defines the shared services and settings. `compose.dev.yaml` and `compose.prod.yaml` add the configuration specific to each environment.
+
+PostgreSQL and MinIO use persistent Docker volumes to store their data. The backend starts only after both services pass their readiness checks.
+
+:::info
+Preparing the database differs by environment:
+
+**Development:** a separate migrate service runs the migrations and the seeds. The backend starts after these operations finish successfully.
+
+**Production:** the migrations run by hand as a separate step. The seeds don't start on their own.
+:::
+
+The production configuration builds production images and sets restart policies.
+
+:::warning
+The app is still in development and isn't deployed to a public production environment. The exact infrastructure and network configuration for a future production setup aren't decided yet.
+:::
+See the main README and the Compose files for instructions on setting up and starting the app in each environment.

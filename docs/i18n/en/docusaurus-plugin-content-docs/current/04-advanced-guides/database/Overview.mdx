@@ -1,0 +1,51 @@
+# Database: overview
+
+## Purpose
+
+This document describes the role of PostgreSQL in the app, how the data is accessed and the tools that manage the schema and the types.
+
+The details about schema changes, migrations and seeds are described in Migrations.
+
+## Technologies
+
+The project uses the following technologies to work with the database:
+
+- **PostgreSQL**: a relational database that stores the app's structured data.
+- **Knex**: manages and runs the migrations.
+- **Kysely**: gives the TypeScript code typed access to the database.
+- **kysely-codegen**: generates TypeScript types from the database schema.
+
+These tools have different roles: Knex manages the changes to the schema, Kysely provides a typed interface for queries, and `kysely-codegen` generates types that match the schema.
+
+## Data access
+
+The backend uses a Repository layer to access PostgreSQL.
+
+A Repository wraps the operations that read and write data and provides an interface that the rest of the app uses without needing to know the details of the actual SQL queries.
+
+The typical flow in the backend is:
+
+`Controller → Service → Repository → PostgreSQL`
+
+## TypeScript types
+
+The types for the database structure are generated with `kysely-codegen`. The project also uses an extra script that generates types for the constraints in the database.
+
+This lets the TypeScript code use types that match the PostgreSQL schema instead of keeping all structures up to date by hand.
+
+When the schema changes, decide whether the types need to be generated again.
+
+You can find more information in scripts/constraints.script
+
+## Checking the state of the database
+
+The backend has a Safety System that runs checks while the app is running, both in development and in production.
+
+Among the checks are whether the database connection is reachable and whether there are pending migrations. The goal is to find out whether the environment is in the state the backend needs to work.
+
+These checks don't replace running the migrations.
+
+## Related documentation
+
+- Migrations and seeds: schema changes, starting data and commands.
+- System overview: architecture and how the components work together.

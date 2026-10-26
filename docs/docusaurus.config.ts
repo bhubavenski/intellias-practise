@@ -31,12 +31,14 @@ const config: Config = {
     './plugins/api-reference.ts',
   ],
 
-  // Even if you don't use internationalization, you can use this field to set
-  // useful metadata like html lang. For example, if your site is Chinese, you
-  // may want to replace "en" with "zh-Hans".
+  // Bulgarian pages live in docs/, English ones in i18n/en/docusaurus-plugin-content-docs/current/.
   i18n: {
-    defaultLocale: 'en',
-    locales: ['en'],
+    defaultLocale: 'bg',
+    locales: ['bg', 'en'],
+    localeConfigs: {
+      bg: {label: 'Български'},
+      en: {label: 'English'},
+    },
   },
   markdown: {
     mermaid: true,
@@ -82,6 +84,10 @@ const config: Config = {
           label: 'Tutorial',
         },
         { to: '/open-api', label: 'OpenAPI', position: 'left' },
+        {
+          type: 'localeDropdown',
+          position: 'right',
+        },
         {
           href: 'https://github.com/facebook/docusaurus',
           label: 'GitHub',

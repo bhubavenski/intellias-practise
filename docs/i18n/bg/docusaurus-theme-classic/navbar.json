@@ -1,0 +1,10 @@
+{
+  "logo.alt": {
+    "message": "Лого на LibraryCommunity",
+    "description": "The alt text of navbar logo"
+  },
+  "item.label.Tutorial": {
+    "message": "Документация",
+    "description": "Navbar item with label Tutorial"
+  }
+}
