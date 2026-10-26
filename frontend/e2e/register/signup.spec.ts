@@ -72,11 +72,13 @@ test.describe('Sign up', () => {
       );
 
       await registerPage.name.fill('ivan');
-      await registerPage.password.fill('s');
+      await registerPage.password.fill('secret-1');
 
       await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
       await expect(registerPage.name).not.toHaveAttribute('aria-invalid');
-      await expect(registerPage.password).toHaveAccessibleDescription('');
+      await expect(registerPage.password).toHaveAccessibleDescription(
+        'At least 8 characters, with a letter and a digit.'
+      );
     });
   });
 
@@ -131,11 +133,11 @@ test.describe('Sign up', () => {
     }) => {
       const existing = await createUser(request);
 
-      await registerPage.signUp({ ...newUser(), name: existing.name, password: 'another-password' });
+      await registerPage.signUp({ ...newUser(), name: existing.name, password: 'another-password-1' });
 
       await expect(registerPage.alert).toHaveText('User with this name or email already exists');
       await expect(registerPage.name).toHaveValue(existing.name);
-      await expect(registerPage.password).toHaveValue('another-password');
+      await expect(registerPage.password).toHaveValue('another-password-1');
     });
 
     test('shows the same error above the button when the email is taken', async ({

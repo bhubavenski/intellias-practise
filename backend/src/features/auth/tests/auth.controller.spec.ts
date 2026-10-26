@@ -73,6 +73,31 @@ describe('POST /register', () => {
     expect(authService.register).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['under 8 characters', 'secret1', 'Use at least 8 characters'],
+    ['without a letter', '12345678', 'Add a letter'],
+    ['without a digit', 'password', 'Add a digit'],
+  ])(
+    'returns 400 for a password %s, with the rule it breaks, without registering',
+    async (_, password, message) => {
+      const response = await request(app).post('/register').send({ ...registration, password });
+
+      expect(response.status).toBe(400);
+      expect(response.body.issues).toEqual([expect.objectContaining({ path: ['password'], message })]);
+      expect(authService.register).not.toHaveBeenCalled();
+    }
+  );
+
+  test('registers with a password in another alphabet', async () => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
+
+    const response = await request(app)
+      .post('/register')
+      .send({ ...registration, password: 'парола-1' });
+
+    expect(response.status).toBe(201);
+  });
+
   test.each<NameTaken | EmailTaken>([{ type: 'NAME_TAKEN' }, { type: 'EMAIL_TAKEN' }])(
     'returns 409 USER_TAKEN for $type',
     async (error) => {
@@ -122,6 +147,15 @@ describe('POST /signin', () => {
     expect(response.body).toEqual({ accessToken: 'access-token' });
     expect(response.headers['set-cookie']).toEqual([refreshTokenCookie]);
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
+  });
+
+  test('signs in with a password that registering would reject', async () => {
+    authService.signin.mockImplementation(async () => ok(tokens));
+
+    const response = await request(app).post('/signin').send({ ...body, password: '123' });
+
+    expect(response.status).toBe(200);
+    expect(authService.signin).toHaveBeenCalledExactlyOnceWith({ ...body, password: '123' });
   });
 
   test('answers 400 INVALID_BODY with the issues for an invalid body, without signing in', async () => {

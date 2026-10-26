@@ -20,6 +20,15 @@ const NAME_PATTERN = /^\p{L}+$/u;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MIN_PASSWORD_LENGTH = 8;
+
+const PASSWORD_HINT = `At least ${MIN_PASSWORD_LENGTH} characters, with a letter and a digit.`;
+
+// \p{L} is a letter in any alphabet, so a Cyrillic password counts too.
+const LETTER_PATTERN = /\p{L}/u;
+
+const DIGIT_PATTERN = /\d/;
+
 type Tab = 'signup' | 'login';
 
 const TABS: TabItem<Tab>[] = [
@@ -129,9 +138,17 @@ function SignupForm() {
         label="Password"
         icon={<LockClosedIcon className="size-4" />}
         placeholder="Choose a password"
+        hint={PASSWORD_HINT}
         autoComplete="new-password"
         error={errors.password?.message}
-        {...register('password', { required: 'Enter a password' })}
+        {...register('password', {
+          required: 'Enter a password',
+          minLength: {
+            value: MIN_PASSWORD_LENGTH,
+            message: `Use at least ${MIN_PASSWORD_LENGTH} characters`,
+          },
+          validate: { hasLetter, hasDigit },
+        })}
       />
       <fieldset className="mt-2 flex flex-col gap-5 border-t border-line pt-6">
         <legend className="float-left mb-1 text-base font-medium text-ink-950">
@@ -151,6 +168,14 @@ function SignupForm() {
       </fieldset>
     </AuthForm>
   );
+
+  function hasLetter(password: string) {
+    return LETTER_PATTERN.test(password) || 'Add a letter';
+  }
+
+  function hasDigit(password: string) {
+    return DIGIT_PATTERN.test(password) || 'Add a digit';
+  }
 }
 
 function LoginForm() {

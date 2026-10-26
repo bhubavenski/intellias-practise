@@ -119,6 +119,26 @@ describe('Register', () => {
     }
   );
 
+  test.each([
+    ['secret1', 'Use at least 8 characters'],
+    ['12345678', 'Add a letter'],
+    ['password', 'Add a digit'],
+  ])('rejects the password %j with "%s", without registering', async (password, message) => {
+    await registerAs({ ...registration, password });
+
+    expect(fieldLabelOf(await screen.findByText(message))).toBe('Password');
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
+  test('accepts a password in another alphabet', async () => {
+    vi.mocked(registerUser).mockReturnValue(okAsync(registered));
+
+    await registerAs({ ...registration, password: 'парола-1' });
+
+    await screen.findByText('Welcome, ivan!');
+    expect(registerUser).toHaveBeenCalledExactlyOnceWith({ ...registration, password: 'парола-1' });
+  });
+
   test('accepts a name in another alphabet', async () => {
     vi.mocked(registerUser).mockReturnValue(
       okAsync({ ...registered, user: { id: 1, name: 'Иван' } })
