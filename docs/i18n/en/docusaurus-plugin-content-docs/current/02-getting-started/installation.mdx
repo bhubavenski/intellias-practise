@@ -16,7 +16,7 @@ All commands run from the project root.
 
 - **Docker with Compose v2.** Check with `docker compose version`.
 - **Git**, to get the code.
-- Free ports **3000** and **5173**. The mode for trying out also needs **5433**, **9000** and **9001**.
+- Free ports **3000** and **5173**. The development mode also needs **5433**, **9000**, **9001** and **9227**.
 
 ## Step 1. Get the code
 
@@ -48,29 +48,23 @@ The system works when it has:
 - loaded starting data, such as the catalog of authors and books;
 - running services: the app, the API, the database and the image storage.
 
-The commands below come in this order: first the migrations, then the starting data and finally the start. The commands for migrations and for data start the database and the image storage if they aren't running yet.
-
-:::warning
-The migrations must run before the start
-
-The app doesn't run the migrations on its own at startup. On top of that, a safety check doesn't let the API start while a migration is pending.
-:::
-
-Choose the mode you need:
+The API doesn't run the migrations by itself, and it doesn't start while a migration is pending. That's why the migrations run, and the data is loaded, before it. Choose the mode by what you're doing (see [When each mode is useful](../04-advanced-guides/docker.mdx#when-each-mode-is-useful)):
 
 <Tabs>
-  <TabItem value="dev" label="Trying out" default>
+  <TabItem value="dev" label="Development" default>
 
-This mode suits you if you want to look around the app. It also loads demo data: sample readers, posts and comments.
+This mode is for development: the system runs the code from the `backend/` and `frontend/` folders, and changes show up at once. Use it also if you only want to look around the app, because it loads demo data: sample readers, posts and comments.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
 ```
 
+On every start the `migrate` service runs the migrations and loads the starting and the demo data before the API starts.
+
   </TabItem>
   <TabItem value="prod" label="Production">
 
-In this mode the images hold only the compiled code and the dependencies needed to run. The third command loads the demo data.
+In this mode the images hold only the compiled code and the dependencies needed to run. The commands come in this order: first the migrations, then the starting data, then the demo data and finally the start. The commands for migrations and data start the database and the image storage if they aren't running yet. If you don't want demo data, skip the third command.
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate

@@ -23,12 +23,7 @@ The project needs two things on your machine:
 
 ## Running the project
 
-The project runs in Docker Compose, from three files in [docker/](docker/). [compose.yaml](docker/compose.yaml) holds the services of every environment, and one of the other two adds what an environment needs:
-
-| File | Adds |
-|---|---|
-| [compose.dev.yaml](docker/compose.dev.yaml) | Development: the backend and the frontend run the code of `backend/` and `frontend/` from the host, plus the test services. |
-| [compose.prod.yaml](docker/compose.prod.yaml) | Production: images with the compiled code and only the dependencies it needs to run. |
+The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds. [Docker setup](docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
 
 ### Development
 
@@ -41,24 +36,13 @@ COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml
 The commands below assume it. To start the project for the first time:
 
 1. Create `docker/secrets/db-password.txt` with the database password, `docker/secrets/jwt-secret.txt` with the JWT secret and `docker/secrets/storage-secret-key.txt` with MinIO's password, e.g. each with the output of `openssl rand -hex 32`. Git ignores the folder. The first build compiles MinIO from source, which takes a minute.
-2. Run the migrations and load the seeds, the data the app needs such as the catalog of authors. To have readers and posts to work with, add the demo data too (see [Seeds](backend/src/db/Db.md#seeds)). `docker compose run` starts the database and MinIO first:
-   ```sh
-   docker compose run --rm backend npm run db:migrate
-   docker compose run --rm backend npm run db:seed
-   docker compose run --rm backend npm run db:seed:demo
-   ```
-3. Start everything:
+2. Start everything:
    ```sh
    docker compose up --build
    ```
+   Before the backend starts, the `migrate` service runs the migrations and loads the seeds and the demo data (see [Seeds](backend/src/db/Db.md#seeds)). It does so on every start, so a migration that came with a `git pull` is applied too.
 
-| Service | Address on the host |
-|---|---|
-| API | http://localhost:3000 |
-| Frontend | http://localhost:5173 |
-| PostgreSQL | `localhost:5433` (`5432` inside Compose) |
-| MinIO | S3 API on http://localhost:9000, web console on http://localhost:9001 (user `library-community`, the password of `storage-secret-key.txt`) |
-| Node's debugger | `localhost:9227`, only from this machine |
+The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 
 When you save a file, the backend compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `npm run db:types` or `npm run api:generate`, runs in its container and writes them into the repo:
 
@@ -66,14 +50,6 @@ When you save a file, the backend compiles it and restarts, and Vite updates the
 docker compose exec backend npm run db:update
 docker compose exec frontend npm run api:generate
 ```
-
-The app doesn't run the migrations on startup, and it stops when one is pending, e.g. after pulling a new one. Then `exec` has no container to run in: run them with `docker compose run --rm backend npm run db:migrate`, and start the backend again.
-
-Each container keeps its `node_modules` in a volume, which survives a restart and a new image. Add a package from inside the container, e.g. `docker compose exec backend npm install <package>`, which updates `package.json` and `package-lock.json` in the repo too. After pulling a change to the dependencies, start with `docker compose up --build -V`: `-V` replaces those volumes with the new image's `node_modules`.
-
-The database keeps its data in the `db-data` volume, so it survives `docker compose down`. `docker compose down -v` deletes it.
-
-PostgreSQL sets the password from `db-password.txt` only when it creates the volume. To change the password later, either change it in the database (`ALTER USER postgres PASSWORD '...'`) and in the file, or delete the volume with `docker compose down -v`, which deletes the data too.
 
 ### Tests
 
@@ -96,14 +72,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Production
 
-To build and start the production images, pass both files:
-
-```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:seed:demo
-```
+Production runs no `migrate` service: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
 
 The demo readers sign in with the password of [readers.ts](backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
 

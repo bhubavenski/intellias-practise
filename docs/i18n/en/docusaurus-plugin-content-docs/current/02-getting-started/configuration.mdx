@@ -16,7 +16,7 @@ The system starts from three files in the `docker/` folder. The `compose.yaml` f
 
 | File | What it adds |
 |---|---|
-| `compose.dev.yaml` | Mode for trying out and development. The code runs from the `backend/` and `frontend/` folders, the debugging port is open and the services for tests are added. |
+| `compose.dev.yaml` | Development mode. The code runs from the `backend/` and `frontend/` folders, the debugging port is open and the services for tests are added. |
 | `compose.prod.yaml` | Production. The images hold the compiled code and only the dependencies needed to run. The services restart on their own unless they were stopped by hand. |
 
 ## Secrets
@@ -50,7 +50,7 @@ The other variables have default values:
 
 The app checks the settings at startup. A missing or invalid value stops it with a message that names the value.
 
-In the mode for trying out, `LOG_FORMAT` is `pretty` and `AUTH_RATE_LIMIT_MAX` is raised to `1000000` so that the tests pass.
+In the development mode, `LOG_FORMAT` is `pretty` and `AUTH_RATE_LIMIT_MAX` is raised to `1000000` so that the tests pass.
 
 The app (frontend) has one setting: `VITE_API_URL`, the address of the API as the browser sees it. The default is `http://localhost:3000`. It is built into the app when the image is built, so changing it needs a new image.
 
@@ -60,10 +60,10 @@ The app (frontend) has one setting: `VITE_API_URL`, the address of the API as th
 |---|---|---|
 | App | http://localhost:5173 | all |
 | API | http://localhost:3000 | all |
-| Database (PostgreSQL) | `localhost:5433` (`5432` inside Compose) | trying out only |
-| Storage (MinIO), S3 API | http://localhost:9000 | trying out only |
-| Storage (MinIO), console | http://localhost:9001 | trying out only |
-| Node debugging | `localhost:9227`, from this machine only | trying out only |
+| Database (PostgreSQL) | `localhost:5433` (`5432` inside Compose) | development only |
+| Storage (MinIO), S3 API | http://localhost:9000 | development only |
+| Storage (MinIO), console | http://localhost:9001 | development only |
+| Node debugging | `localhost:9227`, from this machine only | development only |
 
 The MinIO console accepts the user `library-community` and the password from `storage-secret-key.txt`.
 
@@ -102,7 +102,7 @@ The commands below work without `-f` flags if you have set the `COMPOSE_FILE` va
 Listing the `-f` flags every time is clumsy. Docker Compose reads them from the `COMPOSE_FILE` variable. Set it in a `.env` file in the project root so that `docker compose` works without flags:
 
 <Tabs>
-  <TabItem value="dev" label="Trying out" default>
+  <TabItem value="dev" label="Development" default>
 
 ```env title=".env"
 COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml

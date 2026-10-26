@@ -23,11 +23,19 @@ When a setting or a secret is missing or invalid, the message names it. If there
 
 ## The API doesn't start because of a pending migration
 
-At startup the API checks for pending migrations and, if there are any, doesn't start. It doesn't run them on its own, so after a `git pull` that brought a new migration, run them by hand and start again:
+At startup the API checks for pending migrations and, if there are any, doesn't start. The API itself doesn't run them.
+
+In the development mode the `migrate` service runs the migrations on every `docker compose up`, before the API starts. If the API doesn't start, the migration probably failed. Read the reason in the service's logs:
 
 ```sh
-docker compose run --rm backend npm run db:migrate
-docker compose up -d
+docker compose logs migrate
+```
+
+In production, after a `git pull` that brought a new migration, run the migrations by hand and start again:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend npm run db:migrate
+docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up -d
 ```
 
 ## Error about a missing secret
@@ -43,7 +51,7 @@ Check two things:
 
 ## The port is taken
 
-Stop the program that uses the port, or stop another instance of the system with `docker compose down`. The system uses 3000 and 5173, and in the mode for trying out also 5433, 9000 and 9001.
+Stop the program that uses the port, or stop another instance of the system with `docker compose down`. The system uses 3000 and 5173, and in the development mode also 5433, 9000, 9001 and 9227.
 
 ## The first build is very slow
 
