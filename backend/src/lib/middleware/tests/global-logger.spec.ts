@@ -47,14 +47,14 @@ describe('globalLogger', () => {
   test("logs a client error's answer at warn, with the code of its body", async () => {
     const route: Middleware = (ctx) => {
       ctx.status = 409;
-      ctx.body = { code: 'NAME_TAKEN', message: 'User with this name already exists' };
+      ctx.body = { code: 'USER_TAKEN', message: 'User with this name or email already exists' };
     };
 
     await request(appWith(route)).post('/register');
 
     expect(entryOf('Answered POST /register with 409')).toMatchObject({
       level: 'warn',
-      context: { status: 409, code: 'NAME_TAKEN' },
+      context: { status: 409, code: 'USER_TAKEN' },
     });
   });
 
