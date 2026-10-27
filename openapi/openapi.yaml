@@ -23,9 +23,9 @@ info:
     stores and sends the cookie.
 
     **Errors.** Every error body has the same shape: a `code` to branch on, and a `message` for
-    people, which may change. A body that fails validation also lists the `issues`. An error this
-    file doesn't describe, e.g. a body that's too large, gets a `code` named after its HTTP status,
-    e.g. `PAYLOAD_TOO_LARGE`.
+    people, which may change. A request whose body, query or headers fail validation also lists the
+    `issues`. An error this file doesn't describe, e.g. a body that's too large, gets a `code` named
+    after its HTTP status, e.g. `PAYLOAD_TOO_LARGE`.
 servers:
   - url: http://localhost:3000
     description: Local development, in Docker Compose
@@ -964,8 +964,14 @@ paths:
 
         A post needs a title. With `repostOfId`, it's a repost of a post that the user may read and
         that isn't private, which may go without one. A repost of a repost reposts its original.
+
+        A request with an `Idempotency-Key` that the user already published a post with publishes
+        nothing, and answers that post as it's stored now, even if the body differs. So a client
+        that sends a post again, after its answer was lost, doesn't publish it twice.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -975,6 +981,14 @@ paths:
       responses:
         '201':
           description: The post as it's stored.
+          headers:
+            Idempotent-Replayed:
+              description: |
+                `true` when an earlier request with the same `Idempotency-Key` published the post;
+                left out when this one did. A page on `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
+              schema:
+                type: string
+                enum: ['true']
           content:
             application/json:
               schema:
@@ -984,7 +998,18 @@ paths:
                   post:
                     $ref: '#/components/schemas/Post'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: |
+            `INVALID_HEADERS`: the `Idempotency-Key` is missing, or isn't a UUID.
+            `INVALID_BODY`: the body doesn't match `NewPost`, e.g. a field is empty or of the wrong
+            type.
+            `INVALID_JSON`: the body isn't valid JSON.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/InvalidHeadersError'
+                  - $ref: '#/components/schemas/InvalidBodyError'
+                  - $ref: '#/components/schemas/InvalidJsonError'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
@@ -2330,6 +2355,20 @@ components:
         post:
           value: 101
 
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        A UUID that the client makes once for the post it publishes, and sends again with every
+        attempt to publish it, until one is answered.
+      schema:
+        type: string
+        format: uuid
+      examples:
+        key:
+          value: '8e03978e-40d5-43e8-bc93-6894a57f9324'
+
     CommentId:
       name: id
       in: path
@@ -2947,6 +2986,21 @@ components:
         message:
           type: string
           examples: ['Invalid query']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
+    InvalidHeadersError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_HEADERS
+        message:
+          type: string
+          examples: ['Invalid headers']
         issues:
           type: array
           minItems: 1

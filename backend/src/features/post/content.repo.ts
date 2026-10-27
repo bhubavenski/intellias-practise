@@ -1,7 +1,13 @@
 import { sql } from 'kysely';
 import { BaseRepo } from '../../lib/repo/index.ts';
 
-type NewContent = { authorId: number; kind: 'post'; visibility: string; bookId: number | null };
+type NewContent = {
+  authorId: number;
+  kind: 'post';
+  visibility: string;
+  bookId: number | null;
+  idempotencyKey: string | null;
+};
 
 type ContentChange = { visibility: string; bookId: number | null };
 

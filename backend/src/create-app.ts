@@ -145,7 +145,7 @@ export function createApp(
     cors({
       origin: allowKnownOrigin,
       credentials: true,
-      exposeHeaders: ['Retry-After'],
+      exposeHeaders: ['Retry-After', 'Idempotent-Replayed'],
     })
   );
 

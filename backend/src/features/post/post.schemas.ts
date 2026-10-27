@@ -51,6 +51,9 @@ export const newPostSchema = postDraftSchema
 
 export type NewPost = z.output<typeof newPostSchema>;
 
+/** Node gives a request's header names in lowercase. */
+export const newPostHeadersSchema = z.object({ 'idempotency-key': z.uuid() });
+
 export const FEED_PERIODS = ['day', 'week', 'month', 'year', 'all'] as const;
 
 export type FeedPeriod = (typeof FEED_PERIODS)[number];

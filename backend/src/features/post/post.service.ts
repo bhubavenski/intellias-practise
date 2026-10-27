@@ -38,6 +38,9 @@ export type FollowingFeed = Wall;
 
 export type TrendingFeed = { posts: Post[]; rankedAt: Date; nextOffset: number | null };
 
+/** `isReplayed` when an earlier request with the same idempotency key published the post. */
+export type PublishedPost = { post: Post; isReplayed: boolean };
+
 /** What can be wrong with a draft's cover or book, or with its author. */
 export type DraftError = UserNotFound | UnknownImage | ImageInUse | UnknownBook;
 
@@ -48,6 +51,7 @@ export type PostDeps = {
     | 'update'
     | 'delete'
     | 'findAccess'
+    | 'findIdByIdempotencyKey'
     | 'findPosts'
     | 'findTrendingPosts'
     | 'countWallPosts'
@@ -77,12 +81,19 @@ export function createPostService({
   contentLikeRepo,
 }: PostDeps) {
   return {
-    /** A repost of a repost reposts its original, so that reposts aren't nested. */
+    /**
+     * A repost of a repost reposts its original, so that reposts aren't nested. An idempotency key
+     * that the author already published a post with answers that post, and publishes nothing.
+     */
     async createPost(
       authorId: number,
+      idempotencyKey: string,
       draft: NewPost
-    ): Promise<Result<Post, DraftError | UnknownPost | NotRepostable>> {
+    ): Promise<Result<PublishedPost, DraftError | UnknownPost | NotRepostable>> {
       return safeTry(async function* () {
+        const publishedBefore = await findPublishedPost(authorId, idempotencyKey);
+        if (publishedBefore) return ok({ post: publishedBefore, isReplayed: true });
+
         const repostOfId =
           draft.repostOfId === null ? null : yield* await findOriginal(draft.repostOfId, authorId);
         yield* await checkCover(draft.coverImageId, authorId);
@@ -90,15 +101,25 @@ export function createPostService({
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
         const fields = fieldsOf(draft, tags, bookId);
-        const created = await postRepo.create(authorId, fields, repostOfId);
+        const created = await postRepo.create(authorId, fields, repostOfId, idempotencyKey);
         if (created.isErr()) {
+          // Another request with the key published the post after it was looked up.
+          const isKeyTaken =
+            created.error.type === 'DUPLICATE_KEY' &&
+            created.error.key === 'authorId_idempotencyKey';
+          const publishedMeanwhile = isKeyTaken
+            ? await findPublishedPost(authorId, idempotencyKey)
+            : undefined;
+          if (publishedMeanwhile) return ok({ post: publishedMeanwhile, isReplayed: true });
+
           // The reposted post was deleted after it was checked.
           const isRepostGone =
             created.error.type === 'INVALID_REF' && created.error.key === 'repostOfId';
           return err(isRepostGone ? NOT_REPOSTABLE : toWriteError(created.error));
         }
 
-        return ok(await readWrittenPost(created.value, authorId));
+        const post = await readWrittenPost(created.value, authorId);
+        return ok({ post, isReplayed: false });
       });
     },
 
@@ -335,6 +356,15 @@ export function createPostService({
     return bookService.findBookId(bookKey);
   }
 
+  async function findPublishedPost(
+    authorId: number,
+    idempotencyKey: string
+  ): Promise<Post | undefined> {
+    const found = await postRepo.findIdByIdempotencyKey(authorId, idempotencyKey);
+    const id = found.unwrapOr(undefined);
+    return id === undefined ? undefined : readWrittenPost(id, authorId);
+  }
+
   /** The author may read their own post, whatever its visibility. */
   async function readWrittenPost(id: number, authorId: number): Promise<Post> {
     const found = await postRepo.findPosts({ viewerId: authorId, ids: [id] });
@@ -389,8 +419,7 @@ function fieldsOf(draft: PostDraft, tags: Tag[], bookId: number | null): PostFie
 
 /** What a failed write of a post means, by the key that its constraint is on. */
 function toWriteError(error: DuplicateKey | InvalidRef): UserNotFound | UnknownImage | ImageInUse {
-  // The post's only unique key is its cover.
-  if (error.type === 'DUPLICATE_KEY') return IMAGE_IN_USE;
+  if (error.type === 'DUPLICATE_KEY' && error.key === 'coverImageId') return IMAGE_IN_USE;
   // The author was deleted after their token was issued.
   if (error.key === 'authorId') return USER_NOT_FOUND;
   // The cover was deleted after it was checked.

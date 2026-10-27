@@ -11,6 +11,7 @@ import type { PostService } from '../post.service.ts';
 const ivanId = 7;
 const law = { id: 10, name: 'Law' };
 const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
+const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 const post: Post = {
   id: 101,
   author: { id: ivanId, name: 'ivan', avatar: null },
@@ -41,7 +42,7 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   postService = {
-    createPost: vi.fn(async () => ok(post)),
+    createPost: vi.fn(async () => ok({ post, isReplayed: false })),
     getPost: vi.fn(async () => ok(post)),
     replacePost: vi.fn(async () => ok(post)),
     deletePost: vi.fn(async () => ok(undefined)),
@@ -62,15 +63,18 @@ function asIvan(test: request.Test) {
   return test.set('Authorization', `Bearer ${accessToken}`);
 }
 
+function publishAsIvan() {
+  return asIvan(request(app).post('/posts')).set('Idempotency-Key', idempotencyKey);
+}
+
 describe('POST /posts', () => {
   test('answers 201 with the post, published from the draft with its defaults', async () => {
-    const response = await asIvan(request(app).post('/posts')).send({
-      title: ' Finished Clean Code ',
-    });
+    const response = await publishAsIvan().send({ title: ' Finished Clean Code ' });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({ post: postJson });
-    expect(postService.createPost).toHaveBeenCalledExactlyOnceWith(ivanId, {
+    expect(response.headers['idempotent-replayed']).toBeUndefined();
+    expect(postService.createPost).toHaveBeenCalledExactlyOnceWith(ivanId, idempotencyKey, {
       title: 'Finished Clean Code',
       summary: null,
       body: '',
@@ -82,8 +86,42 @@ describe('POST /posts', () => {
     });
   });
 
+  test('answers 201 with Idempotent-Replayed: true for a post that an earlier request with the key published', async () => {
+    postService.createPost.mockImplementation(async () => ok({ post, isReplayed: true }));
+
+    const response = await publishAsIvan().send({ title: 'Finished Clean Code' });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual({ post: postJson });
+    expect(response.headers['idempotent-replayed']).toBe('true');
+  });
+
+  test("exposes Idempotent-Replayed to the frontend's origin", async () => {
+    const response = await publishAsIvan()
+      .set('Origin', CONFIG.CORS_ORIGIN)
+      .send({ title: 'Finished Clean Code' });
+
+    expect(response.headers['access-control-expose-headers']).toContain('Idempotent-Replayed');
+  });
+
+  test.each([
+    { case: 'without an Idempotency-Key', headers: {} },
+    { case: "with an Idempotency-Key that isn't a UUID", headers: { 'Idempotency-Key': 'post-1' } },
+  ])('answers 400 INVALID_HEADERS for a post $case, without publishing', async ({ headers }) => {
+    const response = await asIvan(request(app).post('/posts'))
+      .set(headers)
+      .send({ title: 'Notes' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      code: 'INVALID_HEADERS',
+      issues: [expect.objectContaining({ path: ['idempotency-key'] })],
+    });
+    expect(postService.createPost).not.toHaveBeenCalled();
+  });
+
   test('answers 400 INVALID_BODY for a post without a title, without publishing', async () => {
-    const response = await asIvan(request(app).post('/posts')).send({ body: 'Notes' });
+    const response = await publishAsIvan().send({ body: 'Notes' });
 
     expect(response.status).toBe(400);
     expect(response.body).toMatchObject({
@@ -103,7 +141,7 @@ describe('POST /posts', () => {
     async ({ error, status, code }) => {
       postService.createPost.mockImplementation(async () => err({ type: error }));
 
-      const response = await asIvan(request(app).post('/posts')).send({ title: 'Notes' });
+      const response = await publishAsIvan().send({ title: 'Notes' });
 
       expect(response.status).toBe(status);
       expect(response.body.code).toBe(code);
@@ -111,7 +149,10 @@ describe('POST /posts', () => {
   );
 
   test('answers 401 MISSING_ACCESS_TOKEN without a token, without publishing', async () => {
-    const response = await request(app).post('/posts').send({ title: 'Notes' });
+    const response = await request(app)
+      .post('/posts')
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ title: 'Notes' });
 
     expect(response.status).toBe(401);
     expect(postService.createPost).not.toHaveBeenCalled();
@@ -149,11 +190,12 @@ describe('GET /posts/:id', () => {
 
 describe('POST /posts, reposting', () => {
   test('passes repostOfId on to the service, and takes a repost without a title', async () => {
-    const response = await asIvan(request(app).post('/posts')).send({ repostOfId: 90 });
+    const response = await publishAsIvan().send({ repostOfId: 90 });
 
     expect(response.status).toBe(201);
     expect(postService.createPost).toHaveBeenCalledWith(
       ivanId,
+      idempotencyKey,
       expect.objectContaining({ title: null, repostOfId: 90 })
     );
   });
@@ -163,7 +205,7 @@ describe('POST /posts, reposting', () => {
     async (error) => {
       postService.createPost.mockImplementation(async () => err({ type: error }));
 
-      const response = await asIvan(request(app).post('/posts')).send({ repostOfId: 90 });
+      const response = await publishAsIvan().send({ repostOfId: 90 });
 
       expect(response.status).toBe(422);
       expect(response.body.code).toBe(error);

@@ -97,12 +97,14 @@ class PostRepo extends BaseRepo<'post'> {
 
   /**
    * The content's row, the post's row and the tags, in one transaction. Answers the new id.
-   * `repostOfId` makes it a repost of that post.
+   * `repostOfId` makes it a repost of that post, and `idempotencyKey` is the client's key for the
+   * request that publishes it.
    */
   create(
     authorId: number,
     { visibility, title, summary, body, coverImageId, bookId, tagIds }: PostFields,
-    repostOfId: number | null = null
+    repostOfId: number | null = null,
+    idempotencyKey: string | null = null
   ) {
     return transaction(async (trx) => {
       const contents = contentRepo.withDb(trx);
@@ -110,7 +112,13 @@ class PostRepo extends BaseRepo<'post'> {
       const contentTags = contentTagRepo.withDb(trx);
 
       return safeTry(async function* () {
-        const id = yield* await contents.create({ authorId, kind: 'post', visibility, bookId });
+        const id = yield* await contents.create({
+          authorId,
+          kind: 'post',
+          visibility,
+          bookId,
+          idempotencyKey,
+        });
         yield* await posts.insertPost({
           contentId: id,
           title,
@@ -165,6 +173,19 @@ class PostRepo extends BaseRepo<'post'> {
         .where('content.id', '=', id)
         .executeTakeFirst();
       return found && { ...found, visibility: found.visibility as Visibility };
+    });
+  }
+
+  findIdByIdempotencyKey(authorId: number, idempotencyKey: string) {
+    return this.run<number | undefined>(async () => {
+      const found = await this.db
+        .selectFrom('content')
+        .innerJoin('post', 'post.contentId', 'content.id')
+        .select('content.id')
+        .where('content.authorId', '=', authorId)
+        .where('content.idempotencyKey', '=', idempotencyKey)
+        .executeTakeFirst();
+      return found?.id;
     });
   }
 

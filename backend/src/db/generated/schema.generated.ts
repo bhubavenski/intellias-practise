@@ -69,6 +69,7 @@ export interface Content {
   bookId: number | null;
   createdAt: Generated<Timestamp>;
   id: Generated<number>;
+  idempotencyKey: string | null;
   kind: string;
   updatedAt: Generated<Timestamp>;
   visibility: string;

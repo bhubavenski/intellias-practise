@@ -18,6 +18,7 @@ const mariaId = 2;
 const law = { id: 10, name: 'Law' };
 const coverId = '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01';
 const newCoverId = '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e';
+const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 const noMatch: PostMatch = { query: undefined, tagIds: [], bookKey: undefined, areas: [] };
 
 function makePost(overrides: Partial<Post> = {}): Post {
@@ -86,6 +87,7 @@ beforeEach(() => {
       update: vi.fn(async () => ok(undefined)),
       delete: vi.fn(async () => ok(undefined)),
       findAccess: vi.fn(async () => ok(makeAccess())),
+      findIdByIdempotencyKey: vi.fn(async () => ok(undefined)),
       findPosts: vi.fn(async () => ok([makePost()])),
       findTrendingPosts: vi.fn(async () => ok([makePost()])),
       countWallPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
@@ -107,9 +109,13 @@ beforeEach(() => {
 
 describe('createPost', () => {
   test("stores the draft with its tags' ids, and returns the post as stored", async () => {
-    const result = await postService.createPost(ivanId, makeNewPost({ tags: ['law'] }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ tags: ['law'] })
+    );
 
-    expect(result._unsafeUnwrap()).toEqual(makePost());
+    expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: false });
     expect(deps.tagService.findOrCreateTags).toHaveBeenCalledWith(['law']);
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       ivanId,
@@ -122,13 +128,51 @@ describe('createPost', () => {
         bookId: null,
         tagIds: [law.id],
       },
-      null
+      null,
+      idempotencyKey
     );
     expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: ivanId, ids: [101] });
   });
 
+  test('returns the post that an earlier request with the key published, and stores nothing', async () => {
+    deps.postRepo.findIdByIdempotencyKey.mockImplementation(async () => ok(101));
+
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ title: 'Changed after the first request', coverImageId: coverId })
+    );
+
+    expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: true });
+    expect(deps.postRepo.findIdByIdempotencyKey).toHaveBeenCalledWith(ivanId, idempotencyKey);
+    expect(deps.imageService.getOwnImage).not.toHaveBeenCalled();
+    expect(deps.postRepo.create).not.toHaveBeenCalled();
+  });
+
+  test('returns the post that a request with the key published meanwhile, when storing hits the key', async () => {
+    deps.postRepo.findIdByIdempotencyKey
+      .mockImplementationOnce(async () => ok(undefined))
+      .mockImplementationOnce(async () => ok(101));
+    deps.postRepo.create.mockImplementation(async () =>
+      err({
+        type: 'DUPLICATE_KEY',
+        entity: 'content',
+        key: 'authorId_idempotencyKey',
+        cause: dbError(),
+      })
+    );
+
+    const result = await postService.createPost(ivanId, idempotencyKey, makeNewPost());
+
+    expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: true });
+  });
+
   test('takes as the cover an image of the author’s', async () => {
-    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ coverImageId: coverId })
+    );
 
     expect(result.isOk()).toBe(true);
     expect(deps.imageService.getOwnImage).toHaveBeenCalledWith(coverId, ivanId);
@@ -137,27 +181,36 @@ describe('createPost', () => {
   test("returns UNKNOWN_IMAGE for a cover that isn't the author's image, without storing", async () => {
     deps.imageService.getOwnImage.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
 
-    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ coverImageId: coverId })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
   test("stores the id of the catalog's book with the draft's key", async () => {
-    await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL17618370W' }));
+    await postService.createPost(ivanId, idempotencyKey, makeNewPost({ bookKey: 'OL17618370W' }));
 
     expect(deps.bookService.findBookId).toHaveBeenCalledWith('OL17618370W');
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       ivanId,
       expect.objectContaining({ bookId: 5 }),
-      null
+      null,
+      idempotencyKey
     );
   });
 
   test('returns UNKNOWN_BOOK for a key the catalog has no book for, without storing', async () => {
     deps.bookService.findBookId.mockImplementation(async () => err({ type: 'UNKNOWN_BOOK' }));
 
-    const result = await postService.createPost(ivanId, makeNewPost({ bookKey: 'OL1W' }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ bookKey: 'OL1W' })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_BOOK' });
     expect(deps.postRepo.create).not.toHaveBeenCalled();
@@ -168,7 +221,11 @@ describe('createPost', () => {
       err({ type: 'DUPLICATE_KEY', entity: 'post', key: 'coverImageId', cause: dbError() })
     );
 
-    const result = await postService.createPost(ivanId, makeNewPost({ coverImageId: coverId }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ coverImageId: coverId })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
   });
@@ -178,7 +235,7 @@ describe('createPost', () => {
       err({ type: 'INVALID_REF', entity: 'content', key: 'authorId', cause: dbError() })
     );
 
-    const result = await postService.createPost(ivanId, makeNewPost());
+    const result = await postService.createPost(ivanId, idempotencyKey, makeNewPost());
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
@@ -205,13 +262,18 @@ describe('createPost, reposting', () => {
   const originalId = 90;
 
   test('reposts a public post that the author may read, with or without a title', async () => {
-    await postService.createPost(mariaId, makeNewPost({ title: null, repostOfId: originalId }));
+    await postService.createPost(
+      mariaId,
+      idempotencyKey,
+      makeNewPost({ title: null, repostOfId: originalId })
+    );
 
     expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId, mariaId);
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       mariaId,
       expect.objectContaining({ title: null }),
-      originalId
+      originalId,
+      idempotencyKey
     );
   });
 
@@ -220,9 +282,14 @@ describe('createPost, reposting', () => {
       ok(makeAccess({ visibility: 'followers' }))
     );
 
-    await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+    await postService.createPost(mariaId, idempotencyKey, makeNewPost({ repostOfId: originalId }));
 
-    expect(deps.postRepo.create).toHaveBeenCalledWith(mariaId, expect.anything(), originalId);
+    expect(deps.postRepo.create).toHaveBeenCalledWith(
+      mariaId,
+      expect.anything(),
+      originalId,
+      idempotencyKey
+    );
   });
 
   test('reposts the original of a repost', async () => {
@@ -230,9 +297,14 @@ describe('createPost, reposting', () => {
       ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : makeAccess())
     );
 
-    await postService.createPost(mariaId, makeNewPost({ repostOfId: 91 }));
+    await postService.createPost(mariaId, idempotencyKey, makeNewPost({ repostOfId: 91 }));
 
-    expect(deps.postRepo.create).toHaveBeenCalledWith(mariaId, expect.anything(), originalId);
+    expect(deps.postRepo.create).toHaveBeenCalledWith(
+      mariaId,
+      expect.anything(),
+      originalId,
+      idempotencyKey
+    );
   });
 
   test('returns UNKNOWN_POST for a post the author may not read, without storing', async () => {
@@ -240,7 +312,11 @@ describe('createPost, reposting', () => {
       ok(makeAccess({ visibility: 'followers', isReadable: false }))
     );
 
-    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+    const result = await postService.createPost(
+      mariaId,
+      idempotencyKey,
+      makeNewPost({ repostOfId: originalId })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_POST' });
     expect(deps.postRepo.create).not.toHaveBeenCalled();
@@ -251,7 +327,11 @@ describe('createPost, reposting', () => {
       ok(makeAccess({ visibility: 'private' }))
     );
 
-    const result = await postService.createPost(ivanId, makeNewPost({ repostOfId: originalId }));
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ repostOfId: originalId })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
   });
@@ -271,7 +351,11 @@ describe('createPost, reposting', () => {
       ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : original)
     );
 
-    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: 91 }));
+    const result = await postService.createPost(
+      mariaId,
+      idempotencyKey,
+      makeNewPost({ repostOfId: 91 })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
   });
@@ -281,7 +365,11 @@ describe('createPost, reposting', () => {
       err({ type: 'INVALID_REF', entity: 'post', key: 'repostOfId', cause: dbError() })
     );
 
-    const result = await postService.createPost(mariaId, makeNewPost({ repostOfId: originalId }));
+    const result = await postService.createPost(
+      mariaId,
+      idempotencyKey,
+      makeNewPost({ repostOfId: originalId })
+    );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
   });

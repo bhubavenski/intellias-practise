@@ -10,6 +10,8 @@ import { contentLikeRepo } from '../content-like.repo.ts';
 import { postRepo, type PostFields, type WallFilter } from '../post.repo.ts';
 import type { Post, PostMatch } from '../post.schemas.ts';
 
+const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
+
 let ivanId: number;
 let mariaId: number;
 let law: Tag;
@@ -142,6 +144,30 @@ describe('create, then findPosts', () => {
     expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'authorId' });
     expect(await countRows('content')).toBe(0);
     expect(await countRows('content_tag_xref')).toBe(0);
+  });
+
+  test("returns DUPLICATE_KEY on authorId_idempotencyKey for a second post with the author's key, and writes nothing", async () => {
+    await postRepo.create(ivanId, makeFields(), null, idempotencyKey);
+
+    const result = await postRepo.create(ivanId, makeFields(), null, idempotencyKey);
+
+    expect(result._unsafeUnwrapErr()).toMatchObject({
+      type: 'DUPLICATE_KEY',
+      key: 'authorId_idempotencyKey',
+    });
+    expect(await countRows('content')).toBe(1);
+  });
+});
+
+describe('findIdByIdempotencyKey', () => {
+  test("finds the author's post by its idempotency key, and none for another author with the key", async () => {
+    const id = (await postRepo.create(ivanId, makeFields(), null, idempotencyKey))._unsafeUnwrap();
+
+    const ivans = await postRepo.findIdByIdempotencyKey(ivanId, idempotencyKey);
+    const marias = await postRepo.findIdByIdempotencyKey(mariaId, idempotencyKey);
+
+    expect(ivans._unsafeUnwrap()).toBe(id);
+    expect(marias._unsafeUnwrap()).toBeUndefined();
   });
 });
 

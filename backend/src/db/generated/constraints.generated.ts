@@ -17,6 +17,7 @@ export const constraints = {
   comment_like_xref_comment_fkey: { table: 'comment_like_xref', kind: 'foreign', columns: ['commentId'], references: 'comment' },
   comment_like_xref_user_fkey: { table: 'comment_like_xref', kind: 'foreign', columns: ['userId'], references: 'user' },
   content_author_fkey: { table: 'content', kind: 'foreign', columns: ['authorId'], references: 'user' },
+  content_author_idempotency_key_key: { table: 'content', kind: 'unique', columns: ['authorId', 'idempotencyKey'] },
   content_book_fkey: { table: 'content', kind: 'foreign', columns: ['bookId'], references: 'book' },
   content_like_xref_content_fkey: { table: 'content_like_xref', kind: 'foreign', columns: ['contentId'], references: 'content' },
   content_like_xref_user_fkey: { table: 'content_like_xref', kind: 'foreign', columns: ['userId'], references: 'user' },

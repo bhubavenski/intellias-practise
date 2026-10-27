@@ -419,7 +419,7 @@ describe('rate limit', () => {
 
     expect(response.status).toBe(429);
     expect(response.headers['access-control-allow-origin']).toBe(CONFIG.CORS_ORIGIN);
-    expect(response.headers['access-control-expose-headers']).toBe('Retry-After');
+    expect(response.headers['access-control-expose-headers']).toContain('Retry-After');
   });
 });
 

@@ -3,6 +3,7 @@ import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
+import { parseHeaders, type InvalidHeaders } from '../../lib/parse-headers.ts';
 import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
@@ -10,6 +11,7 @@ import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
   followingFeedQuerySchema,
   MISSING_TITLE_MESSAGE,
+  newPostHeadersSchema,
   newPostSchema,
   postDraftSchema,
   trendingFeedQuerySchema,
@@ -20,6 +22,7 @@ import {
 import type { PostService } from './post.service.ts';
 
 type PostError =
+  | InvalidHeaders
   | InvalidBody
   | ServiceError<
       Pick<
@@ -40,6 +43,10 @@ const LOG_SOURCE = { file: 'post.controller.ts' };
 
 function sendPostError(ctx: Context, error: PostError) {
   switch (error.type) {
+    case 'INVALID_HEADERS':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_HEADERS', message: 'Invalid headers', issues: error.issues };
+      return;
     case 'INVALID_BODY':
       ctx.status = 400;
       ctx.body = { code: 'INVALID_BODY', message: 'Invalid body', issues: error.issues };
@@ -154,13 +161,23 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.post('/posts', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
+      const headers = yield* parseHeaders(ctx.headers, newPostHeadersSchema);
       const newPost = yield* parseBody(ctx.request.body, newPostSchema);
-      return await postService.createPost(ctx.state.auth.userId, newPost);
+      return await postService.createPost(
+        ctx.state.auth.userId,
+        headers['idempotency-key'],
+        newPost
+      );
     });
 
     logicResult.match(
-      (post) => {
-        logPostWritten('Post published', post);
+      ({ post, isReplayed }) => {
+        if (isReplayed) {
+          logPostWritten('Post published before, by a request with the same key', post);
+          ctx.set('Idempotent-Replayed', 'true');
+        } else {
+          logPostWritten('Post published', post);
+        }
         ctx.status = 201;
         ctx.body = { post };
       },

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
@@ -31,8 +32,12 @@ async function uploadCover(user: SignedUp): Promise<string> {
   return response.body.image.id;
 }
 
+function publishRequest(user: SignedUp, idempotencyKey: string = randomUUID()) {
+  return as(user, request(app).post('/posts')).set('Idempotency-Key', idempotencyKey);
+}
+
 async function publish(user: SignedUp, draft: object) {
-  const response = await as(user, request(app).post('/posts')).send(draft);
+  const response = await publishRequest(user).send(draft);
   expect(response.status, 'publishing the test post').toBe(201);
   return response.body.post;
 }
@@ -72,7 +77,7 @@ describe('publishing', () => {
   test("answers 422 UNKNOWN_IMAGE for another user's image as the cover", async () => {
     const coverImageId = await uploadCover(maria);
 
-    const response = await as(ivan, request(app).post('/posts')).send({
+    const response = await publishRequest(ivan).send({
       title: 'Notes',
       coverImageId,
     });
@@ -85,13 +90,67 @@ describe('publishing', () => {
     const coverImageId = await uploadCover(ivan);
     await publish(ivan, { title: 'First', coverImageId });
 
-    const response = await as(ivan, request(app).post('/posts')).send({
+    const response = await publishRequest(ivan).send({
       title: 'Second',
       coverImageId,
     });
 
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('IMAGE_IN_USE');
+  });
+});
+
+describe('publishing again with the same Idempotency-Key', () => {
+  test('answers 201 with the post, not 409 IMAGE_IN_USE, to a repeat with its key and cover, and keeps one post', async () => {
+    const coverImageId = await uploadCover(ivan);
+    const idempotencyKey = randomUUID();
+    const draft = { title: 'Finished Clean Code', coverImageId };
+    const first = await publishRequest(ivan, idempotencyKey).send(draft);
+
+    const repeated = await publishRequest(ivan, idempotencyKey).send(draft);
+    const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
+
+    expect(repeated.status).toBe(201);
+    expect(repeated.headers['idempotent-replayed']).toBe('true');
+    expect(repeated.body.post).toEqual(first.body.post);
+    expect(wall.body.posts).toHaveLength(1);
+  });
+
+  test('answers the post as the first request published it to a repeat with another title', async () => {
+    const idempotencyKey = randomUUID();
+    await publishRequest(ivan, idempotencyKey).send({ title: 'Finished Clean Code' });
+
+    const repeated = await publishRequest(ivan, idempotencyKey).send({ title: 'Clean Code, done' });
+
+    expect(repeated.status).toBe(201);
+    expect(repeated.body.post.title).toBe('Finished Clean Code');
+  });
+
+  test('answers both of two requests sent at once with the same key with one post', async () => {
+    const idempotencyKey = randomUUID();
+    const draft = { title: 'Finished Clean Code' };
+
+    const [first, second] = await Promise.all([
+      publishRequest(ivan, idempotencyKey).send(draft),
+      publishRequest(ivan, idempotencyKey).send(draft),
+    ]);
+    const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
+
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(second.body.post.id).toBe(first.body.post.id);
+    expect(wall.body.posts).toHaveLength(1);
+  });
+
+  test('publishes a new post for a key that another user already published with', async () => {
+    const idempotencyKey = randomUUID();
+    const ivansPost = await publishRequest(ivan, idempotencyKey).send({ title: 'Notes' });
+
+    const mariasPost = await publishRequest(maria, idempotencyKey).send({ title: 'Notes' });
+
+    expect(mariasPost.status).toBe(201);
+    expect(mariasPost.headers['idempotent-replayed']).toBeUndefined();
+    expect(mariasPost.body.post.id).not.toBe(ivansPost.body.post.id);
+    expect(mariasPost.body.post.author.id).toBe(maria.id);
   });
 });
 
@@ -114,7 +173,7 @@ describe('a post about a book', () => {
   });
 
   test('answers 422 UNKNOWN_BOOK for a key the catalog has no book for', async () => {
-    const response = await as(ivan, request(app).post('/posts')).send({
+    const response = await publishRequest(ivan).send({
       title: 'Notes',
       bookKey: 'OL1W',
     });
@@ -225,7 +284,7 @@ describe('reposts', () => {
   test("answers 422 NOT_REPOSTABLE to a repost of the user's own private post", async () => {
     const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
-    const response = await as(ivan, request(app).post('/posts')).send({
+    const response = await publishRequest(ivan).send({
       repostOfId: hidden.id,
     });
 
@@ -245,7 +304,7 @@ describe('reposts', () => {
   test("answers 422 UNKNOWN_POST to a repost of another user's private post", async () => {
     const hidden = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
-    const response = await as(maria, request(app).post('/posts')).send({
+    const response = await publishRequest(maria).send({
       repostOfId: hidden.id,
     });
 

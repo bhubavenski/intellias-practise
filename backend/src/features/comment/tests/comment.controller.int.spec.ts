@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
@@ -20,7 +21,9 @@ function as(user: SignedUp, test: request.Test) {
 }
 
 async function publish(user: SignedUp, draft: object): Promise<number> {
-  const response = await as(user, request(app).post('/posts')).send(draft);
+  const response = await as(user, request(app).post('/posts'))
+    .set('Idempotency-Key', randomUUID())
+    .send(draft);
   return response.body.post.id;
 }
 

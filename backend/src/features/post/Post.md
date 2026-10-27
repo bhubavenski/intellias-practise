@@ -6,9 +6,10 @@ The posts on the users' walls and in their feeds: a title, a summary under it, a
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)
-3. [Reposts](#reposts)
-4. [Feeds](#feeds)
-5. [Limitations](#limitations)
+3. [Publishing again](#publishing-again)
+4. [Reposts](#reposts)
+5. [Feeds](#feeds)
+6. [Limitations](#limitations)
 
 ## The content model
 
@@ -46,6 +47,21 @@ A cover is one of the author's own images, which no other post has: the unique k
 A post may be about a book of the [catalog](../book/Book.md): its draft takes the work key of a book from `GET /books`. The book belongs to `content`, since notes and forum topics will be about books too.
 
 A wall pages by the posts' ids, the newest first: `before` is the id of the last post of the previous page. Unlike an offset, a post published meanwhile doesn't shift the next page. A wall takes the tag, book and area filters of the [feeds](#feeds), and two of its own: the visibilities, a repost's own and not its original's, and the type, the user's own posts or their reposts. The wall's counts tell for each tag and each book of its posts how many posts the wall would list with it, as the [catalog's counts](../book/Book.md) do for the books.
+
+## Publishing again
+
+A client makes an `Idempotency-Key` once for the post it publishes, and sends it with every `POST /posts` for that post, e.g. again after an answer was lost on the way. `content.idempotencyKey` keeps it, and the unique key on the author and the key lets an author publish one post with it:
+
+```mermaid
+flowchart LR
+  publish(["POST /posts with a key"]) --> known{"has the author<br/>a post with the key?"}
+  known -->|yes| replayed(["201 with that post,<br/>Idempotent-Replayed: true"])
+  known -->|no| write["writes the post"]
+  write -->|"another request with the<br/>key wrote one meanwhile"| replayed
+  write --> created([201 with the new post])
+```
+
+The answer is the post as it's stored, also when the repeat's body differs, so the editor tells its author that the post was already published. The key is checked before the cover, so a repeat with the same cover gets the post, not 409 `IMAGE_IN_USE`.
 
 ## Reposts
 
@@ -87,3 +103,4 @@ Both feeds take the same filters. The text is searched in `post.searchText`, the
 - A post that gets likes, comments or reposts between two pages of the trending feed can move to a page already read, or one not read yet, and show twice or not at all, so a client leaves out a post it already shows. The table of places above would keep them still between its refreshes.
 - Deleting a cover happens after the post's transaction, since MinIO isn't part of it: a failure there leaves an image that no post shows.
 - An edit replaces the whole post, so two edits at once, e.g. from two tabs, keep the one that runs last.
+- A deleted post's key goes with it, so a repeat of its request publishes it again. A client sends a repeat only until it gets an answer, so that would take an answer lost, then the post deleted from elsewhere before the repeat; that's acceptable.
