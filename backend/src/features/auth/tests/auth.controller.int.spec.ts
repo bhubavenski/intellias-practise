@@ -50,7 +50,6 @@ describe('POST /register', () => {
   test.each([
     ['Cyrillic', 'Иван'],
     ['Chinese', '王小明'],
-    ['emoji', '📚'],
   ])('saves a name written in %s unchanged', async (_, name) => {
     const response = await request(app).post('/register').send({ ...data, name });
 

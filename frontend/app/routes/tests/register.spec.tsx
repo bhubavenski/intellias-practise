@@ -119,6 +119,13 @@ describe('Register', () => {
     }
   );
 
+  test('rejects a name over 50 letters, without registering', async () => {
+    await registerAs({ ...registration, name: 'a'.repeat(51) });
+
+    expect(fieldLabelOf(await screen.findByText('Use up to 50 letters'))).toBe('Name');
+    expect(registerUser).not.toHaveBeenCalled();
+  });
+
   test.each([
     ['secret1', 'Use at least 8 characters'],
     ['12345678', 'Add a letter'],

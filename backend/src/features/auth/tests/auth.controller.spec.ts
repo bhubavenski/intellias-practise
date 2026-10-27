@@ -88,6 +88,33 @@ describe('POST /register', () => {
     }
   );
 
+  test.each([
+    ['with a space', 'ivan petrov', 'Use only letters, without spaces, digits or symbols'],
+    ['with a digit', 'ivan2', 'Use only letters, without spaces, digits or symbols'],
+    ['with a symbol', 'ivan_petrov', 'Use only letters, without spaces, digits or symbols'],
+    ['made of an emoji', '📚', 'Use only letters, without spaces, digits or symbols'],
+    ['over 50 letters', 'a'.repeat(51), 'Use up to 50 letters'],
+  ])(
+    'returns 400 for a name %s, with the rule it breaks, without registering',
+    async (_, name, message) => {
+      const response = await request(app).post('/register').send({ ...registration, name });
+
+      expect(response.status).toBe(400);
+      expect(response.body.issues).toEqual([expect.objectContaining({ path: ['name'], message })]);
+      expect(authService.register).not.toHaveBeenCalled();
+    }
+  );
+
+  test('registers with a name of 50 letters', async () => {
+    authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
+
+    const response = await request(app)
+      .post('/register')
+      .send({ ...registration, name: 'a'.repeat(50) });
+
+    expect(response.status).toBe(201);
+  });
+
   test('registers with a password in another alphabet', async () => {
     authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
 
@@ -156,6 +183,15 @@ describe('POST /signin', () => {
 
     expect(response.status).toBe(200);
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith({ ...body, password: '123' });
+  });
+
+  test('signs in with a name that registering would reject', async () => {
+    authService.signin.mockImplementation(async () => ok(tokens));
+
+    const response = await request(app).post('/signin').send({ ...body, name: 'ivan petrov' });
+
+    expect(response.status).toBe(200);
+    expect(authService.signin).toHaveBeenCalledExactlyOnceWith({ ...body, name: 'ivan petrov' });
   });
 
   test('answers 400 INVALID_BODY with the issues for an invalid body, without signing in', async () => {

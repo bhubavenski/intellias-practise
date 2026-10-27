@@ -2,11 +2,11 @@ import { expect, test } from '../support/test';
 
 test.describe('Register page', () => {
   test.describe('fields', () => {
-    test('Sign up hints that the name takes letters only; Log in has no hint', async ({
+    test('Sign up hints that the name takes up to 50 letters; Log in has no hint', async ({
       registerPage,
     }) => {
       await registerPage.goto();
-      await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
+      await expect(registerPage.name).toHaveAccessibleDescription('Up to 50 letters, without spaces.');
       await expect(registerPage.name).toHaveAttribute('placeholder', 'e.g. Ivan');
       await expect(registerPage.password).toHaveAttribute('placeholder', 'Choose a password');
 

@@ -18,6 +18,10 @@ export const meta: Route.MetaFunction = () => [{ title: 'Sign up or log in · Li
 
 const NAME_PATTERN = /^\p{L}+$/u;
 
+const MAX_NAME_LENGTH = 50;
+
+const NAME_HINT = `Up to ${MAX_NAME_LENGTH} letters, without spaces.`;
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -111,11 +115,15 @@ function SignupForm() {
         label="Name"
         icon={<UserIcon className="size-4" />}
         placeholder="e.g. Ivan"
-        hint="Letters only, without spaces."
+        hint={NAME_HINT}
         autoComplete="username"
         error={errors.name?.message}
         {...register('name', {
           required: 'Enter a name',
+          maxLength: {
+            value: MAX_NAME_LENGTH,
+            message: `Use up to ${MAX_NAME_LENGTH} letters`,
+          },
           pattern: {
             value: NAME_PATTERN,
             message: 'Use only letters, without spaces, digits or symbols',

@@ -131,7 +131,7 @@ test.describe('Register page', () => {
 
       await registerPage.tab('Sign up').click();
       await expect(registerPage.password).toHaveValue('');
-      await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
+      await expect(registerPage.name).toHaveAccessibleDescription('Up to 50 letters, without spaces.');
     });
   });
 

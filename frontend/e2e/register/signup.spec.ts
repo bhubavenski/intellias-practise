@@ -35,7 +35,7 @@ test.describe('Sign up', () => {
 
       await expect(registerPage.email).toHaveAccessibleDescription('Enter an email');
       await expect(registerPage.password).toHaveAccessibleDescription('Enter a password');
-      await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
+      await expect(registerPage.name).toHaveAccessibleDescription('Up to 50 letters, without spaces.');
       await expect(registerPage.email).toBeFocused();
     });
 
@@ -58,7 +58,7 @@ test.describe('Sign up', () => {
         await expect(registerPage.name).toHaveAccessibleDescription(
           'Use only letters, without spaces, digits or symbols'
         );
-        await expect(registerPage.page.getByText('Letters only, without spaces.')).toBeHidden();
+        await expect(registerPage.page.getByText('Up to 50 letters, without spaces.')).toBeHidden();
         expect(requests).toHaveLength(0);
       });
     }
@@ -74,7 +74,7 @@ test.describe('Sign up', () => {
       await registerPage.name.fill('ivan');
       await registerPage.password.fill('secret-1');
 
-      await expect(registerPage.name).toHaveAccessibleDescription('Letters only, without spaces.');
+      await expect(registerPage.name).toHaveAccessibleDescription('Up to 50 letters, without spaces.');
       await expect(registerPage.name).not.toHaveAttribute('aria-invalid');
       await expect(registerPage.password).toHaveAccessibleDescription(
         'At least 8 characters, with a letter and a digit.'

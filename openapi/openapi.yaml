@@ -2589,6 +2589,10 @@ components:
         name:
           type: string
           minLength: 1
+          maxLength: 50
+          description: |
+            Up to 50 letters, in any alphabet, without spaces, digits or symbols. Only a new name
+            has to follow these rules: `POST /signin` takes any name.
           examples: ['ivan']
         password:
           type: string

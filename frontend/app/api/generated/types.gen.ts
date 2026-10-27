@@ -10,6 +10,11 @@ export type Credentials = {
 };
 
 export type Registration = {
+    /**
+     * Up to 50 letters, in any alphabet, without spaces, digits or symbols. Only a new name
+     * has to follow these rules: `POST /signin` takes any name.
+     *
+     */
     name: string;
     /**
      * At least 8 characters, with at least one letter, in any alphabet, and one digit. Only a
