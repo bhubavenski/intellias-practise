@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { errAsync, okAsync } from "neverthrow";
 import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { Book, BookDetails, Post } from "~/api/generated";
+import type { Book, BookDetails, Image, Post } from "~/api/generated";
 import { notify } from "~/components/notify";
 import { fetchBook } from "~/features/book/book.data";
 import { NO_RATINGS } from "~/features/book/tests/no-ratings";
@@ -40,6 +40,12 @@ const cleanCode: Book = {
   area: "architecture",
 };
 
+const codeOnScreen: Image = {
+  id: "3f6b2c1d-8e4a-4b7c-9d2e-1a5f6c7b8d9e",
+  width: 1600,
+  height: 1067,
+};
+
 function makePost(overrides: Partial<Post> = {}): Post {
   return {
     id: 101,
@@ -70,7 +76,7 @@ function CurrentSearch() {
 }
 
 function renderPosts({ isOwnProfile = false, url = "/profile" } = {}) {
-  renderWithSession(
+  return renderWithSession(
     <>
       <ProfilePosts
         userId={7}
@@ -151,6 +157,31 @@ describe("ProfilePosts", () => {
 
     const preview = await screen.findByText("Slow at first Then hard to put down.");
     expect(preview.querySelector("h2, strong")).toBeNull();
+  });
+
+  test("shows a post's cover", async () => {
+    vi.mocked(fetchUserPosts).mockReturnValue(
+      okAsync([makePost({ coverImage: codeOnScreen })]),
+    );
+
+    const { container } = renderPosts();
+
+    await screen.findByRole("heading", { name: "Finished Clean Code" });
+    const cover = container.querySelector("img");
+    expect(cover?.getAttribute("src")).toBe(
+      `http://localhost:3000/images/${codeOnScreen.id}`,
+    );
+  });
+
+  test("shows no image for a post without a cover", async () => {
+    vi.mocked(fetchUserPosts).mockReturnValue(
+      okAsync([makePost({ coverImage: null })]),
+    );
+
+    const { container } = renderPosts();
+
+    await screen.findByRole("heading", { name: "Finished Clean Code" });
+    expect(container.querySelector("img")).toBeNull();
   });
 
   test("marks a post for its author's followers with Followers, and leaves a public one unmarked", async () => {

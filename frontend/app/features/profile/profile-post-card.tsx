@@ -44,7 +44,7 @@ export function ProfilePostCard({ post, onDelete }: ProfilePostCardProps) {
         {coverUrl ? (
           <img src={coverUrl} alt="" className="size-full object-cover" />
         ) : (
-          <div className="grid size-full place-items-center bg-gradient-to-br from-neutral-100 to-neutral-300 text-neutral-500">
+          <div className="grid size-full place-items-center bg-neutral-200 text-neutral-500">
             <BookOpenIcon className="size-12" />
           </div>
         )}
