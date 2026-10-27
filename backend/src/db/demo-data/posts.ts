@@ -1,9 +1,6 @@
 /** A post by its author and title, which no two demo posts share. */
 export type DemoPostRef = { author: string; title: string };
 
-/** The two colors of a generated cover's gradient. */
-export type DemoCover = { from: string; to: string };
-
 export type DemoPost = DemoPostRef & {
   summary: string | null;
   body: string;
@@ -12,7 +9,8 @@ export type DemoPost = DemoPostRef & {
   tags: string[];
   visibility: "public" | "private";
   daysAgo: number;
-  cover: DemoCover | null;
+  /** A photo of covers/, from Unsplash, under the Unsplash License. */
+  cover: string | null;
 };
 
 export type DemoRepost = {
@@ -59,7 +57,7 @@ If you only have time for one chapter of Clean Code, make it this one. It is sho
     tags: ["Software engineering", "Programming"],
     visibility: "public",
     daysAgo: 21,
-    cover: { from: "#1f3b57", to: "#c9773a" },
+    cover: "code-on-a-dark-screen.jpg", // https://unsplash.com/photos/evzHeMgbKOg
   },
   {
     author: "ivan",
@@ -162,7 +160,7 @@ So here is what I changed in how I run reviews. Estimates are written before the
     tags: ["Psychology", "Product management"],
     visibility: "public",
     daysAgo: 14,
-    cover: { from: "#2d2a4a", to: "#e0a458" },
+    cover: "forking-forest-path.jpg", // https://unsplash.com/photos/u0vgcIOQG08
   },
   {
     author: "maria",
@@ -194,7 +192,7 @@ If you build anything that people use, I recommend reading the first four chapte
     tags: ["Design", "Psychology"],
     visibility: "public",
     daysAgo: 7,
-    cover: null,
+    cover: "glass-door-with-a-push-sign.jpg", // https://unsplash.com/photos/55ZdeceBz24
   },
   {
     author: "maria",
@@ -229,7 +227,7 @@ I will test all of this at the next review and then rewrite these notes with wha
     tags: ["Product management"],
     visibility: "private",
     daysAgo: 3,
-    cover: null,
+    cover: "sticky-notes-on-a-whiteboard.jpg", // https://unsplash.com/photos/AmhxmYXwbZM
   },
   {
     author: "elena",
@@ -261,7 +259,7 @@ If you have never read it, start with the title essay and the one on the surgica
     tags: ["Software engineering", "Management"],
     visibility: "public",
     daysAgo: 18,
-    cover: { from: "#123c3a", to: "#9cc5a1" },
+    cover: "two-colleagues-at-a-whiteboard.jpg", // https://unsplash.com/photos/PviMD8jDeYE
   },
   {
     author: "elena",
@@ -327,7 +325,7 @@ What do I take from it today? The question about the unpopular truth, definitely
     tags: ["Entrepreneurship", "Economics"],
     visibility: "public",
     daysAgo: 11,
-    cover: { from: "#3a1f1f", to: "#d9a441" },
+    cover: "falcon-heavy-launch.jpg", // https://unsplash.com/photos/woWf_VJ7dNs
   },
   {
     author: "georgi",
@@ -394,7 +392,7 @@ After three months, we measure the results in a simple way: the number of tasks 
     tags: ["Productivity", "Leadership"],
     visibility: "public",
     daysAgo: 8,
-    cover: { from: "#1d2b3a", to: "#7fa7c9" },
+    cover: "working-with-headphones-on.jpg", // https://unsplash.com/photos/vr6-o_1u0QY
   },
   {
     author: "desislava",
@@ -426,7 +424,7 @@ It has been a quiet addition to my evenings and, as far as I can tell, to my cha
     tags: ["Philosophy", "Classics"],
     visibility: "public",
     daysAgo: 12,
-    cover: { from: "#3b3326", to: "#c2b280" },
+    cover: "marcus-aurelius-statue.jpg", // https://unsplash.com/photos/yHshi992G_o
   },
   {
     author: "desislava",
@@ -456,7 +454,7 @@ For me, the lasting benefit is a habit of thought. When someone says that someth
     tags: ["History", "Science"],
     visibility: "public",
     daysAgo: 2,
-    cover: null,
+    cover: "cave-painting.jpg", // https://unsplash.com/photos/9VHCFWlvVzI
   },
 ];
 

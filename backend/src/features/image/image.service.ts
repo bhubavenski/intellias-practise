@@ -114,7 +114,9 @@ export function objectKeyOf(id: string): string {
 }
 
 /** `undefined` when sharp can't decode the file, e.g. a JPEG cut short. */
-async function toStoredImage(file: Buffer) {
+export async function toStoredImage(
+  file: Buffer
+): Promise<{ data: Buffer; width: number; height: number } | undefined> {
   try {
     const { data, info } = await sharp(file)
       .rotate()

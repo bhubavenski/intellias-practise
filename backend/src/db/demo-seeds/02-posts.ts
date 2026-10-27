@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
 import type { Kysely } from 'kysely';
-import sharp from 'sharp';
-import { objectKeyOf, STORED_TYPE } from '../../features/image/image.service.ts';
+import { objectKeyOf, STORED_TYPE, toStoredImage } from '../../features/image/image.service.ts';
 import type { ObjectStorage } from '../../lib/object-storage.ts';
 import { objectStorage } from '../../storage.ts';
 import {
@@ -11,11 +11,10 @@ import {
   idOf,
   postKeyOf,
 } from '../demo-data/lookups.ts';
-import { DEMO_POSTS, DEMO_REPOSTS, type DemoCover } from '../demo-data/posts.ts';
+import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import type { DB } from '../generated/schema.generated.ts';
 
-const COVER_WIDTH = 1600;
-const COVER_HEIGHT = 900;
+const COVERS_DIRECTORY = new URL('../demo-data/covers/', import.meta.url);
 
 export async function seed(db: Kysely<DB>): Promise<void> {
   await objectStorage.ensureBucket();
@@ -119,43 +118,26 @@ async function insertContent(db: Kysely<DB>, content: NewContent): Promise<numbe
 }
 
 /**
- * Stores the cover as the upload stores an image: a WebP under its id, with its row. The repos and
- * the image service aren't used, since the seeds run as TypeScript without compiling it.
+ * Stores the photo as the upload stores an image: re-encoded as a WebP under its id, with its row.
+ * The image repo isn't used, since the seeds run as TypeScript without compiling it.
  */
-async function storeCover(db: Kysely<DB>, storage: ObjectStorage, ownerId: number, cover: DemoCover) {
+async function storeCover(db: Kysely<DB>, storage: ObjectStorage, ownerId: number, cover: string) {
   const id = randomUUID();
-  const file = await drawCover(cover);
-  await storage.put(objectKeyOf(id), file, STORED_TYPE);
+  const image = await toStoredImage(await fs.readFile(new URL(cover, COVERS_DIRECTORY)));
+  if (image === undefined) throw new Error(`Could not decode the cover "${cover}"`);
+
+  await storage.put(objectKeyOf(id), image.data, STORED_TYPE);
   await db
     .insertInto('image')
     .values({
       id,
       ownerId,
-      width: COVER_WIDTH,
-      height: COVER_HEIGHT,
-      sizeBytes: file.length,
+      width: image.width,
+      height: image.height,
+      sizeBytes: image.data.length,
     })
     .execute();
   return id;
-}
-
-/** A diagonal gradient with a shelf of books, drawn without text, so it needs no fonts. */
-function drawCover({ from, to }: DemoCover): Promise<Buffer> {
-  const books = [180, 260, 320, 420, 480, 560]
-    .map((x, index) => {
-      const height = 260 + ((index * 70) % 180);
-      return `<rect x="${x}" y="${720 - height}" width="${50 + (index % 2) * 20}" height="${height}" rx="6" fill="#fff" fill-opacity="${0.18 + (index % 3) * 0.1}"/>`;
-    })
-    .join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${COVER_WIDTH}" height="${COVER_HEIGHT}">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>
-    </linearGradient></defs>
-    <rect width="100%" height="100%" fill="url(#g)"/>
-    ${books}
-    <rect x="140" y="720" width="520" height="14" rx="4" fill="#fff" fill-opacity="0.45"/>
-  </svg>`;
-  return sharp(Buffer.from(svg)).webp({ quality: 85 }).toBuffer();
 }
 
 async function findBookIds(db: Kysely<DB>): Promise<Map<string, number>> {
