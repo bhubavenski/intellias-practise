@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { registrationSchema } from '../../features/auth/auth.schema.ts';
 import { bookReviewDraftSchema } from '../../features/book/book.schemas.ts';
 import { commentDraftSchema } from '../../features/comment/comment.schemas.ts';
 import { postDraftSchema } from '../../features/post/post.schemas.ts';
 import { bioSchema } from '../../features/profile/profile.schemas.ts';
 import { DEMO_COMMENTS } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
-import { DEMO_READERS } from '../demo-data/readers.ts';
+import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 import { WRITTEN_REVIEWS } from '../demo-data/reviews.ts';
 import type { SeedBook } from '../scripts/open-library-books.ts';
 
@@ -24,6 +25,12 @@ describe('the demo data passes the checks of the API that the seeds skip', () =>
 
   test.each(DEMO_REPOSTS)('the repost by $author', ({ body }) => {
     const parsed = postDraftSchema.safeParse({ body });
+
+    expect(parsed.error?.issues).toBeUndefined();
+  });
+
+  test.each(DEMO_READERS)("$name's name, email and password", ({ name, email }) => {
+    const parsed = registrationSchema.safeParse({ name, email, password: DEMO_PASSWORD });
 
     expect(parsed.error?.issues).toBeUndefined();
   });

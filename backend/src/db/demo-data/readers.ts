@@ -1,5 +1,5 @@
 /** Every demo reader signs in with it. */
-export const DEMO_PASSWORD = '123';
+export const DEMO_PASSWORD = 'reader123';
 
 export type DemoReader = {
   name: string;
