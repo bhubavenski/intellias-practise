@@ -117,7 +117,20 @@ describe('usePostPage', () => {
       expect(result.current.repostState).toEqual({ status: 'reposting' });
       await act(async () => finishRepost(ok(makePost(102, 'Finished Clean Code'))));
       expect(result.current.repostState).toEqual({ status: 'reposted' });
-      expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
+      expect(repostPost).toHaveBeenCalledExactlyOnceWith(101, expect.any(String));
+    });
+
+    test('sends the same Idempotency-Key when the repost is tried again after it failed', async () => {
+      vi.mocked(repostPost).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
+      const { result } = await renderLoadedPostPage(101);
+      act(() => result.current.repost());
+      await waitFor(() => expect(result.current.repostState).toEqual({ status: 'idle' }));
+
+      act(() => result.current.repost());
+
+      await waitFor(() => expect(repostPost).toHaveBeenCalledTimes(2));
+      const [firstKey, secondKey] = vi.mocked(repostPost).mock.calls.map(([, key]) => key);
+      expect(secondKey).toBe(firstKey);
     });
 
     test('notifies why it failed for NOT_REPOSTABLE, and can be tried again', async () => {

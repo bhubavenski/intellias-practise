@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
 import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
-import { fetchPost, repostPost, setPostLiked } from '../post.data';
+import { fetchPost, publishPost, repostPost, setPostLiked } from '../post.data';
 import { makePost } from './make-post';
 
 afterEach(() => {
@@ -47,20 +47,67 @@ describe('fetchPost', () => {
   });
 });
 
-describe('repostPost', () => {
-  test('sends POST /posts with the post id as repostOfId', async () => {
-    const fetch = fetchAnswering(jsonResponse(201, { post: makePost(102, 'Finished Clean Code') }));
+describe('publishPost', () => {
+  const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 
-    await repostPost(101);
+  test('sends POST /posts with the post and its Idempotency-Key', async () => {
+    const fetch = fetchAnswering(jsonResponse(201, { post: makePost(101, 'Finished Clean Code') }));
+
+    await publishPost({ title: 'Finished Clean Code' }, idempotencyKey);
 
     const request = fetch.mock.calls[0]![0] as Request;
     expect({
       url: request.url,
       method: request.method,
+      idempotencyKey: request.headers.get('Idempotency-Key'),
       body: await request.text(),
     }).toEqual({
       url: 'http://localhost:3000/posts',
       method: 'POST',
+      idempotencyKey,
+      body: JSON.stringify({ title: 'Finished Clean Code' }),
+    });
+  });
+
+  test('returns the post of a 201 without Idempotent-Replayed as published by this request', async () => {
+    const post = makePost(101, 'Finished Clean Code');
+    fetchAnswering(jsonResponse(201, { post }));
+
+    const result = await publishPost({ title: 'Finished Clean Code' }, idempotencyKey);
+
+    expect(result._unsafeUnwrap()).toEqual({ post, isReplayed: false });
+  });
+
+  test('returns the post of a 201 with Idempotent-Replayed: true as published by an earlier request', async () => {
+    const post = makePost(101, 'Finished Clean Code');
+    const response = jsonResponse(201, { post });
+    response.headers.set('Idempotent-Replayed', 'true');
+    fetchAnswering(response);
+
+    const result = await publishPost({ title: 'Changed meanwhile' }, idempotencyKey);
+
+    expect(result._unsafeUnwrap()).toEqual({ post, isReplayed: true });
+  });
+});
+
+describe('repostPost', () => {
+  const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
+
+  test('sends POST /posts with the post id as repostOfId, and the Idempotency-Key', async () => {
+    const fetch = fetchAnswering(jsonResponse(201, { post: makePost(102, 'Finished Clean Code') }));
+
+    await repostPost(101, idempotencyKey);
+
+    const request = fetch.mock.calls[0]![0] as Request;
+    expect({
+      url: request.url,
+      method: request.method,
+      idempotencyKey: request.headers.get('Idempotency-Key'),
+      body: await request.text(),
+    }).toEqual({
+      url: 'http://localhost:3000/posts',
+      method: 'POST',
+      idempotencyKey,
       body: JSON.stringify({ repostOfId: 101 }),
     });
   });
@@ -69,7 +116,7 @@ describe('repostPost', () => {
     const body = { code: 'NOT_REPOSTABLE', message: 'Post is not repostable' };
     fetchAnswering(jsonResponse(422, body));
 
-    const result = await repostPost(101);
+    const result = await repostPost(101, idempotencyKey);
 
     expect(result._unsafeUnwrapErr()).toEqual(body);
   });

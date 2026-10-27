@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import type { Visibility } from '~/api/generated';
 import { API_URL, BASE_URL } from './env';
 
@@ -12,6 +13,7 @@ const METHODS = {
   '/signin': 'POST',
   '/signout': 'POST',
   '/me': 'DELETE',
+  '/posts': 'POST',
 } as const;
 
 type ApiPath = keyof typeof METHODS;
@@ -91,7 +93,7 @@ export async function createPost(
 ): Promise<number> {
   const response = await request.post(`${API_URL}/posts`, {
     data: post,
-    headers: { Authorization: `Bearer ${user.accessToken}` },
+    headers: { Authorization: `Bearer ${user.accessToken}`, 'Idempotency-Key': randomUUID() },
   });
   expect(response.status(), "publishing the test user's post").toBe(201);
   const { post: created } = await response.json();
@@ -102,7 +104,7 @@ export async function createPost(
 export async function repostPost(request: APIRequestContext, user: RegisteredUser, postId: number) {
   const response = await request.post(`${API_URL}/posts`, {
     data: { repostOfId: postId },
-    headers: { Authorization: `Bearer ${user.accessToken}` },
+    headers: { Authorization: `Bearer ${user.accessToken}`, 'Idempotency-Key': randomUUID() },
   });
   expect(response.status(), 'reposting the post as the test user').toBe(201);
 }
@@ -197,6 +199,21 @@ export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse,
       headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
       body,
     });
+  });
+}
+
+/**
+ * Sends the first request to `path` on to the API, then fails it on the page like a connection lost
+ * before the answer arrived: the API did the work, but the page doesn't know.
+ */
+export async function loseApiAnswer(page: Page, path: ApiPath) {
+  let lost = 0;
+  await page.route(`${API_URL}${path}`, async (route) => {
+    if (route.request().method() !== METHODS[path] || lost >= 1) return route.continue();
+    lost += 1;
+
+    await route.fetch();
+    await route.abort('failed');
   });
 }
 

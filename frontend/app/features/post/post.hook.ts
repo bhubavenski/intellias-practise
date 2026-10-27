@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
@@ -41,6 +41,8 @@ export function usePostPage(postId: number | undefined) {
   const [repostState, setRepostState] = useState<RepostState>({
     status: 'idle',
   });
+  // The same for every attempt to repost the post shown, so that a retry reposts it once.
+  const repostKey = useRef(crypto.randomUUID());
   const likeMutation = useMutation<void, LikeError, LikeChange>({
     mutationFn: ({ postId, isLiked }) =>
       unwrapOrThrow(withFreshAccessToken(() => setPostLiked(postId, isLiked))),
@@ -65,6 +67,7 @@ export function usePostPage(postId: number | undefined) {
 
   function forgetRepost() {
     setRepostState({ status: 'idle' });
+    repostKey.current = crypto.randomUUID();
   }
 
   /** Shows the like at once; the API is told after. */
@@ -89,7 +92,7 @@ export function usePostPage(postId: number | undefined) {
     if (postId === undefined) return;
 
     setRepostState({ status: 'reposting' });
-    withFreshAccessToken(() => repostPost(postId)).match(
+    withFreshAccessToken(() => repostPost(postId, repostKey.current)).match(
       () => setRepostState({ status: 'reposted' }),
       (error) => {
         setRepostState({ status: 'idle' });
@@ -170,6 +173,7 @@ function repostErrorMessage(error: CreatePostError | RefreshError | CallError): 
     case 'REFRESH_TOKEN_EXPIRED':
     case 'INVALID_REFRESH_TOKEN':
       return 'Your session has ended. Log out and log in again to repost.';
+    case 'INVALID_HEADERS':
     case 'INVALID_BODY':
     case 'INVALID_JSON':
     case 'IMAGE_IN_USE':

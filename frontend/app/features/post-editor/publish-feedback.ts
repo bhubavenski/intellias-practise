@@ -62,6 +62,7 @@ export function publishFeedback(error: PublishFailure): PublishFeedback {
         'Your session has ended. Log out and log in again to publish; what you wrote stays here.'
       );
     case 'MISSING_IMAGE':
+    case 'INVALID_HEADERS':
     case 'IMAGE_IN_USE':
     case 'UNKNOWN_IMAGE':
     case 'UNKNOWN_POST':

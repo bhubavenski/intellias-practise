@@ -9,7 +9,7 @@ import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { feedKey } from '~/features/feed/feed.queries';
 import { imageUrl, uploadImageFile } from '~/features/image/image.data';
-import { publishPost, saveEditedPost } from '~/features/post/post.data';
+import { publishPost, saveEditedPost, type PublishedPost } from '~/features/post/post.data';
 import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_POST_DRAFT } from '~/sample-form-values';
 import { useBookFromAddress } from './book-from-address.hook';
@@ -28,6 +28,9 @@ import {
 import { publishFeedback, type PostFieldErrors, type PublishFailure } from './publish-feedback';
 
 export const MAX_BODY_LENGTH = 10000;
+
+const ALREADY_PUBLISHED_MESSAGE =
+  'This post was already published. To change it, find it among your posts and choose Edit.';
 
 /** What the API would refuse, checked before the post is sent. */
 const publishableDraftSchema = z.object({
@@ -72,8 +75,8 @@ export function usePostEditor(author: User, editedPost?: Post) {
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [previewedAt, setPreviewedAt] = useState<string>();
   const uploadedCover = useRef<UploadedCover>(undefined);
-  const publishing = useMutation<Post, PublishFailure>({
-    mutationFn: () => unwrapOrThrow(sendPost()),
+  const publishing = useMutation<PublishedPost, PublishFailure, string>({
+    mutationFn: (idempotencyKey) => unwrapOrThrow(sendPost(idempotencyKey)),
     onSuccess: showPublishedPost,
     onError: showPublishFailure,
   });
@@ -190,16 +193,35 @@ export function usePostEditor(author: User, editedPost?: Post) {
     }
 
     setErrors({});
-    publishing.mutate();
+    publishing.mutate(idempotencyKeyOfDraft());
   }
 
-  function sendPost(): ResultAsync<Post, PublishFailure> {
+  /**
+   * The same for every attempt to publish the draft, also after a reload, so that the API publishes
+   * it once when an answer is lost.
+   */
+  function idempotencyKeyOfDraft(): string {
+    if (draft.idempotencyKey) return draft.idempotencyKey;
+
+    const idempotencyKey = crypto.randomUUID();
+    changeDraft({ idempotencyKey });
+    return idempotencyKey;
+  }
+
+  function sendPost(idempotencyKey: string): ResultAsync<PublishedPost, PublishFailure> {
     return coverImageId().andThen((imageId) => {
       const fields = postFields(imageId);
-      return withFreshAccessToken((): ResultAsync<Post, PublishFailure> =>
-        editedPost ? saveEditedPost(editedPost.id, fields) : publishPost(fields)
-      );
+      return withFreshAccessToken(() => saveOrPublish(fields, idempotencyKey));
     });
+  }
+
+  function saveOrPublish(
+    fields: PostFields,
+    idempotencyKey: string
+  ): ResultAsync<PublishedPost, PublishFailure> {
+    if (!editedPost) return publishPost(fields, idempotencyKey);
+
+    return saveEditedPost(editedPost.id, fields).map((post) => ({ post, isReplayed: false }));
   }
 
   function coverImageId(): ResultAsync<string | null, PublishFailure> {
@@ -221,14 +243,15 @@ export function usePostEditor(author: User, editedPost?: Post) {
     return { title, summary, body, tags, bookKey, visibility, coverImageId };
   }
 
-  function showPublishedPost(post: Post) {
+  function showPublishedPost({ post, isReplayed }: PublishedPost) {
     discardDraft(draftSlot);
+    if (isReplayed) notify.info(ALREADY_PUBLISHED_MESSAGE);
     queryClient.invalidateQueries({ queryKey: feedKey(author.id) });
     navigate(`/posts/${post.id}`);
   }
 
   function showPublishFailure(error: PublishFailure) {
-    // The API may have dropped the uploaded image, or given it to a post whose answer was lost.
+    // The API may have dropped the uploaded image, or it's already another post's cover.
     const isUploadedCoverUnusable =
       'code' in error && (error.code === 'IMAGE_IN_USE' || error.code === 'UNKNOWN_IMAGE');
     if (isUploadedCoverUnusable) uploadedCover.current = undefined;

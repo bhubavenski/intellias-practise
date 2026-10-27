@@ -30,6 +30,8 @@ const postDraftSchema = z.object({
   tags: z.array(z.string()),
   book: bookSchema.nullable(),
   visibility: z.enum(['public', 'followers', 'private']) satisfies z.ZodType<Visibility>,
+  /** Made when the draft is first sent, and sent with every attempt, so that it's published once. */
+  idempotencyKey: z.uuid().optional(),
 });
 
 /** A post as its author is writing it. The cover isn't kept: it's a file the page can't store. */

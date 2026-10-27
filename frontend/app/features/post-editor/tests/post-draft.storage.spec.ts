@@ -29,6 +29,14 @@ describe('post drafts', () => {
     expect(loadDraft({ userId: 1 })).toEqual(draft);
   });
 
+  test('keeps the idempotency key of a draft that was sent', () => {
+    const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
+
+    saveDraft({ userId: 1 }, { ...draft, idempotencyKey });
+
+    expect(loadDraft({ userId: 1 })?.idempotencyKey).toBe(idempotencyKey);
+  });
+
   test('keeps a draft for each user', () => {
     saveDraft({ userId: 1 }, draft);
 

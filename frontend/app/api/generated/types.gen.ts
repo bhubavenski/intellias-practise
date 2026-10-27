@@ -282,6 +282,12 @@ export type InvalidQueryError = {
     issues: Array<ValidationIssue>;
 };
 
+export type InvalidHeadersError = {
+    code: 'INVALID_HEADERS';
+    message: string;
+    issues: Array<ValidationIssue>;
+};
+
 export type InvalidJsonError = {
     code: 'INVALID_JSON';
     message: string;
@@ -851,6 +857,13 @@ export type PublishedTo = number;
  * The post's `id`. One that isn't a positive integer gets 404.
  */
 export type PostId = number;
+
+/**
+ * A UUID that the client makes once for the post it publishes, and sends again with every
+ * attempt to publish it, until one is answered.
+ *
+ */
+export type IdempotencyKey = string;
 
 /**
  * The comment's `id`. One that isn't a positive integer gets 404.
@@ -1841,6 +1854,14 @@ export type GetAuthorResponse = GetAuthorResponses[keyof GetAuthorResponses];
 
 export type CreatePostData = {
     body: NewPost;
+    headers: {
+        /**
+         * A UUID that the client makes once for the post it publishes, and sends again with every
+         * attempt to publish it, until one is answered.
+         *
+         */
+        'Idempotency-Key': string;
+    };
     path?: never;
     query?: never;
     url: '/posts';
@@ -1848,13 +1869,13 @@ export type CreatePostData = {
 
 export type CreatePostErrors = {
     /**
-     * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
-     * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
-     * object, and answers anything else with `INVALID_BODY`.
+     * `INVALID_HEADERS`: the `Idempotency-Key` is missing, or isn't a UUID.
+     * `INVALID_BODY`: the body doesn't match `NewPost`, e.g. a field is empty or of the wrong
+     * type.
      * `INVALID_JSON`: the body isn't valid JSON.
      *
      */
-    400: InvalidBodyError | InvalidJsonError;
+    400: InvalidHeadersError | InvalidBodyError | InvalidJsonError;
     /**
      * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
      * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.

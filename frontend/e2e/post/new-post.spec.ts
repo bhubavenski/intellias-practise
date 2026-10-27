@@ -1,4 +1,4 @@
-import { createSignedInUser, createUser } from '../support/api';
+import { createSignedInUser, createUser, loseApiAnswer } from '../support/api';
 import { open } from '../support/open';
 import { expect, test } from '../support/test';
 
@@ -36,6 +36,29 @@ test.describe('New post page', () => {
 
     await expect(page).toHaveURL(/\/posts\/\d+$/);
     await expect(page.getByRole('article').getByText('Followers', { exact: true })).toBeVisible();
+  });
+
+  test('publishes the post once when the answer to Publish was lost, and says it was already published', async ({
+    page,
+    profilePage,
+  }) => {
+    await createSignedInUser(page);
+    await loseApiAnswer(page, '/posts');
+    await open(page, '/posts/new');
+    await page.getByRole('textbox', { name: 'Title' }).fill('Published only once');
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await expect(page.getByText("Can't reach the server. Check your connection.")).toBeVisible();
+
+    await page.getByRole('button', { name: 'Publish' }).click();
+
+    await expect(page).toHaveURL(/\/posts\/\d+$/);
+    await expect(
+      page.getByText(
+        'This post was already published. To change it, find it among your posts and choose Edit.'
+      )
+    ).toBeVisible();
+    await profilePage.goto();
+    await expect(page.getByRole('heading', { name: 'Published only once' })).toHaveCount(1);
   });
 
   test('comes back to the editor from "Create Post" after logging in', async ({

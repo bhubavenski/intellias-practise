@@ -159,7 +159,7 @@ describe('PostPage', () => {
 
     const reposted = await screen.findByRole('button', { name: 'Reposted' });
     expect(reposted).toHaveProperty('disabled', true);
-    expect(repostPost).toHaveBeenCalledExactlyOnceWith(101);
+    expect(repostPost).toHaveBeenCalledExactlyOnceWith(101, expect.any(String));
   });
 
   test('notifies why a repost failed for NOT_REPOSTABLE', async () => {

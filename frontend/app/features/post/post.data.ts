@@ -25,10 +25,14 @@ export function fetchPost(postId: number): ResultAsync<Post, GetPostError | Call
     .map(({ post }) => post);
 }
 
-export function repostPost(postId: number): ResultAsync<Post, CreatePostError | CallError> {
-  return send(createPost({ body: { repostOfId: postId } }))
-    .andThen(toResult)
-    .map(({ post }) => post);
+/** `isReplayed` when an earlier request with the same idempotency key published the post. */
+export type PublishedPost = { post: Post; isReplayed: boolean };
+
+export function repostPost(
+  postId: number,
+  idempotencyKey: string
+): ResultAsync<Post, CreatePostError | CallError> {
+  return publishPost({ repostOfId: postId }, idempotencyKey).map(({ post }) => post);
 }
 
 export function setPostLiked(
@@ -40,10 +44,16 @@ export function setPostLiked(
   return send(call({ path: { id: postId } })).andThen(toResult);
 }
 
-export function publishPost(newPost: NewPost): ResultAsync<Post, CreatePostError | CallError> {
-  return send(createPost({ body: newPost }))
-    .andThen(toResult)
-    .map(({ post }) => post);
+export function publishPost(
+  newPost: NewPost,
+  idempotencyKey: string
+): ResultAsync<PublishedPost, CreatePostError | CallError> {
+  const headers = { 'Idempotency-Key': idempotencyKey };
+
+  return send(createPost({ body: newPost, headers })).andThen((result) => {
+    const isReplayed = result.response.headers.get('Idempotent-Replayed') === 'true';
+    return toResult(result).map(({ post }) => ({ post, isReplayed }));
+  });
 }
 
 export function saveEditedPost(

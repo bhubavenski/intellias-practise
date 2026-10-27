@@ -374,6 +374,10 @@ export const getAuthor = <ThrowOnError extends boolean = false>(options: Options
  * A post needs a title. With `repostOfId`, it's a repost of a post that the user may read and
  * that isn't private, which may go without one. A repost of a repost reposts its original.
  *
+ * A request with an `Idempotency-Key` that the user already published a post with publishes
+ * nothing, and answers that post as it's stored now, even if the body differs. So a client
+ * that sends a post again, after its answer was lost, doesn't publish it twice.
+ *
  */
 export const createPost = <ThrowOnError extends boolean = false>(options: Options<CreatePostData, ThrowOnError>): RequestResult<CreatePostResponses, CreatePostErrors, ThrowOnError> => (options.client ?? client).post<CreatePostResponses, CreatePostErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

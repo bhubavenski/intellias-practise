@@ -36,7 +36,9 @@ const coverImage = { id: '3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b', width: 1200, he
 
 beforeEach(() => {
   fakeSignedIn();
-  vi.mocked(publishPost).mockReturnValue(okAsync(makePost(101, 'Finished Clean Code')));
+  vi.mocked(publishPost).mockReturnValue(
+    okAsync({ post: makePost(101, 'Finished Clean Code'), isReplayed: false })
+  );
   vi.mocked(uploadImageFile).mockReturnValue(okAsync(coverImage));
   vi.mocked(findTags).mockReturnValue(okAsync([]));
   vi.mocked(findBooks).mockReturnValue(okAsync([cleanCode]));
@@ -203,15 +205,18 @@ describe('NewPostPage', () => {
       await userEvent.click(publishButton());
 
       await screen.findByText('At /posts/101');
-      expect(publishPost).toHaveBeenCalledExactlyOnceWith({
-        title: 'Finished Clean Code',
-        summary: 'On names',
-        body: expect.stringMatching(/^## Names\s*$/),
-        tags: ['Clean code'],
-        bookKey: 'OL17618370W',
-        visibility: 'followers',
-        coverImageId: null,
-      });
+      expect(publishPost).toHaveBeenCalledExactlyOnceWith(
+        {
+          title: 'Finished Clean Code',
+          summary: 'On names',
+          body: expect.stringMatching(/^## Names\s*$/),
+          tags: ['Clean code'],
+          bookKey: 'OL17618370W',
+          visibility: 'followers',
+          coverImageId: null,
+        },
+        expect.any(String)
+      );
       expect(uploadImageFile).not.toHaveBeenCalled();
       expect(localStorage.getItem(`post-draft:${SIGNED_IN_USER.id}`)).toBeNull();
     });
@@ -227,7 +232,8 @@ describe('NewPostPage', () => {
       await screen.findByText('At /posts/101');
       expect(uploadImageFile).toHaveBeenCalledExactlyOnceWith(cover);
       expect(publishPost).toHaveBeenCalledWith(
-        expect.objectContaining({ coverImageId: coverImage.id })
+        expect.objectContaining({ coverImageId: coverImage.id }),
+        expect.any(String)
       );
     });
 
@@ -243,6 +249,68 @@ describe('NewPostPage', () => {
 
       await screen.findByText('At /posts/101');
       expect(uploadImageFile).toHaveBeenCalledOnce();
+    });
+
+    test("sends the same Idempotency-Key when the post is sent again after it couldn't be", async () => {
+      vi.mocked(publishPost).mockReturnValueOnce(errAsync({ type: 'NETWORK_ERROR' }));
+      renderNewPostPage();
+      await writeTitleAndBody('Finished Clean Code', 'On names');
+      await userEvent.click(publishButton());
+      await waitFor(() => expect(notify.error).toHaveBeenCalled());
+
+      await userEvent.click(publishButton());
+
+      await screen.findByText('At /posts/101');
+      const [firstKey, secondKey] = vi.mocked(publishPost).mock.calls.map(([, key]) => key);
+      expect(secondKey).toBe(firstKey);
+    });
+
+    test("sends the Idempotency-Key kept with the draft when the post is sent from the page opened again", async () => {
+      vi.mocked(publishPost).mockReturnValueOnce(errAsync({ type: 'NETWORK_ERROR' }));
+      const page = renderNewPostPage();
+      await writeTitleAndBody('Finished Clean Code', 'On names');
+      await userEvent.click(publishButton());
+      await waitFor(() => expect(notify.error).toHaveBeenCalled());
+      page.unmount();
+      renderNewPostPage();
+      await screen.findByText('Draft saved');
+
+      await userEvent.click(publishButton());
+
+      await screen.findByText('At /posts/101');
+      const [firstKey, secondKey] = vi.mocked(publishPost).mock.calls.map(([, key]) => key);
+      expect(secondKey).toBe(firstKey);
+    });
+
+    test('sends a new Idempotency-Key for the next post after one is published', async () => {
+      const page = renderNewPostPage();
+      await writeTitleAndBody('Finished Clean Code', 'On names');
+      await userEvent.click(publishButton());
+      await screen.findByText('At /posts/101');
+      page.unmount();
+      renderNewPostPage();
+      await writeTitleAndBody('Refactoring', 'On small steps');
+
+      await userEvent.click(publishButton());
+
+      await waitFor(() => expect(publishPost).toHaveBeenCalledTimes(2));
+      const [firstKey, secondKey] = vi.mocked(publishPost).mock.calls.map(([, key]) => key);
+      expect(secondKey).not.toBe(firstKey);
+    });
+
+    test('notifies that the post was already published, and goes to it, when an earlier attempt published it', async () => {
+      vi.mocked(publishPost).mockReturnValue(
+        okAsync({ post: makePost(101, 'Finished Clean Code'), isReplayed: true })
+      );
+      renderNewPostPage();
+      await writeTitleAndBody('Finished Clean Code', 'On names');
+
+      await userEvent.click(publishButton());
+
+      await screen.findByText('At /posts/101');
+      expect(notify.info).toHaveBeenCalledExactlyOnceWith(
+        'This post was already published. To change it, find it among your posts and choose Edit.'
+      );
     });
 
     test('asks for a title without sending the post when it has none', async () => {
