@@ -12,6 +12,17 @@ import "./app.css";
 import { QueryProvider } from "./api/query-provider";
 import { Notifications } from "./components/notify";
 import { AuthProvider } from "./features/auth/auth-provider";
+import { PrefillFormsContext } from "./prefill-forms";
+import { SERVER_CONFIG } from "./server-config.server";
+
+export function loader() {
+  return { prefillForms: SERVER_CONFIG.PREFILL_FORMS };
+}
+
+/** The server's settings don't change while it runs, so a navigation doesn't load them again. */
+export function shouldRevalidate() {
+  return false;
+}
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -51,8 +62,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function App() {
-  return <Outlet />;
+export default function App({ loaderData }: Route.ComponentProps) {
+  return (
+    <PrefillFormsContext value={loaderData.prefillForms}>
+      <Outlet />
+    </PrefillFormsContext>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

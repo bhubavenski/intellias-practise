@@ -1,0 +1,47 @@
+# Demo: added on top of compose.dev.yaml or compose.prod.yaml. It loads the demo data and fills the
+# forms in with sample data, e.g. Log in with a demo reader's name and password, in a database and
+# storage of their own. It uses the same ports as the mode below it, so stop that mode's containers
+# before starting it.
+name: library-community-demo
+
+services:
+  backend:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs the pending migrations and loads the seeds and the demo data, then exits, on every start.
+  # Without a target, it keeps compose.dev.yaml's `development`; under compose.prod.yaml, which has
+  # no migrate service, Docker builds the Dockerfile's last stage, `production`.
+  migrate:
+    build:
+      context: ../backend
+    command: >
+      sh -c "npm run db:migrate &&
+           npm run db:seed &&
+           npm run db:seed:demo"
+    # The same variables and secrets as the backend: the knex config reads them through the app's
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_secret
+      - storage_secret_key
+    depends_on:
+      db:
+        condition: service_healthy
+      # The demo data stores the posts' covers in it
+      storage:
+        condition: service_healthy
+
+  frontend:
+    environment:
+      # Read by the frontend's server when it starts, so the same image runs with it or without it.
+      # The `e2e` service starts a frontend of its own, without it, so the e2e tests see the forms
+      # empty.
+      - PREFILL_FORMS=true

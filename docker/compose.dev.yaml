@@ -33,10 +33,10 @@ services:
     build:
       context: ../backend
       target: development
+    # compose.demo.yaml adds the demo data
     command: >
       sh -c "npm run db:migrate &&
-           npm run db:seed &&
-           npm run db:seed:demo"
+           npm run db:seed"
     # The same variables and secrets as the backend: the knex config reads them through the app's
     environment:
       - DB_HOST=db

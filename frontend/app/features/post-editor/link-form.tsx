@@ -1,6 +1,8 @@
 import { CheckIcon } from '@heroicons/react/24/outline';
 import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { z } from 'zod';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_LINK_URL } from '~/sample-form-values';
 
 const linkUrlSchema = z.union([z.literal(''), z.url({ protocol: /^https?$/ })]);
 
@@ -12,7 +14,9 @@ type LinkFormProps = {
 
 /** The address of the selected text's link. Escape leaves the link as it was. */
 export function LinkForm({ initialUrl, onSave, onCancel }: LinkFormProps) {
-  const [url, setUrl] = useState(initialUrl);
+  const prefillForms = usePrefillForms();
+  const isPrefilled = initialUrl === '' && prefillForms;
+  const [url, setUrl] = useState(isPrefilled ? SAMPLE_LINK_URL : initialUrl);
   const [error, setError] = useState<string>();
   const isInvalid = error ? true : undefined;
 

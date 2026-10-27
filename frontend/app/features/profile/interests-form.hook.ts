@@ -3,6 +3,8 @@ import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/a
 import type { CallError } from '~/api/errors';
 import type { RefreshError, ReplaceInterestsError, Tag, ValidationIssue } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_INTERESTS } from '~/sample-form-values';
 import { saveInterests } from './profile.data';
 
 type InterestsValues = { interests: string[] };
@@ -10,7 +12,10 @@ type InterestsValues = { interests: string[] };
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to save your interests.';
 
 export function useInterestsForm(saved: Tag[], onSaved: (interests: Tag[]) => void) {
-  const form = useForm<InterestsValues>({ defaultValues: { interests: saved.map(nameOf) } });
+  const prefillForms = usePrefillForms();
+  const isPrefilled = saved.length === 0 && prefillForms;
+  const startingNames = isPrefilled ? SAMPLE_INTERESTS : saved.map(nameOf);
+  const form = useForm<InterestsValues>({ defaultValues: { interests: startingNames } });
   const { field } = useController({ name: 'interests', control: form.control });
   const { errors, isSubmitting } = form.formState;
   const onSubmit = form.handleSubmit(save);

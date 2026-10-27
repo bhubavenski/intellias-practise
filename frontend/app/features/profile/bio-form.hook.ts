@@ -3,6 +3,8 @@ import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/a
 import type { CallError } from '~/api/errors';
 import type { RefreshError, ReplaceBioError } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_BIO } from '~/sample-form-values';
 import { saveBio } from './profile.data';
 
 export const MAX_BIO_LENGTH = 400;
@@ -12,7 +14,10 @@ type BioValues = { bio: string };
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to save your bio.';
 
 export function useBioForm(saved: string, onSaved: (bio: string) => void) {
-  const form = useForm<BioValues>({ defaultValues: { bio: saved } });
+  const prefillForms = usePrefillForms();
+  const isPrefilled = saved === '' && prefillForms;
+  const startingBio = isPrefilled ? SAMPLE_BIO : saved;
+  const form = useForm<BioValues>({ defaultValues: { bio: startingBio } });
   const onSubmit = form.handleSubmit(save);
   const length = form.watch('bio').length;
 

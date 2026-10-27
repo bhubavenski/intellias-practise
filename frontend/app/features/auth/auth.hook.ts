@@ -23,6 +23,13 @@ import type {
 import { notify } from '~/components/notify';
 import { MAX_INTERESTS } from '~/features/profile/interests-field';
 import { saveBio, saveInterests } from '~/features/profile/profile.data';
+import { usePrefillForms } from '~/prefill-forms';
+import {
+  makeSampleRegistration,
+  SAMPLE_BIO,
+  SAMPLE_CREDENTIALS,
+  SAMPLE_INTERESTS,
+} from '~/sample-form-values';
 import { withFreshAccessToken } from './access-token';
 import { registerUser, signinUser } from './auth.data';
 import { useAuth } from './auth-provider';
@@ -35,8 +42,17 @@ const PROFILE_START_NOT_SAVED =
 /** A registration, and what the new user tells about themself if they like. */
 type SignupValues = Registration & { bio: string; interests: string[] };
 
+const EMPTY_SIGNUP: SignupValues = { name: '', email: '', password: '', bio: '', interests: [] };
+const EMPTY_CREDENTIALS: Credentials = { name: '', password: '' };
+
 const REGISTRATION_FIELDS: FieldPath<SignupValues>[] = ['name', 'email', 'password'];
 const CREDENTIALS_FIELDS: FieldPath<Credentials>[] = ['name', 'password'];
+
+function startingSignupValues(prefillForms: boolean): SignupValues {
+  if (!prefillForms) return EMPTY_SIGNUP;
+
+  return { ...makeSampleRegistration(), bio: SAMPLE_BIO, interests: SAMPLE_INTERESTS };
+}
 
 function showCallError<Fields extends FieldValues>(form: UseFormReturn<Fields>, error: CallError) {
   form.setError('root', { message: callErrorMessage(error) });
@@ -60,9 +76,9 @@ function showIssues<Fields extends FieldValues>(
  * from being saved; the account stays, and the user is told to add them on their profile.
  */
 export function useRegisterForm() {
-  const form = useForm<SignupValues>({
-    defaultValues: { name: '', email: '', password: '', bio: '', interests: [] },
-  });
+  const prefillForms = usePrefillForms();
+  const [startingValues] = useState(() => startingSignupValues(prefillForms));
+  const form = useForm<SignupValues>({ defaultValues: startingValues });
   const { field: interestsField } = useController({
     name: 'interests',
     control: form.control,
@@ -128,7 +144,9 @@ export function useRegisterForm() {
 }
 
 export function useSigninForm() {
-  const form = useForm<Credentials>({ defaultValues: { name: '', password: '' } });
+  const prefillForms = usePrefillForms();
+  const startingCredentials = prefillForms ? SAMPLE_CREDENTIALS : EMPTY_CREDENTIALS;
+  const form = useForm<Credentials>({ defaultValues: startingCredentials });
   const { startSessionWithToken } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

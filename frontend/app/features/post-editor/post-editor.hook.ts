@@ -10,6 +10,8 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { feedKey } from '~/features/feed/feed.queries';
 import { imageUrl, uploadImageFile } from '~/features/image/image.data';
 import { publishPost, saveEditedPost } from '~/features/post/post.data';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_POST_DRAFT } from '~/sample-form-values';
 import { useBookFromAddress } from './book-from-address.hook';
 import { coverFileError } from './cover-file';
 import type { DraftStatus } from './editor-status-bar';
@@ -54,7 +56,9 @@ export function usePostEditor(author: User, editedPost?: Post) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const draftSlot: DraftSlot = { userId: author.id, postId: editedPost?.id };
-  const startingDraft = editedPost ? draftOf(editedPost) : EMPTY_DRAFT;
+  const prefillForms = usePrefillForms();
+  const newPostDraft = prefillForms ? SAMPLE_POST_DRAFT : EMPTY_DRAFT;
+  const startingDraft = editedPost ? draftOf(editedPost) : newPostDraft;
   const startingCover = editedPost ? savedCoverOf(editedPost) : undefined;
   const [draft, setDraft] = useState<PostDraft>(() => loadDraft(draftSlot) ?? startingDraft);
   const [isDraftKept, setIsDraftKept] = useState(true);
@@ -165,7 +169,10 @@ export function usePostEditor(author: User, editedPost?: Post) {
     setPreviewedAt(isPreviewing ? new Date().toISOString() : undefined);
   }
 
-  /** A new post starts again empty, an edited one as it's saved. */
+  /**
+   * A new post starts again empty, or as the sample post when forms are prefilled; an edited one
+   * as it's saved.
+   */
   function discard() {
     discardDraft(draftSlot);
     setDraft(startingDraft);

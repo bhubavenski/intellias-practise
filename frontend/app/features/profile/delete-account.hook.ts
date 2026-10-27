@@ -9,12 +9,16 @@ import type {
 } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { useAuth } from '~/features/auth/auth-provider';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_PASSWORD_CONFIRMATION } from '~/sample-form-values';
 import { deleteUserAccount } from './profile.data';
 
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to delete your account.';
 
 export function useDeleteAccountForm() {
-  const form = useForm<PasswordConfirmation>({ defaultValues: { password: '' } });
+  const prefillForms = usePrefillForms();
+  const startingPassword = prefillForms ? SAMPLE_PASSWORD_CONFIRMATION : '';
+  const form = useForm<PasswordConfirmation>({ defaultValues: { password: startingPassword } });
   const { endSession } = useAuth();
   const onSubmit = form.handleSubmit(deleteAccount);
 

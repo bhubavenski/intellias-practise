@@ -1,6 +1,8 @@
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline';
 import { useState, type SubmitEvent } from 'react';
 import { Avatar } from '~/components/avatar';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_COMMENT } from '~/sample-form-values';
 import { useAddComment } from './comment-mutations.hook';
 
 type CommentComposerProps = {
@@ -21,7 +23,9 @@ export function CommentComposer({
   rows,
   onAdded,
 }: CommentComposerProps) {
-  const [text, setText] = useState('');
+  const prefillForms = usePrefillForms();
+  const startingText = prefillForms ? SAMPLE_COMMENT : '';
+  const [text, setText] = useState(startingText);
   const { addComment, isSending } = useAddComment(postId, parentCommentId);
   const canSend = text.trim() !== '' && !isSending;
 
@@ -56,11 +60,11 @@ export function CommentComposer({
     event.preventDefault();
     if (!canSend) return;
 
-    addComment(text, clearAndNotify);
+    addComment(text, startOverAndNotify);
   }
 
-  function clearAndNotify() {
-    setText('');
+  function startOverAndNotify() {
+    setText(startingText);
     onAdded();
   }
 }

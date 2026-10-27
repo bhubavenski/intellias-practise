@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import type { BookReview, BookReviewDraft } from '~/api/generated';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_REVIEW } from '~/sample-form-values';
 import { REVIEW_SCALES, SCORES, type ReviewScaleKey, type Score } from './review-scales';
 
 type DraftScores = Partial<Record<ReviewScaleKey, Score>>;
 
 /** A review as its reviewer fills it in, starting from their saved review when they have one. */
 export function useReviewForm(savedReview: BookReview | null) {
-  const [scores, setScores] = useState<DraftScores>(() => scoresOf(savedReview));
-  const [text, setText] = useState(savedReview?.text ?? '');
+  const prefillForms = usePrefillForms();
+  const sampleReview = prefillForms ? SAMPLE_REVIEW : null;
+  const startingReview = savedReview ?? sampleReview;
+  const [scores, setScores] = useState<DraftScores>(() => scoresOf(startingReview));
+  const [text, setText] = useState(startingReview?.text ?? '');
   const canSubmit = scores.overall !== undefined;
 
   return { scores, text, canSubmit, setScore, setText, toDraft };
@@ -34,7 +39,7 @@ export function useReviewForm(savedReview: BookReview | null) {
   }
 }
 
-function scoresOf(review: BookReview | null): DraftScores {
+function scoresOf(review: Pick<BookReview, 'scores'> | null): DraftScores {
   const scores: DraftScores = {};
   if (review === null) return scores;
 

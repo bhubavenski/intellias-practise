@@ -8,6 +8,8 @@ import type {
   ValidationIssue,
 } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
+import { usePrefillForms } from '~/prefill-forms';
+import { SAMPLE_SOCIAL_LINKS } from '~/sample-form-values';
 import { saveSocialLinks } from './profile.data';
 
 export type SocialLinksValues = Record<keyof SocialLinks, string>;
@@ -18,7 +20,10 @@ const SESSION_ENDED = 'Your session has ended. Log out and log in again to save 
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 
 export function useSocialLinksForm(saved: SocialLinks, onSaved: (links: SocialLinks) => void) {
-  const form = useForm<SocialLinksValues>({ defaultValues: toValues(saved) });
+  const prefillForms = usePrefillForms();
+  const hasNoLinks = saved.linkedin === null && saved.x === null;
+  const startingLinks = hasNoLinks && prefillForms ? SAMPLE_SOCIAL_LINKS : saved;
+  const form = useForm<SocialLinksValues>({ defaultValues: toValues(startingLinks) });
   const onSubmit = form.handleSubmit(save);
 
   return { form, onSubmit };
