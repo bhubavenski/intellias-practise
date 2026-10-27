@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 3
 title: Starting data
 ---
 
@@ -10,7 +10,7 @@ Once the migrations create the tables, the database is empty. The data loaded in
 - **The starting data** is the catalog of authors and books and the tags that users choose from before they add their own. The app needs it in every mode.
 - **The demo data** is sample readers with profiles, posts with covers, comments, likes and book reviews. With it, the app has something to show before anyone signs up.
 
-Every demo reader signs in with the password `123`. Their names include `ivan`, `maria` and `elena`.
+Every demo reader signs in with the password `reader123`. Their names include `ivan`, `maria` and `elena`.
 
 The data commands are safe to run again:
 
@@ -19,7 +19,7 @@ The data commands are safe to run again:
 
 ## Development mode
 
-In this mode you don't need to load the data yourself. At every start, the `migrate` service runs the migrations, loads the starting and the demo data, and stops. The API starts only after it has finished successfully.
+In this mode you don't need to load the data yourself. At every start, the `migrate` service runs the migrations, loads the starting data, and stops. The API starts only after it has finished successfully. The demo data is loaded only with `compose.demo.yaml` (see [Demo](#demo)).
 
 ```sh
 docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
@@ -44,6 +44,26 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
 ```
 
 The uploaded images stay in the storage. To delete them too, run `down -v` instead of the first two commands.
+
+## Demo
+
+The `compose.demo.yaml` file is added to the development or the production mode. With it, the `migrate` service also loads the demo data on every start, and the system runs with a database and an image storage of its own:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+```
+
+With the production mode, replace `compose.dev.yaml` with `compose.prod.yaml`. Then you don't need to run the migrations and the data by hand, because `migrate` loads them there too.
+
+### Starting over
+
+The demo mode's database is in the `library-community-demo_db-data` volume. Delete it and start again, so that the database holds only the demo content:
+
+```sh
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml down
+docker volume rm library-community-demo_db-data
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+```
 
 ## Production
 
@@ -84,5 +104,5 @@ docker volume rm library-community_db-data
 Finally, run the four commands from the start of this section.
 
 :::note
-Both modes use the same database volume when they run on one machine. Deleting it in one mode deletes the other's data too.
+The development and the production modes use the same database volume when they run on one machine. Deleting it in one mode deletes the other's data too. The demo mode has a volume of its own, so it isn't affected.
 :::

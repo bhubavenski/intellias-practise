@@ -19,18 +19,19 @@ You need Node.js on your machine only for your editor: its type checking and aut
 
 ## The files
 
-The setup is split into six files:
+The setup is split into seven files:
 
 | File | What it describes |
 |---|---|
 | `docker/compose.yaml` | The services shared by every mode: the app, the API, the database and the storage. |
 | `docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
 | `docker/compose.prod.yaml` | What production adds. |
+| `docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
 | `backend/Dockerfile` | How the API's image is built, for development and for production. |
 | `frontend/Dockerfile` | How the app's image is built, for development, for production and for the browser tests. |
 | `docker/minio/Dockerfile` | How MinIO is compiled from source. |
 
-Compose reads the files it's given one after another, and each one adds to or replaces the settings of the one before. That's why the commands pass two files: `compose.yaml` and the mode's file. To avoid listing them every time, set them in `COMPOSE_FILE` (see [Configuration](../02-getting-started/configuration.mdx#tip-type-less)).
+Compose reads the files it's given one after another, and each one adds to or replaces the settings of the one before. That's why the commands pass two files: `compose.yaml` and the mode's file. With demo data they pass a third one, `compose.demo.yaml`, after the mode's file. To avoid listing them every time, set them in `COMPOSE_FILE` (see [Configuration](../02-getting-started/configuration.mdx#tip-type-less)).
 
 ## The services and the order they start in
 
@@ -39,7 +40,8 @@ Compose starts a service only when the services it depends on are ready. In the 
 ```mermaid
 flowchart LR
   db[(db<br/>PostgreSQL)] -- ready --> migrate
-  storage[(storage<br/>MinIO)] -- ready --> migrate
+  storage[(storage<br/>MinIO)] -- ready --> backend
+  storage -. ready, with demo data .-> migrate
   migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
   backend -- started --> frontend[frontend<br/>the app]
 ```
@@ -47,10 +49,10 @@ flowchart LR
 Each arrow has its reason:
 
 - The database and the storage have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to them at startup and stops when there is none, so it waits for the check to pass.
-- The `migrate` service runs the migrations, loads the starting and the demo data, and stops. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
+- The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for the storage too, because the demo data uploads the posts' covers to it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
 - The app waits only for the API to be started, not ready: it calls the API only when the browser loads a page.
 
-In production there is no `migrate` service, and the API depends on the database and the storage directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first.
+In production there is no `migrate` service, and the API depends on the database and the storage directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
 
 ## Network and ports
 
@@ -93,6 +95,8 @@ In the development mode the API restarts through nodemon, not through the watch 
 
 `compose.dev.yaml` and `compose.prod.yaml` give the images different names: `library-community-backend:dev` and `library-community-backend:prod`, and the same for the app. Without them, Compose gives the image the same name in both modes. Then the production build replaces the development image, and the next `docker compose up` without `--build` runs the production one.
 
+`compose.demo.yaml` uses the images of the mode it's added to. The filled-in forms are turned on with the `PREFILL_FORMS` variable, which the app's server reads when it starts, not when the image is built. That's why the same app image runs with the demo file and without it. Only `migrate` gets an image of its own in production, because production has no such service. The demo file sets no stage, so Docker builds the last stage of the API's Dockerfile, `production`.
+
 Each folder's `.dockerignore` keeps `node_modules`, the built code and the logs from your machine out of the image. The image installs its packages for Linux and compiles the code itself.
 
 ## The code from your machine in the development mode
@@ -123,6 +127,8 @@ The test services use secrets of their own from `docker/test-secrets/`. That fol
 
 The database and the images are kept in the two volumes `db-data` and `storage-data`, which stay after `docker compose down` and are deleted only by `docker compose down -v`.
 
+The development and the production modes use the same volumes, because both run as the `library-community` project. `compose.demo.yaml` gives the project another name, `library-community-demo`, so the demo mode has volumes of its own and doesn't change the other modes' data.
+
 PostgreSQL's version is pinned to 18, because a new major version can't read the data an older one left in the volume. To move to a new version, save the data with `pg_dump`, delete the volume and load the data into the new one.
 
 The test database and storage keep their data in memory, not in a volume. So they start empty on every run and work faster.
@@ -144,6 +150,7 @@ The test services are in the `test` profile of `compose.dev.yaml`, so `docker co
 
 Choose the mode by what you're doing:
 
-- **You develop or look around the app**: the development mode. Code changes show up at once, every start loads the migrations and the demo data, and the database and the storage are reachable for your tools.
+- **You develop the app**: the development mode. Code changes show up at once, every start runs the migrations and loads the starting data, and the database and the storage are reachable for your tools.
+- **You look around the app or show it to others**: either mode with `compose.demo.yaml` added. It loads demo data and fills the forms in with sample data, for example a demo reader's name and password on login. With the production mode the app runs as on a server, and with the development mode code changes show up at once.
 - **You run the tests**: the development files, with the services of the `test` profile.
 - **You check the production image before you put it on a server, or you run the system on a server**: the production mode. It runs the compiled code, restarts the services by itself when they stop, and doesn't open the database and the storage to the outside. You run the migrations and the data by hand. Before you use it on a server, read [Production: what to set](../02-getting-started/configuration.mdx#production-what-to-set-up).

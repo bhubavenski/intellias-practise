@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 title: Configuration
 ---
 
@@ -12,12 +12,13 @@ This page describes what you can set up in Library Community and where. If you h
 
 ## Modes
 
-The system starts from three files in the `docker/` folder. The `compose.yaml` file holds the services shared by all modes, and one of the other two adds what the mode needs.
+The system starts from the files in the `docker/` folder. The `compose.yaml` file holds the services shared by all modes, and `compose.dev.yaml` or `compose.prod.yaml` adds what the mode needs. You can add `compose.demo.yaml` to either mode.
 
 | File | What it adds |
 |---|---|
 | `compose.dev.yaml` | Development mode. The code runs from the `backend/` and `frontend/` folders, the debugging port is open and the services for tests are added. |
 | `compose.prod.yaml` | Production. The images hold the compiled code and only the dependencies needed to run. The services restart on their own unless they were stopped by hand. |
+| `compose.demo.yaml` | Demo data and filled-in forms, for showing the app to others. On every start it runs the migrations and loads the starting and the demo data, into a database and an image storage of its own. |
 
 ## Secrets
 
@@ -52,7 +53,10 @@ The app checks the settings at startup. A missing or invalid value stops it with
 
 In the development mode, `LOG_FORMAT` is `pretty` and `AUTH_RATE_LIMIT_MAX` is raised to `1000000` so that the tests pass.
 
-The app (frontend) has one setting: `VITE_API_URL`, the address of the API as the browser sees it. The default is `http://localhost:3000`. It is built into the app when the image is built, so changing it needs a new image.
+The app (frontend) has two settings:
+
+- `VITE_API_URL` is the address of the API as the browser sees it. The default is `http://localhost:3000`. It is built into the app when the image is built, so changing it needs a new image.
+- `PREFILL_FORMS` fills the forms that would otherwise open empty with sample data. For example, the login form holds a demo reader's name and password. The default is `false`, and `compose.demo.yaml` sets it to `true`. The app's server reads the setting when it starts, so the same image runs with it and without it.
 
 ## Addresses and ports
 
@@ -70,6 +74,8 @@ The MinIO console accepts the user `library-community` and the password from `st
 ## Data
 
 The database and the images are kept in two Docker volumes: `db-data` and `storage-data`. They remain after `docker compose down`. Only `docker compose down -v` deletes them.
+
+The development and the production modes use the same volumes. With `compose.demo.yaml` the system runs as a separate project, `library-community-demo`, so it has volumes of its own and doesn't change the other modes' data.
 
 PostgreSQL takes the password from `db-password.txt` only when it creates the volume. To change the password later, change it both in the database (`ALTER USER postgres PASSWORD '...'`) and in the file. The other way is to delete the volume, which also deletes the data.
 
@@ -117,5 +123,7 @@ COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml
 
   </TabItem>
 </Tabs>
+
+For demo data and filled-in forms, add `:docker/compose.demo.yaml` at the end of the line.
 
 Git ignores the `.env` file. It is only a convenience: the installation works without it.

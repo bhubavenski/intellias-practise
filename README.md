@@ -23,7 +23,7 @@ The project needs two things on your machine:
 
 ## Running the project
 
-The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds. [Docker setup](docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
+The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds, and [compose.demo.yaml](docker/compose.demo.yaml) can go on top of either (see [Demo](#demo)). [Docker setup](docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
 
 ### Development
 
@@ -40,7 +40,7 @@ The commands below assume it. To start the project for the first time:
    ```sh
    docker compose up --build
    ```
-   Before the backend starts, the `migrate` service runs the migrations and loads the seeds and the demo data (see [Seeds](backend/src/db/Db.md#seeds)). It does so on every start, so a migration that came with a `git pull` is applied too.
+   Before the backend starts, the `migrate` service runs the migrations and loads the seeds (see [Seeds](backend/src/db/Db.md#seeds)). It does so on every start, so a migration that came with a `git pull` is applied too.
 
 The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 
@@ -72,9 +72,26 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Production
 
-Production runs no `migrate` service: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
+Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
 
 The demo readers sign in with the password of [readers.ts](backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
+
+### Demo
+
+[compose.demo.yaml](docker/compose.demo.yaml) goes on top of either environment, for looking around the app or showing it to others:
+
+- Its `migrate` service runs the migrations and loads the seeds and the demo data on every start, in production too.
+- The frontend's server fills in the forms that would start empty with sample data, such as a demo reader's name and password on Log in. It reads `PREFILL_FORMS` when it starts, so the environment's own images run the demo.
+- It runs as a project of its own, `library-community-demo`, with a database and a storage of its own, on the ports of the environment it's added to.
+
+Stop the environment's containers first, then start the demo:
+
+```sh
+docker compose down
+docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+```
+
+With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production images. To start the demo by default, add `:docker/compose.demo.yaml` to `COMPOSE_FILE` in `.env`.
 
 ### The API contract
 
