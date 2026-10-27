@@ -1,0 +1,22 @@
+{
+  "theme.mermaid.expand": {
+    "message": "Expand",
+    "description": "The button that opens a diagram on the whole screen"
+  },
+  "theme.diagramDialog.close": {
+    "message": "Close",
+    "description": "The button that closes a diagram opened on the whole screen"
+  },
+  "theme.diagramDialog.zoomIn": {
+    "message": "Zoom in",
+    "description": "The button that zooms into a diagram opened on the whole screen"
+  },
+  "theme.diagramDialog.zoomOut": {
+    "message": "Zoom out",
+    "description": "The button that zooms out of a diagram opened on the whole screen"
+  },
+  "theme.diagramDialog.reset": {
+    "message": "Whole diagram",
+    "description": "The button that shows the whole diagram again, at its starting size"
+  }
+}
