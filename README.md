@@ -97,7 +97,7 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 The API is designed first, in [openapi/openapi.yaml](openapi/openapi.yaml). A change to an endpoint starts there, then:
 
-1. **Backend:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` for `INVALID_BODY`, as the spec gives it.
+1. **Backend:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` when the body, query or headers fail validation, as the spec gives it.
 2. **Frontend:** regenerate the SDK with `docker compose exec frontend npm run api:generate`. It writes [frontend/app/api/generated/](frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output: Docker builds the frontend from `frontend/` alone, without `openapi/`. Never edit it by hand.
 3. Check the spec with `docker compose exec frontend npx @redocly/cli lint /openapi/openapi.yaml`.
 

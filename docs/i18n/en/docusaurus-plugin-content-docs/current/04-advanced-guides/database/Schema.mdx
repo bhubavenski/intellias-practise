@@ -98,6 +98,7 @@ erDiagram
     int bookId FK
     text kind "post"
     text visibility "public, followers or private"
+    uuid idempotencyKey
     timestamptz createdAt
     timestamptz updatedAt
   }
@@ -202,6 +203,8 @@ The books come from Open Library through a seed, and readers don't create them:
 Content is everything a reader publishes and that others like, comment on and tag. A post is one kind of content, and every new kind will add its own table.
 
 For that, content is split into two levels. The `content` table holds what every kind has: the author, the visibility, the book it's about and the dates. Each kind has its own table with the same `id`, and `post` is the table of posts. So likes, comments and tags point to `content` and work for every new kind without changes. This approach is called Class Table Inheritance.
+
+The `idempotencyKey` column holds the key that the client sends with its request to publish. If the request's answer is lost and the client sends it again with the same key, it gets the content already published, not a second one. The unique key `content_author_idempotency_key_key` is on the author and the key, so two authors may send the same key. For the content from before the key, and for the seeds' content, the column is `null`.
 
 The following tables point to `content`:
 
