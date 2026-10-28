@@ -1,13 +1,19 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { setAccessToken } from '~/api/client';
-import { fetchAnswering, jsonResponse } from '~/tests/fake-fetch';
-import { fetchPost, publishPost, repostPost, setPostLiked } from '../post.data';
+import { fetchAnswering, fetchNeverAnswering, jsonResponse } from '~/tests/fake-fetch';
+import { fetchPost, publishPost, repostPost, saveEditedPost, setPostLiked } from '../post.data';
 import { makePost } from './make-post';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   setAccessToken(undefined);
 });
+
+/** Makes every `AbortSignal.timeout` run out at once, as if its time had passed. */
+function makeTimeoutsRunOutAtOnce() {
+  return vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+}
 
 describe('fetchPost', () => {
   test('sends GET /posts/{id} with the access token as a bearer token', async () => {
@@ -87,6 +93,28 @@ describe('publishPost', () => {
     const result = await publishPost({ title: 'Changed meanwhile' }, idempotencyKey);
 
     expect(result._unsafeUnwrap()).toEqual({ post, isReplayed: true });
+  });
+
+  test('returns NETWORK_ERROR when POST /posts gets no answer in 30 seconds', async () => {
+    fetchNeverAnswering();
+    const timeout = makeTimeoutsRunOutAtOnce();
+
+    const result = await publishPost({ title: 'Finished Clean Code' }, idempotencyKey);
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NETWORK_ERROR' });
+  });
+});
+
+describe('saveEditedPost', () => {
+  test('returns NETWORK_ERROR when PUT /posts/{id} gets no answer in 30 seconds', async () => {
+    fetchNeverAnswering();
+    const timeout = makeTimeoutsRunOutAtOnce();
+
+    const result = await saveEditedPost(101, { title: 'Halfway through Clean Code' });
+
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NETWORK_ERROR' });
   });
 });
 

@@ -19,6 +19,12 @@ import {
   type UnlikePostError,
 } from '~/api/generated';
 
+/**
+ * How long publishing or saving a post waits for an answer, after which it fails as NETWORK_ERROR
+ * and can be sent again. A post sent again with the same Idempotency-Key isn't published twice.
+ */
+const ANSWER_TIMEOUT_MS = 30_000;
+
 export function fetchPost(postId: number): ResultAsync<Post, GetPostError | CallError> {
   return send(getPost({ path: { id: postId } }))
     .andThen(toResult)
@@ -49,8 +55,9 @@ export function publishPost(
   idempotencyKey: string
 ): ResultAsync<PublishedPost, CreatePostError | CallError> {
   const headers = { 'Idempotency-Key': idempotencyKey };
+  const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
 
-  return send(createPost({ body: newPost, headers })).andThen((result) => {
+  return send(createPost({ body: newPost, headers, signal })).andThen((result) => {
     const isReplayed = result.response.headers.get('Idempotent-Replayed') === 'true';
     return toResult(result).map(({ post }) => ({ post, isReplayed }));
   });
@@ -60,7 +67,9 @@ export function saveEditedPost(
   postId: number,
   draft: PostDraft
 ): ResultAsync<Post, ReplacePostError | CallError> {
-  return send(replacePost({ path: { id: postId }, body: draft }))
+  const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
+
+  return send(replacePost({ path: { id: postId }, body: draft, signal }))
     .andThen(toResult)
     .map(({ post }) => post);
 }
