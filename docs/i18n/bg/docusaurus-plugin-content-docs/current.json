@@ -18,5 +18,9 @@
   "sidebar.tutorialSidebar.category.Scripts": {
     "message": "Скриптове",
     "description": "The label for category 'Scripts' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Posts": {
+    "message": "Публикации",
+    "description": "The label for category 'Posts' in sidebar 'tutorialSidebar'"
   }
 }

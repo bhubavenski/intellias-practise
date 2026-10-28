@@ -1,0 +1,128 @@
+---
+title: How publishing works
+---
+
+# How publishing works
+
+This page is for you if you write code in the post editor. It explains how the browser keeps the draft and the cover, how a post reaches the API, and how the app keeps a post from appearing twice when the API's answer is lost. How readers use the editor is described in [Posts and feed](./index.mdx).
+
+The editor is in `frontend/app/features/post-editor/`. Its logic is in `post-editor.hook.ts`, and `post-draft.storage.ts` keeps the draft. The requests to the API are in `frontend/app/features/post/post.data.ts`.
+
+## The draft
+
+While a reader writes, the editor saves the draft on every change, so that it stays after the page is reloaded or closed. Each reader on the browser has one draft for a new post, and one for each post they edit.
+
+The browser keeps the draft in two places, because they hold different things:
+
+| What's kept | Where | Why there |
+|---|---|---|
+| The title, the summary, the text, the tags, the book, the visibility, the cover as a state and the publishing key | `localStorage` | It's read at once, as soon as the editor opens. |
+| The cover's file, until it's uploaded | IndexedDB, through the `idb-keyval` library | `localStorage` holds only text, while IndexedDB holds files too. |
+
+### The cover
+
+The draft's cover is in one of three states:
+
+- **`none`**: the post has no cover.
+- **`file`**: the reader chose a file that isn't uploaded yet. The file itself is in IndexedDB, stored under the same name as the draft.
+- **`image`**: the image is already uploaded to the server, and the draft keeps only its id.
+
+```mermaid
+stateDiagram-v2
+    none: none · no cover
+    file: file · the file is in IndexedDB
+    image: image · id of the uploaded image
+
+    [*] --> none
+    none --> file: file chosen
+    image --> file: another file chosen
+    file --> image: Publish uploads the file
+    file --> none: Remove
+    image --> none: Remove
+```
+
+Here's how this looks for a reader:
+
+1. Ivan chooses a photo of a lamp as the cover. The editor shows it at once and saves it in IndexedDB. Once it's saved, the draft's cover becomes `file`.
+2. Ivan closes the tab and opens the editor again later. The text comes at once from `localStorage`, and the lamp shows a moment later, once it's read from IndexedDB.
+3. Ivan clicks **Publish**. The editor uploads the lamp with `POST /images`, and the draft's cover becomes `image` with the image's id. The file is deleted from IndexedDB, since it's on the server now.
+4. If Ivan tries again after a reload, the lamp isn't uploaded a second time: the editor sends the id from the draft.
+
+If IndexedDB refuses to save the file, the editor's bottom bar shows "This browser can't keep the cover". The cover stays on the page and is uploaded on **Publish**, but it doesn't survive a reload.
+
+## Publishing
+
+When the reader clicks **Publish**, the editor goes through these steps:
+
+1. It checks that there's a title and that the text isn't longer than allowed, without asking the API.
+2. If the draft has no publishing key yet, the editor makes one and saves it in the draft.
+3. If the cover is a file that isn't uploaded yet, the editor uploads it.
+4. The editor sends the post with `POST /posts`, and the key in the `Idempotency-Key` header.
+
+```mermaid
+sequenceDiagram
+    participant E as Editor
+    participant S as Browser<br/>localStorage and IndexedDB
+    participant A as API
+
+    E->>S: publishing key, if the draft has none yet
+    E->>A: POST /images, if the cover is a file
+    A-->>E: the image's id
+    E->>S: the cover becomes image with that id
+    E->>A: POST /posts with Idempotency-Key
+    A-->>E: the post
+    E->>S: the draft and the cover's file are deleted
+```
+
+The contract of both requests, with every answer and error, is on the [OpenAPI](/open-api) page.
+
+### The publishing key
+
+The publishing key, known in HTTP as an idempotency key (`Idempotency-Key`), tells the API that several requests are attempts to publish the same post. The API publishes on the first of them, and answers every later one with the same key with what's already published, without publishing anything new. How the API keeps the key is described in [Database: schema and conventions](../../04-advanced-guides/database/Schema.mdx).
+
+The key is a UUID that the editor makes and changes by these rules:
+
+- The editor makes the key on the first click on **Publish**, once the check of step 1 passes.
+- Every later attempt sends the same key, also after the page is reloaded, since the key is in the draft.
+- The key goes with the draft, after the post is published or on **Discard draft**, so the next post gets a new key.
+- Saving an edit sends no key, since `PUT /posts/{id}` replaces the post, and an attempt made again doesn't create a second one.
+- A repost makes a key of its own when the post opens, and keeps it only in the page's memory, so the key is new after a reload.
+
+### The 30-second limit
+
+When the connection doesn't drop but simply stops answering, the browser may wait for an answer for minutes, and the button may stay on **Publishing…**. So `POST /posts` and `PUT /posts/{id}` give up after 30 seconds, and the editor shows the error "Can't reach the server. Check your connection." The reader can try again safely, since the new attempt sends the same key.
+
+## When the answer is lost
+
+Sometimes the API publishes the post, but its answer doesn't reach the browser. Here's what happens then:
+
+1. Ivan clicks **Publish**. The API publishes the post, but the connection drops and Ivan sees an error.
+2. Ivan fixes the title and clicks **Publish** again. The request carries the same key.
+3. The API doesn't publish a second post. It answers with the first one, along with the `Idempotent-Replayed: true` header.
+
+The editor then compares the draft it has just sent with the post in the answer:
+
+```mermaid
+flowchart TD
+    P["Publish"] --> R["POST /posts with the same key"]
+    R --> Q{"Idempotent-Replayed: true?"}
+    Q -->|no| N["The post opens"]
+    Q -->|yes| C{"Is the content the same?"}
+    C -->|yes| S["The post opens,<br/>with a message that it was already published"]
+    C -->|no| E["The changes become the draft of its edit,<br/>and the editor opens with a warning"]
+```
+
+The editor compares with the post in the answer, not with the first attempt, since it doesn't know which attempt reached the API first. The comparison follows the rules by which the API stores the post:
+
+- Spaces at the start and the end of the title, the summary and the text don't count, since the API removes them.
+- The tags are compared in their order and by the name by which the API recognizes them: in lowercase and with one space between words. So "React" and "react" are the same tag.
+- The book is compared by its Open Library identifier, and the cover by the image's id.
+
+If the content differs, Ivan's changes become the draft of the edit of the published post, without the publishing key. The editor opens `/posts/:id/edit` with them, and shows a warning that the first attempt published the post without them. Ivan clicks **Save** to add them, or **Discard changes** to keep the post as it was published. So the changes aren't lost, and the post doesn't appear a second time.
+
+## Limitations
+
+Publishing has the following limitations:
+
+- **A cover that IndexedDB didn't save doesn't survive a reload.** The bottom bar warns about it. It will stay so, since IndexedDB rarely refuses on its own: usually `localStorage` refuses too, and the reader already sees a warning about the draft.
+- **An uploaded cover that didn't make it into a post stays on the server.** This happens, for example, when the reader clicks **Publish** and then deletes the draft. The limitation is common to images and is described in [Images](../images.mdx#limitations).
