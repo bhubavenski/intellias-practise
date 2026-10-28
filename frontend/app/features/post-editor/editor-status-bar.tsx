@@ -1,7 +1,8 @@
 import { Field, Label, Switch } from '@headlessui/react';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Visibility } from '~/api/generated';
+import { useNotificationsAbove } from '~/components/notify';
 import { Button } from '~/components/ui/button';
 import { VisibilitySelect } from './visibility-select';
 
@@ -52,6 +53,8 @@ export function EditorStatusBar({
   onPublish,
 }: EditorStatusBarProps) {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  useNotificationsAbove(bar);
   const words = `${NUMBER_FORMAT.format(wordCount)} ${wordCount === 1 ? 'Word' : 'Words'}`;
   const characters = `${NUMBER_FORMAT.format(bodyLength)} / ${NUMBER_FORMAT.format(maxBodyLength)}`;
   const isOverLimit = bodyLength > maxBodyLength;
@@ -63,7 +66,10 @@ export function EditorStatusBar({
   const hasDraft = draftStatus !== 'empty';
 
   return (
-    <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 font-sans backdrop-blur">
+    <footer
+      ref={bar}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 font-sans backdrop-blur"
+    >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm text-ink-700 sm:px-6">
         <Field className={`hidden sm:flex ${PILL}`}>
           <Label className="cursor-pointer">Focus mode</Label>
