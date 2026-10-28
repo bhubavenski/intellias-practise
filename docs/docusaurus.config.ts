@@ -44,7 +44,18 @@ const config: Config = {
     mermaid: true,
   },
 
-  themes: ['@docusaurus/theme-mermaid'],
+  themes: [
+    '@docusaurus/theme-mermaid',
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        // The search has no Bulgarian, and with English alone it drops every Cyrillic letter.
+        // Russian's word endings are close enough to find most Bulgarian forms of a word.
+        language: ['ru', 'en'],
+        indexBlog: false,
+      },
+    ],
+  ],
 
   presets: [
     [

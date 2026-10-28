@@ -1,0 +1,30 @@
+{
+  "theme.SearchBar.label": {
+    "message": "Търсене",
+    "description": "The placeholder and the label of the search box"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Няма резултати",
+    "description": "The text under the search box when nothing matches what was typed"
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Вижте всички резултати",
+    "description": "The link under the search box to the page with all the results"
+  },
+  "theme.SearchPage.emptyResultsTitle": {
+    "message": "Потърсете в документацията",
+    "description": "The title of the search page before anything is typed"
+  },
+  "theme.SearchPage.existingResultsTitle": {
+    "message": "Резултати от търсенето за \"{query}\"",
+    "description": "The title of the search page for what was typed"
+  },
+  "theme.SearchPage.documentsFound.plurals": {
+    "message": "Намерен е един документ|Намерени са {count} документа",
+    "description": "How many pages the search page found, in the singular and the plural"
+  },
+  "theme.SearchPage.noResultsText": {
+    "message": "Няма намерени документи",
+    "description": "The text on the search page when nothing matches what was typed"
+  }
+}
