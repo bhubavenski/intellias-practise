@@ -126,6 +126,7 @@ describe('EditPostPage', () => {
         tags: ['Software engineering'],
         book: cleanCode,
         visibility: 'followers',
+        cover: { type: 'image', imageId: ownPost.coverImage!.id },
       }
     );
     renderEditPostPage();
@@ -136,6 +137,33 @@ describe('EditPostPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
 
     expect(title).toHaveProperty('value', 'Finished Clean Code');
+  });
+
+  test('shows the cover kept with the changes, and saves the post with it', async () => {
+    const keptCoverId = '9d2e7c41-5a3b-4f6e-8c1d-2b3a4c5d6e7f';
+    saveDraft(
+      { userId: SIGNED_IN_USER.id, postId: 101 },
+      {
+        title: 'Finished Clean Code',
+        summary: 'On names',
+        body: 'The chapter on names changed how I review code.',
+        tags: ['Software engineering'],
+        book: cleanCode,
+        visibility: 'followers',
+        cover: { type: 'image', imageId: keptCoverId },
+      }
+    );
+    renderEditPostPage();
+    const cover = await screen.findByRole('img', { name: 'The cover' });
+    expect(cover.getAttribute('src')).toBe(`http://localhost:3000/images/${keptCoverId}`);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByText('At /posts/101');
+    expect(saveEditedPost).toHaveBeenCalledWith(
+      101,
+      expect.objectContaining({ coverImageId: keptCoverId })
+    );
   });
 
   test('notifies when the post is gone before the changes are saved', async () => {

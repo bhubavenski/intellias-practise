@@ -52,11 +52,7 @@ test.describe('New post page', () => {
     await page.getByRole('button', { name: 'Publish' }).click();
 
     await expect(page).toHaveURL(/\/posts\/\d+$/);
-    await expect(
-      page.getByText(
-        'This post was already published. To change it, find it among your posts and choose Edit.'
-      )
-    ).toBeVisible();
+    await expect(page.getByText('Your earlier try already published this post.')).toBeVisible();
     await profilePage.goto();
     await expect(page.getByRole('heading', { name: 'Published only once' })).toHaveCount(1);
   });

@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { discardDraft, EMPTY_DRAFT, loadDraft, saveDraft, type PostDraft } from '../post-draft.storage';
+import {
+  discardDraft,
+  EMPTY_DRAFT,
+  isUnchangedDraft,
+  loadDraft,
+  loadDraftCoverFile,
+  saveDraft,
+  saveDraftCoverFile,
+  type PostDraft,
+} from '../post-draft.storage';
 
 const draft: PostDraft = {
   title: 'Finished Clean Code',
@@ -15,7 +24,10 @@ const draft: PostDraft = {
     area: 'architecture',
   },
   visibility: 'private',
+  cover: { type: 'file' },
 };
+
+const coverFile = new File([new Uint8Array([137, 80, 78, 71])], 'cover.png', { type: 'image/png' });
 
 afterEach(() => {
   localStorage.clear();
@@ -57,6 +69,19 @@ describe('post drafts', () => {
     expect(loadDraft({ userId: 1 })?.visibility).toBe('followers');
   });
 
+  test('gives a draft kept before drafts had a cover the cover of the post it edits', () => {
+    const { cover: _cover, ...draftWithoutCover } = draft;
+    localStorage.setItem('post-draft:1:101', JSON.stringify(draftWithoutCover));
+    const savedPost: PostDraft = {
+      ...draft,
+      cover: { type: 'image', imageId: '3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b' },
+    };
+
+    const loaded = loadDraft({ userId: 1, postId: 101 }, savedPost);
+
+    expect(loaded).toEqual({ ...draft, cover: savedPost.cover });
+  });
+
   test("keeps the draft of an edit apart from the user's new post", () => {
     saveDraft({ userId: 1, postId: 101 }, draft, EMPTY_DRAFT);
 
@@ -79,6 +104,56 @@ describe('post drafts', () => {
     discardDraft({ userId: 1 });
 
     expect(loadDraft({ userId: 1 })).toBeUndefined();
+  });
+
+  test('keeps the file chosen as the cover', async () => {
+    await saveDraftCoverFile({ userId: 1 }, coverFile);
+
+    const file = await loadDraftCoverFile({ userId: 1 });
+
+    expect({ name: file?.name, type: file?.type, bytes: await file?.bytes() }).toEqual({
+      name: 'cover.png',
+      type: 'image/png',
+      bytes: new Uint8Array([137, 80, 78, 71]),
+    });
+  });
+
+  test("keeps the cover file of an edit apart from the user's new post", async () => {
+    await saveDraftCoverFile({ userId: 1, postId: 101 }, coverFile);
+
+    expect(await loadDraftCoverFile({ userId: 1 })).toBeUndefined();
+  });
+
+  test('forgets the cover file of a discarded draft', async () => {
+    saveDraft({ userId: 1 }, draft);
+    await saveDraftCoverFile({ userId: 1 }, coverFile);
+
+    discardDraft({ userId: 1 });
+
+    expect(await loadDraftCoverFile({ userId: 1 })).toBeUndefined();
+  });
+
+  test('returns STORAGE_UNAVAILABLE when the browser refuses to store the cover file', async () => {
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    });
+
+    const result = await saveDraftCoverFile({ userId: 1 }, coverFile);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'STORAGE_UNAVAILABLE' });
+  });
+
+  test('counts a tag whose name differs only in case and spaces as unchanged', () => {
+    const start: PostDraft = { ...draft, tags: ['software engineering'] };
+
+    expect(isUnchangedDraft({ ...draft, tags: [' Software  Engineering '] }, start)).toBe(true);
+  });
+
+  test('counts another uploaded cover as a change', () => {
+    const start: PostDraft = { ...draft, cover: { type: 'image', imageId: '3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b' } };
+    const changed: PostDraft = { ...draft, cover: { type: 'image', imageId: '9d2e7c41-5a3b-4f6e-8c1d-2b3a4c5d6e7f' } };
+
+    expect(isUnchangedDraft(changed, start)).toBe(false);
   });
 
   test.each([

@@ -61,7 +61,7 @@ flowchart LR
   write --> created([201 with the new post])
 ```
 
-The answer is the post as it's stored, also when the repeat's body differs, so the editor tells its author that the post was already published. The key is checked before the cover, so a repeat with the same cover gets the post, not 409 `IMAGE_IN_USE`.
+The answer is the post as it's stored, also when the repeat's body differs, so that the editor can tell its author that the post was already published, and keep the changes made after the first attempt. The key is checked before the cover, so a repeat with the same cover gets the post, not 409 `IMAGE_IN_USE`.
 
 ## Reposts
 

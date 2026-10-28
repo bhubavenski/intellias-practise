@@ -1,3 +1,10 @@
+// jsdom has no IndexedDB, where the post editor keeps the file chosen as a draft's cover.
+import 'fake-indexeddb/auto';
+import { clear } from 'idb-keyval';
+import { afterEach } from 'vitest';
+
+afterEach(() => clear());
+
 // jsdom has no ResizeObserver, which Headless UI's Combobox uses to close its list when the input
 // moves. Nothing moves or resizes in jsdom, so an observer that never calls back is enough.
 globalThis.ResizeObserver ??= class {

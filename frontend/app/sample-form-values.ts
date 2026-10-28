@@ -54,6 +54,7 @@ export const SAMPLE_POST_DRAFT: PostDraft = {
   tags: ['Software engineering', 'Testing'],
   book: null,
   visibility: 'public',
+  cover: { type: 'none' },
 };
 
 export const SAMPLE_LINK_URL = 'https://example.com';

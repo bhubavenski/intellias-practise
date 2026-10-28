@@ -1,10 +1,11 @@
 import { Field, Label, Switch } from '@headlessui/react';
+import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 import type { Visibility } from '~/api/generated';
 import { Button } from '~/components/ui/button';
 import { VisibilitySelect } from './visibility-select';
 
-export type DraftStatus = 'empty' | 'saved' | 'not-saved';
+export type DraftStatus = 'empty' | 'saved' | 'not-saved' | 'cover-not-saved';
 
 type EditorStatusBarProps = {
   isFocusMode: boolean;
@@ -75,6 +76,9 @@ export function EditorStatusBar({
         {draftStatus === 'not-saved' && (
           <span className="text-red-600">This browser can't keep the {draftName}</span>
         )}
+        {draftStatus === 'cover-not-saved' && (
+          <span className="text-red-600">This browser can't keep the cover</span>
+        )}
         {hasDraft &&
           (isConfirmingDiscard ? (
             <span className="flex items-center gap-2">
@@ -118,6 +122,7 @@ export function EditorStatusBar({
             {previewLabel}
           </Button>
           <Button onClick={onPublish} disabled={isPublishing}>
+            {isPublishing && <ArrowPathIcon aria-hidden className="size-4 animate-spin" />}
             {publishLabel}
           </Button>
         </div>
