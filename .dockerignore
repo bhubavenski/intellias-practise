@@ -13,3 +13,4 @@ docker/
 **/test-results/
 **/blob-report/
 apps/docs/.docusaurus/
+apps/docs/code-reference/

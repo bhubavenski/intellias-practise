@@ -3,8 +3,16 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      // The API page shows the spec
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/openapi/openapi.yaml"]
+      // The API page shows the spec, and the code reference is generated from the backend's and the
+      // frontend's code
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/openapi/openapi.yaml",
+        "$TURBO_ROOT$/apps/backend/src/**",
+        "$TURBO_ROOT$/apps/backend/tsconfig.json",
+        "$TURBO_ROOT$/apps/frontend/app/**",
+        "$TURBO_ROOT$/apps/frontend/tsconfig.json"
+      ]
     }
   }
 }

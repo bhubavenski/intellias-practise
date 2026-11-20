@@ -1,5 +1,5 @@
 import type * as Preset from '@docusaurus/preset-classic';
-import type { Config } from '@docusaurus/types';
+import type { Config, PluginConfig } from '@docusaurus/types';
 import { themes as prismThemes } from 'prism-react-renderer';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
@@ -29,6 +29,34 @@ const config: Config = {
 
   plugins: [
     './plugins/api-reference.ts',
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'code-reference',
+        path: 'code-reference',
+        routeBasePath: 'code-reference',
+        sidebarPath: './code-reference-sidebars.ts',
+      },
+    ],
+    codeReferencePlugin('backend', {
+      name: 'Backend',
+      tsconfig: '../backend/tsconfig.json',
+      entryPoint: '../backend/src',
+      exclude: [
+        '**/db/migrations/**',
+        '**/db/seeds/**',
+        '**/db/demo-seeds/**',
+        '**/db/demo-data/**',
+        '**/db/scripts/**',
+        '**/db/generated/**',
+      ],
+    }),
+    codeReferencePlugin('frontend', {
+      name: 'Frontend',
+      tsconfig: '../frontend/tsconfig.json',
+      entryPoint: '../frontend/app',
+      exclude: ['**/api/generated/**'],
+    }),
   ],
 
   // Bulgarian pages live in docs/, English ones in i18n/en/docusaurus-plugin-content-docs/current/.
@@ -94,6 +122,13 @@ const config: Config = {
           position: 'left',
           label: 'Tutorial',
         },
+        {
+          type: 'docSidebar',
+          sidebarId: 'codeReferenceSidebar',
+          docsPluginId: 'code-reference',
+          position: 'left',
+          label: 'Code reference',
+        },
         { to: '/open-api', label: 'OpenAPI', position: 'left' },
         {
           type: 'localeDropdown',
@@ -114,3 +149,37 @@ const config: Config = {
 };
 
 export default config;
+
+// TypeDoc's pages for one package, generated into code-reference/<id> on every start and build,
+// next to the sidebar that code-reference-sidebars.ts reads.
+function codeReferencePlugin(
+  id: 'backend' | 'frontend',
+  {name, tsconfig, entryPoint, exclude}: CodeReferenceSource,
+): PluginConfig {
+  return [
+    'docusaurus-plugin-typedoc',
+    {
+      id,
+      name,
+      tsconfig,
+      entryPoints: [entryPoint],
+      entryPointStrategy: 'expand',
+      exclude: ['**/tests/**', '**/*.spec.ts', '**/*.spec.tsx', '**/*.script.ts', ...exclude],
+      out: `code-reference/${id}`,
+      docsPath: 'code-reference',
+      readme: 'none',
+      // The packages' typechecks catch the type errors. The frontend's route types exist only after
+      // its `react-router typegen`, and without them TypeDoc would stop instead of generating.
+      skipErrorChecking: true,
+      // Some exported values have a type their module doesn't export, such as a repo's class
+      validation: {notExported: false},
+    },
+  ];
+}
+
+type CodeReferenceSource = {
+  name: string;
+  tsconfig: string;
+  entryPoint: string;
+  exclude: string[];
+};
