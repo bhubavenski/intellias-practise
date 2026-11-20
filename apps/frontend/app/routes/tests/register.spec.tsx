@@ -333,7 +333,8 @@ describe('Register, about you', () => {
     await fillRegistration(user);
 
     for (let topic = 1; topic <= 21; topic += 1) {
-      await user.type(screen.getByRole('combobox', { name: 'Topics' }), `Topic ${topic}`);
+      await user.click(screen.getByRole('combobox', { name: 'Topics' }));
+      await user.paste(`Topic ${topic}`);
       await user.click(await screen.findByRole('option', { name: `Add “Topic ${topic}”` }));
     }
     await user.click(screen.getByRole('button', { name: 'Create account' }));

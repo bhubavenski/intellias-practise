@@ -94,7 +94,8 @@ const COMMENT_COUNT = DEMO_COMMENTS.reduce(
 const COVER_COUNT = DEMO_POSTS.filter((post) => post.cover !== null).length;
 
 describe('the demo seeds', () => {
-  describe('after the tags, the authors and the books', () => {
+  // Each test runs all the demo seeds, and some run them twice
+  describe('after the tags, the authors and the books', { timeout: 15_000 }, () => {
     beforeEach(async () => {
       await seedTags(db);
       await seedFollowedAuthors();
