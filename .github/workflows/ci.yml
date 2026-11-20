@@ -19,33 +19,55 @@ env:
   COMPOSE_FILE: docker/compose.yaml:docker/compose.dev.yaml
 
 jobs:
-  backend:
+  # What needs no database or storage, run by Turborepo on the runner. The cache it restores replays
+  # the result of a script whose package hasn't changed since a run that saved it.
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      # Each run saves the cache with what it restored, so without a limit it would keep every
+      # result
+      TURBO_CACHE_MAX_AGE: 7d
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # --affected compares the PR with its base branch, so it needs their history
+          fetch-depth: 0
+          filter: blob:none
+      # The pnpm version of package.json's packageManager
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v6
+        with:
+          path: .turbo
+          key: turbo-${{ github.sha }}
+          restore-keys: turbo-
+      - name: Run the checks of the packages the PR changes and of the ones that depend on them
+        if: github.event_name == 'pull_request'
+        run: pnpm check --affected
+        env:
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
+          VITE_API_URL: http://localhost:3000
+      - name: Run the checks
+        if: github.event_name != 'pull_request'
+        run: pnpm check
+        env:
+          VITE_API_URL: http://localhost:3000
+      - name: Fail when the committed SDK differs from the one generated from the spec
+        run: git diff --exit-code -- apps/frontend/app/api/generated
+
+  # The unit tests too: the config they load reads the secrets from /run/secrets, which only the
+  # container has
+  backend-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build backend-test
-      - run: docker compose run --rm --no-deps backend-test npm run build
-      - run: docker compose run --rm --no-deps backend-test npm run check:cycles
       # Starts the test database and the tests' MinIO first
       - run: docker compose run --rm backend-test
-
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker compose build frontend
-      - run: docker compose run --rm --no-deps frontend npm run typecheck
-      - run: docker compose run --rm --no-deps frontend npm test
-
-  contract:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker compose build frontend
-      - run: docker compose run --rm --no-deps frontend npx --yes @redocly/cli lint /openapi/openapi.yaml
-      - run: docker compose run --rm --no-deps frontend npm run api:generate
-      - name: Fail when the committed SDK differs from the one generated from the spec
-        run: git diff --exit-code -- frontend/app/api/generated
 
   docker-build:
     runs-on: ubuntu-latest
@@ -61,7 +83,8 @@ jobs:
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7
         with:
-          context: ${{ matrix.image }}
+          context: .
+          file: apps/${{ matrix.image }}/Dockerfile
           build-args: ${{ matrix.build-args }}
           push: false
           cache-from: type=gha,scope=${{ matrix.image }}
@@ -84,8 +107,8 @@ jobs:
       # Starts the database and the storage first
       - name: Migrate and seed
         run: |
-          docker compose run --rm backend npm run db:migrate
-          docker compose run --rm backend npm run db:seed
+          docker compose run --rm backend pnpm run db:migrate
+          docker compose run --rm backend pnpm run db:seed
       # The API stops at startup while a migration is pending, so it starts after the migrations.
       - name: Start the API
         run: |
@@ -99,15 +122,15 @@ jobs:
         with:
           name: playwright-report
           path: |
-            frontend/playwright-report
-            frontend/test-results
+            apps/frontend/playwright-report
+            apps/frontend/test-results
       - name: Print the API's log
         if: failure()
         run: docker compose logs backend
 
   ci:
     if: always()
-    needs: [backend, frontend, contract, docker-build]
+    needs: [checks, backend-tests, docker-build]
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a job failed or was cancelled

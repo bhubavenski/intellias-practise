@@ -15,11 +15,12 @@ services:
   # no migrate service, Docker builds the Dockerfile's last stage, `production`.
   migrate:
     build:
-      context: ../backend
+      context: ..
+      dockerfile: apps/backend/Dockerfile
     command: >
-      sh -c "npm run db:migrate &&
-           npm run db:seed &&
-           npm run db:seed:demo"
+      sh -c "pnpm run db:migrate &&
+           pnpm run db:seed &&
+           pnpm run db:seed:demo"
     # The same variables and secrets as the backend: the knex config reads them through the app's
     environment:
       - DB_HOST=db

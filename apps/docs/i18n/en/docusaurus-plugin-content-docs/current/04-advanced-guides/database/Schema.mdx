@@ -1,0 +1,297 @@
+# Database: schema and conventions
+
+This page is for you if you write a migration or a query against the database. It shows the tables and how they connect, and explains the conventions we follow when we add a table, a column or a constraint.
+
+The schema is written only in the migrations in `apps/backend/src/db/migrations/`, and the TypeScript types are generated from the migrated database into `apps/backend/src/db/generated/schema.generated.ts`. When a migration adds, removes or renames a table or a column, update the diagram on this page too.
+
+## Diagram
+
+The diagram shows every table with its columns. `PK` is the primary key, `FK` is a foreign key to another table, and `UK` is a column whose value is unique.
+
+```mermaid
+erDiagram
+  user {
+    int id PK
+    text name UK
+    text email UK "unique in any case"
+    boolean emailIsPublic
+    text password "hash"
+    text bio "up to 400 characters"
+    uuid avatarImageId FK
+    uuid coverImageId FK
+  }
+  refresh_token {
+    text id PK "the token's jti"
+    int userId FK
+    timestamptz expiresAt
+  }
+  user_social_link {
+    int userId PK, FK
+    text platform PK "linkedin or x"
+    text url
+  }
+  image {
+    uuid id PK "made by the app"
+    int ownerId FK
+    int width
+    int height
+    int sizeBytes
+    timestamptz createdAt
+  }
+  tag {
+    int id PK
+    text name
+    text normalizedName UK "generated"
+  }
+  author {
+    int id PK
+    text openLibraryKey UK
+    text name
+    text topWork
+  }
+  user_tag_xref {
+    int userId PK, FK
+    int tagId PK, FK
+    int position
+  }
+  user_author_xref {
+    int userId PK, FK
+    int authorId PK, FK
+    int position
+  }
+  user_follow_xref {
+    int followerId PK, FK
+    int followedId PK, FK
+    timestamptz createdAt
+  }
+  book {
+    int id PK
+    text openLibraryKey UK
+    text title
+    text[] authorNames
+    int firstPublishYear
+    int coverId
+    text area
+    text searchText
+  }
+  book_tag_xref {
+    int bookId PK, FK
+    int tagId PK, FK
+  }
+  book_review {
+    int id PK
+    int userId FK
+    int bookId FK
+    smallint overall "from 1 to 5"
+    smallint difficulty
+    smallint depth
+    smallint relevance
+    smallint applicability
+    smallint timeliness
+    text text
+    timestamptz createdAt
+    timestamptz updatedAt
+  }
+  content {
+    int id PK
+    int authorId FK
+    int bookId FK
+    text kind "post"
+    text visibility "public, followers or private"
+    uuid idempotencyKey
+    timestamptz createdAt
+    timestamptz updatedAt
+  }
+  post {
+    int contentId PK, FK
+    text title
+    text summary
+    text body
+    uuid coverImageId FK, UK
+    boolean isRepost
+    int repostOfId FK
+    text searchText "generated"
+    text titleAndSummaryText "generated"
+  }
+  content_tag_xref {
+    int contentId PK, FK
+    int tagId PK, FK
+    int position
+  }
+  comment {
+    int id PK
+    int contentId FK
+    int authorId FK
+    int parentCommentId FK
+    text text
+    timestamptz createdAt
+  }
+  content_like_xref {
+    int userId PK, FK
+    int contentId PK, FK
+    timestamptz createdAt
+  }
+  comment_like_xref {
+    int userId PK, FK
+    int commentId PK, FK
+    timestamptz createdAt
+  }
+
+  user ||--o{ refresh_token : "signs in with"
+  user ||--o{ user_social_link : "has"
+  user ||--o{ image : "uploads"
+  image |o--o{ user : "is the avatar or cover of"
+  user ||--o{ user_tag_xref : "is interested in"
+  tag ||--o{ user_tag_xref : ""
+  user ||--o{ user_author_xref : "follows an author"
+  author ||--o{ user_author_xref : ""
+  user ||--o{ user_follow_xref : "follows"
+  user ||--o{ user_follow_xref : "is followed"
+  book ||--o{ book_tag_xref : "has a tag"
+  tag ||--o{ book_tag_xref : ""
+  user ||--o{ book_review : "writes"
+  book ||--o{ book_review : "receives"
+  user ||--o{ content : "is the author of"
+  book |o--o{ content : "is the subject of"
+  content ||--o| post : "is"
+  content |o--o{ post : "is reposted by"
+  image |o--o| post : "is the cover of"
+  content ||--o{ content_tag_xref : "has a tag"
+  tag ||--o{ content_tag_xref : ""
+  content ||--o{ comment : "has"
+  user ||--o{ comment : "writes"
+  comment |o--o{ comment : "has a reply"
+  user ||--o{ content_like_xref : "likes"
+  content ||--o{ content_like_xref : ""
+  user ||--o{ comment_like_xref : "likes"
+  comment ||--o{ comment_like_xref : ""
+```
+
+## The tables
+
+The tables fall into four areas: the readers, their interests, the books and the content that readers publish.
+
+### Readers
+
+Every reader is a row in `user`. Around it are the tables that hold data of that reader only:
+
+- **`refresh_token` holds the refresh tokens that keep the reader signed in.** The key is the token's `jti`, by which the app finds and revokes the token.
+- **`user_social_link` holds one link for each social network.** The primary key is the pair of `userId` and `platform`, so a reader has at most one link for each network.
+- **`image` holds the data of every uploaded image, while the file itself is in MinIO.** The app makes the `id` and stores the file under it before the row exists. That's why the key is a `uuid` and not a number from the database.
+
+The profile's avatar and cover are the `avatarImageId` and `coverImageId` columns of `user`.
+
+### Interests and following
+
+A reader's interests are the tags and the authors they pick in their profile:
+
+- **`tag` is the shared list of tags.** The `normalizedName` column is generated from `name` without capital letters and extra spaces and is unique, so "Machine Learning" and "machine learning" are one tag.
+- **`author` is the catalog of authors from Open Library.** A seed fills it, and `openLibraryKey` is unique, so running the seed again updates an author instead of adding a new one.
+- **`user_tag_xref` and `user_author_xref` connect a reader to their tags and authors.** The `position` column keeps the order in which the reader arranged them.
+- **`user_follow_xref` holds who follows whom.** A constraint keeps a reader from following themselves.
+
+### Books
+
+The books come from Open Library through a seed, and readers don't create them:
+
+- **`book` is the catalog of books.** `area` is the book's field, for example `frontend` or `databases`. `searchText` holds the title and the authors in lowercase, and the search runs on it. The app writes it together with the row, since a generated column can't join the `authorNames` array.
+- **`book_tag_xref` connects a book to the tags for its technologies and topics.** The library uses them to recommend books that match a reader's interests.
+- **`book_review` holds the readers' ratings.** Each reader has at most one review of a book. `overall` is required and the other five scales are optional. All of them go from 1 to 5.
+
+### Content
+
+Content is everything a reader publishes and that others like, comment on and tag. A post is one kind of content, and every new kind will add its own table.
+
+For that, content is split into two levels. The `content` table holds what every kind has: the author, the visibility, the book it's about and the dates. Each kind has its own table with the same `id`, and `post` is the table of posts. So likes, comments and tags point to `content` and work for every new kind without changes. This approach is called Class Table Inheritance.
+
+The `idempotencyKey` column holds the key that the client sends with its request to publish. If the request's answer is lost and the client sends it again with the same key, it gets the content already published, not a second one. The unique key `content_author_idempotency_key_key` is on the author and the key, so two authors may send the same key. For the content from before the key, and for the seeds' content, the column is `null`.
+
+The following tables point to `content`:
+
+- **`post` holds the post's title, summary, body and cover.** A repost is a post with `isRepost`, and `repostOfId` points to the original. If the original is deleted, `repostOfId` becomes `null` and the repost stays. The `searchText` column is generated from the title, the summary and the body, and the search for posts runs on it.
+- **`content_tag_xref` holds the post's tags in the order the author arranged them.**
+- **`comment` holds the comments.** A reply to a comment has a `parentCommentId`, and deleting a comment deletes its replies too.
+- **`content_like_xref` and `comment_like_xref` hold the likes of content and of comments.**
+
+## Conventions
+
+When you add a table, a column or a constraint, follow the conventions below. Thanks to them, the name of a table, a column or a constraint tells what it is and what it points to.
+
+### Table and column names
+
+Tables and columns are named like this:
+
+- **A table is singular and in `snake_case`**: `user`, `book_review`, `refresh_token`.
+- **A column is in `camelCase`**: `userId`, `createdAt`, `emailIsPublic`. This way the columns match the fields in TypeScript. Postgres, however, lowercases names without quotes, so in hand-written SQL a column goes in quotes: `"userId"`. Knex and Kysely add the quotes themselves.
+- **`user` is a reserved word in Postgres**, so in hand-written SQL the table is written as `"user"`.
+- **A foreign key is named after the role of the row it points to, with `Id` at the end.** The role isn't always the table's name: `content.authorId`, `comment.authorId` and `image.ownerId` point to `user`, and `user_follow_xref` has `followerId` and `followedId`. So check which table a column points to: in `user_author_xref`, the `authorId` column points to the `author` catalog, not to a reader.
+
+### Primary keys
+
+Most tables have a numeric `id` that the database increments by itself. The exceptions each have a reason:
+
+- **`image.id` is a `uuid`, since the app makes it** before there is a row.
+- **`refresh_token.id` is the token's `jti`**, by which the app finds and revokes it.
+- **`post.contentId` is both the primary key and a foreign key to `content`**, since a post and its content are one record in two tables.
+- **The mapping tables and `user_social_link` have a composite key** of the columns that must be unique together.
+
+### Mapping tables
+
+A table that connects two tables many to many ends in `_xref`. Its name holds the two tables, for example `user_tag_xref`, or the table and the relation, for example `content_like_xref` and `user_follow_xref`.
+
+A mapping table follows these rules:
+
+- **The primary key is the pair of foreign keys**, so the same connection can't be stored twice.
+- **If queries also search by the second column, it gets its own index.** The primary key's index starts with the first column and helps only with searches by it. For example, counting a post's likes searches by `contentId`, so `content_like_xref` has `content_like_xref_content_idx`.
+- **The `position` column keeps the order in which the reader arranged the items**, and `createdAt` keeps when the connection was made, if we need the date.
+
+A table with data of its own besides the two keys isn't a mapping table and takes no `_xref`. For example, `book_review` connects a reader to a book, but holds scores and text and has its own `id`.
+
+### Constraint and index names
+
+Every constraint and every index gets an explicit name in the migration. Knex's default name differs from Postgres's, and the app uses the name to find the table and the columns that caused an error. `apps/backend/src/db/Db.md` explains more about this.
+
+The names follow Postgres's format, with the columns in `snake_case`:
+
+| Kind | Format | Example |
+|---|---|---|
+| Primary key | `<table>_pkey` | `user_social_link_pkey` |
+| Foreign key | `<table>_<role>_fkey` | `post_cover_image_fkey`, `comment_parent_fkey` |
+| Unique | `<table>_<columns>_key` | `user_email_key`, `book_review_user_book_key` |
+| Check | `<table>_<rule>_check` | `content_visibility_check`, `user_follow_xref_not_self_check` |
+| Index | `<table>_<columns>_idx` | `content_author_id_idx` |
+| Text search index | `<table>_<column>_trgm_idx` | `book_search_text_trgm_idx` |
+
+Postgres keeps the constraints' names when you rename a table. So a migration that renames a table renames its constraints too, as `20261015084651_rename_user_interest_to_user_tag_xref.ts` does.
+
+### What happens on delete
+
+Every foreign key says what happens when the row it points to is deleted:
+
+- **`CASCADE` for the data that belongs to the deleted row.** When a reader is deleted, their tokens, content, comments, likes and reviews go with them. When content is deleted, its post, tags and comments go with it.
+- **`RESTRICT` for the shared catalogs and for images still in use.** A tag can't be deleted while it's a reader's interest or a post's tag. An author can't be deleted while a reader follows them, and a book can't while a post is about it. An image can't be deleted while it's an avatar or a cover.
+- **`SET NULL` when the row must stay without what it points to.** For example, with `post.repostOfId` the repost stays after the original is deleted.
+
+### Values from a closed list
+
+Columns with a fixed set of values, such as `content.visibility`, `content.kind`, `book.area` and `user_social_link.platform`, are `text` with a `CHECK (... IN (...))`, not a Postgres `ENUM` type. A migration adds a new value by dropping the check and creating it again. The migration can also take it back, while a value can't be removed from an `ENUM`. An example is `20261023090000_add_followers_to_content_visibility.ts`.
+
+### Dates
+
+Dates are `timestamptz`, so Postgres stores them as a moment in UTC and returns them in the connection's time zone. `createdAt` defaults to `now()`. `updatedAt` also starts at `now()`, and after that the repository updates it on every change, since the database has no trigger for it.
+
+### Text search
+
+Search by name and text uses the `pg_trgm` extension, which finds text even with a mistyped letter. The columns we search have a GIN index with `gin_trgm_ops`.
+
+The text to search is normalized: lowercase, with one space instead of several. When Postgres can compute it, the column is generated (`GENERATED ALWAYS AS ... STORED`), as `tag.normalizedName` and `post.searchText` are. Otherwise the app writes it together with the row, as with `book.searchText`.
+
+### Migrations
+
+Migrations are written like this:
+
+- **One migration makes one change**, and its name says which: `create_book_review`, `add_bio_to_user`, `rename_user_interest_to_user_tag_xref`.
+- **Every migration has a `down` that returns the schema to its previous state.** If going back loses data, `down` picks the safer option. For example, content for followers becomes private, not public.
+- **An applied migration doesn't change.** A fix to a migration that has already run is a new migration.
+
+How to create and run migrations is described in [Migrations](./Migrations.mdx).

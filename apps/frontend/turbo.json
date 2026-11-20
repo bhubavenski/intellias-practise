@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "api:generate": {
+      "inputs": ["$TURBO_ROOT$/packages/openapi/openapi.yaml", "openapi-ts.config.ts"],
+      "outputs": ["app/api/generated/**"]
+    },
+    // The SDK is regenerated first: the generator empties its folder before writing it
+    "build": {
+      "dependsOn": ["api:generate"],
+      // Vite reads the VITE_ variables from the environment and from the .env files, which git
+      // ignores
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["VITE_*"]
+    },
+    "typecheck": {
+      "dependsOn": ["api:generate"]
+    },
+    "test:unit": {
+      "dependsOn": ["api:generate"]
+    }
+  }
+}

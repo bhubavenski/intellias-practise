@@ -2,13 +2,14 @@
 
 Library Community is a social network for people who read to learn: they share opinions on books, write their own notes and interpretations, and discuss them with others, online and at meetups. It's aimed at professional and study literature, e.g. software engineering or law.
 
-The repo is a monorepo:
+The repo is a monorepo: a pnpm workspace, with one lockfile in the root for every package. The apps are in `apps/`, and what they share is in `packages/`.
 
 | Folder | What it holds |
 |---|---|
-| `backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [backend/Readme.md](backend/Readme.md). |
-| `frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
-| `openapi/` | [openapi.yaml](openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
+| `apps/backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [apps/backend/Readme.md](apps/backend/Readme.md). |
+| `apps/frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
+| `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
+| `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
 | `docker/` | Docker Compose for the whole system: backend, frontend, PostgreSQL and MinIO. |
 
 1. [Requirements](#requirements)
@@ -19,11 +20,11 @@ The repo is a monorepo:
 The project needs two things on your machine:
 
 - Docker with Compose v2. The app, its tests and its commands run in containers, so neither Node.js nor PostgreSQL is needed on the host.
-- Node.js 24, only for your editor: its type checking and autocomplete read `node_modules`, so run `npm install` in `backend/` and `frontend/` on the host as well. The containers keep their own `node_modules`, built for Linux, and never use these.
+- Node.js 24 and pnpm 12, for your editor and for [the checks](#checks): the editor's type checking and autocomplete read `node_modules`, so run `pnpm install` in the repo root on the host as well. It installs the packages of every folder. The containers keep their own `node_modules`, built for Linux, and never use these.
 
 ## Running the project
 
-The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds, and [compose.demo.yaml](docker/compose.demo.yaml) can go on top of either (see [Demo](#demo)). [Docker setup](docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
+The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds, and [compose.demo.yaml](docker/compose.demo.yaml) can go on top of either (see [Demo](#demo)). [Docker setup](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
 
 ### Development
 
@@ -40,15 +41,15 @@ The commands below assume it. To start the project for the first time:
    ```sh
    docker compose up --build
    ```
-   Before the backend starts, the `migrate` service runs the migrations and loads the seeds (see [Seeds](backend/src/db/Db.md#seeds)). It does so on every start, so a migration that came with a `git pull` is applied too.
+   Before the backend starts, the `migrate` service runs the migrations and loads the seeds (see [Seeds](apps/backend/src/db/Db.md#seeds)). It does so on every start, so a migration that came with a `git pull` is applied too.
 
-The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
+The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 
-When you save a file, the backend compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `npm run db:types` or `npm run api:generate`, runs in its container and writes them into the repo:
+When you save a file, the backend compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `pnpm run db:types` or `pnpm run api:generate`, runs in its container and writes them into the repo:
 
 ```sh
-docker compose exec backend npm run db:update
-docker compose exec frontend npm run api:generate
+docker compose exec backend pnpm run db:update
+docker compose exec frontend pnpm run api:generate
 ```
 
 ### Tests
@@ -57,24 +58,34 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 
 | Command | What it runs |
 |---|---|
-| `docker compose run --rm backend-test` | The backend's unit and integration tests, against a test database and a MinIO of their own (see [Tests](backend/Readme.md#tests)). |
-| `docker compose run --rm --no-deps frontend npm test` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
-| `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [frontend/e2e/](frontend/e2e/): a real browser against the frontend and the API. |
+| `docker compose run --rm backend-test` | The backend's unit and integration tests, against a test database and a MinIO of their own (see [Tests](apps/backend/Readme.md#tests)). |
+| `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
+| `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 
 The tests' secrets are committed in [docker/test-secrets/](docker/test-secrets/): only the test containers use them, and those keep no data.
 
-The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e npx playwright test --list` prints them. More about them:
+The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
 - They start the development backend and run in its network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
 - They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises it with `AUTH_RATE_LIMIT_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
-- After a run, `frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
+- After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
+
+### Checks
+
+`pnpm check`, on the host, runs what CI runs without a database: the builds, the type checks, the spec's lint, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address, as in CI:
+
+```sh
+VITE_API_URL=http://localhost:3000 pnpm check
+```
+
+It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a package's files haven't changed since a run, it replays that run's saved result from `.turbo/` instead. The backend's tests aren't part of it: the config they load reads the secrets that only the `backend-test` container has.
 
 ### Production
 
-Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
+Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
 
-The demo readers sign in with the password of [readers.ts](backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
+The demo readers sign in with the password of [readers.ts](apps/backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
 
 ### Demo
 
@@ -95,13 +106,13 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 ### The API contract
 
-The API is designed first, in [openapi/openapi.yaml](openapi/openapi.yaml). A change to an endpoint starts there, then:
+The API is designed first, in [packages/openapi/openapi.yaml](packages/openapi/openapi.yaml). A change to an endpoint starts there, then:
 
 1. **Backend:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` when the body, query or headers fail validation, as the spec gives it.
-2. **Frontend:** regenerate the SDK with `docker compose exec frontend npm run api:generate`. It writes [frontend/app/api/generated/](frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output: Docker builds the frontend from `frontend/` alone, without `openapi/`. Never edit it by hand.
-3. Check the spec with `docker compose exec frontend npx @redocly/cli lint /openapi/openapi.yaml`.
+2. **Frontend:** regenerate the SDK with `docker compose exec frontend pnpm run api:generate`. It writes [apps/frontend/app/api/generated/](apps/frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output, so that the editor and the dev server have it without generating it first. Never edit it by hand.
+3. Check the spec with `pnpm --filter @library-community/openapi run lint`.
 
-The frontend calls the SDK through [app/api/client.ts](frontend/app/api/client.ts): `send` turns a call into a neverthrow `ResultAsync`, and `toResult` gives its data, or its error body typed as the spec gives it for the operation. A call can also fail without an error body: no connection, an answer that isn't JSON, or a status the spec doesn't describe ([app/api/errors.ts](frontend/app/api/errors.ts)).
+The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/client.ts): `send` turns a call into a neverthrow `ResultAsync`, and `toResult` gives its data, or its error body typed as the spec gives it for the operation. A call can also fail without an error body: no connection, an answer that isn't JSON, or a status the spec doesn't describe ([app/api/errors.ts](apps/frontend/app/api/errors.ts)).
 
 ### How the frontend reaches the API
 
@@ -110,4 +121,4 @@ The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cooki
 - Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
 - When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](docker/compose.yaml).
 
-[Auth.md](backend/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.
+[Auth.md](apps/backend/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.

@@ -1,0 +1,11 @@
+{
+  "name": "library-community",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "check": "turbo run build typecheck lint check:cycles test:unit api:generate"
+  },
+  "devDependencies": {
+    "turbo": "2.11.11"
+  }
+}

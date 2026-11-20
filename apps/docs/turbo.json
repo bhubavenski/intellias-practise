@@ -1,0 +1,10 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      // The API page shows the spec
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/openapi/openapi.yaml"]
+    }
+  }
+}

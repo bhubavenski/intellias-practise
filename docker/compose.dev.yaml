@@ -1,6 +1,6 @@
-# Development: the backend and the frontend run the code of backend/ and frontend/ from the host,
-# so a change shows up without a new image, and the files that commands write, such as the generated
-# types, land in the repo.
+# Development: the backend and the frontend run the code of apps/backend/ and apps/frontend/ from
+# the host, so a change shows up without a new image, and the files that commands write, such as the
+# generated types, land in the repo.
 services:
   backend:
     # A tag of its own: under the default name, a production build replaces this image, and `up`
@@ -16,27 +16,29 @@ services:
       # The e2e tests run against this API and sign up far more users from one address than the
       # production limit allows
       - AUTH_RATE_LIMIT_MAX=1000000
-      # `npm start` in my-website/
+      # `pnpm start` in apps/docs/
       - DOCS_ORIGIN=http://localhost:3001
     volumes:
-      - ../backend:/app
+      - ../apps/backend:/repo/apps/backend
       # Keeps the image's node_modules, built for Linux, from being hidden by the host's
-      - /app/node_modules
+      - /repo/apps/backend/node_modules
     depends_on:
       migrate:
         condition: service_completed_successfully
 
   # Runs the pending migrations and exits, before the backend starts. If a migration fails, the
   # backend doesn't start. To skip this step, e.g. to roll back a migration that fails, run the
-  # backend's commands with --no-deps: `docker compose run --rm --no-deps backend npm run db:rollback`
+  # backend's commands with --no-deps:
+  # `docker compose run --rm --no-deps backend pnpm run db:rollback`
   migrate:
     build:
-      context: ../backend
+      context: ..
+      dockerfile: apps/backend/Dockerfile
       target: development
     # compose.demo.yaml adds the demo data
     command: >
-      sh -c "npm run db:migrate &&
-           npm run db:seed"
+      sh -c "pnpm run db:migrate &&
+           pnpm run db:seed"
     # The same variables and secrets as the backend: the knex config reads them through the app's
     environment:
       - DB_HOST=db
@@ -50,8 +52,8 @@ services:
       - jwt_secret
       - storage_secret_key
     volumes:
-      - ../backend:/app
-      - /app/node_modules
+      - ../apps/backend:/repo/apps/backend
+      - /repo/apps/backend/node_modules
     depends_on:
       db:
         condition: service_healthy
@@ -75,19 +77,22 @@ services:
       # The API's address, as the browser reaches it. A trailing slash is dropped.
       - VITE_API_URL=http://localhost:3000
     volumes:
-      - ../frontend:/app
-      - /app/node_modules
-      # `npm run api:generate` reads the contract from ../openapi
-      - ../openapi:/openapi:ro
+      - ../apps/frontend:/repo/apps/frontend
+      - /repo/apps/frontend/node_modules
+      # `pnpm run api:generate` reads the contract. Only the file: the folder would hide the
+      # packages that the image installed for it, and pnpm would install them again before every
+      # script.
+      - ../packages/openapi/openapi.yaml:/repo/packages/openapi/openapi.yaml:ro
 
   # The backend's tests: `docker compose run --rm backend-test`, or one project of them, e.g.
-  # `docker compose run --rm backend-test npm run test:unit`
+  # `docker compose run --rm backend-test pnpm run test:unit`
   backend-test:
     build:
-      context: ../backend
+      context: ..
+      dockerfile: apps/backend/Dockerfile
       target: development
     profiles: [test]
-    command: npm test
+    command: pnpm test
     environment:
       - DB_HOST=db-test
       - DB_PORT=5432
@@ -104,8 +109,8 @@ services:
       - source: test_storage_secret_key
         target: storage_secret_key
     volumes:
-      - ../backend:/app
-      - /app/node_modules
+      - ../apps/backend:/repo/apps/backend
+      - /repo/apps/backend/node_modules
     depends_on:
       db-test:
         condition: service_healthy
@@ -150,13 +155,14 @@ services:
   # SameSite=Strict cookie, as in a browser on the host.
   e2e:
     build:
-      context: ../frontend
+      context: ..
+      dockerfile: apps/frontend/Dockerfile
       target: e2e
     profiles: [test]
     network_mode: service:backend
     volumes:
-      - ../frontend:/app
-      - /app/node_modules
+      - ../apps/frontend:/repo/apps/frontend
+      - /repo/apps/frontend/node_modules
 
 secrets:
   # Committed: only the test containers use them, and they keep no data

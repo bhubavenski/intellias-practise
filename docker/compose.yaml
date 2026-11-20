@@ -5,7 +5,8 @@ name: library-community
 services:
   backend:
     build:
-      context: ../backend
+      context: ..
+      dockerfile: apps/backend/Dockerfile
     ports:
       - '3000:3000'
     # The optional variables, with their defaults:
@@ -78,7 +79,8 @@ services:
 
   frontend:
     build:
-      context: ../frontend
+      context: ..
+      dockerfile: apps/frontend/Dockerfile
     ports:
       - '5173:5173'
     depends_on:

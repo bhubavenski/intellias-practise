@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  // Turborepo runs a script in every package that has it, and replays the saved result of a run
+  // whose inputs (by default the package's files in git) haven't changed.
+  "tasks": {
+    "build": {
+      "outputs": ["dist/**", "build/**"]
+    },
+    "typecheck": {},
+    "lint": {},
+    "check:cycles": {},
+    "test:unit": {},
+    "api:generate": {}
+  }
+}
