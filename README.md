@@ -73,7 +73,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Checks
 
-`pnpm check`, on the host, runs what CI runs without a database: the builds, the type checks, the spec's lint, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address, as in CI:
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the spec's lint, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
 
 ```sh
 VITE_API_URL=http://localhost:3000 pnpm check
