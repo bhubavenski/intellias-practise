@@ -20,7 +20,7 @@ const cleanCode: BookListItem = {
 };
 const review: BookReview = {
   id: 9,
-  reviewer: { id: 7, name: 'ivan' },
+  reviewer: { id: 7, name: 'ivan', avatar: null },
   scores: {
     overall: 5,
     difficulty: 2,

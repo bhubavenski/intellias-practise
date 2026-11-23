@@ -2,6 +2,7 @@ import { expressionBuilder, sql, type Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import { toPage } from '../../lib/page.ts';
 import { createRepoHelpers, filterCondition } from '../../lib/repo/index.ts';
+import { imageFromJoin } from '../image/image.schemas.ts';
 import type { BookReview, BookReviewDraft } from './book.schemas.ts';
 
 const REVIEW_COLUMNS = [
@@ -17,6 +18,9 @@ const REVIEW_COLUMNS = [
   'book_review.updatedAt',
   'user.id as reviewerId',
   'user.name as reviewerName',
+  'avatar.id as avatarId',
+  'avatar.width as avatarWidth',
+  'avatar.height as avatarHeight',
 ] as const;
 
 export type ReviewPage = { reviews: BookReview[]; nextBefore: number | null };
@@ -102,6 +106,7 @@ export function createBookReviewRepo(db: Kysely<DB>) {
     return db
       .selectFrom('book_review')
       .innerJoin('user', 'user.id', 'book_review.userId')
+      .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
       .select(REVIEW_COLUMNS);
   }
 }
@@ -119,10 +124,31 @@ type ReviewRow = {
   updatedAt: Date;
   reviewerId: number;
   reviewerName: string;
+  avatarId: string | null;
+  avatarWidth: number | null;
+  avatarHeight: number | null;
 };
 
 function toReview(row: ReviewRow): BookReview {
-  const { id, text, createdAt, updatedAt, reviewerId, reviewerName, ...scores } = row;
-  const reviewer = { id: reviewerId, name: reviewerName };
-  return { id, reviewer, scores, text, createdAt, updatedAt };
+  const reviewer = {
+    id: row.reviewerId,
+    name: row.reviewerName,
+    avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+  };
+  const scores = {
+    overall: row.overall,
+    difficulty: row.difficulty,
+    depth: row.depth,
+    relevance: row.relevance,
+    applicability: row.applicability,
+    timeliness: row.timeliness,
+  };
+  return {
+    id: row.id,
+    reviewer,
+    scores,
+    text: row.text,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
 }

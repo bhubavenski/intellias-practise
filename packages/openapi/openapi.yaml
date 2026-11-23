@@ -3520,7 +3520,7 @@ components:
           type: integer
           examples: [231]
         reviewer:
-          $ref: '#/components/schemas/User'
+          $ref: '#/components/schemas/PostAuthor'
         scores:
           $ref: '#/components/schemas/ReviewScores'
         text:
@@ -3636,7 +3636,7 @@ components:
           type: integer
           examples: [101]
         author:
-          $ref: '#/components/schemas/User'
+          $ref: '#/components/schemas/PostAuthor'
         text:
           type: string
           examples: ['The chapter on names is the best one.']

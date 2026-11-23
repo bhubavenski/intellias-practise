@@ -46,7 +46,7 @@ const NO_SCALE_SCORES = {
 function makeReview(id: number, reviewer: string, overall: number, text = ''): BookReview {
   return {
     id,
-    reviewer: { id: id + 100, name: reviewer },
+    reviewer: { id: id + 100, name: reviewer, avatar: null },
     scores: { overall, ...NO_SCALE_SCORES },
     text,
     createdAt: '2026-10-12T09:30:00.000Z',

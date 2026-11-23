@@ -1,6 +1,7 @@
 import { expressionBuilder, sql, type Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import { createRepoHelpers, filterCondition } from '../../lib/repo/index.ts';
+import { imageFromJoin } from '../image/image.schemas.ts';
 import type { Comment, CommentPlacement } from './comment.schemas.ts';
 
 type NewComment = CommentPlacement & { authorId: number; text: string };
@@ -81,11 +82,15 @@ export function createCommentRepo(db: Kysely<DB>) {
         const rows = await db
           .selectFrom('comment')
           .innerJoin('user', 'user.id', 'comment.authorId')
+          .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
           .select([
             'comment.id',
             'comment.contentId',
             'comment.authorId',
             'user.name as authorName',
+            'avatar.id as avatarId',
+            'avatar.width as avatarWidth',
+            'avatar.height as avatarHeight',
             'comment.text',
             'comment.parentCommentId',
             'comment.createdAt',
@@ -103,11 +108,23 @@ export function createCommentRepo(db: Kysely<DB>) {
           .orderBy('comment.id')
           .limit(limit ?? null)
           .execute();
-        return rows.map(({ contentId: postId, authorId, authorName, ...comment }): Comment => ({
-          ...comment,
-          postId,
-          author: { id: authorId, name: authorName },
-        }));
+        return rows.map(
+          (row): Comment => ({
+            id: row.id,
+            postId: row.contentId,
+            author: {
+              id: row.authorId,
+              name: row.authorName,
+              avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+            },
+            text: row.text,
+            parentCommentId: row.parentCommentId,
+            replyCount: row.replyCount,
+            likeCount: row.likeCount,
+            likedByMe: row.likedByMe,
+            createdAt: row.createdAt,
+          })
+        );
       });
     },
   };

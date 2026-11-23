@@ -10,6 +10,8 @@ export const userSchema = z.object({
 
 export interface User extends z.infer<typeof userSchema> {}
 
+export type UserWithAvatar = User & { avatar: Image | null };
+
 /** `password` is the bcrypt hash, never the plain password. */
 export type UserWithPasswordHash = Pick<Selectable<DbUser>, 'id' | 'name' | 'password'>;
 

@@ -27,7 +27,7 @@ const ratingSummary: RatingSummary = {
 };
 const ivansReview: BookReview = {
   id: 9,
-  reviewer: { id: 1, name: 'ivan' },
+  reviewer: { id: 1, name: 'ivan', avatar: null },
   scores: {
     overall: 5,
     difficulty: null,

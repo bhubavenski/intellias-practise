@@ -13,7 +13,7 @@ const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
 const comment: Comment = {
   id: 501,
   postId: 101,
-  author: { id: ivanId, name: 'ivan' },
+  author: { id: ivanId, name: 'ivan', avatar: null },
   text: 'Agreed',
   parentCommentId: null,
   replyCount: 0,

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
+import { db } from '../../../db/db.ts';
 import { commentLikeRepo, commentRepo, postRepo, userRepo } from '../../../../test/repos.ts';
 
 let ivanId: number;
@@ -43,7 +45,7 @@ describe('create, then findComments', () => {
       {
         id,
         postId,
-        author: { id: mariaId, name: 'maria' },
+        author: { id: mariaId, name: 'maria', avatar: null },
         text: 'The chapter on names is the best one.',
         parentCommentId: null,
         replyCount: 1,
@@ -72,6 +74,23 @@ describe('create, then findComments', () => {
 });
 
 describe('findComments', () => {
+  test("returns the author's avatar", async () => {
+    const portrait = await insertImageRow(mariaId);
+    await db
+      .updateTable('user')
+      .set({ avatarImageId: portrait.id })
+      .where('id', '=', mariaId)
+      .execute();
+    const id = await comment(mariaId, 'The chapter on names is the best one.');
+
+    const [found] = await findComments({ viewerId: ivanId, ids: [id] });
+    expect(found?.author).toEqual({
+      id: mariaId,
+      name: 'maria',
+      avatar: { id: portrait.id, width: 1600, height: 900 },
+    });
+  });
+
   test("lists a post's comments without their replies, the oldest first", async () => {
     const first = await comment(mariaId, 'First');
     await comment(ivanId, 'A reply', first);

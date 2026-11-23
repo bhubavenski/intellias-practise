@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
+import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
+import { db } from '../../../db/db.ts';
 import type { BookReviewDraft } from '../book.schemas.ts';
 import { bookReviewRepo, userRepo } from '../../../../test/repos.ts';
 
@@ -57,6 +59,32 @@ describe('save', () => {
     const result = await bookReviewRepo.save(ivanId, bookId + 1, makeDraft(5));
 
     expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'bookId' });
+  });
+});
+
+describe('findById', () => {
+  test("returns the reviewer's avatar", async () => {
+    const portrait = await insertImageRow(ivanId);
+    await db
+      .updateTable('user')
+      .set({ avatarImageId: portrait.id })
+      .where('id', '=', ivanId)
+      .execute();
+    const id = (await bookReviewRepo.save(ivanId, bookId, makeDraft(5)))._unsafeUnwrap();
+
+    const review = (await bookReviewRepo.findById(id))._unsafeUnwrap();
+    expect(review?.reviewer).toEqual({
+      id: ivanId,
+      name: 'ivan',
+      avatar: { id: portrait.id, width: 1600, height: 900 },
+    });
+  });
+
+  test('returns a null avatar for a reviewer without one', async () => {
+    const id = (await bookReviewRepo.save(ivanId, bookId, makeDraft(5)))._unsafeUnwrap();
+
+    const review = (await bookReviewRepo.findById(id))._unsafeUnwrap();
+    expect(review?.reviewer).toEqual({ id: ivanId, name: 'ivan', avatar: null });
   });
 });
 

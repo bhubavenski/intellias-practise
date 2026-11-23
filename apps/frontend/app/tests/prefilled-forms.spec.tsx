@@ -56,7 +56,7 @@ const LAW: Tag = { id: 1, name: 'Law' };
 
 const savedReviewWithOverallTwo: BookReview = {
   id: 20,
-  reviewer: { id: 120, name: 'ivan' },
+  reviewer: { id: 120, name: 'ivan', avatar: null },
   scores: {
     overall: 2,
     difficulty: null,

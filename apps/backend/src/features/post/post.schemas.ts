@@ -5,7 +5,7 @@ import { searchQuerySchema } from '../../lib/search-query.ts';
 import { bookAreaSchema, bookKeySchema, type Book, type BookArea } from '../book/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
-import type { User } from '../user/index.ts';
+import type { UserWithAvatar } from '../user/index.ts';
 import { VISIBILITIES, type Visibility } from './visibility.ts';
 
 export const MISSING_TITLE_MESSAGE = 'Write a title.';
@@ -131,11 +131,9 @@ function toPostPage<T extends MatchFilters>({ query, tagId, bookKey, area, ...pa
   return { match, ...page };
 }
 
-export type PostAuthor = User & { avatar: Image | null };
-
 export type Post = {
   id: number;
-  author: PostAuthor;
+  author: UserWithAvatar;
   visibility: Visibility;
   /** Null only for a repost. */
   title: string | null;

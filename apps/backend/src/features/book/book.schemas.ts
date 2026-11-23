@@ -3,7 +3,7 @@ import { repeatedParam } from '../../lib/repeated-param.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { Tag } from '../tag/index.ts';
-import type { User } from '../user/index.ts';
+import type { UserWithAvatar } from '../user/index.ts';
 import { BOOK_AREAS, type BookArea } from './book-area.ts';
 
 /** The scales a review scores a book on; only the overall score is required. */
@@ -54,7 +54,7 @@ export type ReviewScores = { overall: number } & Record<
 
 export type BookReview = {
   id: number;
-  reviewer: User;
+  reviewer: UserWithAvatar;
   scores: ReviewScores;
   text: string;
   createdAt: Date;

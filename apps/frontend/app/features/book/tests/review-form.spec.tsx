@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 const savedReviewWithDifficultyTwo: BookReview = {
   id: 20,
-  reviewer: { id: 120, name: 'ivan' },
+  reviewer: { id: 120, name: 'ivan', avatar: null },
   scores: {
     overall: 4,
     difficulty: 2,

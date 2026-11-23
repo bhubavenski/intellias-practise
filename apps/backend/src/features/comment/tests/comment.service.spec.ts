@@ -13,7 +13,7 @@ function makeComment(overrides: Partial<Comment> = {}): Comment {
   return {
     id: 501,
     postId,
-    author: { id: mariaId, name: 'maria' },
+    author: { id: mariaId, name: 'maria', avatar: null },
     text: 'Agreed',
     parentCommentId: null,
     replyCount: 0,

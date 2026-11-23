@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import type { Comment } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
 import { useAuth } from '~/features/auth/auth-provider';
+import { imageUrl } from '~/features/image/image.data';
 import { CommentEditForm } from './comment-edit-form';
 import { CommentMenu } from './comment-menu';
 import { useCommentLike, useDeleteComment } from './comment-mutations.hook';
@@ -37,13 +38,14 @@ export function CommentItem({ comment, onReply, onDeleted, children }: CommentIt
   const { deleteComment, isDeleting } = useDeleteComment(comment, onDeleted);
   const { author, text, likeCount, likedByMe, createdAt } = comment;
   const authorPath = `/users/${author.id}`;
+  const avatarUrl = author.avatar ? imageUrl(author.avatar.id) : undefined;
   const postedOn = DATE_FORMAT.format(new Date(createdAt));
   const isOwn = user?.id === author.id;
   const LikeIcon = likedByMe ? LikedHandThumbUpIcon : HandThumbUpIcon;
 
   return (
     <li className="flex items-start gap-4">
-      <Avatar className="size-11" />
+      <Avatar url={avatarUrl} className="size-11" />
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-4">
           <p className="flex flex-wrap items-baseline gap-x-3">

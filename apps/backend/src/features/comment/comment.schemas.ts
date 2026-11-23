@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
-import type { User } from '../user/index.ts';
+import type { UserWithAvatar } from '../user/index.ts';
 
 const TEXT_LENGTH = 'Write 1 to 2000 characters.';
 
@@ -25,7 +25,7 @@ export type CommentPage = z.output<typeof commentPageSchema>;
 export type Comment = {
   id: number;
   postId: number;
-  author: User;
+  author: UserWithAvatar;
   text: string;
   parentCommentId: number | null;
   replyCount: number;

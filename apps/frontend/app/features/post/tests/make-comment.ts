@@ -4,7 +4,7 @@ export function makeComment(id: number, overrides: Partial<Comment> = {}): Comme
   return {
     id,
     postId: 101,
-    author: { id: 7, name: 'ivan' },
+    author: { id: 7, name: 'ivan', avatar: null },
     text: `Comment number ${id}`,
     parentCommentId: null,
     replyCount: 0,

@@ -577,7 +577,7 @@ export type ReviewScores = {
 
 export type BookReview = {
     id: number;
-    reviewer: User;
+    reviewer: PostAuthor;
     scores: ReviewScores;
     /**
      * Empty for a review with scores only.
@@ -629,7 +629,7 @@ export type CommentEdit = {
 export type Comment = {
     id: number;
     postId: number;
-    author: User;
+    author: PostAuthor;
     text: string;
     /**
      * The comment that this one replies to, or `null` for a comment on the post.

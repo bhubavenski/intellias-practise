@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { DEFAULT_AVATAR_URL } from '~/components/avatar';
 import { notify } from '~/components/notify';
 import { renderWithSession } from '~/tests/render-with-session';
 import { fakeSignedIn } from '~/tests/session';
@@ -60,6 +61,27 @@ describe('PostComments', () => {
       expect(within(item).getByText('Jun 30, 2025')).toBeTruthy();
       expect(within(item).getByText('Comment number 1')).toBeTruthy();
       expect(within(item).getByRole('button', { name: 'Like' }).textContent).toBe('111');
+    });
+
+    test("shows the author's picture", async () => {
+      const avatar = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+      fakeCommentsPage(makeComment(1, { author: { id: 7, name: 'ivan', avatar } }));
+
+      renderPostComments(1);
+
+      const item = await screen.findByRole('listitem');
+      expect(item.querySelector('img')?.getAttribute('src')).toBe(
+        `http://localhost:3000/images/${avatar.id}`
+      );
+    });
+
+    test('shows the dog with a book for an author without a picture', async () => {
+      fakeCommentsPage(makeComment(1));
+
+      renderPostComments(1);
+
+      const item = await screen.findByRole('listitem');
+      expect(item.querySelector('img')?.getAttribute('src')).toBe(DEFAULT_AVATAR_URL);
     });
 
     test('invites the first comment on a post without any', async () => {
