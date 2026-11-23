@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { User, Visibility } from '~/api/generated';
+import type { PostAuthor, Visibility } from '~/api/generated';
 import { Avatar } from '~/components/avatar';
+import { imageUrl } from '~/features/image/image.data';
 import { MarkdownBody } from './markdown-body';
 import { VisibilityBadge } from './visibility-badge';
 
@@ -12,7 +13,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
 });
 
 type PostContentProps = {
-  author: User;
+  author: PostAuthor;
   title: string | null;
   summary: string | null;
   body: string;
@@ -35,6 +36,7 @@ export function PostContent({
   action,
 }: PostContentProps) {
   const authorPath = `/users/${author.id}`;
+  const avatarUrl = author.avatar ? imageUrl(author.avatar.id) : undefined;
   const publishedOn = DATE_FORMAT.format(new Date(createdAt));
   const isHidden = visibility !== 'public';
 
@@ -47,7 +49,7 @@ export function PostContent({
               to={authorPath}
               className="inline-flex items-center gap-2.5 text-lg font-semibold text-post-accent hover:underline"
             >
-              <Avatar className="size-8" />
+              <Avatar url={avatarUrl} className="size-8" />
               {author.name}
             </Link>
             <h1 className="mt-2 text-3xl leading-tight font-semibold sm:text-5xl lg:text-6xl">

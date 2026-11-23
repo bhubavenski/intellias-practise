@@ -1,5 +1,5 @@
 import { useRef, type ChangeEvent, type KeyboardEvent } from 'react';
-import type { Post, User } from '~/api/generated';
+import type { Post, PostAuthor } from '~/api/generated';
 import { PostContent } from '~/features/post/post-content';
 import { BookField } from './book-field';
 import { CoverDropZone } from './cover-drop-zone';
@@ -8,7 +8,7 @@ import { PostBodyEditor } from './post-body-editor';
 import { MAX_BODY_LENGTH, usePostEditor } from './post-editor.hook';
 import { TagListField } from './tag-list-field';
 
-type PostEditorProps = { author: User; editedPost?: Post };
+type PostEditorProps = { author: PostAuthor; editedPost?: Post };
 
 /**
  * The cover, the title, the summary and the body, with the tags and the book under them. The
