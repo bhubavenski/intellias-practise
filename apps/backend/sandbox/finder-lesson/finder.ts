@@ -1,71 +1,5 @@
 import assert from 'node:assert';
 
-type UntypedGenericLookupFn = (query: object) => unknown;
-type UntypedSpecificLookupFn = (
-  query: object,
-  genericLookupFn: UntypedGenericLookupFn
-) => unknown;
-
-type UntypedSpecificLookupFnMap = Map<string, UntypedSpecificLookupFn>;
-
-type FinderTypes = { filters: object; genericResult: unknown };
-
-type LookupEntry = { keys: PropertyKey; result: unknown };
-
-type GenericLookupFn<Types extends FinderTypes> = (
-  query: Partial<Types['filters']>
-) => Types['genericResult'];
-
-type SpecificLookupFn<
-  Types extends FinderTypes,
-  Keys extends keyof Types['filters'],
-  Result,
-> = (
-  query: Pick<Types['filters'], Keys>,
-  genericLookupFn: GenericLookupFn<Types>
-) => Result;
-
-export  type FinderBuilder<
-  Types extends FinderTypes,
-  Entries extends readonly LookupEntry[],
-> = {
-  on<
-    Keys extends readonly [
-      keyof Types['filters'],
-      ...(keyof Types['filters'])[],
-    ],
-    Result,
-  >(
-    keys: Keys,
-    specificLookupFn: SpecificLookupFn<Types, Keys[number], Result>
-  ): FinderBuilder<Types, [...Entries, { keys: Keys[number]; result: Result }]>;
-
-  build(): (
-    query: Partial<Types['filters']>
-  ) => Finder<Types, Entries>;
-};
-
-export type SomeOf<T> = {
-    [Key in keyof T]: Pick<T, Key> & Partial<Omit<T, Key>>
-}
-
-// export function defineFinder<Filters>(): {
-//   generic<GenericResult>(
-//     genericLookupFn: GenericLookupFn<Filters, GenericResult>
-//   ): FinderBuilder<Filters, GenericResult>;
-// } {
-//   return {
-//     generic<GenericResult>(
-//       genericLookupFn: GenericLookupFn<Filters, GenericResult>
-//     ): FinderBuilder<Filters, GenericResult> {
-//       return createFinderBuilder(genericLookupFn) as FinderBuilder<
-//         Filters,
-//         GenericResult
-//       >;
-//     },
-//   };
-// }
-type Masive = ['1' | '2' | '3', ...('1' | '2' | '3')[]];
 const arr: Masive = [];
 
 function createFinderBuilder(
@@ -116,3 +50,70 @@ function createFinderBuilder(
 function toMapKey(keys: readonly string[]): string {
   return JSON.stringify(keys.toSorted());
 }
+
+export  type FinderBuilder<
+  Types extends FinderTypes,
+  Entries extends readonly LookupEntry[],
+> = {
+  on<
+    Keys extends readonly [
+      keyof Types['filters'],
+      ...(keyof Types['filters'])[],
+    ],
+    Result,
+  >(
+    keys: Keys,
+    specificLookupFn: SpecificLookupFn<Types, Keys[number], Result>
+  ): FinderBuilder<Types, [...Entries, { keys: Keys[number]; result: Result }]>;
+
+  build(): (
+    query: Partial<Types['filters']>
+  ) => Finder<Types, Entries>;
+};
+
+export type SomeOf<T> = {
+    [Key in keyof T]: Pick<T, Key> & Partial<Omit<T, Key>>
+}
+
+type UntypedGenericLookupFn = (query: object) => unknown;
+type UntypedSpecificLookupFn = (
+  query: object,
+  genericLookupFn: UntypedGenericLookupFn
+) => unknown;
+
+type UntypedSpecificLookupFnMap = Map<string, UntypedSpecificLookupFn>;
+
+type FinderTypes = { filters: object; genericResult: unknown };
+
+type LookupEntry = { keys: PropertyKey; result: unknown };
+
+type GenericLookupFn<Types extends FinderTypes> = (
+  query: Partial<Types['filters']>
+) => Types['genericResult'];
+
+type SpecificLookupFn<
+  Types extends FinderTypes,
+  Keys extends keyof Types['filters'],
+  Result,
+> = (
+  query: Pick<Types['filters'], Keys>,
+  genericLookupFn: GenericLookupFn<Types>
+) => Result;
+
+// export function defineFinder<Filters>(): {
+//   generic<GenericResult>(
+//     genericLookupFn: GenericLookupFn<Filters, GenericResult>
+//   ): FinderBuilder<Filters, GenericResult>;
+// } {
+//   return {
+//     generic<GenericResult>(
+//       genericLookupFn: GenericLookupFn<Filters, GenericResult>
+//     ): FinderBuilder<Filters, GenericResult> {
+//       return createFinderBuilder(genericLookupFn) as FinderBuilder<
+//         Filters,
+//         GenericResult
+//       >;
+//     },
+//   };
+// }
+type Masive = ['1' | '2' | '3', ...('1' | '2' | '3')[]];

@@ -1,7 +1,5 @@
 import { defineFinder } from './finder.ts';
 
-type UserFilters = { id: number; name: string; email: string; age: number };
-
 const getUserBy = defineFinder<UserFilters>()
   .generic((query) => `generic ${JSON.stringify(query)}`)
   .on(['email'], (query) => `email lookup ${JSON.stringify(query)}`)
@@ -21,3 +19,5 @@ defineFinder<UserFilters>()
   .generic((query) => query)
   // @ts-expect-error: no filter is called nme
   .on(['nme'], (query) => query);
+
+type UserFilters = { id: number; name: string; email: string; age: number };
