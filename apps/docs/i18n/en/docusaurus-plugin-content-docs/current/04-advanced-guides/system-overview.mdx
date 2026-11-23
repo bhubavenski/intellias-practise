@@ -17,7 +17,7 @@ The app is made of a frontend with React Router, a backend API, a PostgreSQL dat
 
 The frontend communicates with the backend over HTTP. The API contract is defined in an OpenAPI specification, which the backend implements and from which the frontend's HTTP client is generated.
 
-The backend handles the business logic, uses PostgreSQL to store structured data and MinIO to store the uploaded images. It also connects to Open Library to get information about authors.
+The backend handles the business logic, uses PostgreSQL to store structured data and MinIO to store the uploaded images. The backend doesn't call Open Library while it runs: the authors and the books are downloaded from it ahead of time with scripts and loaded into PostgreSQL through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
 
 ```mermaid
 flowchart LR
@@ -34,12 +34,18 @@ flowchart LR
         Frontend <-->|"HTTP / generated OpenAPI client"| Backend
         Backend <--> DB
         Backend <--> MinIO
+        Scripts["Download scripts<br/>db:fetch-authors, db:fetch-books"]
+        Files["Data files"]
+
+        Scripts --> Files
+        Files -->|"seeds"| DB
     end
 
     OpenLibrary["Open Library<br/>External service"]
 
     User <--> Frontend
-    Backend <--> OpenLibrary
+    Scripts -->|"download ahead of time"| OpenLibrary
+    User -->|"covers"| OpenLibrary
 ```
 
 ## System components
@@ -56,7 +62,7 @@ The backend is built with **Koa** and **Koa Router** and provides the app's HTTP
 
 Koa handles the HTTP requests through middleware, and Koa Router organizes the routes and sends the requests to the matching handler functions.
 
-The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The backend also coordinates the work with MinIO and the external connection to Open Library.
+The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The backend also coordinates the work with MinIO.
 
 ### PostgreSQL
 
@@ -72,7 +78,7 @@ The backend validates and processes the uploaded images, saves them in MinIO and
 
 ### Open Library
 
-Open Library is the app's external source of information about authors. The `author` module uses it to search for authors by name and to get an author by their key.
+Open Library is the external catalog that the app's authors and books come from. The backend doesn't call it while it runs. The scripts `db:fetch-authors` and `db:fetch-books` download the data ahead of time and save it into files, from which the seeds fill the `author` and `book` tables. Only the book covers are loaded by the browser straight from `covers.openlibrary.org`.
 
 ## Communication between the components
 
@@ -81,7 +87,7 @@ The main flow of a request is:
 1. The user works with the frontend in the browser.
 2. The frontend sends an HTTP request to the backend through the generated API client.
 3. The backend handles the request through the matching route and the app's logic.
-4. When needed, the backend reads or writes data in PostgreSQL, stores or fetches images through MinIO, or sends a request to Open Library for information about an author.
+4. When needed, the backend reads or writes data in PostgreSQL or stores and fetches images through MinIO.
 5. The backend returns an HTTP response, which the frontend uses to update the interface.
 
 The frontend has no direct access to PostgreSQL. The backend is the one that accesses the database.
@@ -114,7 +120,7 @@ The main modules are:
 - **User (`user`)**: user accounts, sign-in details, email changes and deleting accounts.
 - **Profile (`profile`)**: information about users that others can see, avatars, covers and following.
 - **Tags (`tag`)**: a shared catalog of tags.
-- **Authors (`author`)**: searching for and getting information about authors through Open Library.
+- **Authors (`author`)**: searching for authors in the catalog loaded from Open Library.
 - **Images (`image`)**: validating, processing, storing and serving images.
 - **Posts (`post`)**: creating, reading, editing and deleting posts, visibility rules and post feeds.
 - **Books (`book`)**: the catalog of programming books, reviews and recommendations by interests.
