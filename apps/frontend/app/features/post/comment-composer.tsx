@@ -1,6 +1,8 @@
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline';
 import { useState, type SubmitEvent } from 'react';
 import { Avatar } from '~/components/avatar';
+import { useAuth } from '~/features/auth/auth-provider';
+import { imageUrl } from '~/features/image/image.data';
 import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_COMMENT } from '~/sample-form-values';
 import { useAddComment } from './comment-mutations.hook';
@@ -23,6 +25,8 @@ export function CommentComposer({
   rows,
   onAdded,
 }: CommentComposerProps) {
+  const { user } = useAuth();
+  const avatarUrl = user?.avatar ? imageUrl(user.avatar.id) : undefined;
   const prefillForms = usePrefillForms();
   const startingText = prefillForms ? SAMPLE_COMMENT : '';
   const [text, setText] = useState(startingText);
@@ -32,7 +36,7 @@ export function CommentComposer({
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <div className="flex items-start gap-4">
-        <Avatar className="size-11" />
+        <Avatar url={avatarUrl} className="size-11" />
         <div className="relative min-w-0 flex-1">
           <textarea
             value={text}
