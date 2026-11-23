@@ -12,3 +12,16 @@ export function toPage<T extends { id: number }>(
   const hasNextPage = found.length > limit && lastItem !== undefined;
   return { items, next: hasNextPage ? lastItem.id : null };
 }
+
+/**
+ * A page of rows that were read from `offset` with one row more than `limit`, to tell whether
+ * there's a next page: then `nextOffset` is where it starts.
+ */
+export function toOffsetPage<T>(
+  found: T[],
+  offset: number,
+  limit: number
+): { items: T[]; nextOffset: number | null } {
+  const hasNextPage = found.length > limit;
+  return { items: found.slice(0, limit), nextOffset: hasNextPage ? offset + limit : null };
+}
