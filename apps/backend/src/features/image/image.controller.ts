@@ -19,7 +19,7 @@ import type { ImageService } from './image.service.ts';
 type ImageError =
   | MissingImage
   | ImageTooLarge
-  | ServiceError<Pick<ImageService, 'uploadImage' | 'getImageFile'>>;
+  | ServiceError<Pick<ImageService, 'uploadImage' | 'getImageFileBy'>>;
 
 const LOG_SOURCE = { file: 'image.controller.ts' };
 
@@ -110,7 +110,7 @@ export function createImageRouter(imageService: ImageService, jwtSecret: string)
     // An id that isn't a UUID can't be an image's.
     if (!id.success) return sendImageError(ctx, IMAGE_NOT_FOUND);
 
-    const result = await imageService.getImageFile(id.data);
+    const result = await imageService.getImageFileBy(id.data);
 
     result.match(
       (file) => {

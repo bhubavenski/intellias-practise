@@ -35,11 +35,11 @@ beforeEach(() => {
   userService = createUserService(userRepo);
 });
 
-describe('getUser', () => {
+describe('getUserWithPasswordHashBy', () => {
   test('returns the user with this name, with its password hash', async () => {
     userRepo.findByName.mockImplementation(async () => ok(userWithPasswordHash));
 
-    const result = await userService.getUser('ivan');
+    const result = await userService.getUserWithPasswordHashBy('ivan');
 
     expect(result.isOk() && result.value).toEqual(userWithPasswordHash);
     expect(userRepo.findByName).toHaveBeenCalledWith('ivan');
@@ -48,17 +48,17 @@ describe('getUser', () => {
   test('returns USER_NOT_FOUND when there is no such user', async () => {
     userRepo.findByName.mockImplementation(async () => ok(undefined));
 
-    const result = await userService.getUser('nobody');
+    const result = await userService.getUserWithPasswordHashBy('nobody');
 
     expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 
-describe('getUserById', () => {
+describe('getUserBy', () => {
   test('returns the user with this id', async () => {
     userRepo.findById.mockImplementation(async () => ok(user));
 
-    const result = await userService.getUserById(1);
+    const result = await userService.getUserBy(1);
 
     expect(result.isOk() && result.value).toEqual(user);
     expect(userRepo.findById).toHaveBeenCalledWith(1);
@@ -67,17 +67,17 @@ describe('getUserById', () => {
   test('returns USER_NOT_FOUND when there is no such user', async () => {
     userRepo.findById.mockImplementation(async () => ok(undefined));
 
-    const result = await userService.getUserById(2);
+    const result = await userService.getUserBy(2);
 
     expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 
-describe('getAccount', () => {
+describe('getAccountBy', () => {
   test('returns the user with this id, with their email', async () => {
     userRepo.findAccountById.mockImplementation(async () => ok(account));
 
-    const result = await userService.getAccount(1);
+    const result = await userService.getAccountBy(1);
 
     expect(result.isOk() && result.value).toEqual(account);
     expect(userRepo.findAccountById).toHaveBeenCalledWith(1);
@@ -86,7 +86,7 @@ describe('getAccount', () => {
   test('returns USER_NOT_FOUND when there is no such user', async () => {
     userRepo.findAccountById.mockImplementation(async () => ok(undefined));
 
-    const result = await userService.getAccount(2);
+    const result = await userService.getAccountBy(2);
 
     expect(result.isErr() && result.error).toEqual({ type: 'USER_NOT_FOUND' });
   });

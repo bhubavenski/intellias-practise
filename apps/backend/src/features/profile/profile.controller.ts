@@ -23,13 +23,13 @@ import type { ProfileService } from './profile.service.ts';
 
 const LOG_SOURCE = { file: 'profile.controller.ts' };
 
-type ProfileError = ServiceError<Pick<ProfileService, 'getProfile'>>;
+type ProfileError = ServiceError<Pick<ProfileService, 'getProfileBy'>>;
 
-type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'searchUsers'>>;
+type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'getUsersBy'>>;
 
 type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
 
-type FollowingError = InvalidQuery | ServiceError<Pick<ProfileService, 'listFollowing'>>;
+type FollowingError = InvalidQuery | ServiceError<Pick<ProfileService, 'getFollowedUsersBy'>>;
 
 type OwnProfileError =
   | InvalidBody
@@ -140,7 +140,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
   router.get('/users', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, userSearchQuerySchema);
-      return await profileService.searchUsers(ctx.state.auth.userId, page);
+      return await profileService.getUsersBy(ctx.state.auth.userId, page);
     });
 
     logicResult.match(
@@ -157,7 +157,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
     // An id that can't be a user's is answered like an id nobody has.
     if (!userId.success) return sendProfileError(ctx, USER_NOT_FOUND);
 
-    const result = await profileService.getProfile(userId.data, ctx.state.auth.userId);
+    const result = await profileService.getProfileBy(userId.data, ctx.state.auth.userId);
 
     result.match(
       (profile) => {
@@ -199,7 +199,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
   router.get('/me/following', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, followingQuerySchema);
-      return await profileService.listFollowing(ctx.state.auth.userId, page);
+      return await profileService.getFollowedUsersBy(ctx.state.auth.userId, page);
     });
 
     logicResult.match(

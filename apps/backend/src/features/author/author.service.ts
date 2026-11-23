@@ -8,11 +8,11 @@ export type AuthorRepo = Pick<ReturnType<typeof createAuthorRepo>, 'search' | 'f
 export function createAuthorService(authorRepo: AuthorRepo) {
   return {
     /** Forwards to authorRepo.search. */
-    async searchAuthors(approximateName: string, limit: number): Promise<Result<Author[], never>> {
+    async getAuthorsBy(approximateName: string, limit: number): Promise<Result<Author[], never>> {
       return authorRepo.search(approximateName, limit);
     },
 
-    async getAuthor(openLibraryKey: string): Promise<Result<Author, AuthorNotFound>> {
+    async getAuthorBy(openLibraryKey: string): Promise<Result<Author, AuthorNotFound>> {
       const found = await authorRepo.findByKey(openLibraryKey);
       return found.andThen((author) => (author ? ok(author) : err(AUTHOR_NOT_FOUND)));
     },

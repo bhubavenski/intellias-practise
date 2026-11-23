@@ -96,7 +96,7 @@ export function createCommentRouter(
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, commentPageSchema);
-      return await commentService.listComments(postId.data, ctx.state.auth.userId, page);
+      return await commentService.getCommentsBy(postId.data, ctx.state.auth.userId, page);
     });
 
     logicResult.match(
@@ -168,7 +168,7 @@ export function createCommentRouter(
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, commentPageSchema);
-      return await commentService.listReplies(commentId.data, ctx.state.auth.userId, page);
+      return await commentService.getRepliesBy(commentId.data, ctx.state.auth.userId, page);
     });
 
     logicResult.match(

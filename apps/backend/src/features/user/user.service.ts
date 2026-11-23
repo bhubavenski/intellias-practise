@@ -59,7 +59,7 @@ export function createUserService(userRepo: UserRepo) {
   }
 
   return {
-    async getUser(
+    async getUserWithPasswordHashBy(
       name: string
     ): Promise<Result<UserWithPasswordHash, UserNotFound>> {
       const found = await userRepo.findByName(name);
@@ -67,13 +67,13 @@ export function createUserService(userRepo: UserRepo) {
       return found.andThen((user) => (user ? ok(user) : err(USER_NOT_FOUND)));
     },
 
-    async getUserById(id: number): Promise<Result<User, UserNotFound>> {
+    async getUserBy(id: number): Promise<Result<User, UserNotFound>> {
       const found = await userRepo.findById(id);
 
       return found.andThen((user) => (user ? ok(user) : err(USER_NOT_FOUND)));
     },
 
-    async getAccount(id: number): Promise<Result<Account, UserNotFound>> {
+    async getAccountBy(id: number): Promise<Result<Account, UserNotFound>> {
       const found = await userRepo.findAccountById(id);
 
       return found.andThen((account) => (account ? ok(account) : err(USER_NOT_FOUND)));

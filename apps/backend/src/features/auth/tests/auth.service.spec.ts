@@ -18,9 +18,9 @@ let authService: AuthService;
 
 beforeEach(() => {
   userService = {
-    getUser: vi.fn(),
-    getUserById: vi.fn(),
-    getAccount: vi.fn(),
+    getUserWithPasswordHashBy: vi.fn(),
+    getUserBy: vi.fn(),
+    getAccountBy: vi.fn(),
     createUser: vi.fn(),
     updateEmail: vi.fn(),
     deleteAccount: vi.fn(),
@@ -40,7 +40,7 @@ async function makeFakeUser(plainPassword: string) {
 describe('signin', () => {
   test('returns an access token and a refresh token, and stores the refresh token', async () => {
     const user = await makeFakeUser('secret-1');
-    userService.getUser.mockImplementation(async () => ok(user));
+    userService.getUserWithPasswordHashBy.mockImplementation(async () => ok(user));
     refreshTokenRepo.create.mockImplementation(async () => ok([]));
 
     const result = await authService.signin(credentials);
@@ -58,7 +58,7 @@ describe('signin', () => {
 
   test('returns WRONG_PASSWORD for a wrong password, without storing a token', async () => {
     const user = await makeFakeUser('another-password');
-    userService.getUser.mockImplementation(async () => ok(user));
+    userService.getUserWithPasswordHashBy.mockImplementation(async () => ok(user));
 
     const result = await authService.signin(credentials);
 
@@ -67,7 +67,7 @@ describe('signin', () => {
   });
 
   test('returns USER_NOT_FOUND when no user has the name', async () => {
-    userService.getUser.mockImplementation(async () =>
+    userService.getUserWithPasswordHashBy.mockImplementation(async () =>
       err({ type: 'USER_NOT_FOUND' })
     );
 
@@ -78,7 +78,7 @@ describe('signin', () => {
 
   test('throws when the refresh token cannot be stored', async () => {
     const user = await makeFakeUser('secret-1');
-    userService.getUser.mockImplementation(async () => ok(user));
+    userService.getUserWithPasswordHashBy.mockImplementation(async () => ok(user));
     const missingUser: InvalidRef<'userId'> = {
       type: 'INVALID_REF',
       entity: 'refresh_token',

@@ -72,9 +72,9 @@ beforeEach(() => {
   bookService = createBookService(deps);
 });
 
-describe('searchBooks', () => {
+describe('getBooksBy', () => {
   test("answers each book with its cover's URL and the average of its overall scores", async () => {
-    const list = (await bookService.searchBooks(makeBookFilters(), 'title', 20, 0))._unsafeUnwrap();
+    const list = (await bookService.getBooksBy(makeBookFilters(), 'title', 20, 0))._unsafeUnwrap();
 
     expect(list).toEqual({
       books: [
@@ -95,13 +95,13 @@ describe('searchBooks', () => {
   test('orders by relevance without an order when there is a query', async () => {
     const filters = makeBookFilters({ query: 'clean' });
 
-    await bookService.searchBooks(filters, undefined, 20, 0);
+    await bookService.getBooksBy(filters, undefined, 20, 0);
 
     expect(deps.bookRepo.search).toHaveBeenCalledExactlyOnceWith(filters, 'relevance', 20, 0);
   });
 
   test('orders by rating without an order when there is no query', async () => {
-    await bookService.searchBooks(makeBookFilters(), undefined, 20, 40);
+    await bookService.getBooksBy(makeBookFilters(), undefined, 20, 40);
 
     expect(deps.bookRepo.search).toHaveBeenCalledExactlyOnceWith(
       makeBookFilters(),
@@ -126,11 +126,11 @@ describe('countBooks', () => {
   });
 });
 
-describe('getBook', () => {
+describe('getBookBy', () => {
   test("returns the book with its tags, its reviews' summary and the viewer's review", async () => {
     deps.bookReviewRepo.findByUser.mockImplementation(async () => ok(ivansReview));
 
-    const book = (await bookService.getBook('OL17618370W', 1))._unsafeUnwrap();
+    const book = (await bookService.getBookBy('OL17618370W', 1))._unsafeUnwrap();
 
     expect(book).toEqual({
       openLibraryKey: 'OL17618370W',
@@ -147,7 +147,7 @@ describe('getBook', () => {
   });
 
   test('returns null as the review of a viewer who has none', async () => {
-    const book = (await bookService.getBook('OL17618370W', 2))._unsafeUnwrap();
+    const book = (await bookService.getBookBy('OL17618370W', 2))._unsafeUnwrap();
 
     expect(book.myReview).toBeNull();
   });
@@ -155,21 +155,21 @@ describe('getBook', () => {
   test('returns BOOK_NOT_FOUND for a key the catalog has no book for', async () => {
     deps.bookRepo.findByKey.mockImplementation(async () => ok(undefined));
 
-    expect((await bookService.getBook('OL1W', 1))._unsafeUnwrapErr()).toEqual({
+    expect((await bookService.getBookBy('OL1W', 1))._unsafeUnwrapErr()).toEqual({
       type: 'BOOK_NOT_FOUND',
     });
   });
 });
 
-describe('findBookId', () => {
+describe('getBookIdBy', () => {
   test("returns the id of the catalog's book with the key", async () => {
-    expect((await bookService.findBookId('OL17618370W'))._unsafeUnwrap()).toBe(3);
+    expect((await bookService.getBookIdBy('OL17618370W'))._unsafeUnwrap()).toBe(3);
   });
 
   test('returns UNKNOWN_BOOK for a key the catalog has no book for', async () => {
     deps.bookRepo.findIdByKey.mockImplementation(async () => ok(undefined));
 
-    expect((await bookService.findBookId('OL1W'))._unsafeUnwrapErr()).toEqual({
+    expect((await bookService.getBookIdBy('OL1W'))._unsafeUnwrapErr()).toEqual({
       type: 'UNKNOWN_BOOK',
     });
   });
@@ -179,7 +179,7 @@ describe('reviews', () => {
   test('returns BOOK_NOT_FOUND for the reviews of a key the catalog has no book for', async () => {
     deps.bookRepo.findIdByKey.mockImplementation(async () => ok(undefined));
 
-    const result = await bookService.listReviews('OL1W', undefined, 20);
+    const result = await bookService.getReviewsBy('OL1W', undefined, 20);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'BOOK_NOT_FOUND' });
     expect(deps.bookReviewRepo.findPage).not.toHaveBeenCalled();

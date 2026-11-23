@@ -206,13 +206,13 @@ describe('deleteComment', () => {
   });
 });
 
-describe('listComments', () => {
+describe('getCommentsBy', () => {
   test("asks for one more than the page of the post's comments, and gives nextAfter", async () => {
     deps.commentRepo.findComments.mockImplementation(async () =>
       ok([makeComment({ id: 1 }), makeComment({ id: 2 }), makeComment({ id: 3 })])
     );
 
-    const result = await commentService.listComments(postId, ivanId, { after: 0, limit: 2 });
+    const result = await commentService.getCommentsBy(postId, ivanId, { after: 0, limit: 2 });
 
     expect(result._unsafeUnwrap()).toEqual({
       comments: [makeComment({ id: 1 }), makeComment({ id: 2 })],
@@ -232,16 +232,16 @@ describe('listComments', () => {
       err({ type: 'POST_NOT_FOUND' })
     );
 
-    const result = await commentService.listComments(postId, mariaId, { limit: 20 });
+    const result = await commentService.getCommentsBy(postId, mariaId, { limit: 20 });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'POST_NOT_FOUND' });
     expect(deps.commentRepo.findComments).not.toHaveBeenCalled();
   });
 });
 
-describe('listReplies', () => {
+describe('getRepliesBy', () => {
   test("lists the comment's replies", async () => {
-    await commentService.listReplies(501, ivanId, { limit: 20 });
+    await commentService.getRepliesBy(501, ivanId, { limit: 20 });
 
     expect(deps.commentRepo.findComments).toHaveBeenCalledWith({
       viewerId: ivanId,
@@ -256,7 +256,7 @@ describe('listReplies', () => {
       err({ type: 'POST_NOT_FOUND' })
     );
 
-    const result = await commentService.listReplies(501, mariaId, { limit: 20 });
+    const result = await commentService.getRepliesBy(501, mariaId, { limit: 20 });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'COMMENT_NOT_FOUND' });
   });
@@ -264,7 +264,7 @@ describe('listReplies', () => {
   test('returns COMMENT_NOT_FOUND for an id that no comment has', async () => {
     deps.commentRepo.findPlacement.mockImplementation(async () => ok(undefined));
 
-    const result = await commentService.listReplies(501, mariaId, { limit: 20 });
+    const result = await commentService.getRepliesBy(501, mariaId, { limit: 20 });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'COMMENT_NOT_FOUND' });
   });

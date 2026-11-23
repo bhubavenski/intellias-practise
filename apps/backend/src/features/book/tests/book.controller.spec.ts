@@ -40,11 +40,11 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   bookService = {
-    searchBooks: vi.fn(async () => ok({ books: [cleanCode], total: 1 })),
+    getBooksBy: vi.fn(async () => ok({ books: [cleanCode], total: 1 })),
     countBooks: vi.fn(async () => ok({ areas: [], tags: [] })),
-    getBook: vi.fn(),
-    findBookId: vi.fn(),
-    listReviews: vi.fn(async () => ok({ reviews: [review], nextBefore: null })),
+    getBookBy: vi.fn(),
+    getBookIdBy: vi.fn(),
+    getReviewsBy: vi.fn(async () => ok({ reviews: [review], nextBefore: null })),
     saveReview: vi.fn(async () => ok(review)),
     deleteReview: vi.fn(async () => ok(undefined)),
     recommendBooks: vi.fn(async () => ok([{ book: cleanCode, matchingTags: [] }])),
@@ -62,7 +62,7 @@ describe('GET /books', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ books: [cleanCode], total: 1 });
-    expect(bookService.searchBooks).toHaveBeenCalledExactlyOnceWith(
+    expect(bookService.getBooksBy).toHaveBeenCalledExactlyOnceWith(
       makeBookFilters(),
       undefined,
       20,
@@ -77,7 +77,7 @@ describe('GET /books', () => {
         '&timelinessMin=4&publishedFrom=2015&sort=rating&limit=10&offset=30'
     );
 
-    expect(bookService.searchBooks).toHaveBeenCalledExactlyOnceWith(
+    expect(bookService.getBooksBy).toHaveBeenCalledExactlyOnceWith(
       makeBookFilters({
         query: 'clean cod',
         areas: ['frontend', 'mobile'],
@@ -106,14 +106,14 @@ describe('GET /books', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_QUERY');
-    expect(bookService.searchBooks).not.toHaveBeenCalled();
+    expect(bookService.getBooksBy).not.toHaveBeenCalled();
   });
 
   test('answers 401 MISSING_ACCESS_TOKEN without a token, without searching', async () => {
     const response = await request(app).get('/books');
 
     expect(response.status).toBe(401);
-    expect(bookService.searchBooks).not.toHaveBeenCalled();
+    expect(bookService.getBooksBy).not.toHaveBeenCalled();
   });
 });
 
@@ -141,20 +141,20 @@ describe('GET /books/recommendations', () => {
 
 describe('GET /books/:openLibraryKey', () => {
   test('answers 404 BOOK_NOT_FOUND for a key the catalog has no book for', async () => {
-    bookService.getBook.mockImplementation(async () => err({ type: 'BOOK_NOT_FOUND' }));
+    bookService.getBookBy.mockImplementation(async () => err({ type: 'BOOK_NOT_FOUND' }));
 
     const response = await get('/books/OL1W');
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ code: 'BOOK_NOT_FOUND', message: 'Book not found' });
-    expect(bookService.getBook).toHaveBeenCalledExactlyOnceWith('OL1W', 7);
+    expect(bookService.getBookBy).toHaveBeenCalledExactlyOnceWith('OL1W', 7);
   });
 
   test("answers 404 BOOK_NOT_FOUND for a key that isn't a work's, without looking it up", async () => {
     const response = await get('/books/OL1A');
 
     expect(response.status).toBe(404);
-    expect(bookService.getBook).not.toHaveBeenCalled();
+    expect(bookService.getBookBy).not.toHaveBeenCalled();
   });
 });
 
@@ -164,7 +164,7 @@ describe('reviews', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.reviews).toHaveLength(1);
-    expect(bookService.listReviews).toHaveBeenCalledExactlyOnceWith('OL17618370W', 230, 5);
+    expect(bookService.getReviewsBy).toHaveBeenCalledExactlyOnceWith('OL17618370W', 230, 5);
   });
 
   test("saves the signed-in user's review, with the scores it leaves out as null", async () => {

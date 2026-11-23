@@ -18,9 +18,9 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   imageService = {
     uploadImage: vi.fn(async () => ok(image)),
-    getOwnImage: vi.fn(),
+    getOwnImageBy: vi.fn(),
     deleteImage: vi.fn(),
-    getImageFile: vi.fn(async () =>
+    getImageFileBy: vi.fn(async () =>
       ok({ body: Readable.from(Buffer.from('webp bytes')), contentType: 'image/webp', size: 10 })
     ),
   };
@@ -117,11 +117,11 @@ describe('GET /images/:id', () => {
     expect(response.headers['content-type']).toBe('image/webp');
     expect(response.headers['cache-control']).toBe('public, max-age=31536000, immutable');
     expect(Buffer.from(response.body).toString()).toBe('webp bytes');
-    expect(imageService.getImageFile).toHaveBeenCalledExactlyOnceWith(image.id);
+    expect(imageService.getImageFileBy).toHaveBeenCalledExactlyOnceWith(image.id);
   });
 
   test('answers 404 IMAGE_NOT_FOUND for an image the service does not find', async () => {
-    imageService.getImageFile.mockImplementation(async () => err({ type: 'IMAGE_NOT_FOUND' }));
+    imageService.getImageFileBy.mockImplementation(async () => err({ type: 'IMAGE_NOT_FOUND' }));
 
     const response = await request(app).get(`/images/${image.id}`);
 
@@ -134,6 +134,6 @@ describe('GET /images/:id', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.code).toBe('IMAGE_NOT_FOUND');
-    expect(imageService.getImageFile).not.toHaveBeenCalled();
+    expect(imageService.getImageFileBy).not.toHaveBeenCalled();
   });
 });

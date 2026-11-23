@@ -29,17 +29,17 @@ type PostError =
   | ServiceError<
       Pick<
         PostService,
-        'createPost' | 'getPost' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
+        'createPost' | 'getPostBy' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
       >
     >;
 
 type WallError =
   | InvalidQuery
-  | ServiceError<Pick<PostService, 'listUserPosts' | 'countUserPosts'>>;
+  | ServiceError<Pick<PostService, 'getPostsBy' | 'countUserPosts'>>;
 
 type FeedError =
   | InvalidQuery
-  | ServiceError<Pick<PostService, 'listFollowingFeed' | 'listTrendingFeed'>>;
+  | ServiceError<Pick<PostService, 'getFollowingFeedBy' | 'getTrendingFeedBy'>>;
 
 const LOG_SOURCE = { file: 'post.controller.ts' };
 
@@ -192,7 +192,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
     // An id that can't be a post's is answered like an id nobody has.
     if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
-    const result = await postService.getPost(id.data, ctx.state.auth.userId);
+    const result = await postService.getPostBy(id.data, ctx.state.auth.userId);
 
     result.match(
       (post) => {
@@ -272,7 +272,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, wallQuerySchema);
-      return await postService.listUserPosts(userId.data, ctx.state.auth.userId, page);
+      return await postService.getPostsBy(userId.data, ctx.state.auth.userId, page);
     });
 
     logicResult.match(
@@ -306,7 +306,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
   router.get('/feed/following', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, followingFeedQuerySchema);
-      return await postService.listFollowingFeed(ctx.state.auth.userId, page);
+      return await postService.getFollowingFeedBy(ctx.state.auth.userId, page);
     });
 
     logicResult.match(
@@ -321,7 +321,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
   router.get('/feed/trending', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, trendingFeedQuerySchema);
-      return await postService.listTrendingFeed(ctx.state.auth.userId, page);
+      return await postService.getTrendingFeedBy(ctx.state.auth.userId, page);
     });
 
     logicResult.match(

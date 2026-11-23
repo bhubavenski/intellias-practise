@@ -111,12 +111,12 @@ describe('uploadImage', () => {
   });
 });
 
-describe('getOwnImage', () => {
+describe('getOwnImageBy', () => {
   test("returns the owner's image without its owner and size in bytes", async () => {
     const row = { id: 'image-id', ownerId, width: 40, height: 30, sizeBytes: 100 };
     imageRepo.findById.mockImplementation(async () => ok(row));
 
-    const result = await imageService.getOwnImage('image-id', ownerId);
+    const result = await imageService.getOwnImageBy('image-id', ownerId);
 
     expect(result._unsafeUnwrap()).toEqual({ id: 'image-id', width: 40, height: 30 });
   });
@@ -125,7 +125,7 @@ describe('getOwnImage', () => {
     const row = { id: 'image-id', ownerId: ownerId + 1, width: 40, height: 30, sizeBytes: 100 };
     imageRepo.findById.mockImplementation(async () => ok(row));
 
-    const result = await imageService.getOwnImage('image-id', ownerId);
+    const result = await imageService.getOwnImageBy('image-id', ownerId);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
   });
@@ -133,7 +133,7 @@ describe('getOwnImage', () => {
   test('returns UNKNOWN_IMAGE for an id nobody has', async () => {
     imageRepo.findById.mockImplementation(async () => ok(undefined));
 
-    const result = await imageService.getOwnImage('image-id', ownerId);
+    const result = await imageService.getOwnImageBy('image-id', ownerId);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
   });
@@ -167,7 +167,7 @@ describe('deleteImage', () => {
   });
 });
 
-describe('getImageFile', () => {
+describe('getImageFileBy', () => {
   test('returns the stored file of an image that has a row', async () => {
     const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
     const { id } = uploaded._unsafeUnwrap();
@@ -175,7 +175,7 @@ describe('getImageFile', () => {
       ok({ id, ownerId, width: 40, height: 30, sizeBytes: 100 })
     );
 
-    const result = await imageService.getImageFile(id);
+    const result = await imageService.getImageFileBy(id);
 
     expect(result._unsafeUnwrap()).toMatchObject({ contentType: 'image/webp' });
   });
@@ -185,7 +185,7 @@ describe('getImageFile', () => {
     imageRepo.findById.mockImplementation(async () => ok(undefined));
     const get = vi.spyOn(objectStorage, 'get');
 
-    const result = await imageService.getImageFile(uploaded._unsafeUnwrap().id);
+    const result = await imageService.getImageFileBy(uploaded._unsafeUnwrap().id);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_NOT_FOUND' });
     expect(get).not.toHaveBeenCalled();

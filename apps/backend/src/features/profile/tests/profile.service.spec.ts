@@ -86,12 +86,12 @@ let profileService: ProfileService;
 beforeEach(() => {
   deps = {
     userService: {
-      getUserById: vi.fn(async () => ok(user)),
-      getAccount: vi.fn(async () => ok(privateAccount)),
+      getUserBy: vi.fn(async () => ok(user)),
+      getAccountBy: vi.fn(async () => ok(privateAccount)),
     },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law, ethics])) },
     imageService: {
-      getOwnImage: vi.fn(async () => ok(portrait)),
+      getOwnImageBy: vi.fn(async () => ok(portrait)),
       deleteImage: vi.fn(async () => {}),
     },
     profileImageRepo: {
@@ -126,9 +126,9 @@ beforeEach(() => {
   profileService = createProfileService(deps);
 });
 
-describe('getProfile', () => {
+describe('getProfileBy', () => {
   test('returns the user as their id and name only, with the sections of their profile', async () => {
-    const result = await profileService.getProfile(1, anotherUserId);
+    const result = await profileService.getProfileBy(1, anotherUserId);
 
     expect(result._unsafeUnwrap()).toEqual({
       user,
@@ -145,7 +145,7 @@ describe('getProfile', () => {
       postCount: 8,
       likeCount: 140,
     });
-    expect(deps.userService.getAccount).toHaveBeenCalledWith(1);
+    expect(deps.userService.getAccountBy).toHaveBeenCalledWith(1);
     expect(deps.userFollowRepo.findCounts).toHaveBeenCalledWith(1, anotherUserId);
     expect(deps.postCountRepo.findByUser).toHaveBeenCalledWith(1);
     expect(deps.profileImageRepo.findByUser).toHaveBeenCalledWith(1);
@@ -160,19 +160,19 @@ describe('getProfile', () => {
     { emailIsPublic: false, viewerId: 1, shown: privateAccount.email, when: 'private, to its owner' },
     { emailIsPublic: true, viewerId: anotherUserId, shown: privateAccount.email, when: 'public' },
   ])('shows the email as $shown when it is $when', async ({ emailIsPublic, viewerId, shown }) => {
-    deps.userService.getAccount.mockImplementation(async () =>
+    deps.userService.getAccountBy.mockImplementation(async () =>
       ok({ ...privateAccount, emailIsPublic })
     );
 
-    const result = await profileService.getProfile(1, viewerId);
+    const result = await profileService.getProfileBy(1, viewerId);
 
     expect(result._unsafeUnwrap().email).toBe(shown);
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without reading the sections', async () => {
-    deps.userService.getAccount.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getAccountBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
-    const result = await profileService.getProfile(2, 1);
+    const result = await profileService.getProfileBy(2, 1);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.profileImageRepo.findByUser).not.toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe('getProfile', () => {
   test('returns USER_NOT_FOUND when the user is deleted after their account is read', async () => {
     deps.profileImageRepo.findByUser.mockImplementation(async () => ok(undefined));
 
-    const result = await profileService.getProfile(1, anotherUserId);
+    const result = await profileService.getProfileBy(1, anotherUserId);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
@@ -194,7 +194,7 @@ describe('getProfile', () => {
   test('returns USER_NOT_FOUND when the user is deleted after their images are read', async () => {
     deps.bioRepo.findByUser.mockImplementation(async () => ok(undefined));
 
-    const result = await profileService.getProfile(1, anotherUserId);
+    const result = await profileService.getProfileBy(1, anotherUserId);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
@@ -202,7 +202,7 @@ describe('getProfile', () => {
   test('returns USER_NOT_FOUND when the user is deleted before their posts are counted', async () => {
     deps.postCountRepo.findByUser.mockImplementation(async () => ok(undefined));
 
-    const result = await profileService.getProfile(1, anotherUserId);
+    const result = await profileService.getProfileBy(1, anotherUserId);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
@@ -218,7 +218,7 @@ describe('replaceInterests', () => {
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without creating tags', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await profileService.replaceInterests(2, ['Law']);
 
@@ -247,7 +247,7 @@ describe('replaceFollowedAuthors', () => {
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without writing', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await profileService.replaceFollowedAuthors(2, [martin.id]);
 
@@ -281,7 +281,7 @@ describe('replaceSocialLinks', () => {
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without writing', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await profileService.replaceSocialLinks(2, { linkedin: null, x: null });
 
@@ -322,7 +322,7 @@ describe('replaceProfileImage', () => {
       const result = await profileService.replaceProfileImage(1, slot, portrait.id);
 
       expect(result._unsafeUnwrap()).toEqual(portrait);
-      expect(deps.imageService.getOwnImage).toHaveBeenCalledWith(portrait.id, 1);
+      expect(deps.imageService.getOwnImageBy).toHaveBeenCalledWith(portrait.id, 1);
       expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, slot, portrait.id);
     }
   );
@@ -331,7 +331,7 @@ describe('replaceProfileImage', () => {
     const result = await profileService.replaceProfileImage(1, 'avatar', null);
 
     expect(result._unsafeUnwrap()).toBeNull();
-    expect(deps.imageService.getOwnImage).not.toHaveBeenCalled();
+    expect(deps.imageService.getOwnImageBy).not.toHaveBeenCalled();
     expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, 'avatar', null);
   });
 
@@ -356,7 +356,7 @@ describe('replaceProfileImage', () => {
   });
 
   test("returns UNKNOWN_IMAGE for an image that isn't the user's, without writing", async () => {
-    deps.imageService.getOwnImage.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
+    deps.imageService.getOwnImageBy.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
 
     const result = await profileService.replaceProfileImage(1, 'avatar', shelfPhoto.id);
 
@@ -374,7 +374,7 @@ describe('replaceProfileImage', () => {
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without writing', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await profileService.replaceProfileImage(2, 'avatar', portrait.id);
 
@@ -432,17 +432,17 @@ describe('unfollowUser', () => {
   });
 
   test('returns UNKNOWN_USER for an id that is no user’s, without writing', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await profileService.unfollowUser(1, 999);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_USER' });
-    expect(deps.userService.getUserById).toHaveBeenCalledWith(999);
+    expect(deps.userService.getUserBy).toHaveBeenCalledWith(999);
     expect(deps.userFollowRepo.unfollow).not.toHaveBeenCalled();
   });
 });
 
-describe('listFollowing', () => {
+describe('getFollowedUsersBy', () => {
   const maria = { user: { id: 2, name: 'maria' }, avatar: null };
   const petar = { user: { id: 3, name: 'petar' }, avatar: null };
   const stefan = { user: { id: 4, name: 'stefan' }, avatar: null };
@@ -450,7 +450,7 @@ describe('listFollowing', () => {
   test('asks for one user more than the page, and gives the offset of the next page', async () => {
     deps.userFollowRepo.findFollowed.mockResolvedValue(ok([maria, petar, stefan]));
 
-    const result = await profileService.listFollowing(1, { offset: 20, limit: 2 });
+    const result = await profileService.getFollowedUsersBy(1, { offset: 20, limit: 2 });
 
     expect(result._unsafeUnwrap()).toEqual({ users: [maria, petar], nextOffset: 22 });
     expect(deps.userFollowRepo.findFollowed).toHaveBeenCalledExactlyOnceWith(1, 3, 20);
@@ -459,13 +459,13 @@ describe('listFollowing', () => {
   test('returns a null nextOffset on the last page', async () => {
     deps.userFollowRepo.findFollowed.mockResolvedValue(ok([maria]));
 
-    const result = await profileService.listFollowing(1, { offset: 0, limit: 2 });
+    const result = await profileService.getFollowedUsersBy(1, { offset: 0, limit: 2 });
 
     expect(result._unsafeUnwrap()).toEqual({ users: [maria], nextOffset: null });
   });
 });
 
-describe('searchUsers', () => {
+describe('getUsersBy', () => {
   const search: UserSearch = { query: 'mar', tagIds: [law.id], authorKeys: [], match: 'exact' };
   const maria = makeListedUser(2, 'maria');
   const marko = makeListedUser(3, 'marko');
@@ -474,7 +474,7 @@ describe('searchUsers', () => {
   test('returns the page and the offset of the next one when more users match', async () => {
     deps.userSearchRepo.search.mockResolvedValue(ok([maria, marko, martina]));
 
-    const result = await profileService.searchUsers(1, { search, offset: 20, limit: 2 });
+    const result = await profileService.getUsersBy(1, { search, offset: 20, limit: 2 });
 
     expect(result._unsafeUnwrap()).toEqual({ users: [maria, marko], nextOffset: 22 });
     expect(deps.userSearchRepo.search).toHaveBeenCalledExactlyOnceWith(1, search, 3, 20);
@@ -483,7 +483,7 @@ describe('searchUsers', () => {
   test('returns a null nextOffset on the last page', async () => {
     deps.userSearchRepo.search.mockResolvedValue(ok([maria, marko]));
 
-    const result = await profileService.searchUsers(1, { search, offset: 0, limit: 2 });
+    const result = await profileService.getUsersBy(1, { search, offset: 0, limit: 2 });
 
     expect(result._unsafeUnwrap()).toEqual({ users: [maria, marko], nextOffset: null });
   });

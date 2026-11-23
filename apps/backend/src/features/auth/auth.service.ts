@@ -46,7 +46,7 @@ export function createAuthService(
 
     async signin(credentials: Credentials) {
       return safeTry(async function* () {
-        const found = yield* await userService.getUser(credentials.name);
+        const found = yield* await userService.getUserWithPasswordHashBy(credentials.name);
 
         const matches = await bcrypt.compare(credentials.password, found.password);
         if (!matches) return err(WRONG_PASSWORD);

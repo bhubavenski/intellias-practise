@@ -60,7 +60,7 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
     },
 
     /** UNKNOWN_IMAGE also for another user's image, so that its owner isn't revealed. */
-    async getOwnImage(id: string, ownerId: number): Promise<Result<Image, UnknownImage>> {
+    async getOwnImageBy(id: string, ownerId: number): Promise<Result<Image, UnknownImage>> {
       const found = await imageRepo.findById(id);
       const image = found.unwrapOr(undefined);
       if (image?.ownerId !== ownerId) return err(UNKNOWN_IMAGE);
@@ -87,7 +87,7 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
     },
 
     /** Only an image that has a row: a file whose row went with its owner isn't served. */
-    async getImageFile(id: string): Promise<Result<StoredObject, ImageNotFound>> {
+    async getImageFileBy(id: string): Promise<Result<StoredObject, ImageNotFound>> {
       const found = await imageRepo.findById(id);
       if (found.unwrapOr(undefined) === undefined) return err(IMAGE_NOT_FOUND);
 

@@ -16,7 +16,7 @@ const LOG_SOURCE = { file: 'user.controller.ts' };
 
 type UserError =
   | InvalidBody
-  | ServiceError<Pick<UserService, 'getAccount' | 'updateEmail' | 'deleteAccount'>>;
+  | ServiceError<Pick<UserService, 'getAccountBy' | 'updateEmail' | 'deleteAccount'>>;
 
 function sendUserError(ctx: Context, error: UserError) {
   switch (error.type) {
@@ -52,7 +52,7 @@ export function createUserRouter(userService: UserService, jwtSecret: string): R
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   router.get('/me', requireAuth, async (ctx) => {
-    const result = await userService.getAccount(ctx.state.auth.userId);
+    const result = await userService.getAccountBy(ctx.state.auth.userId);
 
     result.match(
       (account) => {

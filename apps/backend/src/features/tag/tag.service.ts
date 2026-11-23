@@ -8,7 +8,7 @@ export type TagRepo = Pick<ReturnType<typeof createTagRepo>, 'findOrCreateByName
 export function createTagService(tagRepo: TagRepo) {
   return {
     /** Forwards to tagRepo.search. */
-    async searchTags(approximateName: string, limit: number): Promise<Result<Tag[], never>> {
+    async getTagsBy(approximateName: string, limit: number): Promise<Result<Tag[], never>> {
       return tagRepo.search(approximateName, limit);
     },
 

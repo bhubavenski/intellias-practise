@@ -24,9 +24,9 @@ describe('findOrCreateTags', () => {
   });
 });
 
-describe('searchTags', () => {
+describe('getTagsBy', () => {
   test('searches with the query and the limit', async () => {
-    const result = await tagService.searchTags('law', 5);
+    const result = await tagService.getTagsBy('law', 5);
 
     expect(result._unsafeUnwrap()).toEqual([law]);
     expect(tagRepo.search).toHaveBeenCalledExactlyOnceWith('law', 5);

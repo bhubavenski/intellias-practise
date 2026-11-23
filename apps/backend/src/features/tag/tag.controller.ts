@@ -6,7 +6,7 @@ import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import type { TagService } from './tag.service.ts';
 
-type TagError = InvalidQuery | ServiceError<Pick<TagService, 'searchTags'>>;
+type TagError = InvalidQuery | ServiceError<Pick<TagService, 'getTagsBy'>>;
 
 function sendTagError(ctx: Context, error: TagError) {
   switch (error.type) {
@@ -27,7 +27,7 @@ export function createTagRouter(tagService: TagService): Router {
   router.get('/tags', async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { query, limit } = yield* parseQuery(ctx.query, searchQuerySchema);
-      return await tagService.searchTags(query, limit);
+      return await tagService.getTagsBy(query, limit);
     });
 
     logicResult.match(

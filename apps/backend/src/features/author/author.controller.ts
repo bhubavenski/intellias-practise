@@ -11,7 +11,7 @@ import type { AuthorService } from './author.service.ts';
 
 type AuthorError =
   | InvalidQuery
-  | ServiceError<Pick<AuthorService, 'searchAuthors' | 'getAuthor'>>;
+  | ServiceError<Pick<AuthorService, 'getAuthorsBy' | 'getAuthorBy'>>;
 
 function sendAuthorError(ctx: Context, error: AuthorError) {
   switch (error.type) {
@@ -37,7 +37,7 @@ export function createAuthorRouter(authorService: AuthorService, jwtSecret: stri
   router.get('/authors', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { query, limit } = yield* parseQuery(ctx.query, searchQuerySchema);
-      return await authorService.searchAuthors(query, limit);
+      return await authorService.getAuthorsBy(query, limit);
     });
 
     logicResult.match(
@@ -54,7 +54,7 @@ export function createAuthorRouter(authorService: AuthorService, jwtSecret: stri
     // A key of another shape is answered like a key that no author has.
     if (!key.success) return sendAuthorError(ctx, AUTHOR_NOT_FOUND);
 
-    const result = await authorService.getAuthor(key.data);
+    const result = await authorService.getAuthorBy(key.data);
 
     result.match(
       (author) => {

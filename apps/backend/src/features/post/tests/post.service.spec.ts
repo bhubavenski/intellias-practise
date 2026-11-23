@@ -94,13 +94,13 @@ beforeEach(() => {
       findTrendingPosts: vi.fn(async () => ok([makePost()])),
       countWallPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
     },
-    userService: { getUserById: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
+    userService: { getUserBy: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law])) },
     imageService: {
-      getOwnImage: vi.fn(async () => ok({ id: coverId, width: 1600, height: 900 })),
+      getOwnImageBy: vi.fn(async () => ok({ id: coverId, width: 1600, height: 900 })),
       deleteImage: vi.fn(async () => {}),
     },
-    bookService: { findBookId: vi.fn(async () => ok(5)) },
+    bookService: { getBookIdBy: vi.fn(async () => ok(5)) },
     contentLikeRepo: {
       like: vi.fn(async () => ok(undefined)),
       unlike: vi.fn(async () => ok(undefined)),
@@ -145,7 +145,7 @@ describe('createPost', () => {
 
     expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: true });
     expect(deps.postRepo.findPostIdByIdempotencyKey).toHaveBeenCalledWith(ivanId, idempotencyKey);
-    expect(deps.imageService.getOwnImage).not.toHaveBeenCalled();
+    expect(deps.imageService.getOwnImageBy).not.toHaveBeenCalled();
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
@@ -175,11 +175,11 @@ describe('createPost', () => {
     );
 
     expect(result.isOk()).toBe(true);
-    expect(deps.imageService.getOwnImage).toHaveBeenCalledWith(coverId, ivanId);
+    expect(deps.imageService.getOwnImageBy).toHaveBeenCalledWith(coverId, ivanId);
   });
 
   test("returns UNKNOWN_IMAGE for a cover that isn't the author's image, without storing", async () => {
-    deps.imageService.getOwnImage.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
+    deps.imageService.getOwnImageBy.mockImplementation(async () => err({ type: 'UNKNOWN_IMAGE' }));
 
     const result = await postService.createPost(
       ivanId,
@@ -194,14 +194,14 @@ describe('createPost', () => {
   test("stores the id of the catalog's book with the draft's key", async () => {
     await postService.createPost(ivanId, idempotencyKey, makeNewPost({ bookKey: 'OL17618370W' }));
 
-    expect(deps.bookService.findBookId).toHaveBeenCalledWith('OL17618370W');
+    expect(deps.bookService.getBookIdBy).toHaveBeenCalledWith('OL17618370W');
     expect(deps.postRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ authorId: ivanId, bookId: 5, repostOfId: null, idempotencyKey })
     );
   });
 
   test('returns UNKNOWN_BOOK for a key the catalog has no book for, without storing', async () => {
-    deps.bookService.findBookId.mockImplementation(async () => err({ type: 'UNKNOWN_BOOK' }));
+    deps.bookService.getBookIdBy.mockImplementation(async () => err({ type: 'UNKNOWN_BOOK' }));
 
     const result = await postService.createPost(
       ivanId,
@@ -238,9 +238,9 @@ describe('createPost', () => {
   });
 });
 
-describe('getPost', () => {
+describe('getPostBy', () => {
   test('returns the post that the viewer may read', async () => {
-    const result = await postService.getPost(101, mariaId);
+    const result = await postService.getPostBy(101, mariaId);
 
     expect(result._unsafeUnwrap()).toEqual(makePost());
     expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: mariaId, postIds: [101] });
@@ -249,7 +249,7 @@ describe('getPost', () => {
   test('returns POST_NOT_FOUND when the repo finds no post the viewer may read', async () => {
     deps.postRepo.findPosts.mockImplementation(async () => ok([]));
 
-    expect((await postService.getPost(101, mariaId))._unsafeUnwrapErr()).toEqual({
+    expect((await postService.getPostBy(101, mariaId))._unsafeUnwrapErr()).toEqual({
       type: 'POST_NOT_FOUND',
     });
   });
@@ -554,7 +554,7 @@ describe('deletePost', () => {
   });
 });
 
-describe('listUserPosts', () => {
+describe('getPostsBy', () => {
   function makeWallPage(overrides: Partial<WallPage> = {}): WallPage {
     return { match: noMatch, visibilities: [], before: undefined, limit: 20, ...overrides };
   }
@@ -564,7 +564,7 @@ describe('listUserPosts', () => {
       ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
     );
 
-    const result = await postService.listUserPosts(
+    const result = await postService.getPostsBy(
       ivanId,
       mariaId,
       makeWallPage({ before: 40, limit: 2 })
@@ -593,7 +593,7 @@ describe('listUserPosts', () => {
       areas: ['architecture'],
     };
 
-    await postService.listUserPosts(
+    await postService.getPostsBy(
       ivanId,
       ivanId,
       makeWallPage({ match, visibilities: ['followers', 'private'] })
@@ -608,7 +608,7 @@ describe('listUserPosts', () => {
     { type: 'original', isRepost: false },
     { type: 'repost', isRepost: true },
   ])('asks for the posts with isRepost $isRepost for the type $type', async ({ type, isRepost }) => {
-    await postService.listUserPosts(ivanId, mariaId, makeWallPage({ type }));
+    await postService.getPostsBy(ivanId, mariaId, makeWallPage({ type }));
 
     expect(deps.postRepo.findPosts).toHaveBeenCalledWith(expect.objectContaining({ isRepost }));
   });
@@ -616,15 +616,15 @@ describe('listUserPosts', () => {
   test('gives nextBefore null on the last page', async () => {
     deps.postRepo.findPosts.mockImplementation(async () => ok([makePost({ id: 30 })]));
 
-    const result = await postService.listUserPosts(ivanId, mariaId, makeWallPage({ limit: 2 }));
+    const result = await postService.getPostsBy(ivanId, mariaId, makeWallPage({ limit: 2 }));
 
     expect(result._unsafeUnwrap().nextBefore).toBeNull();
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without listing', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
-    const result = await postService.listUserPosts(3, mariaId, makeWallPage());
+    const result = await postService.getPostsBy(3, mariaId, makeWallPage());
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
     expect(deps.postRepo.findPosts).not.toHaveBeenCalled();
@@ -652,7 +652,7 @@ describe('countUserPosts', () => {
   });
 
   test('returns USER_NOT_FOUND for a user that does not exist, without counting', async () => {
-    deps.userService.getUserById.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    deps.userService.getUserBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const result = await postService.countUserPosts(3, mariaId, {
       match: noMatch,
@@ -677,14 +677,14 @@ describe('the feeds', () => {
     vi.useRealTimers();
   });
 
-  describe('listFollowingFeed', () => {
+  describe('getFollowingFeedBy', () => {
     test('asks for the posts of the users the viewer follows, one more than the page, and gives the last one’s id as nextBefore', async () => {
       deps.postRepo.findPosts.mockImplementation(async () =>
         ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
       );
       const match: PostMatch = { ...noMatch, query: 'refactor', tagIds: [law.id] };
 
-      const result = await postService.listFollowingFeed(mariaId, {
+      const result = await postService.getFollowingFeedBy(mariaId, {
         match,
         period: 'all',
         before: 40,
@@ -708,7 +708,7 @@ describe('the feeds', () => {
     test('gives nextBefore null on the last page', async () => {
       deps.postRepo.findPosts.mockImplementation(async () => ok([makePost({ id: 30 })]));
 
-      const result = await postService.listFollowingFeed(mariaId, {
+      const result = await postService.getFollowingFeedBy(mariaId, {
         match: noMatch,
         period: 'all',
         before: undefined,
@@ -724,7 +724,7 @@ describe('the feeds', () => {
       { period: 'month', since: '2026-09-20T12:00:00.000Z' },
       { period: 'year', since: '2025-10-20T12:00:00.000Z' },
     ])('keeps the posts published since $since for the period $period', async ({ period, since }) => {
-      await postService.listFollowingFeed(mariaId, {
+      await postService.getFollowingFeedBy(mariaId, {
         match: noMatch,
         period,
         before: undefined,
@@ -737,9 +737,9 @@ describe('the feeds', () => {
     });
   });
 
-  describe('listTrendingFeed', () => {
+  describe('getTrendingFeedBy', () => {
     test('ranks the posts up to now on the first page, and gives now as rankedAt', async () => {
-      const result = await postService.listTrendingFeed(mariaId, {
+      const result = await postService.getTrendingFeedBy(mariaId, {
         match: noMatch,
         period: 'week',
         rankedAt: undefined,
@@ -765,7 +765,7 @@ describe('the feeds', () => {
     test('counts the period back from the first page’s rankedAt on the next pages', async () => {
       const rankedAt = new Date('2026-10-20T09:00:00.000Z');
 
-      const result = await postService.listTrendingFeed(mariaId, {
+      const result = await postService.getTrendingFeedBy(mariaId, {
         match: noMatch,
         period: 'day',
         rankedAt,
@@ -788,7 +788,7 @@ describe('the feeds', () => {
         ok([makePost({ id: 30 }), makePost({ id: 20 }), makePost({ id: 10 })])
       );
 
-      const result = await postService.listTrendingFeed(mariaId, {
+      const result = await postService.getTrendingFeedBy(mariaId, {
         match: noMatch,
         period: 'all',
         rankedAt: undefined,

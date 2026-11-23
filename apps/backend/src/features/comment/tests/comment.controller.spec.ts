@@ -29,8 +29,8 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   commentService = {
     createComment: vi.fn(async () => ok(comment)),
-    listComments: vi.fn(async () => ok({ comments: [comment], nextAfter: null })),
-    listReplies: vi.fn(async () => ok({ comments: [], nextAfter: null })),
+    getCommentsBy: vi.fn(async () => ok({ comments: [comment], nextAfter: null })),
+    getRepliesBy: vi.fn(async () => ok({ comments: [], nextAfter: null })),
     likeComment: vi.fn(async () => ok(undefined)),
     unlikeComment: vi.fn(async () => ok(undefined)),
     replaceComment: vi.fn(async () => ok(comment)),
@@ -91,7 +91,7 @@ describe('GET /posts/:id/comments', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ comments: [commentJson], nextAfter: null });
-    expect(commentService.listComments).toHaveBeenCalledExactlyOnceWith(101, ivanId, {
+    expect(commentService.getCommentsBy).toHaveBeenCalledExactlyOnceWith(101, ivanId, {
       limit: 20,
     });
   });
@@ -100,7 +100,7 @@ describe('GET /posts/:id/comments', () => {
     const response = await asIvan(request(app).get('/posts/first/comments'));
 
     expect(response.status).toBe(404);
-    expect(commentService.listComments).not.toHaveBeenCalled();
+    expect(commentService.getCommentsBy).not.toHaveBeenCalled();
   });
 });
 
@@ -168,14 +168,14 @@ describe('GET /comments/:id/replies', () => {
   test('passes after and limit from the query string', async () => {
     await asIvan(request(app).get('/comments/501/replies').query({ after: '600', limit: '5' }));
 
-    expect(commentService.listReplies).toHaveBeenCalledExactlyOnceWith(501, ivanId, {
+    expect(commentService.getRepliesBy).toHaveBeenCalledExactlyOnceWith(501, ivanId, {
       after: 600,
       limit: 5,
     });
   });
 
   test('answers 404 COMMENT_NOT_FOUND when the service finds no comment', async () => {
-    commentService.listReplies.mockImplementation(async () => err({ type: 'COMMENT_NOT_FOUND' }));
+    commentService.getRepliesBy.mockImplementation(async () => err({ type: 'COMMENT_NOT_FOUND' }));
 
     const response = await asIvan(request(app).get('/comments/501/replies'));
 

@@ -43,7 +43,7 @@ export type BookDeps = {
 export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
   return {
     /** Without an order, the closest matches to a query first, or else the best rated first. */
-    async searchBooks(
+    async getBooksBy(
       filters: BookFilters,
       order: BookOrder | undefined,
       limit: number,
@@ -65,7 +65,7 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
       }));
     },
 
-    async getBook(
+    async getBookBy(
       openLibraryKey: string,
       viewerId: number
     ): Promise<Result<BookDetails, BookNotFound>> {
@@ -89,12 +89,12 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
     },
 
     /** The id of the catalog's book with the key, for a content that's about it. */
-    async findBookId(openLibraryKey: string): Promise<Result<number, UnknownBook>> {
+    async getBookIdBy(openLibraryKey: string): Promise<Result<number, UnknownBook>> {
       const id = (await bookRepo.findIdByKey(openLibraryKey)).unwrapOr(undefined);
       return id === undefined ? err(UNKNOWN_BOOK) : ok(id);
     },
 
-    async listReviews(
+    async getReviewsBy(
       openLibraryKey: string,
       before: number | undefined,
       limit: number

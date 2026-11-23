@@ -21,8 +21,8 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   authorService = {
-    searchAuthors: vi.fn(async () => ok(authors)),
-    getAuthor: vi.fn(async () => ok(martin)),
+    getAuthorsBy: vi.fn(async () => ok(authors)),
+    getAuthorBy: vi.fn(async () => ok(martin)),
   };
   app = createApp({ authorService }).callback();
 });
@@ -37,13 +37,13 @@ describe('GET /authors', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ authors });
-    expect(authorService.searchAuthors).toHaveBeenCalledExactlyOnceWith('robert martin', 10);
+    expect(authorService.getAuthorsBy).toHaveBeenCalledExactlyOnceWith('robert martin', 10);
   });
 
   test('passes the limit from the query string', async () => {
     await searchAuthors({ query: 'martin', limit: '20' });
 
-    expect(authorService.searchAuthors).toHaveBeenCalledExactlyOnceWith('martin', 20);
+    expect(authorService.getAuthorsBy).toHaveBeenCalledExactlyOnceWith('martin', 20);
   });
 
   test('answers 400 INVALID_QUERY for a query under 2 characters, without searching', async () => {
@@ -55,7 +55,7 @@ describe('GET /authors', () => {
       message: 'Invalid query',
       issues: [expect.objectContaining({ path: ['query'] })],
     });
-    expect(authorService.searchAuthors).not.toHaveBeenCalled();
+    expect(authorService.getAuthorsBy).not.toHaveBeenCalled();
   });
 
   test('answers 401 MISSING_ACCESS_TOKEN without a token, without searching', async () => {
@@ -63,7 +63,7 @@ describe('GET /authors', () => {
 
     expect(response.status).toBe(401);
     expect(response.body.code).toBe('MISSING_ACCESS_TOKEN');
-    expect(authorService.searchAuthors).not.toHaveBeenCalled();
+    expect(authorService.getAuthorsBy).not.toHaveBeenCalled();
   });
 });
 
@@ -77,11 +77,11 @@ describe('GET /authors/:openLibraryKey', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ author: martin });
-    expect(authorService.getAuthor).toHaveBeenCalledExactlyOnceWith('OL2653686A');
+    expect(authorService.getAuthorBy).toHaveBeenCalledExactlyOnceWith('OL2653686A');
   });
 
   test('answers 404 AUTHOR_NOT_FOUND for a key that no author has', async () => {
-    authorService.getAuthor.mockResolvedValue(err({ type: 'AUTHOR_NOT_FOUND' }));
+    authorService.getAuthorBy.mockResolvedValue(err({ type: 'AUTHOR_NOT_FOUND' }));
 
     const response = await getAuthor('OL999A');
 
@@ -94,6 +94,6 @@ describe('GET /authors/:openLibraryKey', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.code).toBe('AUTHOR_NOT_FOUND');
-    expect(authorService.getAuthor).not.toHaveBeenCalled();
+    expect(authorService.getAuthorBy).not.toHaveBeenCalled();
   });
 });

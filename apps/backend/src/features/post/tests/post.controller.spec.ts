@@ -43,16 +43,16 @@ let app: ReturnType<Koa['callback']>;
 beforeEach(() => {
   postService = {
     createPost: vi.fn(async () => ok({ post, isReplayed: false })),
-    getPost: vi.fn(async () => ok(post)),
+    getPostBy: vi.fn(async () => ok(post)),
     replacePost: vi.fn(async () => ok(post)),
     deletePost: vi.fn(async () => ok(undefined)),
-    listUserPosts: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+    getPostsBy: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
     countUserPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
     likePost: vi.fn(async () => ok(undefined)),
     unlikePost: vi.fn(async () => ok(undefined)),
     checkPostReadable: vi.fn(),
-    listFollowingFeed: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
-    listTrendingFeed: vi.fn(async () =>
+    getFollowingFeedBy: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
+    getTrendingFeedBy: vi.fn(async () =>
       ok({ posts: [post], rankedAt: new Date('2026-10-20T09:30:00.000Z'), nextOffset: 20 })
     ),
   };
@@ -165,11 +165,11 @@ describe('GET /posts/:id', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ post: postJson });
-    expect(postService.getPost).toHaveBeenCalledExactlyOnceWith(101, ivanId);
+    expect(postService.getPostBy).toHaveBeenCalledExactlyOnceWith(101, ivanId);
   });
 
   test('answers 404 POST_NOT_FOUND when the service finds no post', async () => {
-    postService.getPost.mockImplementation(async () => err({ type: 'POST_NOT_FOUND' }));
+    postService.getPostBy.mockImplementation(async () => err({ type: 'POST_NOT_FOUND' }));
 
     const response = await asIvan(request(app).get('/posts/101'));
 
@@ -183,7 +183,7 @@ describe('GET /posts/:id', () => {
       const response = await asIvan(request(app).get(`/posts/${id}`));
 
       expect(response.status).toBe(404);
-      expect(postService.getPost).not.toHaveBeenCalled();
+      expect(postService.getPostBy).not.toHaveBeenCalled();
     }
   );
 });
@@ -310,7 +310,7 @@ describe('GET /users/:id/posts', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ posts: [postJson], nextBefore: null });
-    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+    expect(postService.getPostsBy).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
       match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
       visibilities: [],
       limit: 20,
@@ -333,7 +333,7 @@ describe('GET /users/:id/posts', () => {
 
     await asIvan(request(app).get(`/users/8/posts?${filters}`));
 
-    expect(postService.listUserPosts).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
+    expect(postService.getPostsBy).toHaveBeenCalledExactlyOnceWith(8, ivanId, {
       match: {
         query: undefined,
         tagIds: [3, 4],
@@ -357,11 +357,11 @@ describe('GET /users/:id/posts', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_QUERY');
-    expect(postService.listUserPosts).not.toHaveBeenCalled();
+    expect(postService.getPostsBy).not.toHaveBeenCalled();
   });
 
   test('answers 404 USER_NOT_FOUND for a user that does not exist', async () => {
-    postService.listUserPosts.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    postService.getPostsBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const response = await asIvan(request(app).get('/users/8/posts'));
 
@@ -427,7 +427,7 @@ describe('GET /feed/following', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ posts: [postJson], nextBefore: null });
-    expect(postService.listFollowingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+    expect(postService.getFollowingFeedBy).toHaveBeenCalledExactlyOnceWith(ivanId, {
       match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
       period: 'all',
       limit: 20,
@@ -449,7 +449,7 @@ describe('GET /feed/following', () => {
 
     await asIvan(request(app).get(`/feed/following?${filters}`));
 
-    expect(postService.listFollowingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+    expect(postService.getFollowingFeedBy).toHaveBeenCalledExactlyOnceWith(ivanId, {
       match: {
         query: 'clean code',
         tagIds: [3, 4],
@@ -473,7 +473,7 @@ describe('GET /feed/following', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_QUERY');
-    expect(postService.listFollowingFeed).not.toHaveBeenCalled();
+    expect(postService.getFollowingFeedBy).not.toHaveBeenCalled();
   });
 
   test('answers 401 MISSING_ACCESS_TOKEN without an Authorization header', async () => {
@@ -494,7 +494,7 @@ describe('GET /feed/trending', () => {
       rankedAt: '2026-10-20T09:30:00.000Z',
       nextOffset: 20,
     });
-    expect(postService.listTrendingFeed).toHaveBeenCalledExactlyOnceWith(ivanId, {
+    expect(postService.getTrendingFeedBy).toHaveBeenCalledExactlyOnceWith(ivanId, {
       match: { query: undefined, tagIds: [], bookKey: undefined, areas: [] },
       period: 'week',
       offset: 0,
@@ -509,7 +509,7 @@ describe('GET /feed/trending', () => {
         .query({ rankedAt: '2026-10-20T11:30:00+02:00', offset: '20', period: 'all' })
     );
 
-    expect(postService.listTrendingFeed).toHaveBeenCalledWith(
+    expect(postService.getTrendingFeedBy).toHaveBeenCalledWith(
       ivanId,
       expect.objectContaining({
         rankedAt: new Date('2026-10-20T09:30:00.000Z'),
@@ -528,6 +528,6 @@ describe('GET /feed/trending', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.code).toBe('INVALID_QUERY');
-    expect(postService.listTrendingFeed).not.toHaveBeenCalled();
+    expect(postService.getTrendingFeedBy).not.toHaveBeenCalled();
   });
 });

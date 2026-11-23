@@ -97,7 +97,7 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
       });
     },
 
-    async listComments(
+    async getCommentsBy(
       postId: number,
       viewerId: number,
       { after, limit }: CommentPage
@@ -118,7 +118,7 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
       });
     },
 
-    async listReplies(
+    async getRepliesBy(
       commentId: number,
       viewerId: number,
       { after, limit }: CommentPage

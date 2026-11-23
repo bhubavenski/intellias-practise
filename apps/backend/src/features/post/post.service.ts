@@ -49,10 +49,10 @@ export type PostDeps = {
     | 'findTrendingPosts'
     | 'countWallPosts'
   >;
-  userService: Pick<UserService, 'getUserById'>;
+  userService: Pick<UserService, 'getUserBy'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
-  imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
-  bookService: Pick<BookService, 'findBookId'>;
+  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
+  bookService: Pick<BookService, 'getBookIdBy'>;
   contentLikeRepo: Pick<ReturnType<typeof createContentLikeRepo>, 'like' | 'unlike'>;
 };
 
@@ -113,7 +113,7 @@ export function createPostService({
     },
 
     /** A post that the viewer may not read isn't found, so that its existence isn't told. */
-    async getPost(postId: number, viewerId: number): Promise<Result<Post, PostNotFound>> {
+    async getPostBy(postId: number, viewerId: number): Promise<Result<Post, PostNotFound>> {
       const found = await postRepo.findPosts({ viewerId, postIds: [postId] });
       const post = found.unwrapOr([]).at(0);
       return post ? ok(post) : err(POST_NOT_FOUND);
@@ -198,13 +198,13 @@ export function createPostService({
     },
 
     /** The author's posts that the viewer may read, and that match the filters. */
-    async listUserPosts(
+    async getPostsBy(
       authorId: number,
       viewerId: number,
       wallPage: WallPage
     ): Promise<Result<Wall, UserNotFound>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(authorId);
+        yield* await userService.getUserBy(authorId);
 
         // One more than the page, to tell whether there's a next one.
         const found = yield* await postRepo.findPosts({
@@ -229,7 +229,7 @@ export function createPostService({
       wallFilters: WallFilters
     ): Promise<Result<WallCounts, UserNotFound>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(userId);
+        yield* await userService.getUserBy(userId);
 
         const counts = yield* await postRepo.countWallPosts({
           viewerId,
@@ -246,7 +246,7 @@ export function createPostService({
      * The public posts and reposts of the users the viewer follows, and those for their
      * followers, the newest first.
      */
-    async listFollowingFeed(
+    async getFollowingFeedBy(
       viewerId: number,
       feedPage: FollowingFeedPage
     ): Promise<Result<FollowingFeed, never>> {
@@ -270,7 +270,7 @@ export function createPostService({
      * Every user's public posts, the ones that draw the most attention first. The first page
      * counts the places up to now; the next ones up to the first page's `rankedAt`.
      */
-    async listTrendingFeed(
+    async getTrendingFeedBy(
       viewerId: number,
       feedPage: TrendingFeedPage
     ): Promise<Result<TrendingFeed, never>> {
@@ -320,7 +320,7 @@ export function createPostService({
   ): Promise<Result<void, UnknownImage>> {
     if (coverImageId === null) return ok(undefined);
 
-    const image = await imageService.getOwnImage(coverImageId, authorId);
+    const image = await imageService.getOwnImageBy(coverImageId, authorId);
     return image.map(() => undefined);
   }
 
@@ -347,7 +347,7 @@ export function createPostService({
 
   async function findBookId(bookKey: string | null): Promise<Result<number | null, UnknownBook>> {
     if (bookKey === null) return ok(null);
-    return bookService.findBookId(bookKey);
+    return bookService.getBookIdBy(bookKey);
   }
 
   async function findPublishedPost(

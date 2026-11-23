@@ -14,7 +14,7 @@ let tagService: Mocked<TagService>;
 let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
-  tagService = { searchTags: vi.fn(async () => ok(tags)), findOrCreateTags: vi.fn() };
+  tagService = { getTagsBy: vi.fn(async () => ok(tags)), findOrCreateTags: vi.fn() };
   app = createApp({ tagService }).callback();
 });
 
@@ -28,13 +28,13 @@ describe('GET /tags', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ tags });
-    expect(tagService.searchTags).toHaveBeenCalledExactlyOnceWith('software architec', 10);
+    expect(tagService.getTagsBy).toHaveBeenCalledExactlyOnceWith('software architec', 10);
   });
 
   test('passes the limit from the query string', async () => {
     await searchTags({ query: 'law', limit: '20' });
 
-    expect(tagService.searchTags).toHaveBeenCalledExactlyOnceWith('law', 20);
+    expect(tagService.getTagsBy).toHaveBeenCalledExactlyOnceWith('law', 20);
   });
 
   test('answers 400 INVALID_QUERY for a query under 2 characters, without searching', async () => {
@@ -46,7 +46,7 @@ describe('GET /tags', () => {
       message: 'Invalid query',
       issues: [expect.objectContaining({ path: ['query'] })],
     });
-    expect(tagService.searchTags).not.toHaveBeenCalled();
+    expect(tagService.getTagsBy).not.toHaveBeenCalled();
   });
 
   test('answers 400 INVALID_QUERY for a limit over 20', async () => {

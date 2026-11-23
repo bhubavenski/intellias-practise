@@ -14,9 +14,9 @@ let app: ReturnType<Koa['callback']>;
 
 beforeEach(() => {
   userService = {
-    getUser: vi.fn(),
-    getUserById: vi.fn(),
-    getAccount: vi.fn(),
+    getUserWithPasswordHashBy: vi.fn(),
+    getUserBy: vi.fn(),
+    getAccountBy: vi.fn(),
     createUser: vi.fn(),
     updateEmail: vi.fn(),
     deleteAccount: vi.fn(),
@@ -36,17 +36,17 @@ describe('GET /me', () => {
   };
 
   test('returns 200 with the user the access token was issued to, with their email', async () => {
-    userService.getAccount.mockImplementation(async () => ok(account));
+    userService.getAccountBy.mockImplementation(async () => ok(account));
 
     const response = await request(app).get('/me').set('Authorization', `Bearer ${accessToken}`);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ user: account });
-    expect(userService.getAccount).toHaveBeenCalledExactlyOnceWith(7);
+    expect(userService.getAccountBy).toHaveBeenCalledExactlyOnceWith(7);
   });
 
   test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
-    userService.getAccount.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    userService.getAccountBy.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
 
     const response = await request(app).get('/me').set('Authorization', `Bearer ${accessToken}`);
 
@@ -62,12 +62,12 @@ describe('GET /me', () => {
       code: 'MISSING_ACCESS_TOKEN',
       message: 'Missing or malformed Authorization header',
     });
-    expect(userService.getAccount).not.toHaveBeenCalled();
+    expect(userService.getAccountBy).not.toHaveBeenCalled();
   });
 
   test('answers an unexpected error with a generic 500', async () => {
     vi.spyOn(logger, 'error').mockImplementation(() => logger);
-    userService.getAccount.mockImplementation(async () => {
+    userService.getAccountBy.mockImplementation(async () => {
       throw new Error('connection lost');
     });
 

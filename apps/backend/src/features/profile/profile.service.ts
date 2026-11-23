@@ -33,9 +33,9 @@ import type { createUserFollowRepo } from './user-follow.repo.ts';
 import type { createUserSearchRepo } from './user-search.repo.ts';
 
 export type ProfileDeps = {
-  userService: Pick<UserService, 'getUserById' | 'getAccount'>;
+  userService: Pick<UserService, 'getUserBy' | 'getAccountBy'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
-  imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
+  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
   profileImageRepo: Pick<
     ReturnType<typeof createProfileImageRepo>,
     'findByUser' | 'replaceForUser'
@@ -70,9 +70,9 @@ export function createProfileService({
 }: ProfileDeps) {
   return {
     /** The email is shown when the user made it public, or to the user themself. */
-    async getProfile(userId: number, viewerId: number): Promise<Result<Profile, UserNotFound>> {
+    async getProfileBy(userId: number, viewerId: number): Promise<Result<Profile, UserNotFound>> {
       return safeTry(async function* () {
-        const account = yield* await userService.getAccount(userId);
+        const account = yield* await userService.getAccountBy(userId);
         const images = yield* await profileImageRepo.findByUser(userId);
         // The user was deleted after their account was read.
         if (images === undefined) return err(USER_NOT_FOUND);
@@ -104,7 +104,7 @@ export function createProfileService({
       });
     },
 
-    async searchUsers(
+    async getUsersBy(
       viewerId: number,
       { search, offset, limit }: UserSearchPage
     ): Promise<Result<UserList, never>> {
@@ -123,7 +123,7 @@ export function createProfileService({
      */
     async replaceInterests(userId: number, names: string[]): Promise<Result<Tag[], UserNotFound>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(userId);
+        yield* await userService.getUserBy(userId);
         const userTags = yield* await tagService.findOrCreateTags(names);
 
         const tagIds = userTags.map((tag) => tag.id);
@@ -145,7 +145,7 @@ export function createProfileService({
       authorIds: number[]
     ): Promise<Result<Author[], UserNotFound | UnknownAuthor>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(userId);
+        yield* await userService.getUserBy(userId);
 
         const replaced = await followedAuthorRepo.replaceForUser(userId, [...new Set(authorIds)]);
         if (replaced.isErr()) {
@@ -172,7 +172,7 @@ export function createProfileService({
       return ok(undefined);
     },
 
-    async listFollowing(
+    async getFollowedUsersBy(
       followerId: number,
       { offset, limit }: FollowingPage
     ): Promise<Result<FollowedUserList, never>> {
@@ -190,7 +190,7 @@ export function createProfileService({
      * Unfollowing a user who isn't followed changes nothing.
      */
     async unfollowUser(followerId: number, followedId: number): Promise<Result<void, UnknownUser>> {
-      const user = await userService.getUserById(followedId);
+      const user = await userService.getUserBy(followedId);
       if (user.isErr()) return err(UNKNOWN_USER);
 
       await userFollowRepo.unfollow(followerId, followedId);
@@ -206,7 +206,7 @@ export function createProfileService({
       links: SocialLinks
     ): Promise<Result<SocialLinks, UserNotFound>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(userId);
+        yield* await userService.getUserBy(userId);
 
         const replaced = await socialLinkRepo.replaceForUser(userId, links);
         // INVALID_REF on userId: the user was deleted after the check.
@@ -232,9 +232,9 @@ export function createProfileService({
       imageId: string | null
     ): Promise<Result<Image | null, UserNotFound | UnknownImage>> {
       return safeTry(async function* () {
-        yield* await userService.getUserById(userId);
+        yield* await userService.getUserBy(userId);
         let image: Image | null = null;
-        if (imageId !== null) image = yield* await imageService.getOwnImage(imageId, userId);
+        if (imageId !== null) image = yield* await imageService.getOwnImageBy(imageId, userId);
 
         const replaced = await profileImageRepo.replaceForUser(userId, slot, imageId);
         // INVALID_REF on the image: it was deleted after the check.

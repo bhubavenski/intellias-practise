@@ -22,11 +22,11 @@ type BookError =
   | ServiceError<
       Pick<
         BookService,
-        | 'searchBooks'
+        | 'getBooksBy'
         | 'countBooks'
         | 'recommendBooks'
-        | 'getBook'
-        | 'listReviews'
+        | 'getBookBy'
+        | 'getReviewsBy'
         | 'saveReview'
         | 'deleteReview'
       >
@@ -65,7 +65,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
   router.get('/books', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const { filters, sort, limit, offset } = yield* parseQuery(ctx.query, bookListQuerySchema);
-      return await bookService.searchBooks(filters, sort, limit, offset);
+      return await bookService.getBooksBy(filters, sort, limit, offset);
     });
 
     logicResult.match(
@@ -113,7 +113,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
     // A key that can't be a book's is answered like a key the catalog doesn't have.
     if (!key.success) return sendBookError(ctx, BOOK_NOT_FOUND);
 
-    const result = await bookService.getBook(key.data, ctx.state.auth.userId);
+    const result = await bookService.getBookBy(key.data, ctx.state.auth.userId);
 
     result.match(
       (book) => {
@@ -130,7 +130,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
     const logicResult = await safeTry(async function* () {
       const { before, limit } = yield* parseQuery(ctx.query, reviewPageQuerySchema);
-      return await bookService.listReviews(key.data, before, limit);
+      return await bookService.getReviewsBy(key.data, before, limit);
     });
 
     logicResult.match(
