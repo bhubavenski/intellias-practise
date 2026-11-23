@@ -173,13 +173,14 @@ function postsErrorMessage(error: ListUserPostsError | RefreshError | CallError)
   if ('type' in error) return callErrorMessage(error);
 
   switch (error.code) {
+    case 'USER_NOT_FOUND':
+      return 'This reader no longer exists.';
     case 'MISSING_ACCESS_TOKEN':
     case 'ACCESS_TOKEN_EXPIRED':
     case 'INVALID_ACCESS_TOKEN':
     case 'MISSING_REFRESH_TOKEN':
     case 'REFRESH_TOKEN_EXPIRED':
     case 'INVALID_REFRESH_TOKEN':
-    case 'USER_NOT_FOUND':
       return SESSION_ENDED;
     case 'INVALID_QUERY':
     case 'INVALID_BODY':

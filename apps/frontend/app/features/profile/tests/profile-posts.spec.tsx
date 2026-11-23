@@ -469,4 +469,16 @@ describe("ProfilePosts", () => {
       ),
     );
   });
+
+  test("notifies that the reader no longer exists, not that the session ended, when the API answers USER_NOT_FOUND", async () => {
+    vi.mocked(fetchUserPosts).mockReturnValue(
+      errAsync({ code: "USER_NOT_FOUND", message: "User not found" }),
+    );
+
+    renderPosts();
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith("This reader no longer exists."),
+    );
+  });
 });
