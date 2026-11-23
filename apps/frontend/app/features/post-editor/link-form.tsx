@@ -59,7 +59,7 @@ export function LinkForm({ initialUrl, onSave, onCancel }: LinkFormProps) {
     const trimmedUrl = url.trim();
     const parsed = linkUrlSchema.safeParse(trimmedUrl);
     if (parsed.success) onSave(trimmedUrl);
-    else setError('Enter an address that starts with https://');
+    else setError('Enter an address that starts with https:// or http://');
   }
 
   function cancelOnEscape(event: KeyboardEvent) {

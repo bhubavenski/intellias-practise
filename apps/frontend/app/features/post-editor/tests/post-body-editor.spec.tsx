@@ -285,7 +285,7 @@ describe('PostBodyEditor', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Link' }));
       await userEvent.type(screen.getByRole('textbox', { name: 'Link address' }), 'javascript:alert(1){Enter}');
 
-      screen.getByText('Enter an address that starts with https://');
+      screen.getByText('Enter an address that starts with https:// or http://');
       expect(lastMarkdown()).toBe('Read the book');
     });
   });
