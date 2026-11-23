@@ -38,7 +38,7 @@ Writing a post touches three tables, so [post.repo.ts](./post.repo.ts) does it i
 | A user who follows the author    | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
 | Another signed-in user           | reads and likes; an edit or a delete gets 403 `NOT_POST_AUTHOR` | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist     | gets 404 `POST_NOT_FOUND`, as for a post that doesn't exist |
 
-The rule is one SQL condition, `readableBy` in [post.repo.ts](./post.repo.ts), which the walls, the feeds, the search and `findAccess` share, so a post that a user may not read is never listed, found or opened. A follow is a row of `user_follow_xref` from the [profile module](../profile/Profile.md): who unfollows a user stops seeing their posts for followers at once.
+The rule is one SQL condition, `readableBy` in [post.repo.ts](./post.repo.ts), which the walls, the feeds, the search and `findPostForPermissionCheck()` share, so a post that a user may not read is never listed, found or opened. A follow is a row of `user_follow_xref` from the [profile module](../profile/Profile.md): who unfollows a user stops seeing their posts for followers at once.
 
 A like is a row of `content_like_xref`: a second like of the same post changes nothing, and so does taking back a like that isn't there. A post counts its likes and its comments, with the replies, and tells the viewer whether they like it. The [comment module](../comment/Comment.md) asks `checkPostReadable` before it shows or writes a post's comments.
 

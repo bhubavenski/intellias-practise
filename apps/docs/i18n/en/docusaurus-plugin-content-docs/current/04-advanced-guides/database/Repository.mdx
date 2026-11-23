@@ -31,7 +31,7 @@ Without a separate layer, this work falls on every service (`*.service.ts`) that
 
 This spreads database details through the application's logic. If a migration renames a constraint, the services that know the old name stop recognizing it, and the compiler notices nothing. The reader then gets a 500 instead of an answer that the name is taken.
 
-The repository layer keeps this knowledge in one place. Every repository extends the `BaseRepo` class and runs its queries through its helper methods. They return an error that says in the application's words what happened, for example `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. PostgreSQL's codes and the constraint names stay in the layer.
+The repository layer keeps this knowledge in one place. Every repository is made by a function, for example `createUserRepo(db)`, which takes the database. It runs its queries through the helper methods that `createRepoHelpers(table)` gives it. They return an error that says in the application's words what happened, for example `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. PostgreSQL's codes and the constraint names stay in the layer.
 
 ```mermaid
 flowchart LR
@@ -51,7 +51,7 @@ flowchart LR
         US2["user.service.ts<br/>DUPLICATE_KEY, key: name"]
         PS2["post.service.ts<br/>INVALID_REF, key: repostOfId"]
         IS2["image.service.ts<br/>IN_USE"]
-        BASE["BaseRepo<br/>PostgreSQL's codes<br/>and the constraint catalog"]
+        BASE["createRepoHelpers<br/>PostgreSQL's codes<br/>and the constraint catalog"]
         PG2[("PostgreSQL")]
         US2 --> BASE
         PS2 --> BASE
@@ -68,7 +68,7 @@ A request from the browser passes through a controller, a service and a reposito
 flowchart TB
     C["Controller · auth.controller.ts<br/>409 USER_TAKEN"]
     S["Service · user.service.ts<br/>NAME_TAKEN"]
-    R["Repository · user.repo.ts and BaseRepo<br/>DUPLICATE_KEY, entity: user, key: name"]
+    R["Repository · user.repo.ts and repo-helpers.ts<br/>DUPLICATE_KEY, entity: user, key: name"]
     D[("PostgreSQL<br/>23505, user_name_key")]
 
     C -->|calls| S
@@ -128,7 +128,7 @@ This split is a decision, not a limit of the layer: any error can become expecte
 
 ## How an error travels
 
-The repository doesn't catch errors itself: it passes every query as a function to one of `BaseRepo`'s helper methods, `write` or `run`. The helper runs the query, and if it fails, handles the error in four steps:
+The repository doesn't catch errors itself: it passes every query as a function to one of the helper methods `write` and `run`, which it gets from `createRepoHelpers(table)`. The helper runs the query, and if it fails, handles the error in four steps:
 
 1. It gives the error a type that doesn't depend on the table, for example `DUPLICATE_KEY` for code `23505`. `db-error.ts` does this.
 2. It checks whether it has a handler for that type. `write` has handlers for a taken unique value and for a foreign key that points to a missing row, while `run` has only the handlers the repository gives it.
@@ -139,7 +139,7 @@ The repository doesn't catch errors itself: it passes every query as a function 
 flowchart TD
     SVC["Service<br/>calls a repository method"]
     REPO["Repository<br/>passes the query to a helper"]
-    BASE["BaseRepo<br/>write or run"]
+    BASE["repo-helpers.ts<br/>write or run"]
     PG[("PostgreSQL")]
     OK(["ok with the result → the service"])
     DBERR["db-error.ts<br/>PostgreSQL code → the error's type"]
@@ -230,34 +230,33 @@ That's why the service always handles the `key: undefined` case too. `user.servi
 
 `apps/backend/src/features/user/user.repo.ts` is a complete example. Every repository follows these rules:
 
-- The class extends `BaseRepo` and passes its table's name to `super`, for example `super('user')`. From it, the layer knows which table the errors are on and which keys they can name. This is the only required part.
-- The queries are written with Kysely through `this.db`. In a transaction, `this.db` is the transaction itself.
+- The repository is a function, for example `createUserRepo(db)`, which takes the database and returns an object with the repository's methods. The app calls it in `create-app.ts` with the database, and in a transaction it gets the transaction itself.
+- The function passes its table's name to `createRepoHelpers`, for example `createRepoHelpers('user')`. From it, the layer knows which table the errors are on and which keys they can name. This is the only required part. The call gives the repository the helper methods `write` and `run`, and `errors`, which builds the errors.
+- The queries are written with Kysely through the `db` that the function got.
 - Every query is passed as a function to a helper, which returns a `Result`. The value is shaped for the service with `.map`.
 - The keys aren't listed by hand, because the helpers read them from the constraint catalog.
-- The methods are written as class methods, not as arrow function properties. The helpers put the calling method's name in their messages, and an arrow function has no such name.
-- The module creates one instance of the class, for example `userRepo`, which is passed to the service when it's created.
+- The methods are written as methods of the returned object, and the inner queries as `function` declarations under the `return`. The helpers put the calling function's name in their messages, and an arrow function has no such name. When a helper is called inside an arrow function, for example in `transaction(db, (trx) => run(…))`, pass it `{ debugLabel }`.
+- The module exports the function. `create-app.ts` makes the repository with it, for example `createUserRepo(db)`, and passes it to the service when it's created.
 
 The shortest repository looks like this:
 
 ```ts
-class TagRepo extends BaseRepo<'tag'> {
-  constructor() {
-    super('tag');
-  }
+export function createTagRepo(db: Kysely<DB>) {
+  const { run } = createRepoHelpers('tag');
 
-  findById(id: number) {
-    return this.run(() =>
-      this.db.selectFrom('tag').select(['id', 'name']).where('id', '=', id).executeTakeFirst()
-    );
-  }
+  return {
+    findById(tagId: number) {
+      return run(() =>
+        db.selectFrom('tag').select(['id', 'name']).where('id', '=', tagId).executeTakeFirst()
+      );
+    },
+  };
 }
-
-export const tagRepo = new TagRepo();
 ```
 
 ### `write` or `run`
 
-`BaseRepo` has two helpers, which differ in the errors they return:
+`createRepoHelpers` gives two helpers, which differ in the errors they return:
 
 | Helper | For | Returns as `err` | Other errors |
 |---|---|---|---|
@@ -277,18 +276,18 @@ When a method can violate only some of the keys, name them in `write`'s `unique`
 
 ### An error on delete
 
-A `DELETE` returns an error only when another row still points to the deleted one through a foreign key with `RESTRICT`. With `CASCADE` and `SET NULL` the delete goes through (see [What happens on delete](./Schema.mdx#what-happens-on-delete)). To return this error, the method gives `run` a handler that builds it with `this.errors`. This is how `image.repo.ts` keeps an image from being deleted while it's an avatar or a cover:
+A `DELETE` returns an error only when another row still points to the deleted one through a foreign key with `RESTRICT`. With `CASCADE` and `SET NULL` the delete goes through (see [What happens on delete](./Schema.mdx#what-happens-on-delete)). To return this error, the method gives `run` a handler that builds it with `errors`. This is how `image.repo.ts` keeps an image from being deleted while it's an avatar or a cover:
 
 ```ts
 delete(id: string) {
-  return this.run(
-    () => this.db.deleteFrom('image').where('id', '=', id).execute(),
-    { handlers: { FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error) } }
+  return run(
+    () => db.deleteFrom('image').where('id', '=', id).execute(),
+    { handlers: { FOREIGN_KEY_VIOLATION: (e) => errors.toInUse(e.error) } }
   );
-}
+},
 ```
 
-`this.errors` builds the repository's errors for its table and finds the key in the catalog. `write` uses it on its own, and in `run` you call it in the handler.
+`errors` builds the repository's errors for its table and finds the key in the catalog. `write` uses it on its own, and in `run` you call it in the handler.
 
 ### The errors a service gets
 
@@ -337,17 +336,18 @@ sequenceDiagram
 A sketch of such a transaction:
 
 ```ts
-const result = await transaction(async (trx) => {
-  const created = await contentRepo.withDb(trx).create(content);
+const result = await transaction(db, async (trx) => {
+  const created = await createContentRepo(trx).create(content);
   if (created.isErr()) return created;
 
-  return postRepo.withDb(trx).insertPost({ ...post, contentId: created.value });
+  return insertPost(trx, { ...post, contentId: created.value });
 });
 ```
 
 A transaction follows these rules:
 
-- `repo.withDb(trx)` returns a copy of the repository whose queries run through the transaction. The repository itself is unchanged, so the queries of other calls don't join the transaction.
+- `transaction(db, work)` starts the transaction on `db` and gives the function the transaction itself, `trx`.
+- A repository joins the transaction when the function that makes it gets `trx` instead of `db`, for example `createContentRepo(trx)`. The repositories made with `db` stay outside it, so the queries of other calls don't join the transaction.
 - The transaction commits (`COMMIT`) when the function returns `ok`, and rolls back (`ROLLBACK`) when it returns `err` or throws.
 - After a failed query, PostgreSQL refuses every following query in the same transaction. So an `err` from a repository can't be recovered from inside it: return it and let the transaction end.
 
@@ -364,9 +364,9 @@ The change touches up to four files in `apps/backend/src/lib/repo/`. For a viola
 1. In `db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
 2. In `repo-error.ts`, add the error the service will see, for example `InvalidValue` with the key it's on. Add it to `RepoError` and export it from `index.ts`.
 3. In `entity-error-mapper.ts`, add a method that builds it, for example `toInvalidValue`. The catalog is needed only when the error names a key. It lists only unique and foreign keys, so for `CHECK` constraints you also have to extend its generator, `apps/backend/src/db/scripts/generate-constraints.script.ts`.
-4. In `base-repo.ts`, add a handler to `write` if any write can get the error.
+4. In `repo-helpers.ts`, add a handler to `write` if any write can get the error.
 
-If only some methods need the error, skip the fourth step: they return it through `run`, with a handler that calls the new method of `this.errors`.
+If only some methods need the error, skip the fourth step: they return it through `run`, with a handler that calls the new method of `errors`.
 
 ## Logs
 

@@ -1,11 +1,11 @@
-# EntityErrorMapper
+# Entity error mapper
 
 [← Repo layer](./Repo.md)
 
 [entity-error-mapper.ts](./entity-error-mapper.ts) turns a driver error into a `RepoError` that names the entity and what the error is about: `user_name_key` becomes `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. For `DUPLICATE_KEY` and `INVALID_REF` that's one of the entity's keys; for `IN_USE` it's the table that still references the row. It's the third stage of [how an error travels](./Repo.md#how-an-error-travels), and the part that keeps constraint names out of the services.
 
 1. [Where it sits](#where-it-sits)
-2. [Why it's a separate class](#why-its-a-separate-class)
+2. [Why it's apart from the helpers](#why-its-apart-from-the-helpers)
 3. [Why it needs the constraint catalog](#why-it-needs-the-constraint-catalog)
 4. [The three builders](#the-three-builders)
 5. [Example](#example)
@@ -16,17 +16,17 @@
 
 ## Where it sits
 
-- Each repo has one, built by `BaseRepo`'s constructor for the repo's table and kept in `this.errors`.
+- Each repo has one for its table: `createRepoHelpers(table)` makes it with `createEntityErrorMapper(table)` and gives it to the repo as `errors`.
 - `write` calls it for the errors it returns. A repo calls it itself in a `run` handler.
 - It isn't exported from [index.ts](./index.ts): services see only the errors it builds, never the mapper.
 - It only sees the errors a helper expects. Today those are all unique and foreign key violations ([what counts as expected](./Repo.md#what-counts-as-expected)), which is why all of its builders read the constraint catalog. Deadlocks, timeouts, lost connections and the rest are thrown before they reach it.
 
-## Why it's a separate class
+## Why it's apart from the helpers
 
-`BaseRepo` decides _whether_ an error is expected, i.e. which `NormalizedDbError` types a helper returns. The mapper decides _what the error says_: which entity, and what it's about. Keeping the two apart means:
+The helpers `write` and `run` decide _whether_ an error is expected, i.e. which `NormalizedDbError` types they return. The mapper decides _what the error says_: which entity, and what it's about. Keeping the two apart means:
 
-- `run` handlers build the same errors as `write` (`this.errors.toDuplicateKey(...)`), without a second copy of the lookup;
-- the class is bound to one table (`EntityErrorMapper<'user'>`), so `entity` is always right, and it accepts only that table's keys.
+- `run` handlers build the same errors as `write` (`errors.toDuplicateKey(...)`), without a second copy of the lookup;
+- the mapper is bound to one table (`createEntityErrorMapper('user')`), so `entity` is always right, and it accepts only that table's keys.
 
 ## Why it needs the constraint catalog
 
@@ -63,9 +63,9 @@ All three take the driver error (`DatabaseError`) as their first argument, and e
 ## Example
 
 ```ts
-// in UserRepo, after an insert with a taken name
+// in createUserRepo(db), after an insert with a taken name
 // error: DatabaseError { code: '23505', constraint: 'user_name_key', ... }
-this.errors.toDuplicateKey(error);
+errors.toDuplicateKey(error);
 // { type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause: error }
 ```
 

@@ -31,7 +31,7 @@
 
 Така подробностите на базата се разпиляват из логиката на приложението. Ако миграция преименува ограничение, услугите, които познават старото име, спират да го разпознават, а компилаторът не забелязва нищо. Читателят тогава получава 500 вместо отговор, че името е заето.
 
-Repository слоят събира тези знания на едно място. Всяко repository наследява класа `BaseRepo` и пуска заявките си през неговите помощни методи. Те връщат грешка, която казва с думите на приложението какво се е случило, например `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. Кодовете на PostgreSQL и имената на ограниченията остават в слоя.
+Repository слоят събира тези знания на едно място. Всяко repository се създава от функция, например `createUserRepo(db)`, която получава базата данни. То пуска заявките си през помощните методи, които му дава `createRepoHelpers(table)`. Те връщат грешка, която казва с думите на приложението какво се е случило, например `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. Кодовете на PostgreSQL и имената на ограниченията остават в слоя.
 
 ```mermaid
 flowchart LR
@@ -51,7 +51,7 @@ flowchart LR
         US2["user.service.ts<br/>DUPLICATE_KEY, key: name"]
         PS2["post.service.ts<br/>INVALID_REF, key: repostOfId"]
         IS2["image.service.ts<br/>IN_USE"]
-        BASE["BaseRepo<br/>кодовете на PostgreSQL<br/>и каталогът на ограниченията"]
+        BASE["createRepoHelpers<br/>кодовете на PostgreSQL<br/>и каталогът на ограниченията"]
         PG2[("PostgreSQL")]
         US2 --> BASE
         PS2 --> BASE
@@ -68,7 +68,7 @@ flowchart LR
 flowchart TB
     C["Контролер · auth.controller.ts<br/>409 USER_TAKEN"]
     S["Услуга · user.service.ts<br/>NAME_TAKEN"]
-    R["Repository · user.repo.ts и BaseRepo<br/>DUPLICATE_KEY, entity: user, key: name"]
+    R["Repository · user.repo.ts и repo-helpers.ts<br/>DUPLICATE_KEY, entity: user, key: name"]
     D[("PostgreSQL<br/>23505, user_name_key")]
 
     C -->|извиква| S
@@ -128,7 +128,7 @@ flowchart TB
 
 ## Как минава една грешка
 
-Repository-то не хваща грешките само: то подава всяка заявка като функция на един от помощните методи на `BaseRepo`, `write` или `run`. Помощният метод изпълнява заявката, а ако тя се провали, обработва грешката в четири стъпки:
+Repository-то не хваща грешките само: то подава всяка заявка като функция на един от помощните методи `write` и `run`, които получава от `createRepoHelpers(table)`. Помощният метод изпълнява заявката, а ако тя се провали, обработва грешката в четири стъпки:
 
 1. Дава на грешката тип, който не зависи от таблицата, например `DUPLICATE_KEY` за код `23505`. Това прави `db-error.ts`.
 2. Проверява дали има обработчик за този тип. `write` има обработчици за заета уникална стойност и за външен ключ, който сочи към липсващ ред, а `run` има само обработчиците, които repository-то му подаде.
@@ -139,7 +139,7 @@ Repository-то не хваща грешките само: то подава в�
 flowchart TD
     SVC["Услуга<br/>извиква метод на repository-то"]
     REPO["Repository<br/>подава заявката на помощен метод"]
-    BASE["BaseRepo<br/>write или run"]
+    BASE["repo-helpers.ts<br/>write или run"]
     PG[("PostgreSQL")]
     OK(["ok с резултата → услугата"])
     DBERR["db-error.ts<br/>код на PostgreSQL → тип на грешката"]
@@ -230,34 +230,33 @@ flowchart LR
 
 Пълен пример е `apps/backend/src/features/user/user.repo.ts`. Всяко repository спазва следните правила:
 
-- Класът наследява `BaseRepo` и подава името на таблицата си на `super`, например `super('user')`. От него слоят знае на коя таблица са грешките и кои ключове може да назоват. Това е единственото задължително нещо.
-- Заявките се пишат с Kysely през `this.db`. В транзакция `this.db` е самата транзакция.
+- Repository-то е функция, например `createUserRepo(db)`, която получава базата данни и връща обект с методите на repository-то. Приложението я извиква в `create-app.ts` с базата, а в транзакция тя получава самата транзакция.
+- Функцията подава името на таблицата си на `createRepoHelpers`, например `createRepoHelpers('user')`. От него слоят знае на коя таблица са грешките и кои ключове може да назоват. Това е единственото задължително нещо. Извикването дава на repository-то помощните методи `write` и `run`, както и `errors`, който построява грешките.
+- Заявките се пишат с Kysely през `db`, който функцията е получила.
 - Всяка заявка се подава като функция на помощен метод, който връща `Result`. Стойността се оформя за услугата с `.map`.
 - Ключовете не се изброяват ръчно, защото помощните методи ги четат от каталога на ограниченията.
-- Методите се пишат като методи на класа, а не като свойства със стрелкови функции. Помощните методи слагат името на извикващия метод в съобщенията си, а стрелковата функция няма такова име.
-- Модулът създава една инстанция на класа, например `userRepo`, която се подава на услугата при създаването ѝ.
+- Методите се пишат като методи на върнатия обект, а вътрешните заявки като функции с `function` под `return`. Помощните методи слагат името на извикващата функция в съобщенията си, а стрелковата функция няма такова име. Когато помощен метод се извиква в стрелкова функция, например в `transaction(db, (trx) => run(…))`, подайте му `{ debugLabel }`.
+- Модулът експортира функцията. `create-app.ts` създава с нея repository-то, например `createUserRepo(db)`, и го подава на услугата при създаването ѝ.
 
 Най-краткото repository изглежда така:
 
 ```ts
-class TagRepo extends BaseRepo<'tag'> {
-  constructor() {
-    super('tag');
-  }
+export function createTagRepo(db: Kysely<DB>) {
+  const { run } = createRepoHelpers('tag');
 
-  findById(id: number) {
-    return this.run(() =>
-      this.db.selectFrom('tag').select(['id', 'name']).where('id', '=', id).executeTakeFirst()
-    );
-  }
+  return {
+    findById(tagId: number) {
+      return run(() =>
+        db.selectFrom('tag').select(['id', 'name']).where('id', '=', tagId).executeTakeFirst()
+      );
+    },
+  };
 }
-
-export const tagRepo = new TagRepo();
 ```
 
 ### `write` или `run`
 
-`BaseRepo` има два помощни метода, които се различават по това кои грешки връщат:
+`createRepoHelpers` дава два помощни метода, които се различават по това кои грешки връщат:
 
 | Метод | За | Връща като `err` | Останалите грешки |
 |---|---|---|---|
@@ -277,18 +276,18 @@ export const tagRepo = new TagRepo();
 
 ### Грешка при изтриване
 
-`DELETE` връща грешка само когато друг ред още сочи към изтрития с външен ключ с `RESTRICT`. При `CASCADE` и `SET NULL` изтриването минава (вижте [Какво става при изтриване](./Schema.mdx#какво-става-при-изтриване)). За да върне тази грешка, методът подава на `run` обработчик, който я построява с `this.errors`. Така `image.repo.ts` не изтрива изображение, докато то е аватар или корица:
+`DELETE` връща грешка само когато друг ред още сочи към изтрития с външен ключ с `RESTRICT`. При `CASCADE` и `SET NULL` изтриването минава (вижте [Какво става при изтриване](./Schema.mdx#какво-става-при-изтриване)). За да върне тази грешка, методът подава на `run` обработчик, който я построява с `errors`. Така `image.repo.ts` не изтрива изображение, докато то е аватар или корица:
 
 ```ts
 delete(id: string) {
-  return this.run(
-    () => this.db.deleteFrom('image').where('id', '=', id).execute(),
-    { handlers: { FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error) } }
+  return run(
+    () => db.deleteFrom('image').where('id', '=', id).execute(),
+    { handlers: { FOREIGN_KEY_VIOLATION: (e) => errors.toInUse(e.error) } }
   );
-}
+},
 ```
 
-`this.errors` построява грешките на repository-то за неговата таблица и намира ключа в каталога. `write` го използва сам, а в `run` го извиквате в обработчика.
+`errors` построява грешките на repository-то за неговата таблица и намира ключа в каталога. `write` го използва сам, а в `run` го извиквате в обработчика.
 
 ### Грешките, които получава услугата
 
@@ -337,17 +336,18 @@ sequenceDiagram
 Скица на такава транзакция:
 
 ```ts
-const result = await transaction(async (trx) => {
-  const created = await contentRepo.withDb(trx).create(content);
+const result = await transaction(db, async (trx) => {
+  const created = await createContentRepo(trx).create(content);
   if (created.isErr()) return created;
 
-  return postRepo.withDb(trx).insertPost({ ...post, contentId: created.value });
+  return insertPost(trx, { ...post, contentId: created.value });
 });
 ```
 
 Транзакцията работи по следните правила:
 
-- `repo.withDb(trx)` връща копие на repository-то, чиито заявки минават през транзакцията. Самото repository не се променя, така че заявките на другите извиквания не влизат в нея.
+- `transaction(db, work)` започва транзакцията в `db` и подава на функцията самата транзакция, `trx`.
+- Repository влиза в транзакцията, когато функцията, която го създава, получи `trx` вместо `db`, например `createContentRepo(trx)`. Repository-тата, създадени с `db`, остават извън нея, така че заявките на другите извиквания не влизат в транзакцията.
 - Транзакцията се потвърждава (`COMMIT`), когато функцията върне `ok`, и се отменя (`ROLLBACK`), когато върне `err` или хвърли грешка.
 - След неуспешна заявка PostgreSQL отказва всички следващи заявки в същата транзакция. Затова `err` от repository не може да бъде поправен вътре в нея: върнете го и оставете транзакцията да приключи.
 
@@ -364,9 +364,9 @@ const result = await transaction(async (trx) => {
 1. В `db-error.ts` дайте тип на кода, например `CHECK_VIOLATION` за `23514`. Пропуснете стъпката, ако типът вече съществува, като `TIMEOUT_ERROR`.
 2. В `repo-error.ts` добавете грешката, която ще вижда услугата, например `InvalidValue` с ключа, на който е. Добавете я в `RepoError` и я експортирайте от `index.ts`.
 3. В `entity-error-mapper.ts` добавете метод, който я построява, например `toInvalidValue`. Каталогът е нужен само когато грешката назовава ключ. Той изброява само уникалните и външните ключове, затова за проверките `CHECK` трябва да разширите и генератора му, `apps/backend/src/db/scripts/generate-constraints.script.ts`.
-4. В `base-repo.ts` добавете обработчик в `write`, ако всеки запис може да получи грешката.
+4. В `repo-helpers.ts` добавете обработчик в `write`, ако всеки запис може да получи грешката.
 
-Ако грешката е нужна само на някои методи, пропуснете четвъртата стъпка: те я връщат през `run` с обработчик, който извиква новия метод на `this.errors`.
+Ако грешката е нужна само на някои методи, пропуснете четвъртата стъпка: те я връщат през `run` с обработчик, който извиква новия метод на `errors`.
 
 ## Логове
 

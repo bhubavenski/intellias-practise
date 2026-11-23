@@ -35,7 +35,7 @@ TODO:
 
 That spreads database details through the business logic, and a renamed constraint breaks a service without the compiler noticing.
 
-The repo layer keeps all of that in one place. A feature's repo extends `BaseRepo`, runs its queries through BaseRepo's helpers, and returns a `Result` whose error says in the domain's words what went wrong: `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. Postgres codes and constraint names never leave `src/lib/repo/`.
+The repo layer keeps all of that in one place. A feature's repo is made by a factory, such as `createUserRepo(db)`, runs its queries through the helpers that `createRepoHelpers(table)` gives it, and returns a `Result` whose error says in the domain's words what went wrong: `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. Postgres codes and constraint names never leave `src/lib/repo/`.
 
 TODO:
 
@@ -105,8 +105,8 @@ TODO: should be more clear about how the helper method and its normalizedDbError
 flowchart TD
     SVC["*.service.ts<br/>calls a repo method"]
     REPO["*.repo.ts<br/>passes its query to a helper"]
-    BASE["base-repo.ts<br/>write / run"]
-    KY["db.ts<br/>Kysely runs the query"]
+    HELPERS["repo-helpers.ts<br/>write / run"]
+    KY["Kysely runs the query<br/>on the db the repo was made with"]
     PG[("Postgres")]
     OK(["Result.ok → service"])
     DBERR["db-error.ts<br/>normalizeDbError: pg code → NormalizedDbError type"]
@@ -117,7 +117,7 @@ flowchart TD
     THROW["throw Error with cause"]
     GLOBAL(["global-exception.ts<br/>logs it, answers 500"])
 
-    SVC --> REPO --> BASE --> KY --> PG
+    SVC --> REPO --> HELPERS --> KY --> PG
     PG -->|success| OK
     PG -->|failure| DBERR --> Q
     Q -->|yes| MAPPER --> RERR --> ERR
@@ -130,12 +130,12 @@ How the mapper finds what an error is about is explained in [Entity-Error-Mapper
 
 The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete one to start from. What every repo needs:
 
-- `super('user')` is the only required part. The table name sets the errors' `entity` and which keys they can name.
-- `this.db` is the Kysely instance, or the transaction inside `transaction()`.
+- The repo is a factory, `createUserRepo(db)`, that takes the database and returns an object with the repo's methods. `db` is the Kysely instance that [create-app.ts](../../create-app.ts) passes, or a transaction (see [Transactions](#transactions)).
+- `createRepoHelpers('user')` is the only required part. The table name sets the errors' `entity` and which keys they can name, and the call gives the factory the helpers `write` and `run`, and `errors`, which builds the errors in a `run` handler.
 - Pass the query to a helper as a function: the helper runs it and returns a `Result`. Shape the value for the service with `.map`, as `create` does.
 - Nothing about keys is declared. `write` reads the table's unique and foreign keys from the [constraint catalog](../../db/Db.md#constraint-catalog): `user` has the unique keys `email` and `name`, so `create` can only return `DuplicateKey<'email' | 'name'>`.
-- Write repo methods as methods, not arrow function properties: the helpers use the method's name in their error messages, and an arrow function property has none (see [Logging](#logging)).
-- Export one instance, which the services import.
+- Write the repo's methods as methods of the returned object, and its private queries as `function` declarations under the `return`: the helpers use the calling function's name in their error messages, and an arrow function has none. A helper called inside an arrow function, as in `transaction(db, (trx) => run(…))`, needs a `{ debugLabel }` (see [Logging](#logging)).
+- Export the factory. A service types the repo it takes with the factory's `ReturnType`, e.g. `Pick<ReturnType<typeof createUserRepo>, 'findById'>`, so that its tests can pass a fake.
 
 ## Optional filters
 
@@ -168,14 +168,14 @@ Add that the methods can also tell exactly which columns they are targeting and 
 
 When a method can violate only some of the keys, narrow them with `unique` / `references`. They accept only the table's real keys. `updateEmail` in [user.repo.ts](../../features/user/user.repo.ts) changes only the email, so it passes `{ unique: ['email'] }`, and returns `DuplicateKey<'email'>`.
 
-A DELETE can return `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds. `imageRepo.delete` in [image.repo.ts](../../features/image/image.repo.ts) is the one that returns it: it gives `run` a `FOREIGN_KEY_VIOLATION` handler that builds the error with `this.errors.toInUse`.
+A DELETE can return `IN_USE` only when the foreign key is `ON DELETE RESTRICT` / `NO ACTION` (the default). With `CASCADE` or `SET NULL` the delete succeeds. `imageRepo.delete` in [image.repo.ts](../../features/image/image.repo.ts) is the one that returns it: it gives `run` a `FOREIGN_KEY_VIOLATION` handler that builds the error with `errors.toInUse`.
 
-`run` is for everything `write` doesn't cover: you choose which `NormalizedDbError` types it returns, and build them with `this.errors`:
+`run` is for everything `write` doesn't cover: you choose which `NormalizedDbError` types it returns, and build them with `errors`:
 
 ```ts
-this.run(() => this.db.insertInto('user').values(user).execute(), {
+run(() => db.insertInto('user').values(user).execute(), {
   handlers: {
-    DUPLICATE_KEY: (e) => this.errors.toDuplicateKey(e.error, ['name']),
+    DUPLICATE_KEY: (e) => errors.toDuplicateKey(e.error, ['name']),
   },
 });
 ```
@@ -213,13 +213,15 @@ The controller's `AuthError` is `InvalidBody` plus every error `AuthService` ret
 A sketch, replacing a user's session (there's no session repo yet):
 
 ```ts
-const result = await transaction(async (trx) => {
-  await sessionRepo.withDb(trx).deleteByUser(user);
-  return sessionRepo.withDb(trx).create(sessionId, user);
+const result = await transaction(db, async (trx) => {
+  const sessionRepoInTransaction = createSessionRepo(trx);
+  await sessionRepoInTransaction.deleteByUser(user);
+  return sessionRepoInTransaction.create(sessionId, user);
 });
 ```
 
-- `repo.withDb(trx)` returns a copy of the repo whose queries run in the transaction. The original repo is left unchanged.
+- `transaction(db, work)` starts the transaction on `db` and gives `work` the transaction, `trx`.
+- A repo joins the transaction when its factory gets `trx` instead of `db`. The repos made on `db` stay outside it. `create` in [post.repo.ts](../../features/post/post.repo.ts) writes a post's content, its own row and its tags this way.
 - The transaction commits when the work returns `ok`, and rolls back when it returns `err` or throws.
 - After any failed query Postgres aborts the whole transaction, so an `err` from a repo can't be recovered from inside it: return it and let the transaction end.
 
@@ -238,36 +240,38 @@ It takes up to four files, shown here for the CHECK violation:
 1. [db-error.ts](./db-error.ts): map the code to a new `NormalizedDbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
 2. [repo-error.ts](./repo-error.ts): add the error services will see, e.g. `InvalidValue` with the key it's on. Add it to `RepoError`, and export it from [index.ts](./index.ts).
 3. [entity-error-mapper.ts](./entity-error-mapper.ts): add a builder, e.g. `toInvalidValue(error)`. It needs the catalog only when it names a constraint's key: a serialization failure or a timeout has nothing to name. To name the key of a CHECK constraint, the catalog has to list them too: add `'c'` to the query and to the `kind` mapping in [generate-constraints.script.ts](../../db/scripts/generate-constraints.script.ts), and the new kind to `Constraint` in [constraints.ts](../../db/constraints.ts).
-4. [base-repo.ts](./base-repo.ts): return it from a helper, i.e. a handler in `write` and a member of `WriteError`.
+4. [repo-helpers.ts](./repo-helpers.ts): return it from a helper, i.e. a handler in `write` and a member of `WriteError`.
 
-When only some methods need the new error, skip step 4: those methods use `run`, with a handler for the type that calls the new builder in `this.errors`.
+When only some methods need the new error, skip step 4: those methods use `run`, with a handler for the type that calls the new builder in `errors`.
 
 ## Files
 
 | File                                               | Exported from `index.ts` | What it does                                                                                                                                                        |
 | -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [index.ts](./index.ts)                             | –                        | The public API. Features import from here only.                                                                                                                     |
-| [base-repo.ts](./base-repo.ts)                     | yes                      | `BaseRepo`: the class every repo extends, with the helpers.                                                                                                         |
+| [repo-helpers.ts](./repo-helpers.ts)               | yes                      | `createRepoHelpers(table)`: the helpers `write` and `run`, and `errors`, that a repo runs its queries with.                                                         |
 | [repo-error.ts](./repo-error.ts)                   | types                    | `DuplicateKey`, `InvalidRef`, `InUse`: the errors services see.                                                                                                     |
-| [transaction.ts](./transaction.ts)                 | yes                      | `transaction()`: runs several repo calls in one transaction.                                                                                                        |
+| [transaction.ts](./transaction.ts)                 | yes                      | `transaction(db, work)`: runs several repo calls in one transaction.                                                                                                |
 | [filter-condition.ts](./filter-condition.ts)       | yes                      | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters).                                |
 | [entity-error-mapper.ts](./entity-error-mapper.ts) | no                       | Builds `RepoError`s, reading what each is about (a key or a referencing table) from the constraint catalog. See [Entity-Error-Mapper.md](./Entity-Error-Mapper.md). |
 | [db-error.ts](./db-error.ts)                       | no                       | Maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...).                                                                                      |
 
-From `src/db/` ([Db.md](../../db/Db.md)) it uses `db.ts` (the Kysely instance), `database.ts` (`TableName`, `ColumnName`) and `constraints.ts` (the constraint catalog).
+From `src/db/` ([Db.md](../../db/Db.md)) it uses `database.ts` (`TableName`, `ColumnName`), `constraints.ts` (the constraint catalog) and the generated table types. The Kysely instance in `db.ts` reaches the repos through their factories: [create-app.ts](../../create-app.ts) makes every repo on it.
 
 An arrow means "imports". Features only reach the repo layer through `index.ts`.
 
 ```mermaid
 flowchart TD
+    APP["create-app.ts<br/>makes the repos on db"]
+
     subgraph features["src/features/&lt;feature&gt;/"]
         SVC["*.service.ts, *.controller.ts"]
-        REPO["*.repo.ts<br/>class XRepo extends BaseRepo"]
+        REPO["*.repo.ts<br/>createXRepo(db)"]
     end
 
     subgraph repo["src/lib/repo/"]
         IDX["index.ts<br/>public API"]
-        BASE["base-repo.ts<br/>BaseRepo + helpers"]
+        HELPERS["repo-helpers.ts<br/>createRepoHelpers()"]
         TRX["transaction.ts<br/>transaction()"]
         FILTER["filter-condition.ts<br/>filterCondition()"]
         RERR["repo-error.ts<br/>RepoError types"]
@@ -281,18 +285,19 @@ flowchart TD
         TYPES["database.ts, schema.generated.ts<br/>table types"]
     end
 
-    SVC --> REPO
-    SVC -->|transaction, error types| IDX
-    REPO -->|BaseRepo, filterCondition| IDX
-    IDX --> BASE
+    APP --> KY
+    APP -->|createXRepo| REPO
+    SVC -->|repo types| REPO
+    SVC -->|error types| IDX
+    REPO -->|createRepoHelpers, filterCondition, transaction| IDX
+    REPO -->|DB type| TYPES
+    IDX --> HELPERS
     IDX --> TRX
     IDX --> FILTER
     IDX --> RERR
-    BASE --> DBERR
-    BASE --> MAPPER
-    BASE -->|keysOf| CONS
-    BASE --> KY
-    TRX --> KY
+    HELPERS --> DBERR
+    HELPERS --> MAPPER
+    HELPERS -->|keysOf| CONS
     MAPPER -->|findConstraint| CONS
     MAPPER --> RERR
     KY --> TYPES
@@ -306,8 +311,8 @@ Set with `LOG_LEVEL` (`debug` | `info` | `warn` | `error`, default `info`) and `
 | Level | When                                                                                                                                                                         |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | warn  | A violated constraint isn't in the catalog, e.g. a migration changed it without `pnpm run db:types` after it.                                                                |
-| warn  | A violated constraint's key isn't among the keys the method expects: the `unique` / `references` it passed to `write`, or the keys it gave `this.errors` in a `run` handler. |
-| warn  | A failed query has no label, because the calling method couldn't be detected.                                                                                                |
+| warn  | A violated constraint's key isn't among the keys the method expects: the `unique` / `references` it passed to `write`, or the keys it gave `errors` in a `run` handler.      |
+| warn  | A failed query has no label, because the calling function couldn't be detected, e.g. an arrow function.                                                                      |
 | warn  | A query took longer than `SLOW_QUERY_MS`.                                                                                                                                    |
 | debug | A transaction rolled back because its work returned `err`.                                                                                                                   |
 
