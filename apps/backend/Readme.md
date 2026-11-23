@@ -38,6 +38,8 @@ The scripts run in the backend container: `docker compose exec backend pnpm run 
 | `pnpm run dev` | Compiles and restarts the app on every change under `src/`, with the debugger on port `9227`. The development container runs this. |
 | `pnpm run build` | Deletes `dist/` and compiles. |
 | `pnpm run check:cycles` | Fails when modules import each other in a circle, which can leave an import undefined while the app starts. It runs [madge](https://github.com/pahen/madge) over `src/`. |
+| `pnpm run lint` | Fails when a file's declarations are out of order: imports, runtime code, exported types, then the types only the file uses. |
+| `pnpm run lint:fix` | Puts the declarations in that order. |
 | `pnpm run db:migrate` | Runs the pending migrations. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |

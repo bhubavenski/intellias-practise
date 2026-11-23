@@ -73,13 +73,15 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Checks
 
-`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the spec's lint, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
 
 ```sh
 VITE_API_URL=http://localhost:3000 pnpm check
 ```
 
 It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a package's files haven't changed since a run, it replays that run's saved result from `.turbo/` instead. The backend's tests aren't part of it: the config they load reads the secrets that only the `backend-test` container has.
+
+`pnpm run lint:fix` puts the declarations of every package in order.
 
 ### Production
 
