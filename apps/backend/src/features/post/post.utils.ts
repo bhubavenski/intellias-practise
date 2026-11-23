@@ -4,8 +4,7 @@ import type { BookArea } from '../book/book-area.ts';
 import { toBook, type Book } from '../book/book.schemas.ts';
 import { imageFromJoin } from '../image/image.schemas.ts';
 import type { Tag } from '../tag/index.ts';
-import type { PostFields } from './post.repo.ts';
-import type { FeedPeriod, Post, PostDraft, PostType } from './post.schemas.ts';
+import type { FeedPeriod, Post, PostDraft, PostFields, PostType } from './post.schemas.ts';
 import type { Visibility } from './visibility.ts';
 
 export function isRepostOfType(type: PostType | undefined): boolean | undefined {

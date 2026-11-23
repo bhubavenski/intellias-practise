@@ -5,8 +5,8 @@ import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import type { Tag } from '../../tag/index.ts';
-import type { PostFields, WallFilter } from '../post.repo.ts';
-import type { Post, PostMatch } from '../post.schemas.ts';
+import type { WallFilter } from '../post.repo.ts';
+import type { Post, PostFields, PostMatch } from '../post.schemas.ts';
 import { contentLikeRepo, postRepo, tagRepo, userRepo } from '../../../../test/repos.ts';
 
 const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';

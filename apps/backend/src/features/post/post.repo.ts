@@ -10,7 +10,7 @@ import {
 import { createContentTagRepo } from './content-tag.repo.ts';
 import { createContentRepo } from './content.repo.ts';
 import { toBook } from '../book/index.ts';
-import type { Post, PostMatch, WallCounts } from './post.schemas.ts';
+import type { Post, PostFields, PostMatch, WallCounts } from './post.schemas.ts';
 import {
   COMMENT_COUNT,
   LIKE_COUNT,
@@ -20,16 +20,6 @@ import {
   toPost,
 } from './post.utils.ts';
 import type { Visibility } from './visibility.ts';
-
-export type PostFields = {
-  visibility: Visibility;
-  title: string | null;
-  summary: string | null;
-  body: string;
-  coverImageId: string | null;
-  bookId: number | null;
-  tagIds: number[];
-};
 
 /**
  * A post to store. `repostOfId` makes it a repost of that post, and `idempotencyKey` is the

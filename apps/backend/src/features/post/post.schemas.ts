@@ -38,6 +38,17 @@ export const postDraftSchema = z.object({
 
 export type PostDraft = z.output<typeof postDraftSchema>;
 
+/** A draft's fields as a post stores them: its book by id, and its tags by their ids. */
+export type PostFields = {
+  visibility: Visibility;
+  title: string | null;
+  summary: string | null;
+  body: string;
+  coverImageId: string | null;
+  bookId: number | null;
+  tagIds: number[];
+};
+
 /** A new post, with a title, or a repost of another post. */
 export const newPostSchema = postDraftSchema
   .extend({ repostOfId: rowIdSchema.nullable().default(null) })
