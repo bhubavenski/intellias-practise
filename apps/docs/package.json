@@ -11,7 +11,9 @@
     "serve": "docusaurus serve --port 3001",
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "lint": "declaration-order",
+    "lint:fix": "declaration-order --fix"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
@@ -34,6 +36,7 @@
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/tsconfig": "3.10.2",
     "@docusaurus/types": "3.10.2",
+    "@library-community/declaration-order": "workspace:*",
     "@library-community/openapi": "workspace:*",
     "@types/js-yaml": "^4.0.9",
     "@types/react": "catalog:",

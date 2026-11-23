@@ -7,6 +7,8 @@
     "dev": "node app/check-config.script.ts development && react-router dev",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
+    "lint": "declaration-order",
+    "lint:fix": "declaration-order --fix",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "api:generate": "openapi-ts"
@@ -41,6 +43,7 @@
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
+    "@library-community/declaration-order": "workspace:*",
     "@library-community/openapi": "workspace:*",
     "@playwright/test": "^1.64.0",
     "@react-router/dev": "^8.4.0",
