@@ -12,13 +12,14 @@ TODO:
    - [What counts as expected](#what-counts-as-expected)
 3. [How an error travels](#how-an-error-travels)
 4. [Writing a repo](#writing-a-repo)
-5. [Choosing a helper](#choosing-a-helper)
-6. [Handling the result](#handling-the-result)
-7. [Transactions](#transactions)
-8. [Adding a new expected error](#adding-a-new-expected-error)
-9. [Files](#files)
-10. [Logging](#logging)
-11. [Limitations](#limitations)
+5. [Optional filters](#optional-filters)
+6. [Choosing a helper](#choosing-a-helper)
+7. [Handling the result](#handling-the-result)
+8. [Transactions](#transactions)
+9. [Adding a new expected error](#adding-a-new-expected-error)
+10. [Files](#files)
+11. [Logging](#logging)
+12. [Limitations](#limitations)
 
 ## Why this layer exists
 
@@ -136,6 +137,22 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 - Write repo methods as methods, not arrow function properties: the helpers use the method's name in their error messages, and an arrow function property has none (see [Logging](#logging)).
 - Export one instance, which the services import.
 
+## Optional filters
+
+A query often takes filters that the caller may leave out, such as only the posts of one author or only the comments after a given one. Build their conditions with `filterCondition(filter, conditionFns)` from [filter-condition.ts](./filter-condition.ts), and pass the result to `.where(...)`. A query that reassigns itself in a chain of `if`s hides what it selects, and a filter field that one of the `if`s forgets filters nothing, without an error.
+
+`conditionFns` holds one function for each field of the filter, which makes the field's SQL condition from its value. `filterCondition` treats the fields as follows:
+
+- A field that is left out or `undefined` adds no condition.
+- `null` and `false` are values, so their fields add a condition: `parentCommentId: null` keeps the comments that don't reply to another comment.
+- A function can answer `undefined` to add no condition, as for an empty list of areas.
+- A field that has no function is skipped, so the filter can also hold values that aren't conditions, such as `limit`.
+- The conditions are joined with `and`, and with none at all the result is `1 = 1`, which keeps every row.
+
+TypeScript asks for a function for every field of the filter's type, the optional ones too, so a new filter field doesn't compile until it has its condition. Leave the fields that aren't conditions out of that type: `findComments` in [comment.repo.ts](../../features/comment/comment.repo.ts) takes them out with destructuring (`{ viewerId, limit, ...filters }`), and `postFilterCondition` in [post.repo.ts](../../features/post/post.repo.ts) takes an `Omit<PostFilter, 'limit'>`.
+
+Conditions that always apply stay plain `.where(...)` calls. When several queries of a repo filter the same rows, their functions live in one private method, as in `postFilterCondition`. An optional `limit` needs no `if` either: `.limit(limit ?? null)` works, since Postgres reads `LIMIT NULL` as no limit.
+
 ## Choosing a helper
 
 | Helper  | For                                          | Returns as `Result.err`                              | Everything else |
@@ -233,6 +250,7 @@ When only some methods need the new error, skip step 4: those methods use `run`,
 | [base-repo.ts](./base-repo.ts)                     | yes                      | `BaseRepo`: the class every repo extends, with the helpers.                                                                                                         |
 | [repo-error.ts](./repo-error.ts)                   | types                    | `DuplicateKey`, `InvalidRef`, `InUse`: the errors services see.                                                                                                     |
 | [transaction.ts](./transaction.ts)                 | yes                      | `transaction()`: runs several repo calls in one transaction.                                                                                                        |
+| [filter-condition.ts](./filter-condition.ts)       | yes                      | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters).                                |
 | [entity-error-mapper.ts](./entity-error-mapper.ts) | no                       | Builds `RepoError`s, reading what each is about (a key or a referencing table) from the constraint catalog. See [Entity-Error-Mapper.md](./Entity-Error-Mapper.md). |
 | [db-error.ts](./db-error.ts)                       | no                       | Maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...).                                                                                      |
 
@@ -251,6 +269,7 @@ flowchart TD
         IDX["index.ts<br/>public API"]
         BASE["base-repo.ts<br/>BaseRepo + helpers"]
         TRX["transaction.ts<br/>transaction()"]
+        FILTER["filter-condition.ts<br/>filterCondition()"]
         RERR["repo-error.ts<br/>RepoError types"]
         DBERR["db-error.ts<br/>pg code → NormalizedDbError"]
         MAPPER["entity-error-mapper.ts<br/>NormalizedDbError → RepoError"]
@@ -264,9 +283,10 @@ flowchart TD
 
     SVC --> REPO
     SVC -->|transaction, error types| IDX
-    REPO -->|BaseRepo| IDX
+    REPO -->|BaseRepo, filterCondition| IDX
     IDX --> BASE
     IDX --> TRX
+    IDX --> FILTER
     IDX --> RERR
     BASE --> DBERR
     BASE --> MAPPER
