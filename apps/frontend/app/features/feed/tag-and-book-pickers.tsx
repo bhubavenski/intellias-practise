@@ -4,11 +4,6 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { findBooks, findTags } from '~/features/catalog/catalog.data';
 import { FilterCombobox } from '~/features/catalog/filter-combobox';
 
-type TagAndBookPickersProps = {
-  onAddTag: (name: string) => void;
-  onChooseBook: (book: Book) => void;
-};
-
 /** The pills of a filter bar that search the catalog for a tag and for a book to add. */
 export function TagAndBookPickers({ onAddTag, onChooseBook }: TagAndBookPickersProps) {
   return (
@@ -61,3 +56,8 @@ function nameOfTag(tag: Tag) {
 function keyOfBook(book: Book) {
   return book.openLibraryKey;
 }
+
+type TagAndBookPickersProps = {
+  onAddTag: (name: string) => void;
+  onChooseBook: (book: Book) => void;
+};

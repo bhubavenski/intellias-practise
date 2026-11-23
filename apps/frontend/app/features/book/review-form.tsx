@@ -4,14 +4,6 @@ import { REVIEW_SCALES } from './review-scales';
 import { ScaleField } from './scale-field';
 import { useReviewForm } from './review-form.hook';
 
-type ReviewFormProps = {
-  savedReview: BookReview | null;
-  isSaving: boolean;
-  onCancel: () => void;
-  onSubmit: (draft: BookReviewDraft) => void;
-  onDelete: () => void;
-};
-
 export function ReviewForm({
   savedReview,
   isSaving,
@@ -82,3 +74,11 @@ export function ReviewForm({
     if (draft) onSubmit(draft);
   }
 }
+
+type ReviewFormProps = {
+  savedReview: BookReview | null;
+  isSaving: boolean;
+  onCancel: () => void;
+  onSubmit: (draft: BookReviewDraft) => void;
+  onDelete: () => void;
+};

@@ -6,15 +6,6 @@ import { FILTER_PILL_STYLES } from '~/components/ui/filter-pill-styles';
 import { Spinner } from '~/components/ui/spinner';
 import { useSearchResults } from './search-results.hook';
 
-type FilterComboboxProps<T> = {
-  label: string;
-  placeholder: string;
-  search: (query: string) => ResultAsync<T[], unknown>;
-  keyOf: (item: T) => string;
-  renderOption: (item: T) => ReactNode;
-  onChoose: (item: T) => void;
-};
-
 /** A pill of the filter bar that searches the catalog while it's typed in, and adds the choice. */
 export function FilterCombobox<T>({
   label,
@@ -73,3 +64,12 @@ export function FilterCombobox<T>({
     setQuery('');
   }
 }
+
+type FilterComboboxProps<T> = {
+  label: string;
+  placeholder: string;
+  search: (query: string) => ResultAsync<T[], unknown>;
+  keyOf: (item: T) => string;
+  renderOption: (item: T) => ReactNode;
+  onChoose: (item: T) => void;
+};

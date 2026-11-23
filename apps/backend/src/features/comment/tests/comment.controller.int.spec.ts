@@ -4,9 +4,6 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 
-type App = ReturnType<typeof createAppWithFakes>;
-type SignedUp = { id: number; accessToken: string };
-
 let app: App;
 let ivan: SignedUp;
 let maria: SignedUp;
@@ -221,3 +218,6 @@ describe('liking a comment', () => {
     expect(unliked.body.comments[0]).toMatchObject({ likeCount: 0, likedByMe: false });
   });
 });
+
+type App = ReturnType<typeof createAppWithFakes>;
+type SignedUp = { id: number; accessToken: string };

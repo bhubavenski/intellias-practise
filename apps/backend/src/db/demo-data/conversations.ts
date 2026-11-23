@@ -1,16 +1,5 @@
 import type { DemoPostRef } from './posts.ts';
 
-export type DemoReply = { author: string; text: string; likedBy: string[] };
-
-export type DemoComment = DemoReply & {
-  post: DemoPostRef;
-  /** After the post was published; earlier than the time the seed runs. */
-  hoursAfterPost: number;
-  replies: DemoReply[];
-};
-
-export type DemoPostLikes = { post: DemoPostRef; likedBy: string[] };
-
 export const DEMO_COMMENTS: DemoComment[] = [
   {
     post: { author: 'ivan', title: 'What Clean Code still gets right' },
@@ -114,3 +103,14 @@ export const DEMO_POST_LIKES: DemoPostLikes[] = [
     likedBy: ['maria', 'elena'],
   },
 ];
+
+export type DemoReply = { author: string; text: string; likedBy: string[] };
+
+export type DemoComment = DemoReply & {
+  post: DemoPostRef;
+  /** After the post was published; earlier than the time the seed runs. */
+  hoursAfterPost: number;
+  replies: DemoReply[];
+};
+
+export type DemoPostLikes = { post: DemoPostRef; likedBy: string[] };

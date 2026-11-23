@@ -15,20 +15,6 @@ import type { CallError } from '~/api/errors';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchComments, fetchReplies, type CommentsPage } from './comment.data';
 
-/** Every way that reading, writing, changing or liking comments can fail. */
-export type CommentsFailure =
-  | ListCommentsError
-  | ListRepliesError
-  | CreateCommentError
-  | ReplaceCommentError
-  | DeleteCommentError
-  | LikeCommentError
-  | UnlikeCommentError
-  | RefreshError
-  | CallError;
-
-export type CommentsData = InfiniteData<CommentsPage, number | undefined>;
-
 /*
  * The cached comments are the viewer's, with their likes, so the viewer is in every key: a
  * signed-in user never gets the cache of the one before.
@@ -49,8 +35,6 @@ export function postCommentsOptions(viewerId: number | undefined, postId: number
 export function repliesOptions(viewerId: number | undefined, commentId: number) {
   return pagesOptions(repliesKey(viewerId, commentId), (after) => fetchReplies(commentId, after));
 }
-
-export type CommentPagesOptions = ReturnType<typeof postCommentsOptions>;
 
 /** The pages with the like of the comment set, or as they were when it already is. */
 export function setLikeInPages(
@@ -91,3 +75,19 @@ function pagesOptions(
     getNextPageParam: (lastPage) => lastPage.nextAfter ?? undefined,
   });
 }
+
+/** Every way that reading, writing, changing or liking comments can fail. */
+export type CommentsFailure =
+  | ListCommentsError
+  | ListRepliesError
+  | CreateCommentError
+  | ReplaceCommentError
+  | DeleteCommentError
+  | LikeCommentError
+  | UnlikeCommentError
+  | RefreshError
+  | CallError;
+
+export type CommentsData = InfiniteData<CommentsPage, number | undefined>;
+
+export type CommentPagesOptions = ReturnType<typeof postCommentsOptions>;

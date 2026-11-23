@@ -9,8 +9,6 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { feedKey } from '~/features/feed/feed.queries';
 import { removePost } from './post.data';
 
-type DeletionError = DeletePostError | RefreshError | CallError;
-
 /**
  * Asks to confirm the deletion of one of the user's posts, then deletes it. The dialog stays open
  * when the deletion fails, so that it can be tried again.
@@ -71,3 +69,5 @@ function deletionErrorMessage(error: DeletionError): string {
       return unknownErrorMessage(error);
   }
 }
+
+type DeletionError = DeletePostError | RefreshError | CallError;

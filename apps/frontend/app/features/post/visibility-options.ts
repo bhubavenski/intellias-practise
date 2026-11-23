@@ -2,12 +2,6 @@ import { GlobeAltIcon, LockClosedIcon, UsersIcon } from '@heroicons/react/24/out
 import type { ComponentType, SVGProps } from 'react';
 import type { Visibility } from '~/api/generated';
 
-export type VisibilityOption = {
-  value: Visibility;
-  label: string;
-  Icon: ComponentType<SVGProps<SVGSVGElement>>;
-};
-
 const OPTIONS_BY_VISIBILITY: Record<Visibility, VisibilityOption> = {
   public: { value: 'public', label: 'Everyone', Icon: GlobeAltIcon },
   followers: { value: 'followers', label: 'Followers', Icon: UsersIcon },
@@ -19,3 +13,9 @@ export const VISIBILITY_OPTIONS: VisibilityOption[] = Object.values(OPTIONS_BY_V
 export function visibilityOption(visibility: Visibility): VisibilityOption {
   return OPTIONS_BY_VISIBILITY[visibility];
 }
+
+export type VisibilityOption = {
+  value: Visibility;
+  label: string;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+};

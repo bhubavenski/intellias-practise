@@ -8,20 +8,6 @@ import { ProfileStats, type ProfileStat } from './profile-stats';
 import type { ProfileState } from './profile.hook';
 import { socialLinksToShow } from './social-links';
 
-type ProfileOverviewProps = {
-  name: string;
-  /** Gives the rest of the overview, once loaded. */
-  profileState: ProfileState;
-  /** The user's picture, editable on their own profile. */
-  avatar: ReactNode;
-  /** What the viewer can do about the user, such as follow them. */
-  actions?: ReactNode;
-  /** Makes the Following number open the list of the users followed, as on the user's own profile. */
-  onOpenFollowing?: () => void;
-  /** Makes the bio editable, as on the user's own profile, and gets it as the API stored it. */
-  onBioSaved?: (bio: string) => void;
-};
-
 const COMPACT_NUMBER = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 /** Who the user is, what they read about, where to reach them, and their numbers. */
@@ -90,3 +76,17 @@ export function ProfileOverview({
     ];
   }
 }
+
+type ProfileOverviewProps = {
+  name: string;
+  /** Gives the rest of the overview, once loaded. */
+  profileState: ProfileState;
+  /** The user's picture, editable on their own profile. */
+  avatar: ReactNode;
+  /** What the viewer can do about the user, such as follow them. */
+  actions?: ReactNode;
+  /** Makes the Following number open the list of the users followed, as on the user's own profile. */
+  onOpenFollowing?: () => void;
+  /** Makes the bio editable, as on the user's own profile, and gets it as the API stored it. */
+  onBioSaved?: (bio: string) => void;
+};

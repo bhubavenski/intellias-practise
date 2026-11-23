@@ -41,8 +41,6 @@ export function fetchProfile(userId: number): ResultAsync<Profile, GetProfileErr
     .map(({ profile }) => profile);
 }
 
-export type FollowedUserPage = { users: FollowedUser[]; nextOffset: number | null };
-
 export function fetchFollowing(
   offset: number
 ): ResultAsync<FollowedUserPage, ListFollowingError | CallError> {
@@ -80,8 +78,6 @@ export function saveSocialLinks(
     .map(({ socialLinks }) => socialLinks);
 }
 
-export type ProfileImageSlot = Extract<keyof Profile, 'avatar' | 'cover'>;
-
 /** `null` removes the image. */
 export function saveProfileImage(
   slot: ProfileImageSlot,
@@ -98,3 +94,7 @@ export function saveProfileImage(
     .andThen(toResult)
     .map(({ cover }) => cover);
 }
+
+export type FollowedUserPage = { users: FollowedUser[]; nextOffset: number | null };
+
+export type ProfileImageSlot = Extract<keyof Profile, 'avatar' | 'cover'>;

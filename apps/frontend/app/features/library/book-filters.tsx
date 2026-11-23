@@ -11,17 +11,6 @@ import {
 } from './book-list-address';
 import { FilterSelect } from './filter-select';
 
-type TagCount = { tag: Tag; bookCount: number };
-
-type BookFiltersProps = {
-  address: BookListAddress;
-  tagCounts: TagCount[];
-  onChooseFilter: (name: FilterName, choice: string | undefined) => void;
-  onAddTag: (tagId: number) => void;
-  onRemoveTag: (tagId: number) => void;
-  onChooseSort: (sort: Sort | undefined) => void;
-};
-
 /**
  * The list's filters, in a bar like the search's above them: the order, the tags, and a select for
  * each filter of FILTERS. The chosen tags show below it, each with a button that removes it.
@@ -120,3 +109,14 @@ export function BookFilters({
     onChooseFilter(name, choice === '' ? undefined : choice);
   }
 }
+
+type TagCount = { tag: Tag; bookCount: number };
+
+type BookFiltersProps = {
+  address: BookListAddress;
+  tagCounts: TagCount[];
+  onChooseFilter: (name: FilterName, choice: string | undefined) => void;
+  onAddTag: (tagId: number) => void;
+  onRemoveTag: (tagId: number) => void;
+  onChooseSort: (sort: Sort | undefined) => void;
+};

@@ -31,18 +31,6 @@ const CATALOG_AVERAGE_WEIGHT = 5;
 /** The catalog's average when nobody has reviewed a book yet: the middle of the scale. */
 const MIDDLE_SCORE = 3;
 
-type StoredBook = CatalogBook & { id: number };
-
-/** A book of a list, with the average of its overall scores and how many reviews it has. */
-export type ListedBook = StoredBook & { overallAverage: number | null; reviewCount: number };
-
-export type BookPage = { books: ListedBook[]; total: number };
-
-export type BookCounts = {
-  areas: { area: BookArea; bookCount: number; topBook: ListedBook | null }[];
-  tags: { tag: Tag; bookCount: number }[];
-};
-
 export function createBookRepo(db: Kysely<DB>) {
   const { run } = createRepoHelpers('book');
 
@@ -349,3 +337,15 @@ function withinScoreRange({ scale, min, max }: ScoreRange) {
     }
   );
 }
+
+/** A book of a list, with the average of its overall scores and how many reviews it has. */
+export type ListedBook = StoredBook & { overallAverage: number | null; reviewCount: number };
+
+export type BookPage = { books: ListedBook[]; total: number };
+
+export type BookCounts = {
+  areas: { area: BookArea; bookCount: number; topBook: ListedBook | null }[];
+  tags: { tag: Tag; bookCount: number }[];
+};
+
+type StoredBook = CatalogBook & { id: number };

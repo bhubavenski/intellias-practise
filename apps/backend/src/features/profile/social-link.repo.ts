@@ -3,8 +3,6 @@ import type { DB, UserSocialLink } from '../../db/generated/schema.generated.ts'
 import { createRepoHelpers, transaction } from '../../lib/repo/index.ts';
 import type { SocialLinks, SocialPlatform } from './profile.schemas.ts';
 
-type SocialLinkRow = Pick<Selectable<UserSocialLink>, 'platform' | 'url'>;
-
 export function createSocialLinkRepo(db: Kysely<DB>) {
   const { run, write } = createRepoHelpers('user_social_link');
 
@@ -46,3 +44,5 @@ function toSocialLinks(rows: SocialLinkRow[]): SocialLinks {
   }
   return links;
 }
+
+type SocialLinkRow = Pick<Selectable<UserSocialLink>, 'platform' | 'url'>;

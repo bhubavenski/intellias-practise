@@ -3,13 +3,6 @@ import type { Image } from '~/api/generated';
 import { imageUrl } from '~/features/image/image.data';
 import { BANNER_SHAPE } from './profile-layout';
 
-type ProfileCoverProps = {
-  /** `undefined` while the profile loads. */
-  cover: Image | null | undefined;
-  /** Sits over the cover. */
-  children?: ReactNode;
-};
-
 const BANNER = `relative overflow-hidden bg-neutral-200 ${BANNER_SHAPE}`;
 
 /** The user's cover picture, or plain gray without one. */
@@ -25,3 +18,10 @@ export function ProfileCover({ cover, children }: ProfileCoverProps) {
     </div>
   );
 }
+
+type ProfileCoverProps = {
+  /** `undefined` while the profile loads. */
+  cover: Image | null | undefined;
+  /** Sits over the cover. */
+  children?: ReactNode;
+};

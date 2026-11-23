@@ -1,10 +1,6 @@
 import { describe, expectTypeOf, test } from 'vitest';
 import { defineFinder, type SomeOf } from './finder.ts';
 
-type UserFilters = { id: number; name: string; email: string; age: number };
-
-type GenericResult = { from: 'generic'; query: Partial<UserFilters> };
-
 const userFinderBuilder = defineFinder<UserFilters>()
   .generic((query): GenericResult => ({ from: 'generic', query }))
   .on(['email'], ({ email }) => email.length)
@@ -151,3 +147,7 @@ describe('defineFinder', () => {
     });
   });
 });
+
+type UserFilters = { id: number; name: string; email: string; age: number };
+
+type GenericResult = { from: 'generic'; query: Partial<UserFilters> };

@@ -1,10 +1,6 @@
 import type { InvalidRef } from '../../lib/repo/index.ts';
 import { USER_NOT_FOUND, type UserNotFound } from '../user/user.errors.ts';
 
-export type UnknownBook = { type: 'UNKNOWN_BOOK' };
-
-export type BookNotFound = { type: 'BOOK_NOT_FOUND' };
-
 export const UNKNOWN_BOOK: UnknownBook = { type: 'UNKNOWN_BOOK' };
 
 export const BOOK_NOT_FOUND: BookNotFound = { type: 'BOOK_NOT_FOUND' };
@@ -17,3 +13,7 @@ export function toSaveError(error: InvalidRef): BookNotFound | UserNotFound {
   if (error.key === 'bookId') return BOOK_NOT_FOUND;
   throw new Error('Unexpected failure to save a review', { cause: error });
 }
+
+export type UnknownBook = { type: 'UNKNOWN_BOOK' };
+
+export type BookNotFound = { type: 'BOOK_NOT_FOUND' };

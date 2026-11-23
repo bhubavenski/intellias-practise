@@ -39,9 +39,6 @@ const TOO_MANY_ATTEMPTS = 'Too many attempts. Please wait a few minutes and try 
 const PROFILE_START_NOT_SAVED =
   "Your account is ready, but your bio or topics weren't saved. Add them on your profile.";
 
-/** A registration, and what the new user tells about themself if they like. */
-type SignupValues = Registration & { bio: string; interests: string[] };
-
 const EMPTY_SIGNUP: SignupValues = { name: '', email: '', password: '', bio: '', interests: [] };
 const EMPTY_CREDENTIALS: Credentials = { name: '', password: '' };
 
@@ -236,3 +233,6 @@ export function useSignedOutRedirect(): string | undefined {
     return `/register?${params}`;
   }
 }
+
+/** A registration, and what the new user tells about themself if they like. */
+type SignupValues = Registration & { bio: string; interests: string[] };

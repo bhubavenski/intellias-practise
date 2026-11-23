@@ -1,5 +1,3 @@
-type BookCoverProps = { title: string; coverUrl: string | null };
-
 /**
  * A book without a cover gets a plain one with its title, sized to the cover's width, so that it
  * fits a small cover in a list as well as the large one of a book's page.
@@ -24,3 +22,5 @@ export function BookCover({ title, coverUrl }: BookCoverProps) {
     </div>
   );
 }
+
+type BookCoverProps = { title: string; coverUrl: string | null };

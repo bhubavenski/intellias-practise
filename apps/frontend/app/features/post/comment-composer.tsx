@@ -7,16 +7,6 @@ import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_COMMENT } from '~/sample-form-values';
 import { useAddComment } from './comment-mutations.hook';
 
-type CommentComposerProps = {
-  postId: number;
-  /** The comment that this one replies to, or `null` for a comment on the post. */
-  parentCommentId: number | null;
-  label: string;
-  placeholder: string;
-  rows: number;
-  onAdded: () => void;
-};
-
 export function CommentComposer({
   postId,
   parentCommentId,
@@ -72,3 +62,13 @@ export function CommentComposer({
     onAdded();
   }
 }
+
+type CommentComposerProps = {
+  postId: number;
+  /** The comment that this one replies to, or `null` for a comment on the post. */
+  parentCommentId: number | null;
+  label: string;
+  placeholder: string;
+  rows: number;
+  onAdded: () => void;
+};

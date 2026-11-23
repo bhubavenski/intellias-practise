@@ -4,12 +4,6 @@ import { ProfileBannerActions } from './profile-banner-actions';
 import { ProfileCover } from './profile-cover';
 import { useProfileImageChange } from './profile-image.hook';
 
-type ProfileBannerProps = {
-  /** `undefined` while the profile loads. */
-  cover: Image | null | undefined;
-  onCoverSaved: (cover: Image | null) => void;
-};
-
 /**
  * The banner is about 6:1 on a wide screen and 2.5:1 on a phone, and shows the middle of the cover
  * on both: 4:1 keeps most of it in view on either.
@@ -43,3 +37,9 @@ export function ProfileBanner({ cover, onCoverSaved }: ProfileBannerProps) {
     </ProfileCover>
   );
 }
+
+type ProfileBannerProps = {
+  /** `undefined` while the profile loads. */
+  cover: Image | null | undefined;
+  onCoverSaved: (cover: Image | null) => void;
+};

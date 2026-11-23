@@ -45,11 +45,6 @@ export function send<T extends { response?: Response; error?: unknown }>(
   });
 }
 
-type DataOf<T> = T extends { data: infer D } ? Exclude<D, undefined> : never;
-type ErrorOf<T> = T extends { error: infer E } ? Exclude<E, undefined> : never;
-
-type ErrorBody = { code: string; message: string };
-
 function isErrorBody(error: unknown): error is ErrorBody {
   return (
     typeof error === 'object' &&
@@ -75,3 +70,8 @@ export function toResult<T extends { data?: unknown; error?: unknown; response: 
   if (isErrorBody(result.error)) return err(result.error as ErrorOf<T>);
   return err({ type: 'UNEXPECTED_STATUS', status: response.status });
 }
+
+type DataOf<T> = T extends { data: infer D } ? Exclude<D, undefined> : never;
+type ErrorOf<T> = T extends { error: infer E } ? Exclude<E, undefined> : never;
+
+type ErrorBody = { code: string; message: string };

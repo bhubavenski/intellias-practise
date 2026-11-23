@@ -1,18 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react';
 
-export type TabItem<T extends string> = { id: T; label: string };
-
 export const tabId = (id: string) => `${id}-tab`;
 export const tabPanelId = (id: string) => `${id}-panel`;
-
-type TabsProps<T extends string> = {
-  label: string;
-  items: TabItem<T>[];
-  value: T;
-  onChange: (value: T) => void;
-  variant?: 'segmented' | 'underline';
-  className?: string;
-};
 
 const VARIANTS = {
   segmented: {
@@ -98,3 +87,14 @@ export function Tabs<T extends string>({
     </div>
   );
 }
+
+export type TabItem<T extends string> = { id: T; label: string };
+
+type TabsProps<T extends string> = {
+  label: string;
+  items: TabItem<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  variant?: 'segmented' | 'underline';
+  className?: string;
+};

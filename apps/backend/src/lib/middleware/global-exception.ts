@@ -2,9 +2,6 @@ import type { Middleware } from 'koa';
 import { STATUS_CODES } from 'node:http';
 import { getCurrentLogger } from './global-logger.ts';
 
-/** http-errors set `expose` for a 4xx, but co-body doesn't, and its error holds the raw body. */
-type ClientError = Error & { status: number; expose?: boolean };
-
 function isClientError(error: unknown): error is ClientError {
   return (
     error instanceof Error &&
@@ -59,3 +56,6 @@ export const globalExceptionHandler: Middleware = async (ctx, next) => {
     ctx.body = { code: 'INTERNAL_ERROR', message: 'Internal server error' };
   }
 };
+
+/** http-errors set `expose` for a 4xx, but co-body doesn't, and its error holds the raw body. */
+type ClientError = Error & { status: number; expose?: boolean };

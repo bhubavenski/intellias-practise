@@ -1,8 +1,6 @@
 import { err, ok, type Result } from 'neverthrow';
 import type { z } from 'zod';
 
-export type InvalidHeaders = { type: 'INVALID_HEADERS'; issues: z.core.$ZodIssue[] };
-
 export function parseHeaders<T extends z.ZodType>(
   headers: unknown,
   schema: T
@@ -12,3 +10,5 @@ export function parseHeaders<T extends z.ZodType>(
     ? ok(parsed.data)
     : err({ type: 'INVALID_HEADERS', issues: parsed.error.issues });
 }
+
+export type InvalidHeaders = { type: 'INVALID_HEADERS'; issues: z.core.$ZodIssue[] };

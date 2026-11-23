@@ -1,5 +1,3 @@
-type FieldStyles = { label: string; box: string; message: string };
-
 const BORDERS = {
   valid:
     'border-line hover:border-neutral-300 focus-within:border-gold-400 focus-within:ring-gold-300/30',
@@ -21,3 +19,5 @@ export function fieldStyles(error: string | undefined): FieldStyles {
     message: `text-xs ${MESSAGE_COLORS[state]}`,
   };
 }
+
+type FieldStyles = { label: string; box: string; message: string };

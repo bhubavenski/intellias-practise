@@ -8,16 +8,6 @@ import { findAuthors, findTags } from '~/features/catalog/catalog.data';
 import { FilterCombobox } from '~/features/catalog/filter-combobox';
 import type { ReaderListAddress } from './reader-list-address';
 
-type ReaderFiltersProps = {
-  address: ReaderListAddress;
-  authorNames: Map<string, string>;
-  onSearch: (query: string) => void;
-  onAddTag: (tag: Tag) => void;
-  onRemoveTag: (name: string) => void;
-  onAddAuthor: (author: Author) => void;
-  onRemoveAuthor: (key: string) => void;
-};
-
 /**
  * The search over the readers' names, then a search for an interest and for an author to add. The
  * chosen interests and authors show under them.
@@ -130,3 +120,13 @@ function nameOfTag(tag: Tag) {
 function keyOfAuthor(author: Author) {
   return author.openLibraryKey;
 }
+
+type ReaderFiltersProps = {
+  address: ReaderListAddress;
+  authorNames: Map<string, string>;
+  onSearch: (query: string) => void;
+  onAddTag: (tag: Tag) => void;
+  onRemoveTag: (name: string) => void;
+  onAddAuthor: (author: Author) => void;
+  onRemoveAuthor: (key: string) => void;
+};

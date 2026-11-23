@@ -1,13 +1,6 @@
 import type { BookArea, Tag } from '~/api/generated';
 import { BOOK_AREA_NAMES } from './book-area-names';
 
-type BookDetailsProps = {
-  area: BookArea;
-  tags: Tag[];
-  firstPublishYear: number | null;
-  authorNames: string[];
-};
-
 export function BookDetails({ area, tags, firstPublishYear, authorNames }: BookDetailsProps) {
   const areaName = BOOK_AREA_NAMES[area];
   const authorsTerm = authorNames.length === 1 ? 'Author' : 'Authors';
@@ -54,3 +47,10 @@ export function BookDetails({ area, tags, firstPublishYear, authorNames }: BookD
 const TERM_CLASS_NAME = 'text-xl font-semibold';
 
 const DESCRIPTION_CLASS_NAME = 'mt-5 leading-relaxed';
+
+type BookDetailsProps = {
+  area: BookArea;
+  tags: Tag[];
+  firstPublishYear: number | null;
+  authorNames: string[];
+};

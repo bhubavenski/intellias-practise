@@ -5,14 +5,6 @@ import type { GetProfileError, Profile, RefreshError } from '~/api/generated';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchProfile } from './profile.data';
 
-export type ProfileSectionName = Exclude<keyof Profile, 'user'>;
-
-export type ProfileState =
-  | { status: 'loading' }
-  | { status: 'loaded'; profile: Profile }
-  | { status: 'not-found' }
-  | { status: 'failed'; message: string };
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the profile.';
 
 /** Loads the profile of `userId` once it's known, e.g. after the session is restored. */
@@ -99,3 +91,11 @@ function failedState(error: GetProfileError | RefreshError | CallError): Profile
       return { status: 'failed', message: unknownErrorMessage(error) };
   }
 }
+
+export type ProfileSectionName = Exclude<keyof Profile, 'user'>;
+
+export type ProfileState =
+  | { status: 'loading' }
+  | { status: 'loaded'; profile: Profile }
+  | { status: 'not-found' }
+  | { status: 'failed'; message: string };

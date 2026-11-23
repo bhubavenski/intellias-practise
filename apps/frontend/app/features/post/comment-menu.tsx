@@ -4,8 +4,6 @@ import { EllipsisVerticalIcon, PencilSquareIcon, TrashIcon } from '@heroicons/re
 const ITEM_CLASS_NAME =
   'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-base text-ink-950 data-focus:bg-comment-box';
 
-type CommentMenuProps = { onEdit: () => void; onDelete: () => void };
-
 /** What the author of a comment can do with it. */
 export function CommentMenu({ onEdit, onDelete }: CommentMenuProps) {
   return (
@@ -33,3 +31,5 @@ export function CommentMenu({ onEdit, onDelete }: CommentMenuProps) {
     </Menu>
   );
 }
+
+type CommentMenuProps = { onEdit: () => void; onDelete: () => void };

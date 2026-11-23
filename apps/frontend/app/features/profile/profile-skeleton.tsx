@@ -11,8 +11,6 @@ import {
 const BANNER = `bg-white/70 ${BANNER_SHAPE}`;
 const AVATAR = `shrink-0 rounded-full border-4 border-white bg-neutral-200 ${AVATAR_SIZE} ${AVATAR_PLACE}`;
 
-type ProfileSkeletonProps = { label: string };
-
 /** Gray shapes where the profile will be, while it loads. */
 export function ProfileSkeleton({ label }: ProfileSkeletonProps) {
   return (
@@ -40,3 +38,5 @@ export function ProfileSkeleton({ label }: ProfileSkeletonProps) {
     </div>
   );
 }
+
+type ProfileSkeletonProps = { label: string };

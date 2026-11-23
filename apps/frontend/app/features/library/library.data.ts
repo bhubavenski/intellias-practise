@@ -15,11 +15,6 @@ import {
   type SearchBooksResponse,
 } from '~/api/generated';
 
-/** The filters, the order and the page of `GET /books`. */
-export type BookListParams = NonNullable<SearchBooksData['query']>;
-
-export type BookCountParams = NonNullable<CountBooksData['query']>;
-
 export function fetchBookList(
   params: BookListParams
 ): ResultAsync<SearchBooksResponse, SearchBooksError | CallError> {
@@ -39,3 +34,8 @@ export function fetchRecommendations(
     .andThen(toResult)
     .map(({ recommendations }) => recommendations);
 }
+
+/** The filters, the order and the page of `GET /books`. */
+export type BookListParams = NonNullable<SearchBooksData['query']>;
+
+export type BookCountParams = NonNullable<CountBooksData['query']>;

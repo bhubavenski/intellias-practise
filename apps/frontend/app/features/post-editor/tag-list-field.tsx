@@ -13,11 +13,6 @@ import {
 
 export const MAX_TAGS = 5;
 
-type TagListFieldProps = {
-  tags: string[];
-  onChange: (tags: string[]) => void;
-};
-
 const TAG_BOX = 'flex h-8 items-center bg-editor-tag px-3 text-sm text-editor-tag-ink';
 
 /**
@@ -149,3 +144,8 @@ export function TagListField({ tags, onChange }: TagListFieldProps) {
     if (!isChoosingOption) stopAdding();
   }
 }
+
+type TagListFieldProps = {
+  tags: string[];
+  onChange: (tags: string[]) => void;
+};

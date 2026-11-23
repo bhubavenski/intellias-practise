@@ -1,15 +1,6 @@
 import { Dialog, DialogPanel, DialogTitle, Description } from '@headlessui/react';
 import { Button } from '~/components/ui/button';
 
-type DeleteDialogProps = {
-  isOpen: boolean;
-  title: string;
-  description: string;
-  isDeleting: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-};
-
 export function DeleteDialog({
   isOpen,
   title,
@@ -42,3 +33,12 @@ export function DeleteDialog({
     </Dialog>
   );
 }
+
+type DeleteDialogProps = {
+  isOpen: boolean;
+  title: string;
+  description: string;
+  isDeleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};

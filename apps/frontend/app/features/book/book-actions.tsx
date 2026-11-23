@@ -1,8 +1,6 @@
 import { ArrowUpRightIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import { CircleButtonLink } from '~/components/ui/circle-button';
 
-type BookActionsProps = { openLibraryKey: string; hasReview: boolean; onLeaveReview: () => void };
-
 export function BookActions({ openLibraryKey, hasReview, onLeaveReview }: BookActionsProps) {
   const newPostPath = `/posts/new?book=${openLibraryKey}`;
   const reviewLabel = hasReview ? 'Edit your review' : 'Leave a review';
@@ -23,3 +21,5 @@ export function BookActions({ openLibraryKey, hasReview, onLeaveReview }: BookAc
     </div>
   );
 }
+
+type BookActionsProps = { openLibraryKey: string; hasReview: boolean; onLeaveReview: () => void };

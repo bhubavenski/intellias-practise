@@ -36,19 +36,6 @@ export const postDraftSchema = z.object({
   visibility: z.enum(VISIBILITIES).default('public'),
 });
 
-export type PostDraft = z.output<typeof postDraftSchema>;
-
-/** A draft's fields as a post stores them: its book by id, and its tags by their ids. */
-export type PostFields = {
-  visibility: Visibility;
-  title: string | null;
-  summary: string | null;
-  body: string;
-  coverImageId: string | null;
-  bookId: number | null;
-  tagIds: number[];
-};
-
 /** A new post, with a title, or a repost of another post. */
 export const newPostSchema = postDraftSchema
   .extend({ repostOfId: rowIdSchema.nullable().default(null) })
@@ -57,27 +44,12 @@ export const newPostSchema = postDraftSchema
     path: ['title'],
   });
 
-export type NewPost = z.output<typeof newPostSchema>;
-
 /** Node gives a request's header names in lowercase. */
 export const newPostHeadersSchema = z.object({ 'idempotency-key': z.uuid() });
 
 export const FEED_PERIODS = ['day', 'week', 'month', 'year', 'all'] as const;
 
-export type FeedPeriod = (typeof FEED_PERIODS)[number];
-
 export const POST_TYPES = ['original', 'repost'] as const;
-
-export type PostType = (typeof POST_TYPES)[number];
-
-/** What the filters of a wall or a feed keep: the posts that match every one given. */
-export type PostMatch = {
-  /** Normalized as `post.searchText` is. */
-  query: string | undefined;
-  tagIds: number[];
-  bookKey: string | undefined;
-  areas: BookArea[];
-};
 
 const pageLimitSchema = z.coerce.number().int().min(1).max(50).default(20);
 
@@ -98,11 +70,7 @@ export const wallQuerySchema = wallFiltersSchema
   .extend({ before: rowIdParamSchema.optional(), limit: pageLimitSchema })
   .transform(toWallPage);
 
-export type WallPage = z.output<typeof wallQuerySchema>;
-
 export const wallCountsQuerySchema = wallFiltersSchema.transform(toWallPage);
-
-export type WallFilters = z.output<typeof wallCountsQuerySchema>;
 
 export const followingFeedQuerySchema = postFiltersSchema
   .extend({
@@ -110,8 +78,6 @@ export const followingFeedQuerySchema = postFiltersSchema
     before: rowIdParamSchema.optional(),
   })
   .transform(toPostPage);
-
-export type FollowingFeedPage = z.output<typeof followingFeedQuerySchema>;
 
 export const trendingFeedQuerySchema = postFiltersSchema
   .extend({
@@ -124,13 +90,6 @@ export const trendingFeedQuerySchema = postFiltersSchema
   })
   .transform(toPostPage);
 
-export type TrendingFeedPage = z.output<typeof trendingFeedQuerySchema>;
-
-type MatchFilters = Pick<
-  z.output<typeof postFiltersSchema>,
-  'query' | 'tagId' | 'bookKey' | 'area'
->;
-
 /** The wall's filters, named as the repo takes them, apart from the page. */
 function toWallPage<T extends z.output<typeof wallFiltersSchema>>({ visibility, ...filters }: T) {
   return { ...toPostPage(filters), visibilities: visibility };
@@ -141,6 +100,42 @@ function toPostPage<T extends MatchFilters>({ query, tagId, bookKey, area, ...pa
   const match: PostMatch = { query, tagIds: tagId, bookKey, areas: area };
   return { match, ...page };
 }
+
+export type PostDraft = z.output<typeof postDraftSchema>;
+
+/** A draft's fields as a post stores them: its book by id, and its tags by their ids. */
+export type PostFields = {
+  visibility: Visibility;
+  title: string | null;
+  summary: string | null;
+  body: string;
+  coverImageId: string | null;
+  bookId: number | null;
+  tagIds: number[];
+};
+
+export type NewPost = z.output<typeof newPostSchema>;
+
+export type FeedPeriod = (typeof FEED_PERIODS)[number];
+
+export type PostType = (typeof POST_TYPES)[number];
+
+/** What the filters of a wall or a feed keep: the posts that match every one given. */
+export type PostMatch = {
+  /** Normalized as `post.searchText` is. */
+  query: string | undefined;
+  tagIds: number[];
+  bookKey: string | undefined;
+  areas: BookArea[];
+};
+
+export type WallPage = z.output<typeof wallQuerySchema>;
+
+export type WallFilters = z.output<typeof wallCountsQuerySchema>;
+
+export type FollowingFeedPage = z.output<typeof followingFeedQuerySchema>;
+
+export type TrendingFeedPage = z.output<typeof trendingFeedQuerySchema>;
 
 export type Post = {
   id: number;
@@ -178,3 +173,8 @@ export type TrendingFeed = { posts: Post[]; rankedAt: Date; nextOffset: number |
 
 /** `isReplayed` when an earlier request with the same idempotency key published the post. */
 export type PublishedPost = { post: Post; isReplayed: boolean };
+
+type MatchFilters = Pick<
+  z.output<typeof postFiltersSchema>,
+  'query' | 'tagId' | 'bookKey' | 'area'
+>;

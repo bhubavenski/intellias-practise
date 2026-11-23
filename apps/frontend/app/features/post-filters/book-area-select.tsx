@@ -3,11 +3,6 @@ import type { BookArea } from '~/api/generated';
 import { PillSelect } from '~/components/ui/pill-select';
 import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
 
-type BookAreaSelectProps = {
-  area: BookArea | undefined;
-  onChange: (area: BookArea | undefined) => void;
-};
-
 export function BookAreaSelect({ area, onChange }: BookAreaSelectProps) {
   const value = area ?? '';
   const options = Object.entries(BOOK_AREA_NAMES).map(([value, label]) => ({ value, label }));
@@ -28,3 +23,8 @@ export function BookAreaSelect({ area, onChange }: BookAreaSelectProps) {
     onChange(chosen === '' ? undefined : (chosen as BookArea));
   }
 }
+
+type BookAreaSelectProps = {
+  area: BookArea | undefined;
+  onChange: (area: BookArea | undefined) => void;
+};

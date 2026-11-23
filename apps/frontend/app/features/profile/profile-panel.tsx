@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { COLUMN, COLUMNS, PANEL, TABS_COLUMN } from './profile-layout';
 
-type ProfilePanelProps = { overview: ReactNode; tabs: ReactNode };
-
 /** The part of a profile under the cover: who the user is, and the tabs beside or under it. */
 export function ProfilePanel({ overview, tabs }: ProfilePanelProps) {
   return (
@@ -14,3 +12,5 @@ export function ProfilePanel({ overview, tabs }: ProfilePanelProps) {
     </div>
   );
 }
+
+type ProfilePanelProps = { overview: ReactNode; tabs: ReactNode };

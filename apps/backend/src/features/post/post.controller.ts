@@ -23,24 +23,6 @@ import {
 } from './post.schemas.ts';
 import type { PostService } from './post.service.ts';
 
-type PostError =
-  | InvalidHeaders
-  | InvalidBody
-  | ServiceError<
-      Pick<
-        PostService,
-        'createPost' | 'getPostBy' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
-      >
-    >;
-
-type WallError =
-  | InvalidQuery
-  | ServiceError<Pick<PostService, 'getPostsBy' | 'countUserPosts'>>;
-
-type FeedError =
-  | InvalidQuery
-  | ServiceError<Pick<PostService, 'getFollowingFeedBy' | 'getTrendingFeedBy'>>;
-
 const LOG_SOURCE = { file: 'post.controller.ts' };
 
 function sendPostError(ctx: Context, error: PostError) {
@@ -335,3 +317,21 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   return router;
 }
+
+type PostError =
+  | InvalidHeaders
+  | InvalidBody
+  | ServiceError<
+      Pick<
+        PostService,
+        'createPost' | 'getPostBy' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
+      >
+    >;
+
+type WallError =
+  | InvalidQuery
+  | ServiceError<Pick<PostService, 'getPostsBy' | 'countUserPosts'>>;
+
+type FeedError =
+  | InvalidQuery
+  | ServiceError<Pick<PostService, 'getFollowingFeedBy' | 'getTrendingFeedBy'>>;

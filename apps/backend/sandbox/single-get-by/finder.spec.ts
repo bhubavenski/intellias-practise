@@ -1,8 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { defineFinder } from './finder.ts';
 
-type Filters = { id: number; name: string; age: number };
-
 function makeLookups() {
   return {
     generic: vi.fn((query: Partial<Filters>) => ({ from: 'generic', query })),
@@ -81,3 +79,5 @@ describe('defineFinder', () => {
     );
   });
 });
+
+type Filters = { id: number; name: string; age: number };

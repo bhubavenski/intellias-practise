@@ -10,8 +10,6 @@ import type { User } from '../../user/index.ts';
 
 const app = createAppWithFakes();
 
-type SignedUp = { user: User; email: string; accessToken: string };
-
 async function signUp(name: string): Promise<SignedUp> {
   const registration = makeRegistration(name);
   const response = await request(app).post('/register').send(registration);
@@ -483,3 +481,5 @@ describe('PUT /me/interests, then GET /users', () => {
     });
   });
 });
+
+type SignedUp = { user: User; email: string; accessToken: string };

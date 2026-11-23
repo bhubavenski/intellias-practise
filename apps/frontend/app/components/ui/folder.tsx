@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-type FolderProps = { title?: string; className?: string; children?: ReactNode };
-
 /** A card shaped like a paper folder, with a tab on its top left. */
 export function Folder({ title, className = '', children }: FolderProps) {
   const folderClassName = `relative rounded-3xl rounded-tl-none border border-white bg-white/60 p-5 shadow-card backdrop-blur-sm ${className}`;
@@ -14,3 +12,5 @@ export function Folder({ title, className = '', children }: FolderProps) {
     </div>
   );
 }
+
+type FolderProps = { title?: string; className?: string; children?: ReactNode };

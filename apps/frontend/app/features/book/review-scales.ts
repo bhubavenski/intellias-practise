@@ -189,18 +189,6 @@ export const SCORES = [1, 2, 3, 4, 5] as const;
 /** Below this many reviews, one more review can still move an average to another level. */
 export const ENOUGH_REVIEWS = 5;
 
-export type ReviewScale = (typeof REVIEW_SCALES)[number];
-
-export type ReviewScaleKey = ReviewScale['key'];
-
-export type DetailScale = Exclude<ReviewScale, { key: 'overall' }>;
-
-export type ScaleLevel = { name: string; description: string };
-
-export type DetailLevel = ScaleLevel & { verdict: string };
-
-export type Score = (typeof SCORES)[number];
-
 /** The scales other than the overall score, which is shown apart as stars. */
 export const DETAIL_SCALES = REVIEW_SCALES.filter(
   (scale): scale is DetailScale => scale.key !== 'overall'
@@ -212,3 +200,15 @@ export function levelForAverage(levels: readonly DetailLevel[], average: number)
   const index = Math.min(Math.floor(share * levels.length), levels.length - 1);
   return levels[index];
 }
+
+export type ReviewScale = (typeof REVIEW_SCALES)[number];
+
+export type ReviewScaleKey = ReviewScale['key'];
+
+export type DetailScale = Exclude<ReviewScale, { key: 'overall' }>;
+
+export type ScaleLevel = { name: string; description: string };
+
+export type DetailLevel = ScaleLevel & { verdict: string };
+
+export type Score = (typeof SCORES)[number];

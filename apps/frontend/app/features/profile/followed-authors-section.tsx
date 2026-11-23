@@ -1,8 +1,6 @@
 import type { Author } from '~/api/generated';
 import { ProfileSection } from './profile-section';
 
-type FollowedAuthorsSectionProps = { authors: Author[] };
-
 export function FollowedAuthorsSection({ authors }: FollowedAuthorsSectionProps) {
   const shownAuthors = authors.map((author) => ({
     id: author.id,
@@ -25,3 +23,5 @@ export function FollowedAuthorsSection({ authors }: FollowedAuthorsSectionProps)
     </ProfileSection>
   );
 }
+
+type FollowedAuthorsSectionProps = { authors: Author[] };

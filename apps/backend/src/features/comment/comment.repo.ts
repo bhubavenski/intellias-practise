@@ -4,20 +4,6 @@ import { createRepoHelpers, filterCondition } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/image.schemas.ts';
 import type { Comment, CommentPlacement } from './comment.schemas.ts';
 
-type NewComment = CommentPlacement & { authorId: number; text: string };
-
-/** The comments that `viewerId` sees, with their counts and whether the viewer likes them. */
-export type CommentFilter = {
-  viewerId: number;
-  ids?: number[] | undefined;
-  contentId?: number | undefined;
-  /** `null` for the comments on the content, an id for the replies to that comment. */
-  parentCommentId?: number | null | undefined;
-  /** Only the comments newer than this one. */
-  after?: number | undefined;
-  limit?: number | undefined;
-};
-
 export function createCommentRepo(db: Kysely<DB>) {
   const { run, write } = createRepoHelpers('comment');
 
@@ -129,3 +115,17 @@ export function createCommentRepo(db: Kysely<DB>) {
     },
   };
 }
+
+/** The comments that `viewerId` sees, with their counts and whether the viewer likes them. */
+export type CommentFilter = {
+  viewerId: number;
+  ids?: number[] | undefined;
+  contentId?: number | undefined;
+  /** `null` for the comments on the content, an id for the replies to that comment. */
+  parentCommentId?: number | null | undefined;
+  /** Only the comments newer than this one. */
+  after?: number | undefined;
+  limit?: number | undefined;
+};
+
+type NewComment = CommentPlacement & { authorId: number; text: string };

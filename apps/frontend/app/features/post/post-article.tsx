@@ -7,15 +7,6 @@ import { PostOwnerActions } from './post-owner-actions';
 import { RepostButton } from './repost-button';
 import type { RepostState } from './post.hook';
 
-type PostArticleProps = {
-  post: Post;
-  repostState: RepostState;
-  onRepost: () => void;
-  onSetLiked: (isLiked: boolean) => void;
-  /** Adds Edit and Delete, as on the author's own post. */
-  onDelete?: () => void;
-};
-
 /** A post on its own page, with its comments under it. */
 export function PostArticle({ post, repostState, onRepost, onSetLiked, onDelete }: PostArticleProps) {
   const { author, title, summary, body, coverImage, createdAt, visibility, likeCount, likedByMe } =
@@ -48,3 +39,12 @@ export function PostArticle({ post, repostState, onRepost, onSetLiked, onDelete 
     </article>
   );
 }
+
+type PostArticleProps = {
+  post: Post;
+  repostState: RepostState;
+  onRepost: () => void;
+  onSetLiked: (isLiked: boolean) => void;
+  /** Adds Edit and Delete, as on the author's own post. */
+  onDelete?: () => void;
+};

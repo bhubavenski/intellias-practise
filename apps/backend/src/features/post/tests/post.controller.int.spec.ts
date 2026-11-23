@@ -6,10 +6,6 @@ import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { makeImageFile } from '../../../../test/images.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 
-type App = ReturnType<typeof createAppWithFakes>;
-type SignedUp = { id: number; accessToken: string };
-
-
 let app: App;
 let ivan: SignedUp;
 let maria: SignedUp;
@@ -527,3 +523,6 @@ describe('the feeds', () => {
     expect(new Date(response.body.rankedAt).getTime()).not.toBeNaN();
   });
 });
+
+type App = ReturnType<typeof createAppWithFakes>;
+type SignedUp = { id: number; accessToken: string };

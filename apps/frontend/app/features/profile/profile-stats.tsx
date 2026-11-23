@@ -1,8 +1,5 @@
 import { Fragment } from 'react';
 
-/** `onOpen` makes the number a button that opens what it counts. */
-export type ProfileStat = { label: string; value: string; onOpen?: () => void };
-
 /** Numbers about a profile, spread across the width with lines between; two to a row on a phone. */
 export function ProfileStats({ stats }: { stats: ProfileStat[] }) {
   const items = stats.map((stat, index) => ({
@@ -40,3 +37,6 @@ export function ProfileStats({ stats }: { stats: ProfileStat[] }) {
     </dl>
   );
 }
+
+/** `onOpen` makes the number a button that opens what it counts. */
+export type ProfileStat = { label: string; value: string; onOpen?: () => void };

@@ -13,8 +13,6 @@ import { makeRegistration } from '../../../../test/users.ts';
 const cleanCode = makeCatalogBook({ openLibraryKey: 'OL17618370W', title: 'Clean Code' });
 const learningReact = makeCatalogBook({ title: 'Learning React', area: 'frontend' });
 
-type SignedUp = { id: number; accessToken: string };
-
 let app: ReturnType<typeof createAppWithFakes>;
 let ivan: SignedUp;
 
@@ -139,3 +137,5 @@ test('answers 404 BOOK_NOT_FOUND for a work that Open Library has but the catalo
   expect(response.status).toBe(404);
   expect(response.body.code).toBe('BOOK_NOT_FOUND');
 });
+
+type SignedUp = { id: number; accessToken: string };

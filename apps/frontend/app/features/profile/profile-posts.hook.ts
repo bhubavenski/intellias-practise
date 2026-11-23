@@ -26,11 +26,6 @@ import {
 import { useProfilePostOptions } from './profile-post-options.hook';
 import { fetchUserPosts, type WallFilterParams } from './profile-posts.data';
 
-export type PostsState =
-  | { status: 'loading' }
-  | { status: 'loaded'; posts: Post[] }
-  | { status: 'failed' };
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the posts.';
 
 /**
@@ -191,3 +186,8 @@ function postsErrorMessage(error: ListUserPostsError | RefreshError | CallError)
       return unknownErrorMessage(error);
   }
 }
+
+export type PostsState =
+  | { status: 'loading' }
+  | { status: 'loaded'; posts: Post[] }
+  | { status: 'failed' };

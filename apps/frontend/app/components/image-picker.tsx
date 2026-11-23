@@ -3,14 +3,6 @@ import { useRef, type ChangeEvent, type ReactNode } from 'react';
 /** The types the API takes; the file picker offers only these. */
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp';
 
-type ImagePickerProps = {
-  /** Names the file input, which is hidden. */
-  label: string;
-  onPick: (file: File) => void;
-  /** The control that opens the file picker, by calling `openPicker`. */
-  children: (openPicker: () => void) => ReactNode;
-};
-
 /** Asks the user for an image file, through a control of the caller's own. */
 export function ImagePicker({ label, onPick, children }: ImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,3 +32,11 @@ export function ImagePicker({ label, onPick, children }: ImagePickerProps) {
     if (file) onPick(file);
   }
 }
+
+type ImagePickerProps = {
+  /** Names the file input, which is hidden. */
+  label: string;
+  onPick: (file: File) => void;
+  /** The control that opens the file picker, by calling `openPicker`. */
+  children: (openPicker: () => void) => ReactNode;
+};

@@ -8,12 +8,6 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { findBooks } from '~/features/catalog/catalog.data';
 import { useSearchResults } from '~/features/catalog/search-results.hook';
 
-type BookFieldProps = {
-  book: Book | null;
-  onChange: (book: Book | null) => void;
-  error?: string;
-};
-
 /** The book the post is about, found by its title or authors while they're typed. */
 export function BookField({ book, onChange, error }: BookFieldProps) {
   const [query, setQuery] = useState('');
@@ -125,3 +119,9 @@ function bylineOf({ authorNames, firstPublishYear }: Book) {
   const parts = [authorNames.join(', '), firstPublishYear?.toString()].filter(Boolean);
   return parts.join(', ');
 }
+
+type BookFieldProps = {
+  book: Book | null;
+  onChange: (book: Book | null) => void;
+  error?: string;
+};

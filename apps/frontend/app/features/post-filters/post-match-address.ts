@@ -2,14 +2,6 @@ import type { BookArea } from '~/api/generated';
 import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
 import { includesTagName } from '~/features/catalog/tag-names';
 
-/** The filters of posts by their tags, book and area, as an address keeps them. */
-export type PostMatchAddress = {
-  /** The tags by name, which the address can show, unlike their ids. */
-  tagNames: string[];
-  bookKey: string | undefined;
-  area: BookArea | undefined;
-};
-
 const BOOK_KEY = /^OL\d+W$/;
 
 export function readPostMatchAddress(params: URLSearchParams): PostMatchAddress {
@@ -45,3 +37,11 @@ export function hasPostMatchFilters(address: PostMatchAddress): boolean {
 export function hasChosenTagsOrBook(address: PostMatchAddress): boolean {
   return address.tagNames.length > 0 || address.bookKey !== undefined;
 }
+
+/** The filters of posts by their tags, book and area, as an address keeps them. */
+export type PostMatchAddress = {
+  /** The tags by name, which the address can show, unlike their ids. */
+  tagNames: string[];
+  bookKey: string | undefined;
+  area: BookArea | undefined;
+};

@@ -5,12 +5,6 @@ import { ImagePicker } from '~/components/image-picker';
 import { useProfileImageChange } from './profile-image.hook';
 import { ProfilePicture } from './profile-picture';
 
-type ProfileAvatarProps = {
-  /** `undefined` while the profile loads. */
-  avatar: Image | null | undefined;
-  onSaved: (avatar: Image | null) => void;
-};
-
 /** Hidden until the avatar is hovered or one of its buttons has the focus. */
 const SHOWN_ON_HOVER = 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100';
 
@@ -74,3 +68,9 @@ export function ProfileAvatar({ avatar, onSaved }: ProfileAvatarProps) {
     </span>
   );
 }
+
+type ProfileAvatarProps = {
+  /** `undefined` while the profile loads. */
+  avatar: Image | null | undefined;
+  onSaved: (avatar: Image | null) => void;
+};

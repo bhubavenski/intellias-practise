@@ -1,8 +1,6 @@
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 import { Folder } from '~/components/ui/folder';
 
-export type ProgramBook = { title: string; due: string; progress: number; readers: string[] };
-
 const READER_COLORS = ['bg-[#2f6fe4]', 'bg-[#ef8a4c]'];
 
 export function ProgramCard({ books }: { books: ProgramBook[] }) {
@@ -55,3 +53,5 @@ function ProgramBookRow({ book }: { book: ProgramBook }) {
     </li>
   );
 }
+
+export type ProgramBook = { title: string; due: string; progress: number; readers: string[] };

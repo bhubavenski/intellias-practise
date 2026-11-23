@@ -6,14 +6,6 @@ import { unwrapOrThrow } from '~/api/query';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchBook } from './book.data';
 
-export type BookState =
-  | { status: 'loading' }
-  | { status: 'loaded'; book: BookDetails }
-  | { status: 'not-found' }
-  | { status: 'failed'; message: string };
-
-type BookFailure = GetBookError | RefreshError | CallError;
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the book.';
 
 /** The catalog's book with the key, once the key is known. */
@@ -52,3 +44,11 @@ function failedBookState(error: BookFailure): BookState {
       return { status: 'failed', message: unknownErrorMessage(error) };
   }
 }
+
+export type BookState =
+  | { status: 'loading' }
+  | { status: 'loaded'; book: BookDetails }
+  | { status: 'not-found' }
+  | { status: 'failed'; message: string };
+
+type BookFailure = GetBookError | RefreshError | CallError;

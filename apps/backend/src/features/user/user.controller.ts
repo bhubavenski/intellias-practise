@@ -14,10 +14,6 @@ import type { UserService } from './user.service.ts';
 
 const LOG_SOURCE = { file: 'user.controller.ts' };
 
-type UserError =
-  | InvalidBody
-  | ServiceError<Pick<UserService, 'getAccountBy' | 'updateEmail' | 'deleteAccount'>>;
-
 function sendUserError(ctx: Context, error: UserError) {
   switch (error.type) {
     case 'INVALID_BODY':
@@ -102,3 +98,7 @@ export function createUserRouter(userService: UserService, jwtSecret: string): R
 
   return router;
 }
+
+type UserError =
+  | InvalidBody
+  | ServiceError<Pick<UserService, 'getAccountBy' | 'updateEmail' | 'deleteAccount'>>;

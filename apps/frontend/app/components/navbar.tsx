@@ -6,8 +6,6 @@ import { Avatar } from './avatar';
 import { LogoMark } from './logo-mark';
 import { ButtonLink } from './ui/button';
 
-type NavItem = { label: string; to: string };
-
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Feed', to: '/feed' },
   { label: 'Library', to: '/library' },
@@ -84,3 +82,5 @@ export function Navbar() {
     </header>
   );
 }
+
+type NavItem = { label: string; to: string };

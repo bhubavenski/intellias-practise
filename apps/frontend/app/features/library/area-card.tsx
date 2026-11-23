@@ -4,8 +4,6 @@ import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
 import { BookCover } from '~/features/book/book-cover';
 import { bookListPath } from './book-list-address';
 
-type AreaCardProps = { area: BookArea; bookCount: number; topBook: BookListItem | null };
-
 /** An area, shown by the cover of its best rated book standing up from a gray tile. */
 export function AreaCard({ area, bookCount, topBook }: AreaCardProps) {
   const name = BOOK_AREA_NAMES[area];
@@ -33,3 +31,5 @@ export function AreaCard({ area, bookCount, topBook }: AreaCardProps) {
     </article>
   );
 }
+
+type AreaCardProps = { area: BookArea; bookCount: number; topBook: BookListItem | null };

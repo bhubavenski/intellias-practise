@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-type EmptyStateProps = { icon: ReactNode; title: string; children: ReactNode };
-
 /** A card in place of a list or a page that has nothing to show yet. */
 export function EmptyState({ icon, title, children }: EmptyStateProps) {
   return (
@@ -14,3 +12,5 @@ export function EmptyState({ icon, title, children }: EmptyStateProps) {
     </div>
   );
 }
+
+type EmptyStateProps = { icon: ReactNode; title: string; children: ReactNode };

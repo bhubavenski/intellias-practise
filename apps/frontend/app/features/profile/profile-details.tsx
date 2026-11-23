@@ -2,12 +2,6 @@ import { EnvelopeIcon } from '@heroicons/react/24/outline';
 import { SocialLinkButtons } from './social-link-buttons';
 import type { SocialLink } from './social-links';
 
-type ProfileDetailsProps = {
-  /** `null` when the user keeps it private. */
-  email: string | null;
-  socialLinks: SocialLink[];
-};
-
 /** Where to reach the user: their email in a gray pill, and their profiles on other platforms. */
 export function ProfileDetails({ email, socialLinks }: ProfileDetailsProps) {
   const emailHref = `mailto:${email ?? ''}`;
@@ -34,3 +28,9 @@ export function ProfileDetails({ email, socialLinks }: ProfileDetailsProps) {
     </ul>
   );
 }
+
+type ProfileDetailsProps = {
+  /** `null` when the user keeps it private. */
+  email: string | null;
+  socialLinks: SocialLink[];
+};

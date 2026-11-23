@@ -8,6 +8,18 @@ export const userSchema = z.object({
   name: z.string().min(1),
 });
 
+/** 254 characters: the longest address that mail servers deliver to (RFC 5321). */
+export const emailSchema = z.email().max(254);
+
+export const passwordConfirmationSchema = z.object({
+  password: z.string().min(1),
+});
+
+export const emailSettingSchema = z.object({
+  email: emailSchema,
+  isPublic: z.boolean(),
+});
+
 export interface User extends z.infer<typeof userSchema> {}
 
 export type UserWithAvatar = User & { avatar: Image | null };
@@ -22,18 +34,6 @@ export interface Account extends User {
   avatar: Image | null;
 }
 
-/** 254 characters: the longest address that mail servers deliver to (RFC 5321). */
-export const emailSchema = z.email().max(254);
-
 export type CreateUser = Omit<User, 'id'> & { password: string; email: string };
-
-export const passwordConfirmationSchema = z.object({
-  password: z.string().min(1),
-});
-
-export const emailSettingSchema = z.object({
-  email: emailSchema,
-  isPublic: z.boolean(),
-});
 
 export type EmailSetting = z.output<typeof emailSettingSchema>;

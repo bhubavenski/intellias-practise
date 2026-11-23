@@ -3,8 +3,6 @@ import type { BookListItem } from '~/api/generated';
 import { BookCover } from '~/features/book/book-cover';
 import { StarRating } from '~/features/book/star-rating';
 
-type BookTileProps = { book: BookListItem };
-
 /** A book of the list, its cover standing up from a gray tile as an area's does. */
 export function BookTile({ book }: BookTileProps) {
   const { title, authorNames, coverUrl, rating, openLibraryKey } = book;
@@ -36,3 +34,5 @@ export function BookTile({ book }: BookTileProps) {
     </article>
   );
 }
+
+type BookTileProps = { book: BookListItem };

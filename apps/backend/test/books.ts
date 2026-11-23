@@ -61,8 +61,6 @@ export function makeBookFilters(filters: Partial<BookFilters> = {}): BookFilters
   };
 }
 
-type ReviewScores = { overall: number } & Partial<Record<ReviewScale, number>>;
-
 /** Adds a review of the book by the user for each scores, as the API would store it. */
 export async function insertReviews(
   reviews: { userId: number; bookId: number; scores: ReviewScores; text?: string }[]
@@ -82,3 +80,5 @@ export async function addInterests(userId: number, tags: Tag[]): Promise<void> {
     .values(tags.map((tag, position) => ({ userId, tagId: tag.id, position })))
     .execute();
 }
+
+type ReviewScores = { overall: number } & Partial<Record<ReviewScale, number>>;

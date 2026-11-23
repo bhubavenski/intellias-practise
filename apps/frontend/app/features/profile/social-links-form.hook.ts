@@ -12,8 +12,6 @@ import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_SOCIAL_LINKS } from '~/sample-form-values';
 import { saveSocialLinks } from './profile.data';
 
-export type SocialLinksValues = Record<keyof SocialLinks, string>;
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to save your links.';
 
 /** A URL typed without its scheme, such as `x.com/ivan`, gets `https://`. */
@@ -84,3 +82,5 @@ function toUrl(value: string): string | null {
   if (url === '') return null;
   return HAS_SCHEME.test(url) ? url : `https://${url}`;
 }
+
+export type SocialLinksValues = Record<keyof SocialLinks, string>;

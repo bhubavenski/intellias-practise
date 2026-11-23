@@ -6,11 +6,6 @@ import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchFollowing } from './profile.data';
 
-export type FollowingListState =
-  | { status: 'loading' }
-  | { status: 'loaded'; users: FollowedUser[]; hasMore: boolean; isLoadingMore: boolean }
-  | { status: 'failed'; message: string };
-
 /**
  * The users that the signed-in user follows, a page at a time. A user unfollowed from the list
  * stays in it, so that they can be followed again; `onFollowedChange` hears of every change.
@@ -101,3 +96,8 @@ function listErrorMessage(error: ListFollowingError | RefreshError | CallError):
       return unknownErrorMessage(error);
   }
 }
+
+export type FollowingListState =
+  | { status: 'loading' }
+  | { status: 'loaded'; users: FollowedUser[]; hasMore: boolean; isLoadingMore: boolean }
+  | { status: 'failed'; message: string };

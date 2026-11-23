@@ -5,12 +5,6 @@ import type { Loaded } from './library.hook';
 import { LibrarySearch } from './library-search';
 import { RecommendedBooks } from './recommended-books';
 
-type LibraryPageProps = {
-  recommendedBooks: Loaded<BookListItem[]>;
-  areas: Loaded<AreaSummary[]>;
-  onSearch: (query: string, area: BookArea | undefined) => void;
-};
-
 export function LibraryPage({ recommendedBooks, areas, onSearch }: LibraryPageProps) {
   return (
     <div className="font-library text-library-ink">
@@ -29,3 +23,9 @@ export function LibraryPage({ recommendedBooks, areas, onSearch }: LibraryPagePr
     </div>
   );
 }
+
+type LibraryPageProps = {
+  recommendedBooks: Loaded<BookListItem[]>;
+  areas: Loaded<AreaSummary[]>;
+  onSearch: (query: string, area: BookArea | undefined) => void;
+};

@@ -1,22 +1,3 @@
-/** A review's scores; the scales left out are the ones the reviewer didn't score. */
-export type DemoScores = {
-  overall: number;
-  difficulty?: number;
-  depth?: number;
-  relevance?: number;
-  applicability?: number;
-  timeliness?: number;
-};
-
-export type DemoReview = {
-  reader: string;
-  /** The work key of a book of the catalog. */
-  bookKey: string;
-  scores: DemoScores;
-  text: string;
-  daysAgo: number;
-};
-
 /** How many books of their interests each reader scores without a text, besides their texts. */
 export const SCORED_BOOKS_PER_READER = 25;
 
@@ -303,3 +284,22 @@ export const WRITTEN_REVIEWS: DemoReview[] = [
     daysAgo: 66,
   },
 ];
+
+/** A review's scores; the scales left out are the ones the reviewer didn't score. */
+export type DemoScores = {
+  overall: number;
+  difficulty?: number;
+  depth?: number;
+  relevance?: number;
+  applicability?: number;
+  timeliness?: number;
+};
+
+export type DemoReview = {
+  reader: string;
+  /** The work key of a book of the catalog. */
+  bookKey: string;
+  scores: DemoScores;
+  text: string;
+  daysAgo: number;
+};

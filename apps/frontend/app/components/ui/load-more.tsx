@@ -1,13 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Spinner } from './spinner';
 
-type LoadMoreProps = {
-  label: string;
-  loadingLabel: string;
-  isLoading: boolean;
-  onLoadMore: () => void;
-};
-
 /**
  * Loads the next page once it scrolls into view, as a feed does; its button does the same for a
  * keyboard, or where the browser can't tell what's in view.
@@ -46,3 +39,10 @@ export function LoadMore({ label, loadingLabel, isLoading, onLoadMore }: LoadMor
     return () => observer.disconnect();
   }
 }
+
+type LoadMoreProps = {
+  label: string;
+  loadingLabel: string;
+  isLoading: boolean;
+  onLoadMore: () => void;
+};

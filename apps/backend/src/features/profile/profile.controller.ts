@@ -23,27 +23,6 @@ import type { ProfileService } from './profile.service.ts';
 
 const LOG_SOURCE = { file: 'profile.controller.ts' };
 
-type ProfileError = ServiceError<Pick<ProfileService, 'getProfileBy'>>;
-
-type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'getUsersBy'>>;
-
-type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
-
-type FollowingError = InvalidQuery | ServiceError<Pick<ProfileService, 'getFollowedUsersBy'>>;
-
-type OwnProfileError =
-  | InvalidBody
-  | ServiceError<
-      Pick<
-        ProfileService,
-        | 'replaceInterests'
-        | 'replaceFollowedAuthors'
-        | 'replaceSocialLinks'
-        | 'replaceBio'
-        | 'replaceProfileImage'
-      >
-    >;
-
 function sendProfileError(ctx: Context, error: ProfileError) {
   switch (error.type) {
     case 'USER_NOT_FOUND':
@@ -309,3 +288,24 @@ function logSectionReplaced(section: string, fields: Record<string, unknown>) {
     context: { ...logContext, section, ...fields },
   });
 }
+
+type ProfileError = ServiceError<Pick<ProfileService, 'getProfileBy'>>;
+
+type UserSearchError = InvalidQuery | ServiceError<Pick<ProfileService, 'getUsersBy'>>;
+
+type FollowError = ServiceError<Pick<ProfileService, 'followUser' | 'unfollowUser'>>;
+
+type FollowingError = InvalidQuery | ServiceError<Pick<ProfileService, 'getFollowedUsersBy'>>;
+
+type OwnProfileError =
+  | InvalidBody
+  | ServiceError<
+      Pick<
+        ProfileService,
+        | 'replaceInterests'
+        | 'replaceFollowedAuthors'
+        | 'replaceSocialLinks'
+        | 'replaceBio'
+        | 'replaceProfileImage'
+      >
+    >;

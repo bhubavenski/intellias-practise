@@ -5,12 +5,6 @@ import { BOOK_AREA_NAMES } from '~/features/book/book-area-names';
 
 const AREA_OPTIONS = Object.entries(BOOK_AREA_NAMES).map(([area, name]) => ({ area, name }));
 
-type LibrarySearchProps = {
-  initialQuery: string;
-  initialArea: BookArea | undefined;
-  onSearch: (query: string, area: BookArea | undefined) => void;
-};
-
 /** The search of the whole catalog: an area, or all, and part of a title or an author. */
 export function LibrarySearch({ initialQuery, initialArea, onSearch }: LibrarySearchProps) {
   const [query, setQuery] = useState(initialQuery);
@@ -75,3 +69,9 @@ export function LibrarySearch({ initialQuery, initialArea, onSearch }: LibrarySe
     onSearch(query, chosenArea);
   }
 }
+
+type LibrarySearchProps = {
+  initialQuery: string;
+  initialArea: BookArea | undefined;
+  onSearch: (query: string, area: BookArea | undefined) => void;
+};

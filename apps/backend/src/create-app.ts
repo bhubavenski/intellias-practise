@@ -72,18 +72,6 @@ import { globalLogger } from './lib/middleware/global-logger.ts';
 import type { RateLimit } from './lib/middleware/rate-limit.ts';
 import { objectStorage } from './storage.ts';
 
-export type Deps = {
-  authService: AuthService;
-  userService: UserService;
-  profileService: ProfileService;
-  tagService: TagService;
-  authorService: AuthorService;
-  imageService: ImageService;
-  postService: PostService;
-  bookService: BookService;
-  commentService: CommentService;
-};
-
 const userService = createUserService(createUserRepo(db));
 const tagService = createTagService(createTagRepo(db));
 const imageService = createImageService({ imageRepo: createImageRepo(db), objectStorage });
@@ -193,3 +181,15 @@ function allowKnownOrigin(ctx: Koa.Context): string {
   const requestOrigin = ctx.get('Origin');
   return allowedOrigins.includes(requestOrigin) ? requestOrigin : '';
 }
+
+export type Deps = {
+  authService: AuthService;
+  userService: UserService;
+  profileService: ProfileService;
+  tagService: TagService;
+  authorService: AuthorService;
+  imageService: ImageService;
+  postService: PostService;
+  bookService: BookService;
+  commentService: CommentService;
+};

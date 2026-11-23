@@ -25,15 +25,6 @@ import type {
   Comments,
 } from './comment.schemas.ts';
 
-export type CommentDeps = {
-  commentRepo: Pick<
-    ReturnType<typeof createCommentRepo>,
-    'create' | 'findPlacement' | 'findAuthorId' | 'findComments' | 'updateText' | 'delete'
-  >;
-  commentLikeRepo: Pick<ReturnType<typeof createCommentLikeRepo>, 'like' | 'unlike'>;
-  postService: Pick<PostService, 'checkPostReadable'>;
-};
-
 /** Only who may read a post sees, likes and writes its comments. */
 export function createCommentService({ commentRepo, commentLikeRepo, postService }: CommentDeps) {
   return {
@@ -198,5 +189,14 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
     return ok(undefined);
   }
 }
+
+export type CommentDeps = {
+  commentRepo: Pick<
+    ReturnType<typeof createCommentRepo>,
+    'create' | 'findPlacement' | 'findAuthorId' | 'findComments' | 'updateText' | 'delete'
+  >;
+  commentLikeRepo: Pick<ReturnType<typeof createCommentLikeRepo>, 'like' | 'unlike'>;
+  postService: Pick<PostService, 'checkPostReadable'>;
+};
 
 export type CommentService = ReturnType<typeof createCommentService>;

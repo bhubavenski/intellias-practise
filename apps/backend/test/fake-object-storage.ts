@@ -1,11 +1,6 @@
 import { Readable } from 'node:stream';
 import type { ObjectStorage } from '../src/lib/object-storage.ts';
 
-export type FakeObjectStorage = ObjectStorage & {
-  /** What's stored, by key. */
-  objects: Map<string, { body: Buffer; contentType: string }>;
-};
-
 /** Keeps the objects in memory, for the tests that don't check MinIO itself. */
 export function createFakeObjectStorage(): FakeObjectStorage {
   const objects = new Map<string, { body: Buffer; contentType: string }>();
@@ -30,3 +25,8 @@ export function createFakeObjectStorage(): FakeObjectStorage {
     },
   };
 }
+
+export type FakeObjectStorage = ObjectStorage & {
+  /** What's stored, by key. */
+  objects: Map<string, { body: Buffer; contentType: string }>;
+};

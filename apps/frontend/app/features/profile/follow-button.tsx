@@ -1,7 +1,5 @@
 import { CheckIcon, PlusIcon } from '@heroicons/react/24/outline';
 
-type FollowButtonProps = { isFollowed: boolean; onSetFollowed: (isFollowed: boolean) => void };
-
 export function FollowButton({ isFollowed, onSetFollowed }: FollowButtonProps) {
   const Icon = isFollowed ? CheckIcon : PlusIcon;
   const label = isFollowed ? 'Following' : 'Follow';
@@ -21,3 +19,5 @@ export function FollowButton({ isFollowed, onSetFollowed }: FollowButtonProps) {
     onSetFollowed(!isFollowed);
   }
 }
+
+type FollowButtonProps = { isFollowed: boolean; onSetFollowed: (isFollowed: boolean) => void };

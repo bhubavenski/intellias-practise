@@ -1,8 +1,6 @@
 import type { Visibility } from '~/api/generated';
 import { visibilityOption } from './visibility-options';
 
-type VisibilityBadgeProps = { visibility: Visibility; className?: string };
-
 /** Who sees a post, as an icon and a word. */
 export function VisibilityBadge({ visibility, className = '' }: VisibilityBadgeProps) {
   const { label, Icon } = visibilityOption(visibility);
@@ -14,3 +12,5 @@ export function VisibilityBadge({ visibility, className = '' }: VisibilityBadgeP
     </span>
   );
 }
+
+type VisibilityBadgeProps = { visibility: Visibility; className?: string };

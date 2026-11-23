@@ -101,13 +101,6 @@ async function deleteDemoContent(db: Kysely<DB>, storage: ObjectStorage, userIds
   for (const { id } of images) await storage.delete(objectKeyOf(id));
 }
 
-type NewContent = {
-  authorId: number;
-  visibility: 'public' | 'private';
-  bookId: number | null;
-  createdAt: Date;
-};
-
 async function insertContent(db: Kysely<DB>, content: NewContent): Promise<number> {
   const row = await db
     .insertInto('content')
@@ -159,3 +152,10 @@ async function findTagIds(db: Kysely<DB>): Promise<Map<string, number>> {
     .execute();
   return new Map(rows.map((row) => [row.normalizedName!, row.id]));
 }
+
+type NewContent = {
+  authorId: number;
+  visibility: 'public' | 'private';
+  bookId: number | null;
+  createdAt: Date;
+};

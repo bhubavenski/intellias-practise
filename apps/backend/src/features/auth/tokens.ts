@@ -12,12 +12,6 @@ const ISSUER = 'my-app';
 const ACCESS_TOKEN_TTL = '15m';
 const REFRESH_TOKEN_TTL = '7d';
 
-export type TokenType = 'access' | 'refresh';
-
-export type RefreshToken = { token: string; id: string; expiresAt: Date };
-
-export type TokenPayload = jwt.JwtPayload & { type: TokenType; sub: string };
-
 export function createAccessToken(userId: number, secret: string): string {
   return jwt.sign({ type: 'access' }, secret, {
     algorithm: 'HS256',
@@ -61,3 +55,9 @@ export function verifyToken(
   }
   return ok({ ...payload, type, sub: payload.sub });
 }
+
+export type TokenType = 'access' | 'refresh';
+
+export type RefreshToken = { token: string; id: string; expiresAt: Date };
+
+export type TokenPayload = jwt.JwtPayload & { type: TokenType; sub: string };

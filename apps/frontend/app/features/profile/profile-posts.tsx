@@ -6,13 +6,6 @@ import { ProfilePostCard } from './profile-post-card';
 import { ProfilePostFilters } from './profile-post-filters';
 import { useProfilePosts } from './profile-posts.hook';
 
-type ProfilePostsProps = {
-  userId: number;
-  noPostsText: string;
-  /** Lets the user edit, delete and filter by visibility the posts, as on their own profile. */
-  isOwnProfile: boolean;
-};
-
 export function ProfilePosts({ userId, noPostsText, isOwnProfile }: ProfilePostsProps) {
   const profilePosts = useProfilePosts(userId);
   const { postsState, isFiltered } = profilePosts;
@@ -73,3 +66,10 @@ export function ProfilePosts({ userId, noPostsText, isOwnProfile }: ProfilePosts
     </div>
   );
 }
+
+type ProfilePostsProps = {
+  userId: number;
+  noPostsText: string;
+  /** Lets the user edit, delete and filter by visibility the posts, as on their own profile. */
+  isOwnProfile: boolean;
+};

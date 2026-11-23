@@ -1,15 +1,5 @@
 import { DatabaseError } from 'pg';
 
-export type NormalizedDbError =
-  | { type: 'CONNECTION_ERROR'; error: NodeJS.ErrnoException }
-  | { type: 'TIMEOUT_ERROR'; error: DatabaseError }
-  | { type: 'DEADLOCK'; error: DatabaseError }
-  | { type: 'DUPLICATE_KEY'; error: DatabaseError }
-  | { type: 'NOT_NULL_VIOLATION'; error: DatabaseError }
-  | { type: 'FOREIGN_KEY_VIOLATION'; error: DatabaseError }
-  | { type: 'QUERY_ERROR'; error: DatabaseError }
-  | { type: 'UNKNOWN_ERROR'; error: unknown };
-
 const CONNECTION_ERROR_CODES = new Set([
   'ECONNREFUSED',
   'ECONNRESET',
@@ -54,3 +44,13 @@ function isConnectionError(error: unknown): error is NodeJS.ErrnoException {
     CONNECTION_ERROR_CODES.has(error.code)
   );
 }
+
+export type NormalizedDbError =
+  | { type: 'CONNECTION_ERROR'; error: NodeJS.ErrnoException }
+  | { type: 'TIMEOUT_ERROR'; error: DatabaseError }
+  | { type: 'DEADLOCK'; error: DatabaseError }
+  | { type: 'DUPLICATE_KEY'; error: DatabaseError }
+  | { type: 'NOT_NULL_VIOLATION'; error: DatabaseError }
+  | { type: 'FOREIGN_KEY_VIOLATION'; error: DatabaseError }
+  | { type: 'QUERY_ERROR'; error: DatabaseError }
+  | { type: 'UNKNOWN_ERROR'; error: unknown };

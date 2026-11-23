@@ -1,12 +1,6 @@
 import type { ScaleSummary } from '~/api/generated';
 import { StarRating } from './star-rating';
 
-type BookIntroProps = {
-  title: string;
-  authorNames: string[];
-  overall: ScaleSummary;
-};
-
 export function BookIntro({ title, authorNames, overall }: BookIntroProps) {
   const authors = authorNames.join(', ');
   const average = overall.average;
@@ -33,3 +27,9 @@ export function BookIntro({ title, authorNames, overall }: BookIntroProps) {
     return `${count} reviews`;
   }
 }
+
+type BookIntroProps = {
+  title: string;
+  authorNames: string[];
+  overall: ScaleSummary;
+};

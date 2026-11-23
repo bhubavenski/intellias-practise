@@ -41,13 +41,6 @@ export function createUserService() {
   }
 }
 
-type UserService = ReturnType<typeof createUserService>;
-
-type WithoutLastSignature = {
-  getUserBy(query: { id: number }): Promise<Result<User, UserNotFound>>;
-  getUserBy(query: { email: string }): Promise<Result<User, EmailHidden>>;
-};
-
 export async function usage(userService: UserService, queryFromForm: UserQuery): Promise<void> {
   // By id: only USER_NOT_FOUND.
   const byId = await userService.getUserBy({ id: 1 });
@@ -88,3 +81,10 @@ export async function checkTypes(userService: UserService): Promise<void> {
   expectTypeOf<ServiceError<UserService>>().toEqualTypeOf<UserNotFound | EmailHidden>();
   expectTypeOf<ServiceError<WithoutLastSignature>>().toEqualTypeOf<EmailHidden>();
 }
+
+type UserService = ReturnType<typeof createUserService>;
+
+type WithoutLastSignature = {
+  getUserBy(query: { id: number }): Promise<Result<User, UserNotFound>>;
+  getUserBy(query: { email: string }): Promise<Result<User, EmailHidden>>;
+};

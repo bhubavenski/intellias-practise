@@ -21,77 +21,6 @@ import {
 } from './post.utils.ts';
 import type { Visibility } from './visibility.ts';
 
-/**
- * A post to store. `repostOfId` makes it a repost of that post, and `idempotencyKey` is the
- * client's key for the request that publishes it.
- */
-export type PostToCreate = PostFields & {
-  authorId: number;
-  repostOfId?: number | null;
-  idempotencyKey?: string | null;
-};
-
-/**
- * What it takes to decide whether a viewer may read, change, delete or repost a post, and the
- * cover that an edit or a delete lets go of.
- */
-export type PostForPermissionCheck = {
-  authorId: number;
-  visibility: Visibility;
-  isReadableByViewer: boolean;
-  coverImageId: string | null;
-  isRepost: boolean;
-  repostOfId: number | null;
-};
-
-/** The posts that `viewerId` may read, as `readableBy` tells. */
-export type PostFilter = {
-  viewerId: number;
-  postIds?: number[] | undefined;
-  authorId?: number | undefined;
-  /** Only the posts of the users that this user follows. */
-  followerId?: number | undefined;
-  /** A repost matches when it or its original does. */
-  match?: PostMatch | undefined;
-  /** Only the posts of any of these visibilities; a repost's own, not its original's. */
-  visibilities?: Visibility[] | undefined;
-  isRepost?: boolean | undefined;
-  publishedSince?: Date | undefined;
-  /** Only the posts older than this one. */
-  beforePostId?: number | undefined;
-  limit?: number | undefined;
-};
-
-/** The posts of one author that `viewerId` may read, as their wall filters them. */
-export type WallFilter = {
-  viewerId: number;
-  authorId: number;
-  /** A repost matches when it or its original does. */
-  match: PostMatch;
-  /** A repost's own, not its original's. */
-  visibilities: Visibility[];
-  isRepost: boolean | undefined;
-};
-
-/** Public posts that aren't reposts, with their ages counted up to `rankedAt`. */
-export type TrendingFilter = {
-  viewerId: number;
-  match: PostMatch;
-  publishedSince: Date | undefined;
-  rankedAt: Date;
-  offset: number;
-  limit: number;
-};
-
-type NewPostRow = {
-  contentId: number;
-  title: string | null;
-  summary: string | null;
-  body: string;
-  coverImageId: string | null;
-  repostOfId: number | null;
-};
-
 export function createPostRepo(db: Kysely<DB>) {
   const { run, write } = createRepoHelpers('post');
   const contentRepo = createContentRepo(db);
@@ -483,3 +412,74 @@ export function createPostRepo(db: Kysely<DB>) {
     });
   }
 }
+
+/**
+ * A post to store. `repostOfId` makes it a repost of that post, and `idempotencyKey` is the
+ * client's key for the request that publishes it.
+ */
+export type PostToCreate = PostFields & {
+  authorId: number;
+  repostOfId?: number | null;
+  idempotencyKey?: string | null;
+};
+
+/**
+ * What it takes to decide whether a viewer may read, change, delete or repost a post, and the
+ * cover that an edit or a delete lets go of.
+ */
+export type PostForPermissionCheck = {
+  authorId: number;
+  visibility: Visibility;
+  isReadableByViewer: boolean;
+  coverImageId: string | null;
+  isRepost: boolean;
+  repostOfId: number | null;
+};
+
+/** The posts that `viewerId` may read, as `readableBy` tells. */
+export type PostFilter = {
+  viewerId: number;
+  postIds?: number[] | undefined;
+  authorId?: number | undefined;
+  /** Only the posts of the users that this user follows. */
+  followerId?: number | undefined;
+  /** A repost matches when it or its original does. */
+  match?: PostMatch | undefined;
+  /** Only the posts of any of these visibilities; a repost's own, not its original's. */
+  visibilities?: Visibility[] | undefined;
+  isRepost?: boolean | undefined;
+  publishedSince?: Date | undefined;
+  /** Only the posts older than this one. */
+  beforePostId?: number | undefined;
+  limit?: number | undefined;
+};
+
+/** The posts of one author that `viewerId` may read, as their wall filters them. */
+export type WallFilter = {
+  viewerId: number;
+  authorId: number;
+  /** A repost matches when it or its original does. */
+  match: PostMatch;
+  /** A repost's own, not its original's. */
+  visibilities: Visibility[];
+  isRepost: boolean | undefined;
+};
+
+/** Public posts that aren't reposts, with their ages counted up to `rankedAt`. */
+export type TrendingFilter = {
+  viewerId: number;
+  match: PostMatch;
+  publishedSince: Date | undefined;
+  rankedAt: Date;
+  offset: number;
+  limit: number;
+};
+
+type NewPostRow = {
+  contentId: number;
+  title: string | null;
+  summary: string | null;
+  body: string;
+  coverImageId: string | null;
+  repostOfId: number | null;
+};

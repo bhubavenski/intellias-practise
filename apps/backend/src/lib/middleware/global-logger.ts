@@ -4,13 +4,6 @@ import type Koa from 'koa';
 import type winston from 'winston';
 import { logger } from '../logger.ts';
 
-type LogContext = Record<string, unknown>;
-
-type Storage = {
-  logger: winston.Logger;
-  logContext: LogContext;
-};
-
 const asyncLocalStorage = new AsyncLocalStorage<Storage>();
 
 /** Outside a request, e.g. at startup, in a script or in a unit test, the logs have no request's context. */
@@ -95,3 +88,10 @@ function errorCodeOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('code' in body)) return undefined;
   return typeof body.code === 'string' ? body.code : undefined;
 }
+
+type LogContext = Record<string, unknown>;
+
+type Storage = {
+  logger: winston.Logger;
+  logContext: LogContext;
+};

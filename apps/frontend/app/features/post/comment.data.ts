@@ -19,10 +19,6 @@ import {
   type UnlikeCommentError,
 } from '~/api/generated';
 
-export type CommentsPage = { comments: Comment[]; nextAfter: number | null };
-
-export type CommentDraft = { text: string; parentCommentId: number | null };
-
 export function fetchComments(
   postId: number,
   after: number | undefined
@@ -69,3 +65,7 @@ export function setCommentLiked(
 
   return send(call({ path: { id: commentId } })).andThen(toResult);
 }
+
+export type CommentsPage = { comments: Comment[]; nextAfter: number | null };
+
+export type CommentDraft = { text: string; parentCommentId: number | null };

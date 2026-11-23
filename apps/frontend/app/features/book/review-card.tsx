@@ -11,8 +11,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
-type ReviewCardProps = { review: BookReview };
-
 export function ReviewCard({ review }: ReviewCardProps) {
   const { reviewer, scores, text, createdAt } = review;
   const reviewerPath = `/users/${reviewer.id}`;
@@ -55,3 +53,5 @@ export function ReviewCard({ review }: ReviewCardProps) {
     });
   }
 }
+
+type ReviewCardProps = { review: BookReview };

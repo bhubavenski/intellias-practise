@@ -6,8 +6,6 @@ import { RatingSummaryList } from './rating-summary-list';
 import { ReviewCard } from './review-card';
 import { ENOUGH_REVIEWS } from './review-scales';
 
-type BookReviewsProps = { summary: RatingSummary; reviewList: ReviewList };
-
 /** The averages of the scales, then the reviews, the newest first, a page at a time. */
 export function BookReviews({ summary, reviewList }: BookReviewsProps) {
   const { status, reviews, hasMore, isLoadingMore, loadMore } = reviewList;
@@ -55,3 +53,5 @@ export function BookReviews({ summary, reviewList }: BookReviewsProps) {
     </section>
   );
 }
+
+type BookReviewsProps = { summary: RatingSummary; reviewList: ReviewList };

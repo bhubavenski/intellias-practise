@@ -37,25 +37,6 @@ import type {
 } from './post.schemas.ts';
 import { fieldsOf, isRepostOfType, periodStart } from './post.utils.ts';
 
-export type PostDeps = {
-  postRepo: Pick<
-    ReturnType<typeof createPostRepo>,
-    | 'create'
-    | 'update'
-    | 'delete'
-    | 'findPostForPermissionCheck'
-    | 'findPostIdByIdempotencyKey'
-    | 'findPosts'
-    | 'findTrendingPosts'
-    | 'countWallPosts'
-  >;
-  userService: Pick<UserService, 'getUserBy'>;
-  tagService: Pick<TagService, 'findOrCreateTags'>;
-  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
-  bookService: Pick<BookService, 'getBookIdBy'>;
-  contentLikeRepo: Pick<ReturnType<typeof createContentLikeRepo>, 'like' | 'unlike'>;
-};
-
 export function createPostService({
   postRepo,
   userService,
@@ -367,5 +348,24 @@ export function createPostService({
     return post;
   }
 }
+
+export type PostDeps = {
+  postRepo: Pick<
+    ReturnType<typeof createPostRepo>,
+    | 'create'
+    | 'update'
+    | 'delete'
+    | 'findPostForPermissionCheck'
+    | 'findPostIdByIdempotencyKey'
+    | 'findPosts'
+    | 'findTrendingPosts'
+    | 'countWallPosts'
+  >;
+  userService: Pick<UserService, 'getUserBy'>;
+  tagService: Pick<TagService, 'findOrCreateTags'>;
+  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
+  bookService: Pick<BookService, 'getBookIdBy'>;
+  contentLikeRepo: Pick<ReturnType<typeof createContentLikeRepo>, 'like' | 'unlike'>;
+};
 
 export type PostService = ReturnType<typeof createPostService>;

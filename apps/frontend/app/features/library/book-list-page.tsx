@@ -10,8 +10,6 @@ import type { useBookList } from './library.hook';
 import { LibrarySearch } from './library-search';
 import { LibrarySectionHeader } from './library-section-header';
 
-type BookListPageProps = { list: ReturnType<typeof useBookList> };
-
 /**
  * The catalog's books that match the search and the filters under it, a page at a time, in the
  * library's design.
@@ -83,3 +81,5 @@ export function BookListPage({ list }: BookListPageProps) {
     return count === 1 ? '1 book' : `${count} books`;
   }
 }
+
+type BookListPageProps = { list: ReturnType<typeof useBookList> };

@@ -3,8 +3,6 @@ import type { createTagRepo } from './tag.repo.ts';
 import type { Tag } from './tag.schemas.ts';
 import { withoutRepeats } from './tag.utils.ts';
 
-export type TagRepo = Pick<ReturnType<typeof createTagRepo>, 'findOrCreateByNames' | 'search'>;
-
 export function createTagService(tagRepo: TagRepo) {
   return {
     /** Forwards to tagRepo.search. */
@@ -22,5 +20,7 @@ export function createTagService(tagRepo: TagRepo) {
     },
   };
 }
+
+export type TagRepo = Pick<ReturnType<typeof createTagRepo>, 'findOrCreateByNames' | 'search'>;
 
 export type TagService = ReturnType<typeof createTagService>;

@@ -3,8 +3,6 @@ import { AUTHOR_NOT_FOUND, type AuthorNotFound } from './author.errors.ts';
 import type { createAuthorRepo } from './author.repo.ts';
 import type { Author } from './author.schemas.ts';
 
-export type AuthorRepo = Pick<ReturnType<typeof createAuthorRepo>, 'search' | 'findByKey'>;
-
 export function createAuthorService(authorRepo: AuthorRepo) {
   return {
     /** Forwards to authorRepo.search. */
@@ -18,5 +16,7 @@ export function createAuthorService(authorRepo: AuthorRepo) {
     },
   };
 }
+
+export type AuthorRepo = Pick<ReturnType<typeof createAuthorRepo>, 'search' | 'findByKey'>;
 
 export type AuthorService = ReturnType<typeof createAuthorService>;

@@ -2,13 +2,6 @@ import type { ComponentType } from 'react';
 import { Folder } from '~/components/ui/folder';
 import { Tile } from '~/components/ui/tile';
 
-export type Rating = {
-  label: string;
-  value: string;
-  icon: ComponentType<{ className?: string }>;
-  tilt: string;
-};
-
 export function RatingsCard({ ratings }: { ratings: Rating[] }) {
   return (
     <div className="w-[23rem]">
@@ -37,3 +30,10 @@ function RatingTile({ rating }: { rating: Rating }) {
     </Tile>
   );
 }
+
+export type Rating = {
+  label: string;
+  value: string;
+  icon: ComponentType<{ className?: string }>;
+  tilt: string;
+};

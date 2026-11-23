@@ -9,10 +9,6 @@ import { AUTHOR_NOT_FOUND } from './author.errors.ts';
 import { authorKeySchema } from './author.schemas.ts';
 import type { AuthorService } from './author.service.ts';
 
-type AuthorError =
-  | InvalidQuery
-  | ServiceError<Pick<AuthorService, 'getAuthorsBy' | 'getAuthorBy'>>;
-
 function sendAuthorError(ctx: Context, error: AuthorError) {
   switch (error.type) {
     case 'INVALID_QUERY':
@@ -67,3 +63,7 @@ export function createAuthorRouter(authorService: AuthorService, jwtSecret: stri
 
   return router;
 }
+
+type AuthorError =
+  | InvalidQuery
+  | ServiceError<Pick<AuthorService, 'getAuthorsBy' | 'getAuthorBy'>>;

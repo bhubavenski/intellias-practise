@@ -1,11 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Link } from 'react-router';
 
-type ButtonStyle = {
-  variant?: 'primary' | 'secondary' | 'danger';
-  size?: 'md' | 'lg';
-};
-
 const BASE =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500 disabled:cursor-not-allowed disabled:opacity-60';
 
@@ -48,3 +43,8 @@ export function ButtonLink({
 }: ButtonStyle & ComponentProps<typeof Link>) {
   return <Link className={buttonClasses({ variant, size }, className)} {...props} />;
 }
+
+type ButtonStyle = {
+  variant?: 'primary' | 'secondary' | 'danger';
+  size?: 'md' | 'lg';
+};

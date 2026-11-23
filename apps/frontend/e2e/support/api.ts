@@ -3,10 +3,6 @@ import { randomUUID } from 'node:crypto';
 import type { Visibility } from '~/api/generated';
 import { API_URL, BASE_URL } from './env';
 
-export type Credentials = { name: string; password: string };
-
-export type Registration = Credentials & { email: string };
-
 /** The calls the tests fake, pause or record, by path: each path's call that changes something. */
 const METHODS = {
   '/register': 'POST',
@@ -15,8 +11,6 @@ const METHODS = {
   '/me': 'DELETE',
   '/posts': 'POST',
 } as const;
-
-type ApiPath = keyof typeof METHODS;
 
 const LATIN = 'abcdefghijklmnopqrstuvwxyz';
 
@@ -50,10 +44,6 @@ export function newUser(): Registration {
   return { name, email: `${name.toLowerCase()}@example.com`, password: 'secret-password-1' };
 }
 
-export type RegisteredUser = Registration & { id: number; accessToken: string };
-
-export type SocialLinks = { linkedin: string | null; x: string | null };
-
 /** Registers a user straight through the API, to set up a test faster than the form would. */
 export async function createUser(
   request: APIRequestContext,
@@ -77,13 +67,6 @@ export async function saveSocialLinks(
   });
   expect(response.status(), "saving the test user's social links").toBe(200);
 }
-
-export type NewPost = {
-  title: string;
-  summary?: string;
-  body?: string;
-  visibility?: Visibility;
-};
 
 /** Publishes a post straight through the API, as the user, and returns its id. */
 export async function createPost(
@@ -175,11 +158,6 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Credentials': 'true',
 };
 
-type FakeResponse =
-  | { status: number; json: unknown }
-  | { status: number; body: string }
-  | 'network-error';
-
 /**
  * Answers the API's requests to `path` with `response`, or fails them like a lost connection,
  * for the failures the real API can't be made to produce. With `times`, only that many requests are
@@ -245,3 +223,25 @@ export async function refreshTokenCookie(page: Page) {
   const cookies = await page.context().cookies(API_URL);
   return cookies.find((cookie) => cookie.name === 'refreshToken');
 }
+
+export type Credentials = { name: string; password: string };
+
+export type Registration = Credentials & { email: string };
+
+export type RegisteredUser = Registration & { id: number; accessToken: string };
+
+export type SocialLinks = { linkedin: string | null; x: string | null };
+
+export type NewPost = {
+  title: string;
+  summary?: string;
+  body?: string;
+  visibility?: Visibility;
+};
+
+type ApiPath = keyof typeof METHODS;
+
+type FakeResponse =
+  | { status: number; json: unknown }
+  | { status: number; body: string }
+  | 'network-error';

@@ -12,10 +12,6 @@ import {
   type ListTrendingFeedResponse,
 } from '~/api/generated';
 
-export type FollowingFeedParams = NonNullable<ListFollowingFeedData['query']>;
-
-export type TrendingFeedParams = NonNullable<ListTrendingFeedData['query']>;
-
 export function fetchFollowingFeed(
   params: FollowingFeedParams
 ): ResultAsync<ListFollowingFeedResponse, ListFollowingFeedError | CallError> {
@@ -27,3 +23,7 @@ export function fetchTrendingFeed(
 ): ResultAsync<ListTrendingFeedResponse, ListTrendingFeedError | CallError> {
   return send(listTrendingFeed({ query: params })).andThen(toResult);
 }
+
+export type FollowingFeedParams = NonNullable<ListFollowingFeedData['query']>;
+
+export type TrendingFeedParams = NonNullable<ListTrendingFeedData['query']>;

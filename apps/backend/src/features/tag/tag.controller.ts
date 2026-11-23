@@ -6,8 +6,6 @@ import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import type { TagService } from './tag.service.ts';
 
-type TagError = InvalidQuery | ServiceError<Pick<TagService, 'getTagsBy'>>;
-
 function sendTagError(ctx: Context, error: TagError) {
   switch (error.type) {
     case 'INVALID_QUERY':
@@ -41,3 +39,5 @@ export function createTagRouter(tagService: TagService): Router {
 
   return router;
 }
+
+type TagError = InvalidQuery | ServiceError<Pick<TagService, 'getTagsBy'>>;

@@ -1,13 +1,6 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import type { ChangeEvent, ReactNode } from 'react';
 
-type PillSelectProps = {
-  label: string;
-  value: string;
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-  children: ReactNode;
-};
-
 export function PillSelect({ label, value, onChange, children }: PillSelectProps) {
   return (
     <div className="relative">
@@ -26,3 +19,10 @@ export function PillSelect({ label, value, onChange, children }: PillSelectProps
     </div>
   );
 }
+
+type PillSelectProps = {
+  label: string;
+  value: string;
+  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
+  children: ReactNode;
+};

@@ -7,22 +7,6 @@ import { useState, type ChangeEvent } from 'react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
 import { Button } from './ui/button';
 
-type CropShape = 'round' | 'rect';
-
-type ImageCropDialogProps = {
-  /** The image to crop; the dialog is open while there is one. */
-  imageUrl: string | undefined;
-  title: string;
-  /** Width over height of the crop. */
-  aspect: number;
-  shape: CropShape;
-  onCancel: () => void;
-  /** The chosen area of the image, in its own pixels. */
-  onCrop: (area: Area) => void;
-};
-
-type CropAreaProps = Omit<ImageCropDialogProps, 'imageUrl' | 'title'> & { imageUrl: string };
-
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 3;
 
@@ -109,3 +93,19 @@ function useCropArea() {
     setArea(areaInPixels);
   }
 }
+
+type CropShape = 'round' | 'rect';
+
+type ImageCropDialogProps = {
+  /** The image to crop; the dialog is open while there is one. */
+  imageUrl: string | undefined;
+  title: string;
+  /** Width over height of the crop. */
+  aspect: number;
+  shape: CropShape;
+  onCancel: () => void;
+  /** The chosen area of the image, in its own pixels. */
+  onCrop: (area: Area) => void;
+};
+
+type CropAreaProps = Omit<ImageCropDialogProps, 'imageUrl' | 'title'> & { imageUrl: string };

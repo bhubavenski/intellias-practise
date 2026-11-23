@@ -23,21 +23,6 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchBookReviews, removeBookReview, writeBookReview } from './book.data';
 import { useBook } from './book.hook';
 
-type ReviewFailure =
-  | ListBookReviewsError
-  | SaveBookReviewError
-  | DeleteBookReviewError
-  | RefreshError
-  | CallError;
-
-export type ReviewList = {
-  status: 'loading' | 'loaded' | 'failed';
-  reviews: BookReview[];
-  hasMore: boolean;
-  isLoadingMore: boolean;
-  loadMore: () => void;
-};
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to review the book.';
 
 /**
@@ -165,3 +150,18 @@ function reviewFailureMessage(error: ReviewFailure): string {
       return unknownErrorMessage(error);
   }
 }
+
+export type ReviewList = {
+  status: 'loading' | 'loaded' | 'failed';
+  reviews: BookReview[];
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMore: () => void;
+};
+
+type ReviewFailure =
+  | ListBookReviewsError
+  | SaveBookReviewError
+  | DeleteBookReviewError
+  | RefreshError
+  | CallError;

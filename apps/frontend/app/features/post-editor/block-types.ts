@@ -3,15 +3,6 @@ import type { Node } from '@tiptap/pm/model';
 
 export const HEADING_LEVELS = [1, 2, 3, 4] as const;
 
-export type BlockType = {
-  name: string;
-  /** What a slash command matches besides the name, e.g. `h2`. */
-  keywords: string[];
-  isActive: (editor: Editor) => boolean;
-  /** Turns the block with the cursor into this type, lifting it out of a list or a quote first. */
-  apply: (chain: ChainedCommands) => ChainedCommands;
-};
-
 const HEADINGS: BlockType[] = HEADING_LEVELS.map((level) => ({
   name: `Heading ${level}`,
   keywords: [`h${level}`],
@@ -91,3 +82,12 @@ export function blockLabel(node: Node, paragraphNumber: number): string {
       return '';
   }
 }
+
+export type BlockType = {
+  name: string;
+  /** What a slash command matches besides the name, e.g. `h2`. */
+  keywords: string[];
+  isActive: (editor: Editor) => boolean;
+  /** Turns the block with the cursor into this type, lifting it out of a list or a quote first. */
+  apply: (chain: ChainedCommands) => ChainedCommands;
+};

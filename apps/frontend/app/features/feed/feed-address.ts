@@ -11,8 +11,6 @@ export const FEED_TABS = {
   trending: 'Trending',
 } as const;
 
-export type FeedTab = keyof typeof FEED_TABS;
-
 export const FEED_PERIODS: Record<FeedPeriod, string> = {
   day: 'Past day',
   week: 'Past week',
@@ -25,13 +23,6 @@ export const FEED_PERIODS: Record<FeedPeriod, string> = {
 export const DEFAULT_PERIODS: Record<FeedTab, FeedPeriod> = {
   following: 'all',
   trending: 'week',
-};
-
-/** What /feed shows, as its address keeps it, so that it can be shared and gone back to. */
-export type FeedAddress = PostMatchAddress & {
-  tab: FeedTab;
-  query: string;
-  period: FeedPeriod | undefined;
 };
 
 export function readFeedAddress(params: URLSearchParams): FeedAddress {
@@ -59,3 +50,12 @@ export function toSearchParams(address: FeedAddress): URLSearchParams {
 export function hasFilters(address: FeedAddress): boolean {
   return address.query !== '' || hasPostMatchFilters(address) || address.period !== undefined;
 }
+
+export type FeedTab = keyof typeof FEED_TABS;
+
+/** What /feed shows, as its address keeps it, so that it can be shared and gone back to. */
+export type FeedAddress = PostMatchAddress & {
+  tab: FeedTab;
+  query: string;
+  period: FeedPeriod | undefined;
+};

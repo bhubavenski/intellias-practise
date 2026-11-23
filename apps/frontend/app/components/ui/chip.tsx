@@ -1,11 +1,5 @@
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
-type ChipProps = {
-  label: string;
-  /** Adds a button that removes the chip. */
-  onRemove?: () => void;
-};
-
 export function Chip({ label, onRemove }: ChipProps) {
   const removeLabel = `Remove ${label}`;
 
@@ -25,3 +19,9 @@ export function Chip({ label, onRemove }: ChipProps) {
     </span>
   );
 }
+
+type ChipProps = {
+  label: string;
+  /** Adds a button that removes the chip. */
+  onRemove?: () => void;
+};

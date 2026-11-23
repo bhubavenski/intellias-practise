@@ -19,9 +19,6 @@ import {
   type SignoutError,
 } from '~/api/generated';
 
-/** What the session keeps of the signed-in user. */
-export type SessionUser = Pick<Account, 'id' | 'name' | 'avatar'>;
-
 /*
  * The auth calls, on the SDK generated from packages/openapi/openapi.yaml. Their errors are the error bodies
  * the spec gives each operation (`code`), or a CallError (`type`) when there's no such body.
@@ -52,3 +49,6 @@ export function fetchCurrentUser(): ResultAsync<SessionUser, GetMeError | CallEr
     .andThen(toResult)
     .map(({ user }) => user);
 }
+
+/** What the session keeps of the signed-in user. */
+export type SessionUser = Pick<Account, 'id' | 'name' | 'avatar'>;

@@ -1,25 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-type CircleVariant = 'white' | 'glass' | 'paper';
-
-type CircleButtonProps = {
-  label: string;
-  variant?: CircleVariant;
-  onClick?: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-};
-
-type CircleLinkProps = { label: string; href: string; children: ReactNode };
-
-type CircleButtonLinkProps = {
-  label: string;
-  to: string;
-  variant?: CircleVariant;
-  children: ReactNode;
-};
-
 const BASE =
   'grid shrink-0 cursor-pointer place-items-center rounded-full text-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-default disabled:opacity-60';
 
@@ -72,3 +53,22 @@ export function CircleButtonLink({ label, to, variant = 'white', children }: Cir
     </Link>
   );
 }
+
+type CircleVariant = 'white' | 'glass' | 'paper';
+
+type CircleButtonProps = {
+  label: string;
+  variant?: CircleVariant;
+  onClick?: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+};
+
+type CircleLinkProps = { label: string; href: string; children: ReactNode };
+
+type CircleButtonLinkProps = {
+  label: string;
+  to: string;
+  variant?: CircleVariant;
+  children: ReactNode;
+};

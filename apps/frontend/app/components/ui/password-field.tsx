@@ -2,8 +2,6 @@ import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 import { TextField, type TextFieldProps } from './text-field';
 
-type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'action'>;
-
 export function PasswordField(props: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false);
   const type = isVisible ? 'text' : 'password';
@@ -31,3 +29,5 @@ export function PasswordField(props: PasswordFieldProps) {
     setIsVisible((visible) => !visible);
   }
 }
+
+type PasswordFieldProps = Omit<TextFieldProps, 'type' | 'action'>;

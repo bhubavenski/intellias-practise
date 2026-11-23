@@ -7,8 +7,6 @@ const LABELS: Record<RepostState['status'], string> = {
   reposted: 'Reposted',
 };
 
-type RepostButtonProps = { repostState: RepostState; onRepost: () => void };
-
 export function RepostButton({ repostState, onRepost }: RepostButtonProps) {
   const label = LABELS[repostState.status];
   const isDisabled = repostState.status === 'reposting' || repostState.status === 'reposted';
@@ -27,3 +25,5 @@ export function RepostButton({ repostState, onRepost }: RepostButtonProps) {
     </div>
   );
 }
+
+type RepostButtonProps = { repostState: RepostState; onRepost: () => void };

@@ -22,24 +22,6 @@ import {
 } from './book.schemas.ts';
 import { toBookListItem } from './book.utils.ts';
 
-export type BookDeps = {
-  bookRepo: Pick<
-    ReturnType<typeof createBookRepo>,
-    | 'findIdByKey'
-    | 'findByKey'
-    | 'findTags'
-    | 'search'
-    | 'count'
-    | 'findRatingSummary'
-    | 'recommend'
-    | 'findTagsAmongInterests'
-  >;
-  bookReviewRepo: Pick<
-    ReturnType<typeof createBookReviewRepo>,
-    'save' | 'delete' | 'findById' | 'findByUser' | 'findPage'
-  >;
-};
-
 export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
   return {
     /** Without an order, the closest matches to a query first, or else the best rated first. */
@@ -162,5 +144,23 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
     return id === undefined ? err(BOOK_NOT_FOUND) : ok(id);
   }
 }
+
+export type BookDeps = {
+  bookRepo: Pick<
+    ReturnType<typeof createBookRepo>,
+    | 'findIdByKey'
+    | 'findByKey'
+    | 'findTags'
+    | 'search'
+    | 'count'
+    | 'findRatingSummary'
+    | 'recommend'
+    | 'findTagsAmongInterests'
+  >;
+  bookReviewRepo: Pick<
+    ReturnType<typeof createBookReviewRepo>,
+    'save' | 'delete' | 'findById' | 'findByUser' | 'findPage'
+  >;
+};
 
 export type BookService = ReturnType<typeof createBookService>;

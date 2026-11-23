@@ -1,8 +1,6 @@
 import { ExclamationCircleIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
 
-type ErrorAlertProps = { className?: string; children: ReactNode };
-
 /** An error about a whole form or action, in a red box that screen readers announce. */
 export function ErrorAlert({ className = '', children }: ErrorAlertProps) {
   const alertClassName = `flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 ${className}`;
@@ -14,3 +12,5 @@ export function ErrorAlert({ className = '', children }: ErrorAlertProps) {
     </p>
   );
 }
+
+type ErrorAlertProps = { className?: string; children: ReactNode };

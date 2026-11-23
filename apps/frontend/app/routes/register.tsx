@@ -33,8 +33,6 @@ const LETTER_PATTERN = /\p{L}/u;
 
 const DIGIT_PATTERN = /\d/;
 
-type Tab = 'signup' | 'login';
-
 const TABS: TabItem<Tab>[] = [
   { id: 'signup', label: 'Sign up' },
   { id: 'login', label: 'Log in' },
@@ -222,16 +220,6 @@ function LoginForm() {
   );
 }
 
-type AuthFormProps = {
-  heading: { muted: string; strong: string };
-  intro: string;
-  onSubmit: FormEventHandler<HTMLFormElement>;
-  rootError?: string;
-  submitLabel: string;
-  isSubmitting: boolean;
-  children: ReactNode;
-};
-
 function AuthForm({
   heading,
   intro,
@@ -276,3 +264,15 @@ function Success({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+type Tab = 'signup' | 'login';
+
+type AuthFormProps = {
+  heading: { muted: string; strong: string };
+  intro: string;
+  onSubmit: FormEventHandler<HTMLFormElement>;
+  rootError?: string;
+  submitLabel: string;
+  isSubmitting: boolean;
+  children: ReactNode;
+};

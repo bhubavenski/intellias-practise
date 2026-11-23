@@ -10,8 +10,6 @@ export const credentialsSchema = z.object({
   password: z.string().min(1),
 });
 
-export type Credentials = z.output<typeof credentialsSchema>;
-
 const newNameSchema = z
   .string()
   .min(1, 'Enter a name')
@@ -35,3 +33,5 @@ export const registrationSchema = credentialsSchema.extend({
   password: newPasswordSchema,
   email: emailSchema,
 });
+
+export type Credentials = z.output<typeof credentialsSchema>;

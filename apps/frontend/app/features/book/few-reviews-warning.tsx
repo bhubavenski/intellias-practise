@@ -1,8 +1,6 @@
 import { ExclamationCircleIcon } from '@heroicons/react/24/outline';
 import { ENOUGH_REVIEWS } from './review-scales';
 
-type FewReviewsWarningProps = { reviewCount: number };
-
 export function FewReviewsWarning({ reviewCount }: FewReviewsWarningProps) {
   const reviewers = reviewCount === 1 ? '1 reader has' : `${reviewCount} readers have`;
   const message = `Only ${reviewers} reviewed this book, so the averages below are a first impression. Until it has ${ENOUGH_REVIEWS} reviews, a single new one can move a scale to another level.`;
@@ -14,3 +12,5 @@ export function FewReviewsWarning({ reviewCount }: FewReviewsWarningProps) {
     </p>
   );
 }
+
+type FewReviewsWarningProps = { reviewCount: number };

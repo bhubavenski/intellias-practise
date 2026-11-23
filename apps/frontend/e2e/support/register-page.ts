@@ -2,8 +2,6 @@ import type { Page } from '@playwright/test';
 import type { Credentials, Registration } from './api';
 import { open } from './open';
 
-type Tab = 'Sign up' | 'Log in';
-
 /** The sign-up and log-in page, `/register`, as a user sees it. */
 export class RegisterPage {
   constructor(readonly page: Page) {}
@@ -61,3 +59,5 @@ export class RegisterPage {
     await this.logInButton.click();
   }
 }
+
+type Tab = 'Sign up' | 'Log in';

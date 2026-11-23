@@ -19,16 +19,6 @@ const KNOWN_BOOK_SHARE = 0.4;
 /** The made-up reviews are spread over the last 90 days. */
 const REVIEW_PERIOD_HOURS = 90 * 24;
 
-type CatalogBookRow = Pick<Selectable<DbBook>, 'id' | 'openLibraryKey' | 'firstPublishYear'>;
-
-type ReviewRow = DemoScores & {
-  userId: number;
-  bookId: number;
-  text: string;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
 /**
  * Replaces the demo readers' reviews: the written ones, and scores without a text for
  * SCORED_BOOKS_PER_READER books with the reader's interests and for some of the books with written
@@ -123,3 +113,13 @@ async function findWrittenReviewBooks(db: Kysely<DB>): Promise<Map<string, Catal
     .execute();
   return new Map(rows.map((row) => [row.openLibraryKey, row]));
 }
+
+type CatalogBookRow = Pick<Selectable<DbBook>, 'id' | 'openLibraryKey' | 'firstPublishYear'>;
+
+type ReviewRow = DemoScores & {
+  userId: number;
+  bookId: number;
+  text: string;
+  createdAt: Date;
+  updatedAt: Date;
+};

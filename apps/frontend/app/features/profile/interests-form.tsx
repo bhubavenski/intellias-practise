@@ -4,13 +4,6 @@ import { ErrorAlert } from '~/components/ui/error-alert';
 import { InterestsField } from './interests-field';
 import { useInterestsForm } from './interests-form.hook';
 
-type InterestsFormProps = {
-  saved: Tag[];
-  /** Gets the interests as the API stored them. */
-  onSaved: (interests: Tag[]) => void;
-  onCancel: () => void;
-};
-
 export function InterestsForm({ saved, onSaved, onCancel }: InterestsFormProps) {
   const { names, setNames, interestsError, rootError, isSubmitting, onSubmit } = useInterestsForm(
     saved,
@@ -35,3 +28,10 @@ export function InterestsForm({ saved, onSaved, onCancel }: InterestsFormProps) 
     </form>
   );
 }
+
+type InterestsFormProps = {
+  saved: Tag[];
+  /** Gets the interests as the API stored them. */
+  onSaved: (interests: Tag[]) => void;
+  onCancel: () => void;
+};

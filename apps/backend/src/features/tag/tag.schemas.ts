@@ -2,8 +2,6 @@ import type { Selectable } from 'kysely';
 import { z } from 'zod';
 import type { Tag as DbTag } from '../../db/generated/schema.generated.ts';
 
-export type Tag = Pick<Selectable<DbTag>, 'id' | 'name'>;
-
 /** A name as a tag stores and shows it: trimmed, with its runs of whitespace collapsed. */
 export function cleanTagName(name: string): string {
   return name.replace(/\s+/g, ' ').trim();
@@ -15,3 +13,5 @@ export const tagNameSchema = z
   .string()
   .transform(cleanTagName)
   .pipe(z.string().min(1, TAG_NAME_LENGTH).max(50, TAG_NAME_LENGTH));
+
+export type Tag = Pick<Selectable<DbTag>, 'id' | 'name'>;

@@ -4,8 +4,6 @@ import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_REVIEW } from '~/sample-form-values';
 import { REVIEW_SCALES, SCORES, type ReviewScaleKey, type Score } from './review-scales';
 
-type DraftScores = Partial<Record<ReviewScaleKey, Score>>;
-
 /** A review as its reviewer fills it in, starting from their saved review when they have one. */
 export function useReviewForm(savedReview: BookReview | null) {
   const prefillForms = usePrefillForms();
@@ -49,3 +47,5 @@ function scoresOf(review: Pick<BookReview, 'scores'> | null): DraftScores {
   }
   return scores;
 }
+
+type DraftScores = Partial<Record<ReviewScaleKey, Score>>;

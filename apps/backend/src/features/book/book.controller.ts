@@ -16,22 +16,6 @@ import {
 } from './book.schemas.ts';
 import type { BookService } from './book.service.ts';
 
-type BookError =
-  | InvalidQuery
-  | InvalidBody
-  | ServiceError<
-      Pick<
-        BookService,
-        | 'getBooksBy'
-        | 'countBooks'
-        | 'recommendBooks'
-        | 'getBookBy'
-        | 'getReviewsBy'
-        | 'saveReview'
-        | 'deleteReview'
-      >
-    >;
-
 function sendBookError(ctx: Context, error: BookError) {
   switch (error.type) {
     case 'INVALID_QUERY':
@@ -176,3 +160,19 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
   return router;
 }
+
+type BookError =
+  | InvalidQuery
+  | InvalidBody
+  | ServiceError<
+      Pick<
+        BookService,
+        | 'getBooksBy'
+        | 'countBooks'
+        | 'recommendBooks'
+        | 'getBookBy'
+        | 'getReviewsBy'
+        | 'saveReview'
+        | 'deleteReview'
+      >
+    >;

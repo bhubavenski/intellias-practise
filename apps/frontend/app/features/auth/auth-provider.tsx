@@ -11,25 +11,6 @@ import {
   type SessionUser,
 } from './auth.data';
 
-type AuthState =
-  | { status: 'loading'; user?: undefined }
-  | { status: 'signed-in'; user: SessionUser }
-  | { status: 'signed-out'; user?: undefined };
-
-type AuthActions = {
-  /** Starts the session with a user and their access token, as signing up answers them. */
-  startSession(session: AuthSession): void;
-  /** Loads the user with the access token, all that signing in answers, then starts the session. */
-  startSessionWithToken(accessToken: string): ResultAsync<SessionUser, GetMeError | CallError>;
-  signOut(): ResultAsync<void, SignoutError | CallError>;
-  /** Shows the signed-in user's new avatar, e.g. in the navbar, once their profile saved it. */
-  setAvatar(avatar: Image | null): void;
-  /** Forgets the session and goes to the landing page, without calling /signout. */
-  endSession(): Promise<void>;
-};
-
-export type AuthContextValue = AuthState & AuthActions;
-
 const LOADING: AuthState = { status: 'loading' };
 const SIGNED_OUT: AuthState = { status: 'signed-out' };
 
@@ -111,3 +92,22 @@ function useAuthState(): AuthContextValue {
     await navigate('/');
   }
 }
+
+export type AuthContextValue = AuthState & AuthActions;
+
+type AuthState =
+  | { status: 'loading'; user?: undefined }
+  | { status: 'signed-in'; user: SessionUser }
+  | { status: 'signed-out'; user?: undefined };
+
+type AuthActions = {
+  /** Starts the session with a user and their access token, as signing up answers them. */
+  startSession(session: AuthSession): void;
+  /** Loads the user with the access token, all that signing in answers, then starts the session. */
+  startSessionWithToken(accessToken: string): ResultAsync<SessionUser, GetMeError | CallError>;
+  signOut(): ResultAsync<void, SignoutError | CallError>;
+  /** Shows the signed-in user's new avatar, e.g. in the navbar, once their profile saved it. */
+  setAvatar(avatar: Image | null): void;
+  /** Forgets the session and goes to the landing page, without calling /signout. */
+  endSession(): Promise<void>;
+};

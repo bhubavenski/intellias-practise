@@ -20,20 +20,6 @@ const COMPACT_NUMBER = new Intl.NumberFormat('en-US', { notation: 'compact' });
 
 const CHIP_CLASS = 'inline-flex h-7 max-w-full items-center gap-1 rounded-md px-2.5 text-sm';
 
-type ReaderChip = {
-  key: string;
-  label: string;
-  isAuthor: boolean;
-  isChosen: boolean;
-  className: string;
-};
-
-type ReaderCardProps = {
-  item: UserListItem;
-  chosenTagNames: string[];
-  chosenAuthorKeys: string[];
-};
-
 /**
  * A reader found by the search: their avatar, name and the start of their bio, a few of their
  * interests and authors, the chosen ones first and marked, and their numbers along the bottom. The
@@ -144,3 +130,17 @@ export function ReaderCard({ item, chosenTagNames, chosenAuthorKeys }: ReaderCar
     return { key, label, isAuthor, isChosen, className: `${CHIP_CLASS} ${colors}` };
   }
 }
+
+type ReaderChip = {
+  key: string;
+  label: string;
+  isAuthor: boolean;
+  isChosen: boolean;
+  className: string;
+};
+
+type ReaderCardProps = {
+  item: UserListItem;
+  chosenTagNames: string[];
+  chosenAuthorKeys: string[];
+};

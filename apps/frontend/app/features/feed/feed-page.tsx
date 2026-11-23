@@ -14,8 +14,6 @@ const TABS: TabItem<FeedTab>[] = Object.entries(FEED_TABS).map(([id, label]) => 
   label,
 }));
 
-type FeedPageProps = { feed: ReturnType<typeof useFeed> };
-
 /** The posts of the users the reader follows, or of everyone by attention, and their filters. */
 export function FeedPage({ feed }: FeedPageProps) {
   const { address, posts } = feed;
@@ -117,3 +115,5 @@ export function FeedPage({ feed }: FeedPageProps) {
     feed.chooseTab('trending');
   }
 }
+
+type FeedPageProps = { feed: ReturnType<typeof useFeed> };

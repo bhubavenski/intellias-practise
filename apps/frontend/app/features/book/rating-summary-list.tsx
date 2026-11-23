@@ -2,8 +2,6 @@ import type { RatingSummary } from '~/api/generated';
 import { DETAIL_SCALES, levelForAverage, type DetailScale } from './review-scales';
 import { ScaleLevelsInfo } from './scale-levels-info';
 
-type RatingSummaryProps = { summary: RatingSummary };
-
 /**
  * The average of every scale but the overall score, on a bar from its low end to its high end,
  * with what the average's level says about the book.
@@ -51,3 +49,5 @@ export function RatingSummaryList({ summary }: RatingSummaryProps) {
     return { ...scale, averageText, countText, fillStyle, level };
   }
 }
+
+type RatingSummaryProps = { summary: RatingSummary };

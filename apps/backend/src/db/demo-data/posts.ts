@@ -1,25 +1,3 @@
-/** A post by its author and title, which no two demo posts share. */
-export type DemoPostRef = { author: string; title: string };
-
-export type DemoPost = DemoPostRef & {
-  summary: string | null;
-  body: string;
-  bookKey: string | null;
-  /** Names of tags from the tags seed. */
-  tags: string[];
-  visibility: "public" | "private";
-  daysAgo: number;
-  /** A photo of covers/, from Unsplash, under the Unsplash License. */
-  cover: string | null;
-};
-
-export type DemoRepost = {
-  author: string;
-  repostOf: DemoPostRef;
-  body: string;
-  daysAgo: number;
-};
-
 export const DEMO_POSTS: DemoPost[] = [
   {
     author: "ivan",
@@ -479,3 +457,25 @@ export const DEMO_REPOSTS: DemoRepost[] = [
     daysAgo: 3,
   },
 ];
+
+/** A post by its author and title, which no two demo posts share. */
+export type DemoPostRef = { author: string; title: string };
+
+export type DemoPost = DemoPostRef & {
+  summary: string | null;
+  body: string;
+  bookKey: string | null;
+  /** Names of tags from the tags seed. */
+  tags: string[];
+  visibility: "public" | "private";
+  daysAgo: number;
+  /** A photo of covers/, from Unsplash, under the Unsplash License. */
+  cover: string | null;
+};
+
+export type DemoRepost = {
+  author: string;
+  repostOf: DemoPostRef;
+  body: string;
+  daysAgo: number;
+};

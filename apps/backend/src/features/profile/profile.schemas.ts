@@ -9,14 +9,6 @@ import type { User } from '../user/index.ts';
 
 const LINK_MAX_LENGTH = 300;
 
-type ProfileLink = {
-  hostname: RegExp;
-  /** Matches the URL's path, and captures the name that the canonical URL is built from. */
-  path: RegExp;
-  canonical: (name: string) => string;
-  message: string;
-};
-
 /** An http(s) URL to a profile on `link`'s platform, turned into its canonical form. */
 function profileLinkSchema(link: ProfileLink) {
   return z
@@ -54,10 +46,6 @@ export const socialLinksSchema = z.object({
   x: xLinkSchema.nullable(),
 });
 
-export type SocialLinks = z.output<typeof socialLinksSchema>;
-
-export type SocialPlatform = keyof SocialLinks;
-
 export const interestsSchema = z.object({
   interests: z.array(tagNameSchema).max(20, 'Choose up to 20 interests.'),
 });
@@ -73,6 +61,40 @@ export const profileImageChoiceSchema = z.object({
 export const bioSchema = z.object({
   bio: z.string().trim().max(400, 'Write up to 400 characters.'),
 });
+
+export const USER_MATCHES = ['exact', 'partial'] as const;
+
+/**
+ * The query string of `GET /users`. Repeated ids and keys are merged, so that a user can still
+ * have every one.
+ */
+export const userSearchQuerySchema = z
+  .object({
+    query: searchQuerySchema.shape.query.optional(),
+    tagId: repeatedParam(rowIdParamSchema),
+    authorKey: repeatedParam(authorKeySchema),
+    match: z.enum(USER_MATCHES).default('exact'),
+    offset: z.coerce.number().int().min(0).default(0),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .transform(({ query, tagId, authorKey, match, offset, limit }) => {
+    const search: UserSearch = {
+      query,
+      tagIds: [...new Set(tagId)],
+      authorKeys: [...new Set(authorKey)],
+      match,
+    };
+    return { search, offset, limit };
+  });
+
+export const followingQuerySchema = z.object({
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export type SocialLinks = z.output<typeof socialLinksSchema>;
+
+export type SocialPlatform = keyof SocialLinks;
 
 export type FollowCounts = {
   followerCount: number;
@@ -102,8 +124,6 @@ export type ProfileImages = Pick<Profile, 'avatar' | 'cover'>;
 
 export type ProfileImageSlot = keyof ProfileImages;
 
-export const USER_MATCHES = ['exact', 'partial'] as const;
-
 /** Whether a user has every interest and author searched for, or some of them. */
 export type UserMatch = (typeof USER_MATCHES)[number];
 
@@ -115,35 +135,7 @@ export type UserSearch = {
   match: UserMatch;
 };
 
-/**
- * The query string of `GET /users`. Repeated ids and keys are merged, so that a user can still
- * have every one.
- */
-export const userSearchQuerySchema = z
-  .object({
-    query: searchQuerySchema.shape.query.optional(),
-    tagId: repeatedParam(rowIdParamSchema),
-    authorKey: repeatedParam(authorKeySchema),
-    match: z.enum(USER_MATCHES).default('exact'),
-    offset: z.coerce.number().int().min(0).default(0),
-    limit: z.coerce.number().int().min(1).max(50).default(20),
-  })
-  .transform(({ query, tagId, authorKey, match, offset, limit }) => {
-    const search: UserSearch = {
-      query,
-      tagIds: [...new Set(tagId)],
-      authorKeys: [...new Set(authorKey)],
-      match,
-    };
-    return { search, offset, limit };
-  });
-
 export type UserSearchPage = z.output<typeof userSearchQuerySchema>;
-
-export const followingQuerySchema = z.object({
-  offset: z.coerce.number().int().min(0).default(0),
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-});
 
 export type FollowingPage = z.output<typeof followingQuerySchema>;
 
@@ -164,3 +156,11 @@ export type UserListItem = Pick<
 export type UserList = { users: UserListItem[]; nextOffset: number | null };
 
 export type FollowedUserList = { users: FollowedUser[]; nextOffset: number | null };
+
+type ProfileLink = {
+  hostname: RegExp;
+  /** Matches the URL's path, and captures the name that the canonical URL is built from. */
+  path: RegExp;
+  canonical: (name: string) => string;
+  message: string;
+};

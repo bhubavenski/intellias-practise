@@ -1,15 +1,6 @@
 import { useId, type ComponentProps } from 'react';
 import { fieldStyles } from './field-styles';
 
-export type TextAreaFieldProps = ComponentProps<'textarea'> & {
-  label: string;
-  /** Shown under the field until there's an error. */
-  hint?: string;
-  error?: string;
-  /** How much of `maxLength` is written, e.g. `120 / 400`, at the end of the line under it. */
-  counter?: string;
-};
-
 export function TextAreaField({ label, hint, error, counter, ...textAreaProps }: TextAreaFieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
@@ -40,3 +31,12 @@ export function TextAreaField({ label, hint, error, counter, ...textAreaProps }:
     </div>
   );
 }
+
+export type TextAreaFieldProps = ComponentProps<'textarea'> & {
+  label: string;
+  /** Shown under the field until there's an error. */
+  hint?: string;
+  error?: string;
+  /** How much of `maxLength` is written, e.g. `120 / 400`, at the end of the line under it. */
+  counter?: string;
+};

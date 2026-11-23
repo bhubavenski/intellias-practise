@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 const SEARCH_DELAY_MS = 250;
 const MIN_QUERY_LENGTH = 2;
 
-export type SearchResults<T> = { results: T[]; isSearching: boolean };
-
 /**
  * What `search` finds for the trimmed `query`, once the user stops typing for 250 ms, and whether
  * a search is on its way meanwhile. A query under 2 characters finds nothing, and so does a failed
@@ -52,3 +50,5 @@ export function useSearchResults<T>(
     }
   }
 }
+
+export type SearchResults<T> = { results: T[]; isSearching: boolean };

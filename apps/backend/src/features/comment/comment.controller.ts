@@ -17,8 +17,6 @@ import {
 } from './comment.schemas.ts';
 import type { CommentService } from './comment.service.ts';
 
-type CommentError = InvalidBody | InvalidQuery | ServiceError<CommentService>;
-
 const LOG_SOURCE = { file: 'comment.controller.ts' };
 
 function sendCommentError(ctx: Context, error: CommentError) {
@@ -210,3 +208,5 @@ export function createCommentRouter(
 
   return router;
 }
+
+type CommentError = InvalidBody | InvalidQuery | ServiceError<CommentService>;

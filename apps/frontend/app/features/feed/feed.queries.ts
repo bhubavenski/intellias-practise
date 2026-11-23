@@ -20,23 +20,6 @@ import {
   type TrendingFeedParams,
 } from './feed.data';
 
-/** Every way that reading a feed or liking one of its posts can fail. */
-export type FeedFailure =
-  | ListFollowingFeedError
-  | ListTrendingFeedError
-  | LikePostError
-  | UnlikePostError
-  | RefreshError
-  | CallError;
-
-/** The filters that both feeds take, without their pages. */
-export type FeedFilterParams = Omit<FollowingFeedParams, 'before' | 'limit'>;
-
-/** Where the next page of the trending feed starts, with the time its places are counted up to. */
-type TrendingPageStart = Required<Pick<TrendingFeedParams, 'offset' | 'rankedAt'>>;
-
-type FeedPage = { posts: Post[] };
-
 /*
  * The cached posts are the viewer's, with their likes, so the viewer is in every key: a signed-in
  * user never gets the cache of the one before.
@@ -130,3 +113,20 @@ export function feedErrorMessage(error: FeedFailure, action: string): string {
       return unknownErrorMessage(error);
   }
 }
+
+/** Every way that reading a feed or liking one of its posts can fail. */
+export type FeedFailure =
+  | ListFollowingFeedError
+  | ListTrendingFeedError
+  | LikePostError
+  | UnlikePostError
+  | RefreshError
+  | CallError;
+
+/** The filters that both feeds take, without their pages. */
+export type FeedFilterParams = Omit<FollowingFeedParams, 'before' | 'limit'>;
+
+/** Where the next page of the trending feed starts, with the time its places are counted up to. */
+type TrendingPageStart = Required<Pick<TrendingFeedParams, 'offset' | 'rankedAt'>>;
+
+type FeedPage = { posts: Post[] };

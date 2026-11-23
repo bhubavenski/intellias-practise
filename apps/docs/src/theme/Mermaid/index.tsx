@@ -7,8 +7,6 @@ import DiagramDialog from '@site/src/components/DiagramDialog';
 
 import styles from './styles.module.css';
 
-type MermaidWrapperProps = WrapperProps<typeof MermaidType>;
-
 export default function MermaidWrapper(props: MermaidWrapperProps): ReactNode {
   const [isExpanded, setIsExpanded] = useState(false);
   const expandLabel = translate({
@@ -41,3 +39,5 @@ export default function MermaidWrapper(props: MermaidWrapperProps): ReactNode {
     setIsExpanded(false);
   }
 }
+
+type MermaidWrapperProps = WrapperProps<typeof MermaidType>;

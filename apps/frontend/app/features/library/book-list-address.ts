@@ -4,11 +4,6 @@ import type { BookCountParams, BookListParams } from './library.data';
 
 export const BOOKS_PER_PAGE = 20;
 
-/** A filter of the list: a choice of a select, and the API's parameters it stands for. */
-type FilterChoice = { label: string; params: BookCountParams };
-
-type Filter = { label: string; anyLabel: string; choices: Record<string, FilterChoice> };
-
 /** The selects under the search, each with the choices it offers besides "any". */
 export const FILTERS = {
   rating: {
@@ -55,8 +50,6 @@ export const FILTERS = {
   },
 } satisfies Record<string, Filter>;
 
-export type FilterName = keyof typeof FILTERS;
-
 export const FILTER_NAMES = Object.keys(FILTERS) as FilterName[];
 
 export const SORTS = {
@@ -66,23 +59,6 @@ export const SORTS = {
   newest: 'Newest',
   title: 'Title, A to Z',
 } as const;
-
-export type Sort = keyof typeof SORTS;
-
-/**
- * What the list at /books shows, as its address keeps it, so that it can be shared and gone back
- * to.
- */
-export type BookListAddress = {
-  query: string;
-  area: BookArea | undefined;
-  tagIds: number[];
-  sort: Sort | undefined;
-  /** The key of the chosen choice of each filter that has one. */
-  filters: Partial<Record<FilterName, string>>;
-  /** From 1. */
-  page: number;
-};
 
 const EMPTY_ADDRESS: BookListAddress = {
   query: '',
@@ -160,3 +136,27 @@ function chosenFilter(address: BookListAddress, name: FilterName): FilterChoice 
   const choices: Record<string, FilterChoice> = FILTERS[name].choices;
   return choice === undefined ? undefined : choices[choice];
 }
+
+export type FilterName = keyof typeof FILTERS;
+
+export type Sort = keyof typeof SORTS;
+
+/**
+ * What the list at /books shows, as its address keeps it, so that it can be shared and gone back
+ * to.
+ */
+export type BookListAddress = {
+  query: string;
+  area: BookArea | undefined;
+  tagIds: number[];
+  sort: Sort | undefined;
+  /** The key of the chosen choice of each filter that has one. */
+  filters: Partial<Record<FilterName, string>>;
+  /** From 1. */
+  page: number;
+};
+
+/** A filter of the list: a choice of a select, and the API's parameters it stands for. */
+type FilterChoice = { label: string; params: BookCountParams };
+
+type Filter = { label: string; anyLabel: string; choices: Record<string, FilterChoice> };

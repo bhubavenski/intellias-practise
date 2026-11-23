@@ -8,14 +8,6 @@ import { BookReviews } from './book-reviews';
 import { ReviewDialog } from './review-dialog';
 import type { ReviewList } from './book-page.hook';
 
-type BookPageProps = {
-  book: BookWithReviews;
-  reviewList: ReviewList;
-  isSavingReview: boolean;
-  onSaveReview: (draft: BookReviewDraft) => Promise<boolean>;
-  onDeleteReview: () => Promise<boolean>;
-};
-
 /**
  * On a wide screen the cover hangs from the backdrop into the panel below it, so the hero and the
  * panel's first row share one grid.
@@ -90,3 +82,11 @@ const HERO_COLUMNS = 'lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-x-24 lg:pl-24';
 const HERO_GRID = `mx-auto grid max-w-6xl gap-10 px-4 pt-10 pb-12 sm:px-8 lg:pt-20 lg:pb-14 ${HERO_COLUMNS}`;
 
 const HERO_GRID_PANEL = `mx-auto grid max-w-6xl px-4 pt-12 sm:px-8 lg:pt-14 ${HERO_COLUMNS}`;
+
+type BookPageProps = {
+  book: BookWithReviews;
+  reviewList: ReviewList;
+  isSavingReview: boolean;
+  onSaveReview: (draft: BookReviewDraft) => Promise<boolean>;
+  onDeleteReview: () => Promise<boolean>;
+};

@@ -3,15 +3,6 @@ import { useTagIdsByName } from '~/features/catalog/tag-ids-by-name.hook';
 import type { FeedAddress } from './feed-address';
 import type { FeedFilterParams } from './feed.queries';
 
-export type ChosenFilters = {
-  /** The filters as the feeds take them, once every chosen tag's id is known. */
-  params: FeedFilterParams | undefined;
-  /** A chosen tag that no post can have, since the catalog has no tag of its name. */
-  hasUnknownTag: boolean;
-  /** The chosen book's title, once it's loaded. */
-  bookTitle: string | undefined;
-};
-
 /** The filters of the address, with the ids of its tags, which it keeps by name. */
 export function useChosenFilters(address: FeedAddress, isSignedIn: boolean): ChosenFilters {
   const { tagIds, hasUnknownTag } = useTagIdsByName(address.tagNames, isSignedIn);
@@ -32,3 +23,12 @@ function toFilterParams(address: FeedAddress, tagIds: number[]): FeedFilterParam
   if (address.period) params.period = address.period;
   return params;
 }
+
+export type ChosenFilters = {
+  /** The filters as the feeds take them, once every chosen tag's id is known. */
+  params: FeedFilterParams | undefined;
+  /** A chosen tag that no post can have, since the catalog has no tag of its name. */
+  hasUnknownTag: boolean;
+  /** The chosen book's title, once it's loaded. */
+  bookTitle: string | undefined;
+};

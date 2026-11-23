@@ -32,15 +32,6 @@ const lookups = {
   age: getUserByAge,
 };
 
-type Lookups = typeof lookups;
-
-export type UserQuery = OneOf<{
-  [Key in keyof Lookups]: Parameters<Lookups[Key]>[0];
-}>;
-
-/** The key that a query has: `'id'` for `{ id: 1 }`, every key for a `UserQuery`. */
-type QueryKey<Query> = keyof Query & keyof Lookups;
-
 export function createUserService() {
   return { getUserBy };
 
@@ -57,8 +48,6 @@ export function createUserService() {
     return lookup(query[key]);
   }
 }
-
-type UserService = ReturnType<typeof createUserService>;
 
 export async function usage(
   userService: UserService,
@@ -106,3 +95,14 @@ export async function checkTypes(userService: UserService): Promise<void> {
     UserNotFound | EmailHidden
   >();
 }
+
+export type UserQuery = OneOf<{
+  [Key in keyof Lookups]: Parameters<Lookups[Key]>[0];
+}>;
+
+type Lookups = typeof lookups;
+
+/** The key that a query has: `'id'` for `{ id: 1 }`, every key for a `UserQuery`. */
+type QueryKey<Query> = keyof Query & keyof Lookups;
+
+type UserService = ReturnType<typeof createUserService>;

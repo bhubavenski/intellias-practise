@@ -6,8 +6,6 @@ export const DEFAULT_AVATAR_URL = '/avatars/dog-with-book.svg';
  */
 const DEFAULT_AVATAR_FRAME = 'object-contain object-top origin-top translate-y-[6%] scale-[1.35]';
 
-type AvatarProps = { url?: string; className?: string };
-
 /** A user's picture in a circle, decorative: name the link or the text around it instead. */
 export function Avatar({ url = DEFAULT_AVATAR_URL, className = '' }: AvatarProps) {
   const frame = url === DEFAULT_AVATAR_URL ? DEFAULT_AVATAR_FRAME : 'object-cover';
@@ -20,3 +18,5 @@ export function Avatar({ url = DEFAULT_AVATAR_URL, className = '' }: AvatarProps
     </span>
   );
 }
+
+type AvatarProps = { url?: string; className?: string };

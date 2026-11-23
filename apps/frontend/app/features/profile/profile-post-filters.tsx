@@ -9,22 +9,6 @@ import { hasChosenTagsOrBook } from '~/features/post-filters/post-match-address'
 import type { BookOption, TagOption } from './profile-post-options.hook';
 import { POST_TYPE_NAMES, type ProfilePostsAddress } from './profile-posts-address';
 
-type ProfilePostFiltersProps = {
-  address: ProfilePostsAddress;
-  bookTitle: string | undefined;
-  tagOptions: TagOption[];
-  bookOptions: BookOption[];
-  /** Adds the pill of the posts' visibility, as on the user's own profile. */
-  showsVisibility: boolean;
-  onAddTag: (name: string) => void;
-  onRemoveTag: (name: string) => void;
-  onChooseBook: (book: Book) => void;
-  onRemoveBook: () => void;
-  onChooseArea: (area: BookArea | undefined) => void;
-  onChooseVisibility: (visibility: Visibility | undefined) => void;
-  onChooseType: (type: PostType | undefined) => void;
-};
-
 /**
  * A row of pills: the type of the posts, who sees them, the area of their books, and the tags and
  * the books of the posts to add, with how many posts each would list. The chosen tags and book show
@@ -163,3 +147,19 @@ function keyOfBookOption({ book }: BookOption) {
 function textOfBookOption({ book }: BookOption) {
   return `${book.title} ${book.authorNames.join(' ')}`;
 }
+
+type ProfilePostFiltersProps = {
+  address: ProfilePostsAddress;
+  bookTitle: string | undefined;
+  tagOptions: TagOption[];
+  bookOptions: BookOption[];
+  /** Adds the pill of the posts' visibility, as on the user's own profile. */
+  showsVisibility: boolean;
+  onAddTag: (name: string) => void;
+  onRemoveTag: (name: string) => void;
+  onChooseBook: (book: Book) => void;
+  onRemoveBook: () => void;
+  onChooseArea: (area: BookArea | undefined) => void;
+  onChooseVisibility: (visibility: Visibility | undefined) => void;
+  onChooseType: (type: PostType | undefined) => void;
+};

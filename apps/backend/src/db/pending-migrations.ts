@@ -1,8 +1,5 @@
 import knex, { type Knex } from 'knex';
 
-/** How knex's folder source lists a migration file. */
-type MigrationFile = { file: string; directory: string };
-
 /**
  * The migrations in the configured folder that the database hasn't run. The ones that the database
  * has run but the folder doesn't have, e.g. from a newer branch, are left out instead of failing,
@@ -20,3 +17,6 @@ export async function findPendingMigrations(config: Knex.Config): Promise<string
     await migrator.destroy();
   }
 }
+
+/** How knex's folder source lists a migration file. */
+type MigrationFile = { file: string; directory: string };

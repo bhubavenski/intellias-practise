@@ -1,21 +1,6 @@
 /** Every demo reader signs in with it. */
 export const DEMO_PASSWORD = 'reader123';
 
-export type DemoReader = {
-  name: string;
-  email: string;
-  emailIsPublic: boolean;
-  /** Up to 400 characters, as PUT /me/bio takes it. */
-  bio: string;
-  socialLinks: { linkedin?: string; x?: string };
-  /** Names of tags from the tags and the books seeds, in the order the profile shows them. */
-  interests: string[];
-  /** Open Library keys of authors from the authors seed. */
-  followedAuthorKeys: string[];
-  /** Names of other demo readers. */
-  followedReaders: string[];
-};
-
 export const DEMO_READERS: DemoReader[] = [
   {
     name: 'ivan',
@@ -187,3 +172,18 @@ export const DEMO_READERS: DemoReader[] = [
     followedReaders: ['desislava', 'elena'],
   },
 ];
+
+export type DemoReader = {
+  name: string;
+  email: string;
+  emailIsPublic: boolean;
+  /** Up to 400 characters, as PUT /me/bio takes it. */
+  bio: string;
+  socialLinks: { linkedin?: string; x?: string };
+  /** Names of tags from the tags and the books seeds, in the order the profile shows them. */
+  interests: string[];
+  /** Open Library keys of authors from the authors seed. */
+  followedAuthorKeys: string[];
+  /** Names of other demo readers. */
+  followedReaders: string[];
+};

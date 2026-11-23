@@ -1,7 +1,5 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 
-type BookPagesProps = { page: number; pageCount: number; onGoToPage: (page: number) => void };
-
 /** The pages' numbers: the first, the last, and those next to the current one, with "…" between. */
 export function BookPages({ page, pageCount, onGoToPage }: BookPagesProps) {
   const items = listPageItems(page, pageCount);
@@ -65,8 +63,6 @@ export function BookPages({ page, pageCount, onGoToPage }: BookPagesProps) {
   }
 }
 
-type PageItem = { kind: 'page'; page: number; key: string } | { kind: 'gap'; key: string };
-
 /** 1 … 4 5 6 … 12: the first and the last page, and the pages next to the current one. */
 function listPageItems(page: number, pageCount: number): PageItem[] {
   const shown = [...new Set([1, page - 1, page, page + 1, pageCount])]
@@ -87,3 +83,7 @@ function listPageItems(page: number, pageCount: number): PageItem[] {
 const SQUARE_CLASS_NAME = 'grid size-11 cursor-pointer place-items-center rounded-xl transition';
 
 const ARROW_CLASS_NAME = `${SQUARE_CLASS_NAME} bg-white shadow-soft hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40`;
+
+type BookPagesProps = { page: number; pageCount: number; onGoToPage: (page: number) => void };
+
+type PageItem = { kind: 'page'; page: number; key: string } | { kind: 'gap'; key: string };

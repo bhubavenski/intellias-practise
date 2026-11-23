@@ -1,8 +1,5 @@
 import { z } from 'zod';
 
-/** An author as the seed file holds them: a row of the author table. */
-export type SeedAuthor = { openLibraryKey: string; name: string; topWork: string | null };
-
 const AUTHOR_PATH = '/authors/';
 
 /** The part of a subject's page from Open Library's Subjects API that the seed reads. */
@@ -24,8 +21,6 @@ export const subjectPageSchema = z.object({
     })
   ),
 });
-
-export type SubjectWork = z.output<typeof subjectPageSchema>['works'][number];
 
 /**
  * Each author of the works once, with their name and the title of their work with the most
@@ -53,3 +48,8 @@ export function collectAuthors(works: SubjectWork[]): SeedAuthor[] {
 function byKey(a: SeedAuthor, b: SeedAuthor): number {
   return a.openLibraryKey < b.openLibraryKey ? -1 : 1;
 }
+
+/** An author as the seed file holds them: a row of the author table. */
+export type SeedAuthor = { openLibraryKey: string; name: string; topWork: string | null };
+
+export type SubjectWork = z.output<typeof subjectPageSchema>['works'][number];

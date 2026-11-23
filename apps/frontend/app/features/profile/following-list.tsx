@@ -6,8 +6,6 @@ import { Spinner } from '~/components/ui/spinner';
 import { FollowingRow } from './following-row';
 import { useFollowingList } from './following-list.hook';
 
-type FollowingListProps = { onFollowedChange: (isFollowed: boolean) => void };
-
 export function FollowingList({ onFollowedChange }: FollowingListProps) {
   const { listState, unfollowedIds, loadMore, showFollowed } = useFollowingList(onFollowedChange);
   const isLoading = listState.status === 'loading';
@@ -49,3 +47,5 @@ export function FollowingList({ onFollowedChange }: FollowingListProps) {
     </div>
   );
 }
+
+type FollowingListProps = { onFollowedChange: (isFollowed: boolean) => void };

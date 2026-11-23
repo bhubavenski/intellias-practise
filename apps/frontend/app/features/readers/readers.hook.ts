@@ -22,11 +22,6 @@ import {
   type ReaderMatch,
 } from './readers.queries';
 
-export type MatchedReaders =
-  | { status: 'loading' }
-  | { status: 'loaded'; users: UserListItem[]; hasMore: boolean; isLoadingMore: boolean }
-  | { status: 'failed'; message: string };
-
 const NO_READERS: MatchedReaders = {
   status: 'loaded',
   users: [],
@@ -172,3 +167,8 @@ function toFilterParams(address: ReaderListAddress, tagIds: number[]): ReaderFil
   if (address.authorKeys.length > 0) params.authorKey = address.authorKeys;
   return params;
 }
+
+export type MatchedReaders =
+  | { status: 'loading' }
+  | { status: 'loaded'; users: UserListItem[]; hasMore: boolean; isLoadingMore: boolean }
+  | { status: 'failed'; message: string };

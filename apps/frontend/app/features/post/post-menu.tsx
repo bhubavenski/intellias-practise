@@ -5,14 +5,6 @@ import { Link } from 'react-router';
 const ITEM_CLASS =
   'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-base data-focus:bg-neutral-100';
 
-type PostMenuProps = {
-  postId: number;
-  /** A repost has nothing of its own to edit, so it's only deleted. */
-  isRepost: boolean;
-  onDelete: () => void;
-  className?: string;
-};
-
 /** What the author can do with their post, behind a "…" button. */
 export function PostMenu({ postId, isRepost, onDelete, className = '' }: PostMenuProps) {
   const editPath = `/posts/${postId}/edit`;
@@ -48,3 +40,11 @@ export function PostMenu({ postId, isRepost, onDelete, className = '' }: PostMen
     </Menu>
   );
 }
+
+type PostMenuProps = {
+  postId: number;
+  /** A repost has nothing of its own to edit, so it's only deleted. */
+  isRepost: boolean;
+  onDelete: () => void;
+  className?: string;
+};

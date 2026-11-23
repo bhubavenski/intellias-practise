@@ -5,10 +5,6 @@ import Layout from '@theme/Layout';
 
 import styles from './styles.module.css';
 
-type ApiReferenceProps = {
-  spec: object;
-};
-
 export default function ApiReference({spec}: ApiReferenceProps): ReactNode {
   const containerClassName = clsx('container margin-vert--lg', styles.swaggerUi);
 
@@ -28,3 +24,7 @@ export default function ApiReference({spec}: ApiReferenceProps): ReactNode {
     return <SwaggerUI spec={spec} withCredentials />;
   }
 }
+
+type ApiReferenceProps = {
+  spec: object;
+};

@@ -1,8 +1,6 @@
 import { err, ok, type Result } from 'neverthrow';
 import type { z } from 'zod';
 
-export type InvalidQuery = { type: 'INVALID_QUERY'; issues: z.core.$ZodIssue[] };
-
 export function parseQuery<T extends z.ZodType>(
   query: unknown,
   schema: T
@@ -12,3 +10,5 @@ export function parseQuery<T extends z.ZodType>(
     ? ok(parsed.data)
     : err({ type: 'INVALID_QUERY', issues: parsed.error.issues });
 }
+
+export type InvalidQuery = { type: 'INVALID_QUERY'; issues: z.core.$ZodIssue[] };

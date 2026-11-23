@@ -250,16 +250,6 @@ function Face({
   );
 }
 
-type BodyProps = {
-  x: number;
-  y: number;
-  skin: string;
-  shirt: string;
-  headClassName?: string;
-  head: ReactNode;
-  children?: ReactNode;
-};
-
 function SeatedBody({ x, y, skin, shirt, headClassName, head, children }: BodyProps) {
   return (
     <g transform={`translate(${x} ${y})`}>
@@ -476,3 +466,13 @@ function starPath(points: number, outer: number, inner: number) {
   });
   return `M ${vertices.join(' L ')} Z`;
 }
+
+type BodyProps = {
+  x: number;
+  y: number;
+  skin: string;
+  shirt: string;
+  headClassName?: string;
+  head: ReactNode;
+  children?: ReactNode;
+};

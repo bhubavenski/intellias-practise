@@ -9,8 +9,6 @@ import { saveBio } from './profile.data';
 
 export const MAX_BIO_LENGTH = 400;
 
-type BioValues = { bio: string };
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to save your bio.';
 
 export function useBioForm(saved: string, onSaved: (bio: string) => void) {
@@ -54,3 +52,5 @@ function saveErrorMessage(error: ReplaceBioError | RefreshError | CallError): st
       return unknownErrorMessage(error);
   }
 }
+
+type BioValues = { bio: string };

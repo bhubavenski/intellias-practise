@@ -11,9 +11,6 @@ import {
   type Post,
 } from '~/api/generated';
 
-/** The filters that a wall takes, without its pages. */
-export type WallFilterParams = Omit<NonNullable<ListUserPostsData['query']>, 'before' | 'limit'>;
-
 export function fetchUserPosts(
   userId: number,
   filters: WallFilterParams
@@ -29,3 +26,6 @@ export function fetchUserPostCounts(
 ): ResultAsync<CountUserPostsResponse, CountUserPostsError | CallError> {
   return send(countUserPosts({ path: { id: userId }, query: filters })).andThen(toResult);
 }
+
+/** The filters that a wall takes, without its pages. */
+export type WallFilterParams = Omit<NonNullable<ListUserPostsData['query']>, 'before' | 'limit'>;

@@ -6,13 +6,6 @@ import { normalizeTagName } from './tag-names';
 /** The shortest query that the tag search takes. */
 const MIN_TAG_QUERY_LENGTH = 2;
 
-export type TagIdsByName = {
-  /** `undefined` until every name is looked up. */
-  tagIds: number[] | undefined;
-  /** A name that the catalog has no tag of, so that nothing can have it. */
-  hasUnknownTag: boolean;
-};
-
 /** The ids of the catalog's tags of these names, for an address that keeps tags by name. */
 export function useTagIdsByName(names: string[], isSignedIn: boolean): TagIdsByName {
   const tagQueries = useQueries({
@@ -37,3 +30,10 @@ async function findTagByName(name: string): Promise<Tag | null> {
   const found = await findTags(normalized).unwrapOr([]);
   return found.find((tag) => normalizeTagName(tag.name) === normalized) ?? null;
 }
+
+export type TagIdsByName = {
+  /** `undefined` until every name is looked up. */
+  tagIds: number[] | undefined;
+  /** A name that the catalog has no tag of, so that nothing can have it. */
+  hasUnknownTag: boolean;
+};

@@ -8,10 +8,10 @@ import {
   type SearchUsersResponse,
 } from '~/api/generated';
 
-export type UserSearchParams = NonNullable<SearchUsersData['query']>;
-
 export function fetchUsers(
   params: UserSearchParams
 ): ResultAsync<SearchUsersResponse, SearchUsersError | CallError> {
   return send(searchUsers({ query: params })).andThen(toResult);
 }
+
+export type UserSearchParams = NonNullable<SearchUsersData['query']>;

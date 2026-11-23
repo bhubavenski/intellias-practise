@@ -1,16 +1,6 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { fieldStyles } from './field-styles';
 
-export type TextFieldProps = ComponentProps<'input'> & {
-  label: string;
-  icon?: ReactNode;
-  /** Shown under the field until there's an error. */
-  hint?: string;
-  error?: string;
-  /** A control inside the field, after the input, e.g. a button. */
-  action?: ReactNode;
-};
-
 export function TextField({ label, icon, hint, error, action, ...inputProps }: TextFieldProps) {
   const id = useId();
   const labelId = `${id}-label`;
@@ -50,3 +40,13 @@ export function TextField({ label, icon, hint, error, action, ...inputProps }: T
     </label>
   );
 }
+
+export type TextFieldProps = ComponentProps<'input'> & {
+  label: string;
+  icon?: ReactNode;
+  /** Shown under the field until there's an error. */
+  hint?: string;
+  error?: string;
+  /** A control inside the field, after the input, e.g. a button. */
+  action?: ReactNode;
+};

@@ -1,14 +1,5 @@
 import { includesTagName } from '~/features/catalog/tag-names';
 
-/** What /users shows, as its address keeps it, so that it can be shared and gone back to. */
-export type ReaderListAddress = {
-  query: string;
-  /** The interests by name, which the address can show, unlike their ids. */
-  tagNames: string[];
-  /** The authors by their Open Library key. */
-  authorKeys: string[];
-};
-
 const AUTHOR_KEY = /^OL\d+A$/;
 
 export function readReaderListAddress(params: URLSearchParams): ReaderListAddress {
@@ -37,3 +28,12 @@ export function hasInterestsOrAuthors(address: ReaderListAddress): boolean {
 export function hasFilters(address: ReaderListAddress): boolean {
   return address.query !== '' || hasInterestsOrAuthors(address);
 }
+
+/** What /users shows, as its address keeps it, so that it can be shared and gone back to. */
+export type ReaderListAddress = {
+  query: string;
+  /** The interests by name, which the address can show, unlike their ids. */
+  tagNames: string[];
+  /** The authors by their Open Library key. */
+  authorKeys: string[];
+};

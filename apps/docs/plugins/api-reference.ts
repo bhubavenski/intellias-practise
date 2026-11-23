@@ -3,8 +3,6 @@ import path from 'node:path';
 import type {LoadContext, Plugin} from '@docusaurus/types';
 import yaml from 'js-yaml';
 
-type OpenApiSpec = {info: {description?: string}};
-
 /** The API page, at /api: Swagger UI over packages/openapi/openapi.yaml. */
 export default function apiReferencePlugin(context: LoadContext): Plugin<OpenApiSpec> {
   const specPath = path.join(context.siteDir, '../../packages/openapi/openapi.yaml');
@@ -54,3 +52,5 @@ function removeParagraphsLinkingIntoTheRepo(description: string): string {
     .filter((paragraph) => !paragraph.includes('](../'))
     .join('\n\n');
 }
+
+type OpenApiSpec = {info: {description?: string}};

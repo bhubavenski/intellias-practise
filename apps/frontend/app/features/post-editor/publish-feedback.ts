@@ -9,22 +9,6 @@ import type {
 } from '~/api/generated';
 import { COVER_SIZE_ERROR, COVER_TYPE_ERROR } from './cover-file';
 
-export type PublishFailure =
-  | UploadImageError
-  | CreatePostError
-  | ReplacePostError
-  | RefreshError
-  | CallError;
-
-export type PostFieldErrors = Partial<Record<PostField, string>>;
-
-type PostField = 'cover' | 'title' | 'summary' | 'body' | 'tags' | 'book';
-
-/** A failure shows under the fields it's about, or in a notification when it's about none. */
-export type PublishFeedback =
-  | { kind: 'fields'; errors: PostFieldErrors }
-  | { kind: 'notification'; message: string };
-
 const FIELD_OF_BODY_KEY: Record<string, PostField> = {
   title: 'title',
   summary: 'summary',
@@ -94,3 +78,19 @@ function fieldError(field: PostField, message: string): PublishFeedback {
 function notification(message: string): PublishFeedback {
   return { kind: 'notification', message };
 }
+
+export type PublishFailure =
+  | UploadImageError
+  | CreatePostError
+  | ReplacePostError
+  | RefreshError
+  | CallError;
+
+export type PostFieldErrors = Partial<Record<PostField, string>>;
+
+/** A failure shows under the fields it's about, or in a notification when it's about none. */
+export type PublishFeedback =
+  | { kind: 'fields'; errors: PostFieldErrors }
+  | { kind: 'notification'; message: string };
+
+type PostField = 'cover' | 'title' | 'summary' | 'body' | 'tags' | 'book';

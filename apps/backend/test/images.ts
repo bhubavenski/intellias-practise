@@ -1,7 +1,5 @@
 import sharp from 'sharp';
 
-type ImageFormat = 'jpeg' | 'png' | 'webp' | 'gif';
-
 /** A plain-colored image of this size and format, as a user's file would be. */
 export function makeImageFile(width: number, height: number, format: ImageFormat = 'jpeg') {
   return sharp({ create: { width, height, channels: 3, background: '#c8a24a' } })
@@ -24,3 +22,5 @@ export function makePhotoWithExif() {
     .jpeg()
     .toBuffer();
 }
+
+type ImageFormat = 'jpeg' | 'png' | 'webp' | 'gif';

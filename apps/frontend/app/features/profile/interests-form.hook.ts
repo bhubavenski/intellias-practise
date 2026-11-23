@@ -7,8 +7,6 @@ import { usePrefillForms } from '~/prefill-forms';
 import { SAMPLE_INTERESTS } from '~/sample-form-values';
 import { saveInterests } from './profile.data';
 
-type InterestsValues = { interests: string[] };
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to save your interests.';
 
 export function useInterestsForm(saved: Tag[], onSaved: (interests: Tag[]) => void) {
@@ -73,3 +71,5 @@ export function useInterestsForm(saved: Tag[], onSaved: (interests: Tag[]) => vo
 function nameOf(tag: Tag) {
   return tag.name;
 }
+
+type InterestsValues = { interests: string[] };

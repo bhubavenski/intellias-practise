@@ -4,12 +4,6 @@ import { ProfileSection, type SectionEditing } from './profile-section';
 import { socialLinksToShow } from './social-links';
 import { SocialLinksForm } from './social-links-form';
 
-type SocialLinksSectionProps = {
-  links: SocialLinks;
-  /** Makes the section editable, as on the user's own profile. */
-  editing?: SectionEditing<SocialLinks>;
-};
-
 export function SocialLinksSection({ links, editing }: SocialLinksSectionProps) {
   const shownLinks = socialLinksToShow(links);
   const hasLinks = shownLinks.length > 0;
@@ -51,3 +45,9 @@ export function SocialLinksSection({ links, editing }: SocialLinksSectionProps) 
     </ProfileSection>
   );
 }
+
+type SocialLinksSectionProps = {
+  links: SocialLinks;
+  /** Makes the section editable, as on the user's own profile. */
+  editing?: SectionEditing<SocialLinks>;
+};

@@ -6,15 +6,6 @@ import type { SectionEditing } from './profile-section';
 import type { ProfileSectionName, ProfileState } from './profile.hook';
 import { SocialLinksSection } from './social-links-section';
 
-export type ProfileSectionsProps = {
-  profileState: ProfileState;
-  /**
-   * Makes the sections editable, as on the user's own profile. It gets a section as the API stored
-   * it.
-   */
-  onSaved?: <K extends ProfileSectionName>(section: K, saved: Profile[K]) => void;
-};
-
 export function ProfileSections({ profileState, onSaved }: ProfileSectionsProps) {
   const [editedSection, setEditedSection] = useState<ProfileSectionName>();
   const interestsEditing = editingOf('interests');
@@ -70,3 +61,12 @@ export function ProfileSections({ profileState, onSaved }: ProfileSectionsProps)
     setEditedSection(undefined);
   }
 }
+
+export type ProfileSectionsProps = {
+  profileState: ProfileState;
+  /**
+   * Makes the sections editable, as on the user's own profile. It gets a section as the API stored
+   * it.
+   */
+  onSaved?: <K extends ProfileSectionName>(section: K, saved: Profile[K]) => void;
+};

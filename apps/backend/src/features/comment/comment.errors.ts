@@ -2,14 +2,6 @@ import type { InvalidRef } from '../../lib/repo/index.ts';
 import { POST_NOT_FOUND, type PostNotFound } from '../post/post.errors.ts';
 import { USER_NOT_FOUND, type UserNotFound } from '../user/user.errors.ts';
 
-export type CommentNotFound = { type: 'COMMENT_NOT_FOUND' };
-
-export type NotCommentAuthor = { type: 'NOT_COMMENT_AUTHOR' };
-
-export type UnknownComment = { type: 'UNKNOWN_COMMENT' };
-
-export type ReplyToReply = { type: 'REPLY_TO_REPLY' };
-
 export const COMMENT_NOT_FOUND: CommentNotFound = { type: 'COMMENT_NOT_FOUND' };
 
 export const NOT_COMMENT_AUTHOR: NotCommentAuthor = { type: 'NOT_COMMENT_AUTHOR' };
@@ -37,3 +29,11 @@ export function toLikeError(error: InvalidRef): UserNotFound | CommentNotFound {
   if (error.key === 'commentId') return COMMENT_NOT_FOUND;
   throw new Error('Unexpected failure to like a comment', { cause: error });
 }
+
+export type CommentNotFound = { type: 'COMMENT_NOT_FOUND' };
+
+export type NotCommentAuthor = { type: 'NOT_COMMENT_AUTHOR' };
+
+export type UnknownComment = { type: 'UNKNOWN_COMMENT' };
+
+export type ReplyToReply = { type: 'REPLY_TO_REPLY' };

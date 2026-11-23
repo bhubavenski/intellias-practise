@@ -7,10 +7,6 @@ import { notify } from '~/components/notify';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { setUserFollowed } from './profile.data';
 
-type FollowError = FollowUserError | UnfollowUserError | RefreshError | CallError;
-
-type FollowChange = { userId: number; isFollowed: boolean };
-
 /**
  * Follows and unfollows the user of `userId`. `showFollowed` shows the change at once, and again
  * the other way when the API refuses it.
@@ -62,3 +58,7 @@ function followErrorMessage(error: FollowError): string {
       return unknownErrorMessage(error);
   }
 }
+
+type FollowError = FollowUserError | UnfollowUserError | RefreshError | CallError;
+
+type FollowChange = { userId: number; isFollowed: boolean };

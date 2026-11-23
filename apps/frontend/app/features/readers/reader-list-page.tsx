@@ -5,8 +5,6 @@ import { ReaderFilters } from './reader-filters';
 import { ReaderMatches } from './reader-matches';
 import type { useReaderList } from './readers.hook';
 
-type ReaderListPageProps = { list: ReturnType<typeof useReaderList> };
-
 /**
  * The readers whose name matches the search: first those with every interest and author chosen,
  * then, on request, those with some of them.
@@ -96,3 +94,5 @@ export function ReaderListPage({ list }: ReaderListPageProps) {
     </div>
   );
 }
+
+type ReaderListPageProps = { list: ReturnType<typeof useReaderList> };

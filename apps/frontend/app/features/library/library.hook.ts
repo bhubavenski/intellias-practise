@@ -28,19 +28,6 @@ import {
 } from './book-list-address';
 import { fetchBookCounts, fetchBookList, fetchRecommendations } from './library.data';
 
-type LibraryFailure =
-  | SearchBooksError
-  | CountBooksError
-  | RecommendBooksError
-  | RefreshError
-  | CallError;
-
-/** What a part of a page shows while its data loads, once it's there, or when it failed. */
-export type Loaded<T> =
-  | { status: 'loading' }
-  | { status: 'loaded'; data: T }
-  | { status: 'failed'; message: string };
-
 /** How many recommended books Discover shows. */
 const RECOMMENDED_COUNT = 4;
 
@@ -183,3 +170,16 @@ function failureMessage(error: LibraryFailure): string {
       return unknownErrorMessage(error);
   }
 }
+
+/** What a part of a page shows while its data loads, once it's there, or when it failed. */
+export type Loaded<T> =
+  | { status: 'loading' }
+  | { status: 'loaded'; data: T }
+  | { status: 'failed'; message: string };
+
+type LibraryFailure =
+  | SearchBooksError
+  | CountBooksError
+  | RecommendBooksError
+  | RefreshError
+  | CallError;

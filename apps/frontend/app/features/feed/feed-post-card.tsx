@@ -16,11 +16,6 @@ const DATE_IN_ANOTHER_YEAR = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
-type FeedPostCardProps = {
-  item: FeedItem;
-  onSetLiked: (postId: number, isLiked: boolean) => void;
-};
-
 /**
  * A post of the feed: its author, book and date, its title and summary, and its numbers, with its
  * cover on the side. The whole card opens the post; the links and the like button inside it lie
@@ -129,3 +124,8 @@ export function FeedPostCard({ item, onSetLiked }: FeedPostCardProps) {
     return (isThisYear ? DATE_IN_THIS_YEAR : DATE_IN_ANOTHER_YEAR).format(date);
   }
 }
+
+type FeedPostCardProps = {
+  item: FeedItem;
+  onSetLiked: (postId: number, isLiked: boolean) => void;
+};

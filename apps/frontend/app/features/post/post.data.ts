@@ -31,9 +31,6 @@ export function fetchPost(postId: number): ResultAsync<Post, GetPostError | Call
     .map(({ post }) => post);
 }
 
-/** `isReplayed` when an earlier request with the same idempotency key published the post. */
-export type PublishedPost = { post: Post; isReplayed: boolean };
-
 export function repostPost(
   postId: number,
   idempotencyKey: string
@@ -77,3 +74,6 @@ export function saveEditedPost(
 export function removePost(postId: number): ResultAsync<void, DeletePostError | CallError> {
   return send(deletePost({ path: { id: postId } })).andThen(toResult);
 }
+
+/** `isReplayed` when an earlier request with the same idempotency key published the post. */
+export type PublishedPost = { post: Post; isReplayed: boolean };

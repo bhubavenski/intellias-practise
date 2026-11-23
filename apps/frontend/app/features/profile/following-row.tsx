@@ -5,12 +5,6 @@ import { Button } from '~/components/ui/button';
 import { imageUrl } from '~/features/image/image.data';
 import { useFollowUser } from './follow-user.hook';
 
-type FollowingRowProps = {
-  followedUser: FollowedUser;
-  isFollowed: boolean;
-  onShowFollowed: (userId: number, isFollowed: boolean) => void;
-};
-
 /** A user the signed-in user follows, with a button to unfollow them, and to follow them again. */
 export function FollowingRow({ followedUser, isFollowed, onShowFollowed }: FollowingRowProps) {
   const { user, avatar } = followedUser;
@@ -39,3 +33,9 @@ export function FollowingRow({ followedUser, isFollowed, onShowFollowed }: Follo
     setFollowed(!isFollowed);
   }
 }
+
+type FollowingRowProps = {
+  followedUser: FollowedUser;
+  isFollowed: boolean;
+  onShowFollowed: (userId: number, isFollowed: boolean) => void;
+};

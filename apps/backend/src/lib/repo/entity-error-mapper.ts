@@ -4,15 +4,6 @@ import type { TableName } from '../../db/database.js';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
 import type { DuplicateKey, InUse, InvalidRef } from './repo-error.js';
 
-type CatalogConstraint = {
-  table: string;
-  kind: 'unique' | 'foreign';
-  columns: readonly string[];
-  references?: string;
-};
-
-type FindConstraint = (name: string | undefined) => CatalogConstraint | undefined;
-
 export function createEntityErrorMapper<T extends TableName>(
   table: T,
   find: FindConstraint = findConstraint
@@ -95,3 +86,12 @@ export function createEntityErrorMapper<T extends TableName>(
       : undefined;
   }
 }
+
+type CatalogConstraint = {
+  table: string;
+  kind: 'unique' | 'foreign';
+  columns: readonly string[];
+  references?: string;
+};
+
+type FindConstraint = (name: string | undefined) => CatalogConstraint | undefined;

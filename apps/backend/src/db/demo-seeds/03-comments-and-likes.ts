@@ -67,14 +67,6 @@ export async function seed(db: Kysely<DB>): Promise<void> {
   });
 }
 
-type NewComment = {
-  contentId: number;
-  authorId: number;
-  parentCommentId: number | null;
-  text: string;
-  createdAt: Date;
-};
-
 async function insertComment(db: Kysely<DB>, comment: NewComment): Promise<number> {
   const row = await db
     .insertInto('comment')
@@ -104,3 +96,11 @@ async function likeComment(
     )
     .execute();
 }
+
+type NewComment = {
+  contentId: number;
+  authorId: number;
+  parentCommentId: number | null;
+  text: string;
+  createdAt: Date;
+};

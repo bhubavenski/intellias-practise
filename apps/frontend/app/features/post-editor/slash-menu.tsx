@@ -2,10 +2,6 @@ import type { SuggestionProps } from '@tiptap/suggestion';
 import { useImperativeHandle, useState, type MouseEvent, type Ref } from 'react';
 import type { BlockType } from './block-types';
 
-export type SlashMenuHandle = { onKeyDown: (event: KeyboardEvent) => boolean };
-
-type SlashMenuProps = SuggestionProps<BlockType> & { ref?: Ref<SlashMenuHandle> };
-
 /** The block types for a slash command. The arrows move through them, and Enter chooses one. */
 export function SlashMenu({ items, query, command, ref }: SlashMenuProps) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -67,3 +63,7 @@ export function SlashMenu({ items, query, command, ref }: SlashMenuProps) {
     event.preventDefault();
   }
 }
+
+export type SlashMenuHandle = { onKeyDown: (event: KeyboardEvent) => boolean };
+
+type SlashMenuProps = SuggestionProps<BlockType> & { ref?: Ref<SlashMenuHandle> };

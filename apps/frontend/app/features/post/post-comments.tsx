@@ -8,8 +8,6 @@ const COUNT_FORMAT = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
 });
 
-type PostCommentsProps = { postId: number; commentCount: number };
-
 export function PostComments({ postId, commentCount }: PostCommentsProps) {
   const [countChange, setCountChange] = useState(0);
   const { status, comments, hasMore, isLoadingMore, loadMore } = usePostComments(postId);
@@ -71,3 +69,5 @@ export function PostComments({ postId, commentCount }: PostCommentsProps) {
     setCountChange((change) => change - deletedCount);
   }
 }
+
+type PostCommentsProps = { postId: number; commentCount: number };

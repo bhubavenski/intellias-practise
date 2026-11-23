@@ -1,13 +1,5 @@
 import { ChosenFilter } from '~/components/ui/chosen-filter';
 
-type ChosenTagsAndBookProps = {
-  tagNames: string[];
-  bookKey: string | undefined;
-  bookTitle: string | undefined;
-  onRemoveTag: (name: string) => void;
-  onRemoveBook: () => void;
-};
-
 /** The chosen tags and book, as pills that remove them. */
 export function ChosenTagsAndBook({
   tagNames,
@@ -41,3 +33,11 @@ export function ChosenTagsAndBook({
     </ul>
   );
 }
+
+type ChosenTagsAndBookProps = {
+  tagNames: string[];
+  bookKey: string | undefined;
+  bookTitle: string | undefined;
+  onRemoveTag: (name: string) => void;
+  onRemoveBook: () => void;
+};

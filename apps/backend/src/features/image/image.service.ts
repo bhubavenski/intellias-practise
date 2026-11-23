@@ -19,10 +19,6 @@ import type { createImageRepo } from './image.repo.ts';
 import type { Image, StoredImage } from './image.schemas.ts';
 import { isAcceptedType, objectKeyOf, STORED_TYPE, toStoredImage } from './image.utils.ts';
 
-export type ImageRepo = Pick<ReturnType<typeof createImageRepo>, 'create' | 'findById' | 'delete'>;
-
-export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
-
 export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
   return {
     /**
@@ -96,5 +92,9 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
     },
   };
 }
+
+export type ImageRepo = Pick<ReturnType<typeof createImageRepo>, 'create' | 'findById' | 'delete'>;
+
+export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
 
 export type ImageService = ReturnType<typeof createImageService>;

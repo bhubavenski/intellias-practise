@@ -1,12 +1,5 @@
 import { DeleteDialog } from '~/components/ui/delete-dialog';
 
-type DeleteCommentDialogProps = {
-  isOpen: boolean;
-  isDeleting: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-};
-
 export function DeleteCommentDialog({
   isOpen,
   isDeleting,
@@ -24,3 +17,10 @@ export function DeleteCommentDialog({
     />
   );
 }
+
+type DeleteCommentDialogProps = {
+  isOpen: boolean;
+  isDeleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};

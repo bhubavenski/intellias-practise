@@ -16,14 +16,6 @@ import { cropImage, loadImage, type UnreadableImage } from '~/features/image/cro
 import { uploadImageFile } from '~/features/image/image.data';
 import { saveProfileImage, type ProfileImageSlot } from './profile.data';
 
-type ChangeError =
-  | UnreadableImage
-  | UploadImageError
-  | ReplaceAvatarError
-  | ReplaceCoverError
-  | RefreshError
-  | CallError;
-
 /** The API's limit, checked here first so that a large crop isn't sent only to be refused. */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -134,3 +126,11 @@ function changeErrorMessage(error: ChangeError): string {
       return unknownErrorMessage(error);
   }
 }
+
+type ChangeError =
+  | UnreadableImage
+  | UploadImageError
+  | ReplaceAvatarError
+  | ReplaceCoverError
+  | RefreshError
+  | CallError;

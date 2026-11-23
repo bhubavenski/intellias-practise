@@ -2,15 +2,6 @@ import { CalendarIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { Folder } from '~/components/ui/folder';
 import { Tile } from '~/components/ui/tile';
 
-export type Meetup = {
-  kind: string;
-  book: string;
-  details: string;
-  time: string;
-  day: string;
-  month: string;
-};
-
 export function MeetupCard({ meetup }: { meetup: Meetup }) {
   return (
     <div className="relative w-80">
@@ -40,3 +31,12 @@ export function MeetupCard({ meetup }: { meetup: Meetup }) {
     </div>
   );
 }
+
+export type Meetup = {
+  kind: string;
+  book: string;
+  details: string;
+  time: string;
+  day: string;
+  month: string;
+};

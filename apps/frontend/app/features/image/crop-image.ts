@@ -1,9 +1,6 @@
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 import type { Area } from 'react-easy-crop';
 
-/** The browser couldn't decode the file as an image, or draw it. */
-export type UnreadableImage = { type: 'UNREADABLE_IMAGE' };
-
 /** The API's longest side: a larger crop would only be shrunk there. */
 const MAX_SIDE = 2048;
 
@@ -68,3 +65,6 @@ function toJpegFile(
       : okAsync(new File([blob], fileName, { type: 'image/jpeg' }))
   );
 }
+
+/** The browser couldn't decode the file as an image, or draw it. */
+export type UnreadableImage = { type: 'UNREADABLE_IMAGE' };

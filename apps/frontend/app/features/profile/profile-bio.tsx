@@ -2,12 +2,6 @@ import { PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useState } from 'react';
 import { BioForm } from './bio-form';
 
-type ProfileBioProps = {
-  bio: string;
-  /** Makes the bio editable, as on the user's own profile, and gets it as the API stored it. */
-  onSaved?: (bio: string) => void;
-};
-
 export function ProfileBio({ bio, onSaved }: ProfileBioProps) {
   const [isEditing, setIsEditing] = useState(false);
   const hasBio = bio !== '';
@@ -63,3 +57,9 @@ export function ProfileBio({ bio, onSaved }: ProfileBioProps) {
     onSaved?.(saved);
   }
 }
+
+type ProfileBioProps = {
+  bio: string;
+  /** Makes the bio editable, as on the user's own profile, and gets it as the API stored it. */
+  onSaved?: (bio: string) => void;
+};

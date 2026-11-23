@@ -38,8 +38,6 @@ export function createUserService() {
   return { getUserBy };
 }
 
-type UserService = ReturnType<typeof createUserService>;
-
 export async function usage(
   userService: UserService,
   queryFromForm: SomeOf<UserFilters>,
@@ -121,3 +119,5 @@ export async function checkTypes(userService: UserService): Promise<void> {
     UserNotFound | EmailHidden | ManyUsersMatch
   >();
 }
+
+type UserService = ReturnType<typeof createUserService>;

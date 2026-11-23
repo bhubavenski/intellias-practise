@@ -12,18 +12,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
-type PostContentProps = {
-  author: PostAuthor;
-  title: string | null;
-  summary: string | null;
-  body: string;
-  coverUrl?: string;
-  createdAt: string;
-  visibility: Visibility;
-  /** Shows above the summary. */
-  action?: ReactNode;
-};
-
 /** A dark header with the title and the summary, the cover across both, then the body. */
 export function PostContent({
   author,
@@ -82,3 +70,15 @@ export function PostContent({
     </>
   );
 }
+
+type PostContentProps = {
+  author: PostAuthor;
+  title: string | null;
+  summary: string | null;
+  body: string;
+  coverUrl?: string;
+  createdAt: string;
+  visibility: Visibility;
+  /** Shows above the summary. */
+  action?: ReactNode;
+};

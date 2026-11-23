@@ -2,12 +2,6 @@ import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { FollowingList } from './following-list';
 
-type FollowingDialogProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onFollowedChange: (isFollowed: boolean) => void;
-};
-
 /** The list loads every time the dialog opens, without the users unfollowed the last time. */
 export function FollowingDialog({ isOpen, onClose, onFollowedChange }: FollowingDialogProps) {
   return (
@@ -34,3 +28,9 @@ export function FollowingDialog({ isOpen, onClose, onFollowedChange }: Following
     </Dialog>
   );
 }
+
+type FollowingDialogProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  onFollowedChange: (isFollowed: boolean) => void;
+};

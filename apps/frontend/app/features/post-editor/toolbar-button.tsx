@@ -1,12 +1,5 @@
 import type { ReactNode } from 'react';
 
-type ToolbarButtonProps = {
-  label: string;
-  isActive: boolean;
-  onClick: () => void;
-  children: ReactNode;
-};
-
 export function ToolbarButton({ label, isActive, onClick, children }: ToolbarButtonProps) {
   return (
     <button
@@ -20,3 +13,10 @@ export function ToolbarButton({ label, isActive, onClick, children }: ToolbarBut
     </button>
   );
 }
+
+type ToolbarButtonProps = {
+  label: string;
+  isActive: boolean;
+  onClick: () => void;
+  children: ReactNode;
+};

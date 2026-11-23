@@ -9,35 +9,6 @@ import { normalizeDbError, type NormalizedDbError } from './db-error.ts';
 import { createEntityErrorMapper } from './entity-error-mapper.ts';
 import type { DuplicateKey, InvalidRef } from './repo-error.ts';
 
-/** NormalizedDbError types without a handler are thrown. */
-type DbErrorHandlers<E> = {
-  [K in NormalizedDbError['type']]?: (
-    dbError: Extract<NormalizedDbError, { type: K }>
-  ) => E;
-};
-
-type QueryOptions = {
-  /** Defaults to the calling repo method's name. */
-  debugLabel?: string;
-};
-
-type RunOptions<E> = QueryOptions & {
-  handlers?: DbErrorHandlers<E>;
-};
-
-type ErrorIfKeys<K, E> = [K] extends [never] ? never : E;
-
-type WriteError<U extends string, F extends string> =
-  | ErrorIfKeys<U, DuplicateKey<U>>
-  | ErrorIfKeys<F, InvalidRef<F>>;
-
-/** Typed per NormalizedDbError type so that `R` is inferred from every handler, not just the first. */
-type TypedHandlers<R> = {
-  [K in keyof R & NormalizedDbError['type']]: (
-    dbError: Extract<NormalizedDbError, { type: K }>
-  ) => R[K];
-};
-
 /**
  * The helpers that run a repo's queries on `table`. `write` and `run` return the errors that the
  * repo method expects in a `Result` and throw any other failure, and `errors` builds the
@@ -156,3 +127,32 @@ export function createRepoHelpers<Table extends TableName>(table: Table) {
 function callerMethodName(): string | undefined {
   return getCallSites(3)[2]?.functionName || undefined;
 }
+
+/** NormalizedDbError types without a handler are thrown. */
+type DbErrorHandlers<E> = {
+  [K in NormalizedDbError['type']]?: (
+    dbError: Extract<NormalizedDbError, { type: K }>
+  ) => E;
+};
+
+type QueryOptions = {
+  /** Defaults to the calling repo method's name. */
+  debugLabel?: string;
+};
+
+type RunOptions<E> = QueryOptions & {
+  handlers?: DbErrorHandlers<E>;
+};
+
+type ErrorIfKeys<K, E> = [K] extends [never] ? never : E;
+
+type WriteError<U extends string, F extends string> =
+  | ErrorIfKeys<U, DuplicateKey<U>>
+  | ErrorIfKeys<F, InvalidRef<F>>;
+
+/** Typed per NormalizedDbError type so that `R` is inferred from every handler, not just the first. */
+type TypedHandlers<R> = {
+  [K in keyof R & NormalizedDbError['type']]: (
+    dbError: Extract<NormalizedDbError, { type: K }>
+  ) => R[K];
+};

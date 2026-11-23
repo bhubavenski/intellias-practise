@@ -37,8 +37,6 @@ const ConfigSchema = z.object({
   STORAGE_BUCKET: z.string().min(3).default('images'),
 });
 
-export type Config = z.infer<typeof ConfigSchema>;
-
 function readSecret(name: string, secretsDir: string): string {
   const secretPath = `${secretsDir}/${name}`;
 
@@ -74,3 +72,5 @@ export function loadConfig(
     STORAGE_SECRET_KEY: readSecret('storage_secret_key', secretsDir),
   });
 }
+
+export type Config = z.infer<typeof ConfigSchema>;

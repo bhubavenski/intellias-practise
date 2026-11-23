@@ -16,8 +16,6 @@ import { BLOCK_TYPES, type BlockType } from './block-types';
 import { LinkForm } from './link-form';
 import { ToolbarButton } from './toolbar-button';
 
-type FormatToolbarProps = { editor: Editor };
-
 /** Shows over selected text: the type of its block, then the marks for the text. */
 export function FormatToolbar({ editor }: FormatToolbarProps) {
   const [isEditingLink, setIsEditingLink] = useState(false);
@@ -163,3 +161,5 @@ export function FormatToolbar({ editor }: FormatToolbarProps) {
     setIsEditingLink(true);
   }
 }
+
+type FormatToolbarProps = { editor: Editor };

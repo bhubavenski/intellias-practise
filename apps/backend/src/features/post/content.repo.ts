@@ -3,16 +3,6 @@ import type { DB } from '../../db/generated/schema.generated.ts';
 import { createRepoHelpers } from '../../lib/repo/index.ts';
 import type { Visibility } from './visibility.ts';
 
-type NewContent = {
-  authorId: number;
-  kind: 'post';
-  visibility: Visibility;
-  bookId: number | null;
-  idempotencyKey: string | null;
-};
-
-type ContentChange = { visibility: Visibility; bookId: number | null };
-
 /** The part that every kind of content shares: its author, visibility, book and times. */
 export function createContentRepo(db: Kysely<DB>) {
   const { run, write } = createRepoHelpers('content');
@@ -44,3 +34,13 @@ export function createContentRepo(db: Kysely<DB>) {
     },
   };
 }
+
+type NewContent = {
+  authorId: number;
+  kind: 'post';
+  visibility: Visibility;
+  bookId: number | null;
+  idempotencyKey: string | null;
+};
+
+type ContentChange = { visibility: Visibility; bookId: number | null };

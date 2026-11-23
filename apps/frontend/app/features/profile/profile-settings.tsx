@@ -1,11 +1,6 @@
 import { DeleteAccountForm } from './delete-account-form';
 import { ProfileSections, type ProfileSectionsProps } from './profile-sections';
 
-export type ProfileSettingsProps = {
-  profileState: ProfileSectionsProps['profileState'];
-  onSaved: NonNullable<ProfileSectionsProps['onSaved']>;
-};
-
 /** The user's own profile sections to edit, and deleting the account. */
 export function ProfileSettings({ profileState, onSaved }: ProfileSettingsProps) {
   return (
@@ -15,3 +10,8 @@ export function ProfileSettings({ profileState, onSaved }: ProfileSettingsProps)
     </div>
   );
 }
+
+export type ProfileSettingsProps = {
+  profileState: ProfileSectionsProps['profileState'];
+  onSaved: NonNullable<ProfileSectionsProps['onSaved']>;
+};

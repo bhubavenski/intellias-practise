@@ -8,8 +8,6 @@ import { bookListPath } from './book-list-address';
 import type { Loaded } from './library.hook';
 import { LibrarySectionHeader } from './library-section-header';
 
-type RecommendedBooksProps = { books: Loaded<BookListItem[]> };
-
 /** On a narrow screen the covers scroll sideways. "View all" lists the best rated books. */
 export function RecommendedBooks({ books }: RecommendedBooksProps) {
   const allBooksPath = bookListPath({ sort: 'rating' });
@@ -49,3 +47,5 @@ export function RecommendedBooks({ books }: RecommendedBooksProps) {
     return `/books/${book.openLibraryKey}`;
   }
 }
+
+type RecommendedBooksProps = { books: Loaded<BookListItem[]> };

@@ -31,12 +31,6 @@ const draftCoverSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('image'), imageId: z.uuid() }),
 ]);
 
-/**
- * A `file` is chosen on this browser and not uploaded yet: the file itself is kept apart, by
- * `saveDraftCoverFile`. An `image` is already uploaded.
- */
-export type DraftCover = z.infer<typeof draftCoverSchema>;
-
 const postDraftSchema = z.object({
   title: z.string(),
   summary: z.string(),
@@ -49,14 +43,8 @@ const postDraftSchema = z.object({
   idempotencyKey: z.uuid().optional(),
 });
 
-/** A post as its author is writing it. */
-export type PostDraft = z.infer<typeof postDraftSchema>;
-
 /** Drafts kept before drafts had a cover have none. */
 const storedDraftSchema = postDraftSchema.extend({ cover: draftCoverSchema.optional() });
-
-/** The browser keeps no site data, e.g. in a private window, or its storage is full. */
-export type DraftStorageError = { type: 'STORAGE_UNAVAILABLE' };
 
 export const EMPTY_DRAFT: PostDraft = {
   title: '',
@@ -89,9 +77,6 @@ const removeItem = Result.fromThrowable(
   storageUnavailable
 );
 const parseJson = Result.fromThrowable((text: string): unknown => JSON.parse(text), storageUnavailable);
-
-/** Where a draft is kept: a new post's, or the edit of the post with `postId`. */
-export type DraftSlot = { userId: number; postId?: number };
 
 /**
  * The draft of the slot, or none when there's none to restore or it can't be read. A draft kept
@@ -179,3 +164,18 @@ function coverKey(cover: DraftCover): string {
 function draftKey({ userId, postId }: DraftSlot) {
   return postId === undefined ? `post-draft:${userId}` : `post-draft:${userId}:${postId}`;
 }
+
+/**
+ * A `file` is chosen on this browser and not uploaded yet: the file itself is kept apart, by
+ * `saveDraftCoverFile`. An `image` is already uploaded.
+ */
+export type DraftCover = z.infer<typeof draftCoverSchema>;
+
+/** A post as its author is writing it. */
+export type PostDraft = z.infer<typeof postDraftSchema>;
+
+/** The browser keeps no site data, e.g. in a private window, or its storage is full. */
+export type DraftStorageError = { type: 'STORAGE_UNAVAILABLE' };
+
+/** Where a draft is kept: a new post's, or the edit of the post with `postId`. */
+export type DraftSlot = { userId: number; postId?: number };

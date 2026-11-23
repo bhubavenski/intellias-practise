@@ -5,11 +5,6 @@ import {TransformComponent, TransformWrapper} from 'react-zoom-pan-pinch';
 import ZoomControls from './ZoomControls';
 import styles from './styles.module.css';
 
-type DiagramDialogProps = {
-  children: ReactNode;
-  onClose: () => void;
-};
-
 export default function DiagramDialog({children, onClose}: DiagramDialogProps): ReactNode {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeLabel = translate({
@@ -48,3 +43,8 @@ export default function DiagramDialog({children, onClose}: DiagramDialogProps): 
     dialogRef.current?.close();
   }
 }
+
+type DiagramDialogProps = {
+  children: ReactNode;
+  onClose: () => void;
+};

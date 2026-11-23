@@ -8,11 +8,6 @@ import type { Credentials } from './auth.schema.ts';
 import type { createRefreshTokenRepo } from './refresh-token.repo.ts';
 import { createAccessToken, createRefreshToken, verifyToken } from './tokens.js';
 
-export type RefreshTokenStore = Pick<
-  ReturnType<typeof createRefreshTokenRepo>,
-  'create' | 'exists' | 'delete'
->;
-
 export function createAuthService(
   userService: UserService,
   refreshTokenRepo: RefreshTokenStore,
@@ -77,5 +72,10 @@ export function createAuthService(
     },
   };
 }
+
+export type RefreshTokenStore = Pick<
+  ReturnType<typeof createRefreshTokenRepo>,
+  'create' | 'exists' | 'delete'
+>;
 
 export type AuthService = ReturnType<typeof createAuthService>;

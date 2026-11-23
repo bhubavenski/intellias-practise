@@ -3,8 +3,6 @@ import type { Comment } from '~/api/generated';
 import { Button } from '~/components/ui/button';
 import { useEditComment } from './comment-mutations.hook';
 
-type CommentEditFormProps = { comment: Comment; onDone: () => void };
-
 export function CommentEditForm({ comment, onDone }: CommentEditFormProps) {
   const [text, setText] = useState(comment.text);
   const { editComment, isSaving } = useEditComment(comment);
@@ -40,3 +38,5 @@ export function CommentEditForm({ comment, onDone }: CommentEditFormProps) {
     editComment(text, onDone);
   }
 }
+
+type CommentEditFormProps = { comment: Comment; onDone: () => void };

@@ -6,14 +6,6 @@ import { useAuth } from '~/features/auth/auth-provider';
 import { commentsErrorMessage } from './comment-error-message';
 import { postCommentsOptions, repliesOptions, type CommentPagesOptions } from './comment.queries';
 
-export type CommentList = {
-  status: 'loading' | 'loaded' | 'failed';
-  comments: Comment[];
-  hasMore: boolean;
-  isLoadingMore: boolean;
-  loadMore: () => void;
-};
-
 /** The comments on a post, a page at a time, the oldest first. */
 export function usePostComments(postId: number): CommentList {
   const { user } = useAuth();
@@ -55,3 +47,11 @@ function useCommentList(options: CommentPagesOptions, isEnabled: boolean): Comme
     void query.fetchNextPage();
   }
 }
+
+export type CommentList = {
+  status: 'loading' | 'loaded' | 'failed';
+  comments: Comment[];
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMore: () => void;
+};

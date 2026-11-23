@@ -23,8 +23,6 @@ const REVIEW_COLUMNS = [
   'avatar.height as avatarHeight',
 ] as const;
 
-export type ReviewPage = { reviews: BookReview[]; nextBefore: number | null };
-
 export function createBookReviewRepo(db: Kysely<DB>) {
   const { run, write } = createRepoHelpers('book_review');
 
@@ -111,24 +109,6 @@ export function createBookReviewRepo(db: Kysely<DB>) {
   }
 }
 
-type ReviewRow = {
-  id: number;
-  overall: number;
-  difficulty: number | null;
-  depth: number | null;
-  relevance: number | null;
-  applicability: number | null;
-  timeliness: number | null;
-  text: string;
-  createdAt: Date;
-  updatedAt: Date;
-  reviewerId: number;
-  reviewerName: string;
-  avatarId: string | null;
-  avatarWidth: number | null;
-  avatarHeight: number | null;
-};
-
 function toReview(row: ReviewRow): BookReview {
   const reviewer = {
     id: row.reviewerId,
@@ -152,3 +132,23 @@ function toReview(row: ReviewRow): BookReview {
     updatedAt: row.updatedAt,
   };
 }
+
+export type ReviewPage = { reviews: BookReview[]; nextBefore: number | null };
+
+type ReviewRow = {
+  id: number;
+  overall: number;
+  difficulty: number | null;
+  depth: number | null;
+  relevance: number | null;
+  applicability: number | null;
+  timeliness: number | null;
+  text: string;
+  createdAt: Date;
+  updatedAt: Date;
+  reviewerId: number;
+  reviewerName: string;
+  avatarId: string | null;
+  avatarWidth: number | null;
+  avatarHeight: number | null;
+};

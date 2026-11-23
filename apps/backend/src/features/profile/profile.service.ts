@@ -32,29 +32,6 @@ import type { createSocialLinkRepo } from './social-link.repo.ts';
 import type { createUserFollowRepo } from './user-follow.repo.ts';
 import type { createUserSearchRepo } from './user-search.repo.ts';
 
-export type ProfileDeps = {
-  userService: Pick<UserService, 'getUserBy' | 'getAccountBy'>;
-  tagService: Pick<TagService, 'findOrCreateTags'>;
-  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
-  profileImageRepo: Pick<
-    ReturnType<typeof createProfileImageRepo>,
-    'findByUser' | 'replaceForUser'
-  >;
-  bioRepo: Pick<ReturnType<typeof createBioRepo>, 'findByUser' | 'replaceForUser'>;
-  socialLinkRepo: Pick<ReturnType<typeof createSocialLinkRepo>, 'findByUser' | 'replaceForUser'>;
-  interestRepo: Pick<ReturnType<typeof createInterestRepo>, 'findByUser' | 'replaceForUser'>;
-  followedAuthorRepo: Pick<
-    ReturnType<typeof createFollowedAuthorRepo>,
-    'findByUser' | 'replaceForUser'
-  >;
-  userFollowRepo: Pick<
-    ReturnType<typeof createUserFollowRepo>,
-    'follow' | 'unfollow' | 'findCounts' | 'findFollowed'
-  >;
-  postCountRepo: Pick<ReturnType<typeof createPostCountRepo>, 'findByUser'>;
-  userSearchRepo: Pick<ReturnType<typeof createUserSearchRepo>, 'search'>;
-};
-
 export function createProfileService({
   userService,
   tagService,
@@ -252,5 +229,28 @@ export function createProfileService({
     },
   };
 }
+
+export type ProfileDeps = {
+  userService: Pick<UserService, 'getUserBy' | 'getAccountBy'>;
+  tagService: Pick<TagService, 'findOrCreateTags'>;
+  imageService: Pick<ImageService, 'getOwnImageBy' | 'deleteImage'>;
+  profileImageRepo: Pick<
+    ReturnType<typeof createProfileImageRepo>,
+    'findByUser' | 'replaceForUser'
+  >;
+  bioRepo: Pick<ReturnType<typeof createBioRepo>, 'findByUser' | 'replaceForUser'>;
+  socialLinkRepo: Pick<ReturnType<typeof createSocialLinkRepo>, 'findByUser' | 'replaceForUser'>;
+  interestRepo: Pick<ReturnType<typeof createInterestRepo>, 'findByUser' | 'replaceForUser'>;
+  followedAuthorRepo: Pick<
+    ReturnType<typeof createFollowedAuthorRepo>,
+    'findByUser' | 'replaceForUser'
+  >;
+  userFollowRepo: Pick<
+    ReturnType<typeof createUserFollowRepo>,
+    'follow' | 'unfollow' | 'findCounts' | 'findFollowed'
+  >;
+  postCountRepo: Pick<ReturnType<typeof createPostCountRepo>, 'findByUser'>;
+  userSearchRepo: Pick<ReturnType<typeof createUserSearchRepo>, 'search'>;
+};
 
 export type ProfileService = ReturnType<typeof createProfileService>;

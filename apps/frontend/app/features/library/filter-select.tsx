@@ -1,13 +1,6 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import type { ChangeEvent, ReactNode } from 'react';
 
-type FilterSelectProps = {
-  label: string;
-  value: string;
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-  children: ReactNode;
-};
-
 /**
  * A select of the bar, in the search's style, with a line after it but the last of a row: rows of
  * 2, then of 4, and all 7 in one row on a wide screen. It's as wide as its chosen option, not its
@@ -31,3 +24,10 @@ export function FilterSelect({ label, value, onChange, children }: FilterSelectP
     </div>
   );
 }
+
+type FilterSelectProps = {
+  label: string;
+  value: string;
+  onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
+  children: ReactNode;
+};

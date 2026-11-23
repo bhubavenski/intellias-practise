@@ -8,18 +8,6 @@ import { hasChosenTagsOrBook } from '~/features/post-filters/post-match-address'
 import { DEFAULT_PERIODS, FEED_PERIODS, type FeedAddress } from './feed-address';
 import { TagAndBookPickers } from './tag-and-book-pickers';
 
-type FeedFiltersProps = {
-  address: FeedAddress;
-  bookTitle: string | undefined;
-  onSearch: (query: string) => void;
-  onAddTag: (name: string) => void;
-  onRemoveTag: (name: string) => void;
-  onChooseBook: (book: Book) => void;
-  onRemoveBook: () => void;
-  onChooseArea: (area: BookArea | undefined) => void;
-  onChoosePeriod: (period: FeedPeriod | undefined) => void;
-};
-
 /**
  * The search over the posts' text, then a row of pills: the period, the area of the posts' books,
  * and a search for a tag and for a book to add. The chosen tags and book show under them.
@@ -93,3 +81,15 @@ export function FeedFilters({
     onChoosePeriod(chosen === DEFAULT_PERIODS[address.tab] ? undefined : chosen);
   }
 }
+
+type FeedFiltersProps = {
+  address: FeedAddress;
+  bookTitle: string | undefined;
+  onSearch: (query: string) => void;
+  onAddTag: (name: string) => void;
+  onRemoveTag: (name: string) => void;
+  onChooseBook: (book: Book) => void;
+  onRemoveBook: () => void;
+  onChooseArea: (area: BookArea | undefined) => void;
+  onChoosePeriod: (period: FeedPeriod | undefined) => void;
+};

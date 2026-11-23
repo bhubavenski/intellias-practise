@@ -6,13 +6,6 @@ import { unwrapOrThrow } from '~/api/query';
 import { withFreshAccessToken } from '~/features/auth/access-token';
 import { fetchUsers, type UserSearchParams } from './readers.data';
 
-export type ReaderSearchFailure = SearchUsersError | RefreshError | CallError;
-
-export type ReaderMatch = NonNullable<UserSearchParams['match']>;
-
-/** The filters of the search, without the match and the page. */
-export type ReaderFilterParams = Omit<UserSearchParams, 'match' | 'offset' | 'limit'>;
-
 export function readerListOptions(
   viewerId: number | undefined,
   filters: ReaderFilterParams,
@@ -54,3 +47,10 @@ export function readerSearchErrorMessage(error: ReaderSearchFailure): string {
       return unknownErrorMessage(error);
   }
 }
+
+export type ReaderSearchFailure = SearchUsersError | RefreshError | CallError;
+
+export type ReaderMatch = NonNullable<UserSearchParams['match']>;
+
+/** The filters of the search, without the match and the page. */
+export type ReaderFilterParams = Omit<UserSearchParams, 'match' | 'offset' | 'limit'>;

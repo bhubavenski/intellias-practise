@@ -2,13 +2,6 @@ import { Button } from '~/components/ui/button';
 import { TextAreaField } from '~/components/ui/text-area-field';
 import { MAX_BIO_LENGTH, useBioForm } from './bio-form.hook';
 
-type BioFormProps = {
-  saved: string;
-  /** Gets the bio as the API stored it. */
-  onSaved: (bio: string) => void;
-  onCancel: () => void;
-};
-
 export function BioForm({ saved, onSaved, onCancel }: BioFormProps) {
   const { form, length, onSubmit } = useBioForm(saved, onSaved);
   const {
@@ -41,3 +34,10 @@ export function BioForm({ saved, onSaved, onCancel }: BioFormProps) {
     </form>
   );
 }
+
+type BioFormProps = {
+  saved: string;
+  /** Gets the bio as the API stored it. */
+  onSaved: (bio: string) => void;
+  onCancel: () => void;
+};

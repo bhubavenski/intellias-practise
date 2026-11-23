@@ -8,8 +8,6 @@ import { PostBodyEditor } from './post-body-editor';
 import { MAX_BODY_LENGTH, usePostEditor } from './post-editor.hook';
 import { TagListField } from './tag-list-field';
 
-type PostEditorProps = { author: PostAuthor; editedPost?: Post };
-
 /**
  * The cover, the title, the summary and the body, with the tags and the book under them. The
  * preview shows the post as its page will; the editor stays underneath, hidden, with its history.
@@ -149,3 +147,5 @@ export function PostEditor({ author, editedPost }: PostEditorProps) {
     if (event.key === 'Enter') event.preventDefault();
   }
 }
+
+type PostEditorProps = { author: PostAuthor; editedPost?: Post };

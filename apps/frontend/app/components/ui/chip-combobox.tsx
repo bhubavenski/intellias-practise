@@ -12,26 +12,6 @@ import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react';
 import { Chip } from './chip';
 import { fieldStyles } from './field-styles';
 
-type ChipComboboxProps<T> = {
-  label: string;
-  /** Shown under the field until there's an error. */
-  hint?: string;
-  error?: string;
-  placeholder?: string;
-  maxLength?: number;
-  selected: T[];
-  onChange: (selected: T[]) => void;
-  query: string;
-  onQueryChange: (query: string) => void;
-  /** The options for the query, in the list's order. */
-  options: T[];
-  /** Items with the same key are one item. */
-  keyOf: (item: T) => string;
-  labelOf: (item: T) => string;
-  /** An option's content in the list; its label by default. */
-  renderOption?: (item: T) => ReactNode;
-};
-
 /**
  * The selected items as chips, then an input that searches for more. Choosing a selected option
  * again removes it, and so does Backspace in the empty input for the last chip.
@@ -128,3 +108,23 @@ export function ChipCombobox<T>({
     return keyOf(a) === keyOf(b);
   }
 }
+
+type ChipComboboxProps<T> = {
+  label: string;
+  /** Shown under the field until there's an error. */
+  hint?: string;
+  error?: string;
+  placeholder?: string;
+  maxLength?: number;
+  selected: T[];
+  onChange: (selected: T[]) => void;
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** The options for the query, in the list's order. */
+  options: T[];
+  /** Items with the same key are one item. */
+  keyOf: (item: T) => string;
+  labelOf: (item: T) => string;
+  /** An option's content in the list; its label by default. */
+  renderOption?: (item: T) => ReactNode;
+};

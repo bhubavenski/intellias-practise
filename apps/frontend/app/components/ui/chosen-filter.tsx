@@ -1,7 +1,5 @@
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
-type ChosenFilterProps = { label: string; removeLabel: string; onRemove: () => void };
-
 /** A chosen filter, as a pill that removes it. */
 export function ChosenFilter({ label, removeLabel, onRemove }: ChosenFilterProps) {
   return (
@@ -16,3 +14,5 @@ export function ChosenFilter({ label, removeLabel, onRemove }: ChosenFilterProps
     </button>
   );
 }
+
+type ChosenFilterProps = { label: string; removeLabel: string; onRemove: () => void };

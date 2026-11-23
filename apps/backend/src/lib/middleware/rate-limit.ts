@@ -1,8 +1,6 @@
 import type { Middleware } from 'koa';
 import ratelimit from 'koa-ratelimit';
 
-export type RateLimit = { max: number; windowMs: number };
-
 /**
  * Lets each client IP address send `max` requests in a window of `windowMs` that starts with its
  * first one, and answers the rest with 429 and `Retry-After`. Every call counts on its own, in the
@@ -20,3 +18,5 @@ export function createRateLimit({ max, windowMs }: RateLimit): Middleware {
     throw: true,
   });
 }
+
+export type RateLimit = { max: number; windowMs: number };

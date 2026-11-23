@@ -1,14 +1,6 @@
 import type { Post } from '~/api/generated';
 import { DeleteDialog } from '~/components/ui/delete-dialog';
 
-type DeletePostDialogProps = {
-  /** Opens the dialog for this post; `undefined` closes it. */
-  post: Post | undefined;
-  isDeleting: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-};
-
 export function DeletePostDialog({ post, isDeleting, onCancel, onConfirm }: DeletePostDialogProps) {
   const isOpen = post !== undefined;
   const title = post?.isRepost ? 'Delete this repost?' : 'Delete this post?';
@@ -24,3 +16,11 @@ export function DeletePostDialog({ post, isDeleting, onCancel, onConfirm }: Dele
     />
   );
 }
+
+type DeletePostDialogProps = {
+  /** Opens the dialog for this post; `undefined` closes it. */
+  post: Post | undefined;
+  isDeleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+};

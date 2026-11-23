@@ -31,8 +31,6 @@ const COMPONENTS: Components = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
 };
 
-type MarkdownBodyProps = { markdown: string; className?: string };
-
 export function MarkdownBody({ markdown, className = '' }: MarkdownBodyProps) {
   return (
     <div className={`prose prose-lg ${className}`}>
@@ -47,3 +45,5 @@ export function MarkdownBody({ markdown, className = '' }: MarkdownBodyProps) {
     </div>
   );
 }
+
+type MarkdownBodyProps = { markdown: string; className?: string };

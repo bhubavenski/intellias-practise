@@ -2,16 +2,6 @@ import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import type { BookReview, BookReviewDraft } from '~/api/generated';
 import { ReviewForm } from './review-form';
 
-type ReviewDialogProps = {
-  isOpen: boolean;
-  bookTitle: string;
-  savedReview: BookReview | null;
-  isSaving: boolean;
-  onClose: () => void;
-  onSave: (draft: BookReviewDraft) => Promise<boolean>;
-  onDelete: () => Promise<boolean>;
-};
-
 /**
  * The form unmounts with the closed dialog, so it opens with the saved review, or empty, every
  * time. It closes once the review is saved or deleted, and stays open with what was filled in
@@ -56,3 +46,13 @@ export function ReviewDialog({
     if (await onDelete()) onClose();
   }
 }
+
+type ReviewDialogProps = {
+  isOpen: boolean;
+  bookTitle: string;
+  savedReview: BookReview | null;
+  isSaving: boolean;
+  onClose: () => void;
+  onSave: (draft: BookReviewDraft) => Promise<boolean>;
+  onDelete: () => Promise<boolean>;
+};

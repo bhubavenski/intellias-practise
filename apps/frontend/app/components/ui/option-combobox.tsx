@@ -3,19 +3,6 @@ import { PlusIcon } from '@heroicons/react/24/outline';
 import { useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
 import { FILTER_PILL_STYLES } from './filter-pill-styles';
 
-type OptionComboboxProps<T> = {
-  label: string;
-  placeholder: string;
-  options: T[];
-  keyOf: (option: T) => string;
-  /** The text that what's typed is looked for in. */
-  textOf: (option: T) => string;
-  renderOption: (option: T) => ReactNode;
-  /** Shows in the open list when no option has what's typed. */
-  noOptionsText: string;
-  onChoose: (option: T) => void;
-};
-
 /**
  * A pill of the filter bar that opens its options when it's focused, keeps the ones that have
  * what's typed, and adds the choice.
@@ -92,3 +79,16 @@ export function OptionCombobox<T>({
     setQuery('');
   }
 }
+
+type OptionComboboxProps<T> = {
+  label: string;
+  placeholder: string;
+  options: T[];
+  keyOf: (option: T) => string;
+  /** The text that what's typed is looked for in. */
+  textOf: (option: T) => string;
+  renderOption: (option: T) => ReactNode;
+  /** Shows in the open list when no option has what's typed. */
+  noOptionsText: string;
+  onChoose: (option: T) => void;
+};

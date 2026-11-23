@@ -16,11 +16,6 @@ import {
 import { imageIdSchema, MAX_IMAGE_BYTES } from './image.schemas.ts';
 import type { ImageService } from './image.service.ts';
 
-type ImageError =
-  | MissingImage
-  | ImageTooLarge
-  | ServiceError<Pick<ImageService, 'uploadImage' | 'getImageFileBy'>>;
-
 const LOG_SOURCE = { file: 'image.controller.ts' };
 
 /** An image never changes, since an edit uploads a new one. */
@@ -126,3 +121,8 @@ export function createImageRouter(imageService: ImageService, jwtSecret: string)
 
   return router;
 }
+
+type ImageError =
+  | MissingImage
+  | ImageTooLarge
+  | ServiceError<Pick<ImageService, 'uploadImage' | 'getImageFileBy'>>;

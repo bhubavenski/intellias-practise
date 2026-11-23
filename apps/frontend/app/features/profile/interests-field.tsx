@@ -11,12 +11,6 @@ import {
 
 export const MAX_INTERESTS = 20;
 
-type InterestsFieldProps = {
-  names: string[];
-  onChange: (names: string[]) => void;
-  error?: string;
-};
-
 export function InterestsField({ names, onChange, error }: InterestsFieldProps) {
   const [query, setQuery] = useState('');
   const { results: foundNames } = useSearchResults(searchTagNames, query);
@@ -47,3 +41,9 @@ export function InterestsField({ names, onChange, error }: InterestsFieldProps) 
     return isTypedNameNew && name === typedName ? `Add “${name}”` : name;
   }
 }
+
+type InterestsFieldProps = {
+  names: string[];
+  onChange: (names: string[]) => void;
+  error?: string;
+};

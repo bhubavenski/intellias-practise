@@ -2,13 +2,6 @@ import { ArrowPathIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline
 import { ImagePicker } from '~/components/image-picker';
 import { CircleButton } from '~/components/ui/circle-button';
 
-type ProfileBannerActionsProps = {
-  hasCover: boolean;
-  isSavingCover: boolean;
-  onCoverPick: (file: File) => void;
-  onCoverRemove: () => void;
-};
-
 export function ProfileBannerActions({
   hasCover,
   isSavingCover,
@@ -46,3 +39,10 @@ export function ProfileBannerActions({
     </div>
   );
 }
+
+type ProfileBannerActionsProps = {
+  hasCover: boolean;
+  isSavingCover: boolean;
+  onCoverPick: (file: File) => void;
+  onCoverRemove: () => void;
+};

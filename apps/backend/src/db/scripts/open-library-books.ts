@@ -2,12 +2,6 @@ import { z } from 'zod';
 import type { BookArea } from '../../features/book/book-area.ts';
 import type { CatalogBook } from '../../features/book/book.schemas.ts';
 
-/** A book as the seed file holds it: a row of the book table, and the names of its tags. */
-export type SeedBook = CatalogBook & { tagNames: string[] };
-
-/** A tag of the catalog, and the Open Library search that finds its books. */
-export type Topic = { tagName: string; area: BookArea; query: string };
-
 const WORK_PATH = /^\/works\/(OL\d+W)$/;
 
 /**
@@ -28,21 +22,6 @@ export const searchPageSchema = z.object({
     )
     .transform((docs) => docs.flatMap(toWork)),
 });
-
-export type SearchWork = z.output<typeof searchPageSchema>['docs'][number];
-
-/** A topic's works, the most read first. */
-export type TopicWorks = { topic: Topic; works: SearchWork[] };
-
-export type CollectOptions = {
-  /** Readers of a work on Open Library, below which it's left out. */
-  minReaders: number;
-  /** Works that a search finds but that aren't about programming. */
-  excludedKeys: ReadonlySet<string>;
-};
-
-/** A topic that found a work, and the work's place in its results. */
-type Finding = { topic: Topic; rank: number };
 
 /**
  * Each work once, with the tags of every topic that found it. Its area is the one that most of
@@ -105,3 +84,24 @@ function toWork<T extends { key: string }>(doc: T): T[] {
 function byKey(a: SeedBook, b: SeedBook): number {
   return a.openLibraryKey < b.openLibraryKey ? -1 : 1;
 }
+
+/** A book as the seed file holds it: a row of the book table, and the names of its tags. */
+export type SeedBook = CatalogBook & { tagNames: string[] };
+
+/** A tag of the catalog, and the Open Library search that finds its books. */
+export type Topic = { tagName: string; area: BookArea; query: string };
+
+export type SearchWork = z.output<typeof searchPageSchema>['docs'][number];
+
+/** A topic's works, the most read first. */
+export type TopicWorks = { topic: Topic; works: SearchWork[] };
+
+export type CollectOptions = {
+  /** Readers of a work on Open Library, below which it's left out. */
+  minReaders: number;
+  /** Works that a search finds but that aren't about programming. */
+  excludedKeys: ReadonlySet<string>;
+};
+
+/** A topic that found a work, and the work's place in its results. */
+type Finding = { topic: Topic; rank: number };

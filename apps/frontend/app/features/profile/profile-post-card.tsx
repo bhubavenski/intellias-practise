@@ -7,12 +7,6 @@ import { PostMenu } from "~/features/post/post-menu";
 import { VisibilityBadge } from "~/features/post/visibility-badge";
 import { PostBookLink } from "./post-book-link";
 
-type ProfilePostCardProps = {
-  post: Post;
-  /** Adds the "…" menu with Edit and Delete, as on the user's own profile. */
-  onDelete?: (post: Post) => void;
-};
-
 export function ProfilePostCard({ post, onDelete }: ProfilePostCardProps) {
   // A repost shows what it reposts.
   const shown = post.repostOf ?? post;
@@ -73,3 +67,9 @@ export function ProfilePostCard({ post, onDelete }: ProfilePostCardProps) {
     onDelete?.(post);
   }
 }
+
+type ProfilePostCardProps = {
+  post: Post;
+  /** Adds the "…" menu with Edit and Delete, as on the user's own profile. */
+  onDelete?: (post: Post) => void;
+};

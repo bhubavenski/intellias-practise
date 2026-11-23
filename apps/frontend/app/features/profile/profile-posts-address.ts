@@ -12,12 +12,6 @@ export const POST_TYPE_NAMES: Record<PostType, string> = {
   repost: 'Reposts',
 };
 
-/** The filters of a profile's posts, as the address keeps them next to the open tab. */
-export type ProfilePostsAddress = PostMatchAddress & {
-  visibility: Visibility | undefined;
-  type: PostType | undefined;
-};
-
 export function readProfilePostsAddress(params: URLSearchParams): ProfilePostsAddress {
   const visibility = params.get('visibility');
   const type = params.get('type');
@@ -48,3 +42,9 @@ export function hasProfilePostsFilters(address: ProfilePostsAddress): boolean {
     hasPostMatchFilters(address) || address.visibility !== undefined || address.type !== undefined
   );
 }
+
+/** The filters of a profile's posts, as the address keeps them next to the open tab. */
+export type ProfilePostsAddress = PostMatchAddress & {
+  visibility: Visibility | undefined;
+  type: PostType | undefined;
+};

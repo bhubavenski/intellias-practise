@@ -10,13 +10,6 @@ import { describe, expect, test } from 'vitest';
 import type { DB } from '../../../db/generated/schema.generated.ts';
 import { filterCondition } from '../filter-condition.ts';
 
-type PostTableFilter = {
-  contentIds?: number[] | undefined;
-  isRepost?: boolean | undefined;
-  repostOfId?: number | null | undefined;
-  limit?: number | undefined;
-};
-
 const db = new Kysely<DB>({
   dialect: {
     createAdapter: () => new PostgresAdapter(),
@@ -95,3 +88,10 @@ describe('filterCondition', () => {
     });
   });
 });
+
+type PostTableFilter = {
+  contentIds?: number[] | undefined;
+  isRepost?: boolean | undefined;
+  repostOfId?: number | null | undefined;
+  limit?: number | undefined;
+};

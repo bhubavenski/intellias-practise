@@ -6,10 +6,6 @@ import { includesTagName } from '~/features/catalog/tag-names';
 import type { ProfilePostsAddress } from './profile-posts-address';
 import { fetchUserPostCounts, type WallFilterParams } from './profile-posts.data';
 
-export type TagOption = CountUserPostsResponse['tags'][number];
-
-export type BookOption = CountUserPostsResponse['books'][number];
-
 /**
  * The tags and the books of the user's posts that match the filters, with how many posts each
  * would list, without the ones already chosen. No filters, e.g. while the tags' ids are looked up,
@@ -50,3 +46,7 @@ export function useProfilePostOptions(
     return book.openLibraryKey !== address.bookKey;
   }
 }
+
+export type TagOption = CountUserPostsResponse['tags'][number];
+
+export type BookOption = CountUserPostsResponse['books'][number];

@@ -20,16 +20,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
 const ACTION_CLASS_NAME =
   'inline-flex cursor-pointer items-center gap-2 rounded text-base font-medium text-ink-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-comment-accent';
 
-type CommentItemProps = {
-  comment: Comment;
-  /** Without it, there's no Reply button: a reply can't be replied to. */
-  onReply?: () => void;
-  /** Runs once the author has deleted the comment, whose replies go with it. */
-  onDeleted?: () => void;
-  /** What goes under the comment, such as its replies. */
-  children?: ReactNode;
-};
-
 export function CommentItem({ comment, onReply, onDeleted, children }: CommentItemProps) {
   const { user } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
@@ -116,3 +106,13 @@ export function CommentItem({ comment, onReply, onDeleted, children }: CommentIt
     setLiked(!likedByMe);
   }
 }
+
+type CommentItemProps = {
+  comment: Comment;
+  /** Without it, there's no Reply button: a reply can't be replied to. */
+  onReply?: () => void;
+  /** Runs once the author has deleted the comment, whose replies go with it. */
+  onDeleted?: () => void;
+  /** What goes under the comment, such as its replies. */
+  children?: ReactNode;
+};

@@ -17,19 +17,7 @@ import { withFreshAccessToken } from '~/features/auth/access-token';
 import { usePostDeletion } from './post-deletion.hook';
 import { fetchPost, repostPost, setPostLiked } from './post.data';
 
-export type PostState =
-  | { status: 'loading' }
-  | { status: 'loaded'; post: Post }
-  | { status: 'not-found' }
-  | { status: 'failed'; message: string };
-
-export type RepostState = { status: 'idle' } | { status: 'reposting' } | { status: 'reposted' };
-
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to see the post.';
-
-type LikeError = LikePostError | UnlikePostError | RefreshError | CallError;
-
-type LikeChange = { postId: number; isLiked: boolean };
 
 /**
  * Loads the post of `postId` once it's known, and likes and reposts it. Its author deletes it, and
@@ -207,3 +195,15 @@ function likeErrorMessage(error: LikeError): string {
       return unknownErrorMessage(error);
   }
 }
+
+export type PostState =
+  | { status: 'loading' }
+  | { status: 'loaded'; post: Post }
+  | { status: 'not-found' }
+  | { status: 'failed'; message: string };
+
+export type RepostState = { status: 'idle' } | { status: 'reposting' } | { status: 'reposted' };
+
+type LikeError = LikePostError | UnlikePostError | RefreshError | CallError;
+
+type LikeChange = { postId: number; isLiked: boolean };

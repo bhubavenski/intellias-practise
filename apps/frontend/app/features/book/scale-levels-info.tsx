@@ -3,12 +3,6 @@ import { InformationCircleIcon } from '@heroicons/react/24/outline';
 import { useState, type PointerEvent } from 'react';
 import type { ScaleLevel } from './review-scales';
 
-type ScaleLevelsInfoProps = {
-  scaleName: string;
-  levels: readonly ScaleLevel[];
-  currentLevel: ScaleLevel;
-};
-
 /**
  * An info button that shows what each level of a scale means, marking the current one. A mouse
  * opens it by hovering; a click or a tap keeps it open until the next click outside it.
@@ -65,3 +59,9 @@ export function ScaleLevelsInfo({ scaleName, levels, currentLevel }: ScaleLevels
     if (event.pointerType === 'mouse') setIsHovered(false);
   }
 }
+
+type ScaleLevelsInfoProps = {
+  scaleName: string;
+  levels: readonly ScaleLevel[];
+  currentLevel: ScaleLevel;
+};

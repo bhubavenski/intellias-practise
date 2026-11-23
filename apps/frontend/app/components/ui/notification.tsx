@@ -5,15 +5,6 @@ import {
 } from '@heroicons/react/24/outline';
 import type { ComponentType, ReactNode } from 'react';
 
-export type NotificationVariant = 'info' | 'warning' | 'error';
-
-type VariantStyle = {
-  Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  className: string;
-  /** An error is announced at once; the others wait for a pause. */
-  role: 'alert' | 'status';
-};
-
 const VARIANTS: Record<NotificationVariant, VariantStyle> = {
   info: {
     Icon: InformationCircleIcon,
@@ -32,8 +23,6 @@ const VARIANTS: Record<NotificationVariant, VariantStyle> = {
   },
 };
 
-type NotificationProps = { variant: NotificationVariant; children: ReactNode };
-
 /** A message that shows over the page for a moment; `notify` shows it. */
 export function Notification({ variant, children }: NotificationProps) {
   const { Icon, className, role } = VARIANTS[variant];
@@ -46,3 +35,14 @@ export function Notification({ variant, children }: NotificationProps) {
     </div>
   );
 }
+
+export type NotificationVariant = 'info' | 'warning' | 'error';
+
+type VariantStyle = {
+  Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  className: string;
+  /** An error is announced at once; the others wait for a pause. */
+  role: 'alert' | 'status';
+};
+
+type NotificationProps = { variant: NotificationVariant; children: ReactNode };

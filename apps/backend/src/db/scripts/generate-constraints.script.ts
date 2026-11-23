@@ -7,14 +7,6 @@ import { logger } from '../../lib/logger.ts';
 
 const OUT_FILE = new URL('../generated/constraints.generated.ts', import.meta.url);
 
-type Row = {
-  name: string;
-  table: string;
-  kind: 'u' | 'f';
-  columns: string[];
-  references: string | null;
-};
-
 const QUERY = `
   SELECT con.conname AS name,
          rel.relname AS "table",
@@ -113,3 +105,11 @@ try {
 } finally {
   await client.end();
 }
+
+type Row = {
+  name: string;
+  table: string;
+  kind: 'u' | 'f';
+  columns: string[];
+  references: string | null;
+};

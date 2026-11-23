@@ -9,8 +9,6 @@ afterEach(cleanup);
 
 const TOPICS = ['Law', 'Ethics', 'European Law', 'Software Architecture'];
 
-type TopicsComboboxProps = { initial: string[]; hint?: string; error?: string };
-
 /** A ChipCombobox that keeps its selection, with the topics whose name contains the query. */
 function TopicsCombobox({ initial, hint, error }: TopicsComboboxProps) {
   const [selected, setSelected] = useState(initial);
@@ -146,3 +144,5 @@ describe('ChipCombobox', () => {
     expect(screen.queryByText('Pick up to 3')).toBeNull();
   });
 });
+
+type TopicsComboboxProps = { initial: string[]; hint?: string; error?: string };

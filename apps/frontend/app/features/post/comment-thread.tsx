@@ -5,12 +5,6 @@ import { CommentComposer } from './comment-composer';
 import { CommentItem } from './comment-item';
 import { CommentReplies } from './comment-replies';
 
-type CommentThreadProps = {
-  comment: Comment;
-  onCommentAdded: () => void;
-  onCommentsDeleted: (count: number) => void;
-};
-
 /** A comment on a post, with its replies, which load when they're opened. */
 export function CommentThread({ comment, onCommentAdded, onCommentsDeleted }: CommentThreadProps) {
   const [isShowingReplies, setIsShowingReplies] = useState(false);
@@ -72,3 +66,9 @@ export function CommentThread({ comment, onCommentAdded, onCommentsDeleted }: Co
     onCommentAdded();
   }
 }
+
+type CommentThreadProps = {
+  comment: Comment;
+  onCommentAdded: () => void;
+  onCommentsDeleted: (count: number) => void;
+};

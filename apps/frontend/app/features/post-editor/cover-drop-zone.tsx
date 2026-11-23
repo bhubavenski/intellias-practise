@@ -2,14 +2,6 @@ import { CloudArrowUpIcon } from '@heroicons/react/24/outline';
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { COVER_TYPES } from './cover-file';
 
-type CoverDropZoneProps = {
-  /** The chosen file's address on the page, to show it. */
-  coverUrl?: string;
-  onChoose: (file: File) => void;
-  onRemove: () => void;
-  error?: string;
-};
-
 /** A file chosen with "Browse File" or dropped on the zone; once there's one, the cover itself. */
 export function CoverDropZone({ coverUrl, onChoose, onRemove, error }: CoverDropZoneProps) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -99,3 +91,11 @@ export function CoverDropZone({ coverUrl, onChoose, onRemove, error }: CoverDrop
     if (file) onChoose(file);
   }
 }
+
+type CoverDropZoneProps = {
+  /** The chosen file's address on the page, to show it. */
+  coverUrl?: string;
+  onChoose: (file: File) => void;
+  onRemove: () => void;
+  error?: string;
+};

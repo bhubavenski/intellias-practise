@@ -1,8 +1,6 @@
 import { CommentItem } from './comment-item';
 import { useReplies } from './comments.hook';
 
-type CommentRepliesProps = { commentId: number; onReplyDeleted: () => void };
-
 export function CommentReplies({ commentId, onReplyDeleted }: CommentRepliesProps) {
   const { status, comments, hasMore, isLoadingMore, loadMore } = useReplies(commentId, true);
   const isLoading = status === 'loading';
@@ -28,3 +26,5 @@ export function CommentReplies({ commentId, onReplyDeleted }: CommentRepliesProp
     </div>
   );
 }
+
+type CommentRepliesProps = { commentId: number; onReplyDeleted: () => void };

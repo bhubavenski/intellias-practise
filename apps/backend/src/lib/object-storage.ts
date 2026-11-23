@@ -10,21 +10,6 @@ import {
 } from '@aws-sdk/client-s3';
 import type { Readable } from 'node:stream';
 
-export type StoredObject = { body: Readable; contentType: string; size: number };
-
-/** Files kept outside the database, by key. A failure to reach the storage is thrown. */
-export type ObjectStorage = {
-  /** Creates the bucket when it doesn't exist yet. */
-  ensureBucket(): Promise<void>;
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
-  /** `undefined` when there's no object with the key. */
-  get(key: string): Promise<StoredObject | undefined>;
-  /** Deleting a key that has no object does nothing. */
-  delete(key: string): Promise<void>;
-};
-
-type S3Settings = { endpoint: string; accessKey: string; secretKey: string; bucket: string };
-
 /** Any S3 API, such as MinIO's. */
 export function createS3ObjectStorage({
   endpoint,
@@ -76,3 +61,18 @@ export function createS3ObjectStorage({
     },
   };
 }
+
+export type StoredObject = { body: Readable; contentType: string; size: number };
+
+/** Files kept outside the database, by key. A failure to reach the storage is thrown. */
+export type ObjectStorage = {
+  /** Creates the bucket when it doesn't exist yet. */
+  ensureBucket(): Promise<void>;
+  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  /** `undefined` when there's no object with the key. */
+  get(key: string): Promise<StoredObject | undefined>;
+  /** Deleting a key that has no object does nothing. */
+  delete(key: string): Promise<void>;
+};
+
+type S3Settings = { endpoint: string; accessKey: string; secretKey: string; bucket: string };

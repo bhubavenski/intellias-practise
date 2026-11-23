@@ -5,13 +5,6 @@ import { ErrorAlert } from '~/components/ui/error-alert';
 import { TextField } from '~/components/ui/text-field';
 import { useSocialLinksForm } from './social-links-form.hook';
 
-type SocialLinksFormProps = {
-  saved: SocialLinks;
-  /** Gets the links as the API stored them. */
-  onSaved: (links: SocialLinks) => void;
-  onCancel: () => void;
-};
-
 export function SocialLinksForm({ saved, onSaved, onCancel }: SocialLinksFormProps) {
   const { form, onSubmit } = useSocialLinksForm(saved, onSaved);
   const {
@@ -57,3 +50,10 @@ export function SocialLinksForm({ saved, onSaved, onCancel }: SocialLinksFormPro
     </form>
   );
 }
+
+type SocialLinksFormProps = {
+  saved: SocialLinks;
+  /** Gets the links as the API stored them. */
+  onSaved: (links: SocialLinks) => void;
+  onCancel: () => void;
+};

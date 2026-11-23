@@ -4,13 +4,6 @@ import { Spinner } from '~/components/ui/spinner';
 import { ReaderCard } from './reader-card';
 import type { MatchedReaders } from './readers.hook';
 
-type ReaderMatchesProps = {
-  matches: MatchedReaders;
-  chosenTagNames: string[];
-  chosenAuthorKeys: string[];
-  onLoadMore: () => void;
-};
-
 /** A grid of readers, a page at a time, while it loads, or why it failed. */
 export function ReaderMatches({
   matches,
@@ -51,3 +44,10 @@ export function ReaderMatches({
     </>
   );
 }
+
+type ReaderMatchesProps = {
+  matches: MatchedReaders;
+  chosenTagNames: string[];
+  chosenAuthorKeys: string[];
+  onLoadMore: () => void;
+};

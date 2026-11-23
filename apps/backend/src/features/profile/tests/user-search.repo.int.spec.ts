@@ -16,8 +16,6 @@ import {
   userRepo,
 } from '../../../../test/repos.ts';
 
-type ProfileSections = { interests?: Tag[]; followedAuthors?: Author[] };
-
 let viewerId: number;
 let react: Tag;
 let testing: Tag;
@@ -219,3 +217,5 @@ describe('search', () => {
     expect(found._unsafeUnwrap()).toMatchObject([{ postCount: 1, likeCount: 2 }]);
   });
 });
+
+type ProfileSections = { interests?: Tag[]; followedAuthors?: Author[] };

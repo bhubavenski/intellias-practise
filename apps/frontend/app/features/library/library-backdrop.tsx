@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-type LibraryBackdropProps = { children: ReactNode };
-
 /**
  * The library's top part on its beige backdrop. The backdrop ends a fixed distance above the end
  * of its content, so that the last row of covers hangs out of it.
@@ -17,3 +15,5 @@ export function LibraryBackdrop({ children }: LibraryBackdropProps) {
     </div>
   );
 }
+
+type LibraryBackdropProps = { children: ReactNode };

@@ -1,12 +1,6 @@
 import { HeartIcon } from '@heroicons/react/24/outline';
 import { HeartIcon as LikedHeartIcon } from '@heroicons/react/24/solid';
 
-type LikePostButtonProps = {
-  likeCount: number;
-  likedByMe: boolean;
-  onSetLiked: (isLiked: boolean) => void;
-};
-
 export function LikePostButton({ likeCount, likedByMe, onSetLiked }: LikePostButtonProps) {
   const Icon = likedByMe ? LikedHeartIcon : HeartIcon;
   const iconClassName = `size-5 ${likedByMe ? 'text-post-accent' : ''}`;
@@ -28,3 +22,9 @@ export function LikePostButton({ likeCount, likedByMe, onSetLiked }: LikePostBut
     onSetLiked(!likedByMe);
   }
 }
+
+type LikePostButtonProps = {
+  likeCount: number;
+  likedByMe: boolean;
+  onSetLiked: (isLiked: boolean) => void;
+};

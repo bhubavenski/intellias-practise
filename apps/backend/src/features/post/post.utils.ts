@@ -75,36 +75,6 @@ export function readableBy(viewerId: number) {
   ]);
 }
 
-type PostRow = {
-  id: number;
-  authorId: number;
-  authorName: string;
-  avatarId: string | null;
-  avatarWidth: number | null;
-  avatarHeight: number | null;
-  visibility: Visibility;
-  title: string | null;
-  summary: string | null;
-  body: string;
-  coverId: string | null;
-  coverWidth: number | null;
-  coverHeight: number | null;
-  bookKey: string | null;
-  bookTitle: string | null;
-  bookAuthorNames: string[] | null;
-  bookFirstPublishYear: number | null;
-  bookCoverId: number | null;
-  bookArea: BookArea | null;
-  likeCount: number;
-  commentCount: number;
-  likedByMe: boolean;
-  isRepost: boolean;
-  repostOfId: number | null;
-  repostCount: number;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
 export function toPost(row: PostRow, tags: Tag[], repostOf: Post | null): Post {
   return {
     id: row.id,
@@ -147,3 +117,33 @@ function bookOf(row: PostRow): Book | null {
 export function originalIdsOf(rows: { repostOfId: number | null }[]): number[] {
   return rows.flatMap((row) => (row.repostOfId === null ? [] : [row.repostOfId]));
 }
+
+type PostRow = {
+  id: number;
+  authorId: number;
+  authorName: string;
+  avatarId: string | null;
+  avatarWidth: number | null;
+  avatarHeight: number | null;
+  visibility: Visibility;
+  title: string | null;
+  summary: string | null;
+  body: string;
+  coverId: string | null;
+  coverWidth: number | null;
+  coverHeight: number | null;
+  bookKey: string | null;
+  bookTitle: string | null;
+  bookAuthorNames: string[] | null;
+  bookFirstPublishYear: number | null;
+  bookCoverId: number | null;
+  bookArea: BookArea | null;
+  likeCount: number;
+  commentCount: number;
+  likedByMe: boolean;
+  isRepost: boolean;
+  repostOfId: number | null;
+  repostCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+};

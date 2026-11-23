@@ -37,8 +37,6 @@ import {
   type UserNotFound,
 } from './shared.ts';
 
-type FilterKey = keyof UserFilters;
-
 /** A lookup that takes over from the generic one for a query with exactly these keys. */
 function on<const Keys extends readonly FilterKey[], Return>(
   keys: Keys,
@@ -54,36 +52,6 @@ const specificLookups = [
   on(['email'], ({ email }) => getUserByEmail(email)),
   on(['name', 'age'], ({ name, age }) => getUserByNameAndAge(name, age)),
 ] as const;
-
-type Entry = { keys: readonly FilterKey[]; lookup: (query: never) => unknown };
-
-type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-
-/** The first entry whose keys are exactly the query's, or else the generic lookup. */
-type LookupOf<Query, Entries> = Entries extends readonly [
-  infer First extends Entry,
-  ...infer Rest,
-]
-  ? SameKeys<keyof Query, First['keys'][number]> extends true
-    ? First['lookup']
-    : LookupOf<Query, Rest>
-  : typeof genericLookup;
-
-/** The keys a query may or may not have: none for a literal, every one for a `UserQuery`. */
-type OptionalKeys<Query> = {
-  [Key in keyof Query]-?: {} extends Pick<Query, Key> ? Key : never;
-}[keyof Query];
-
-type AnyLookup = (typeof specificLookups)[number]['lookup'] | typeof genericLookup;
-
-type ResultOf<Query> = ReturnType<
-  [OptionalKeys<Query>] extends [never] ? LookupOf<Query, typeof specificLookups> : AnyLookup
->;
-
-export type UserQuery = SomeOf<UserFilters>;
-
-/** Keeps a key that no filter has, like `nme`, out of a query. */
-type OnlyFilterKeys<Query> = { [Key in Exclude<keyof Query, FilterKey>]: never };
 
 export function createUserService() {
   return { getUserBy };
@@ -105,8 +73,6 @@ function hasSameKeys(entryKeys: readonly string[], queryKeys: string[]): boolean
     entryKeys.length === queryKeys.length && entryKeys.every((key) => queryKeys.includes(key))
   );
 }
-
-type UserService = ReturnType<typeof createUserService>;
 
 export async function usage(userService: UserService, queryFromForm: UserQuery): Promise<void> {
   // One filter, no entry: the generic lookup, so only USER_NOT_FOUND.
@@ -165,3 +131,37 @@ export async function checkTypes(userService: UserService): Promise<void> {
     UserNotFound | EmailHidden | ManyUsersMatch
   >();
 }
+
+export type UserQuery = SomeOf<UserFilters>;
+
+type FilterKey = keyof UserFilters;
+
+type Entry = { keys: readonly FilterKey[]; lookup: (query: never) => unknown };
+
+type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+/** The first entry whose keys are exactly the query's, or else the generic lookup. */
+type LookupOf<Query, Entries> = Entries extends readonly [
+  infer First extends Entry,
+  ...infer Rest,
+]
+  ? SameKeys<keyof Query, First['keys'][number]> extends true
+    ? First['lookup']
+    : LookupOf<Query, Rest>
+  : typeof genericLookup;
+
+/** The keys a query may or may not have: none for a literal, every one for a `UserQuery`. */
+type OptionalKeys<Query> = {
+  [Key in keyof Query]-?: {} extends Pick<Query, Key> ? Key : never;
+}[keyof Query];
+
+type AnyLookup = (typeof specificLookups)[number]['lookup'] | typeof genericLookup;
+
+type ResultOf<Query> = ReturnType<
+  [OptionalKeys<Query>] extends [never] ? LookupOf<Query, typeof specificLookups> : AnyLookup
+>;
+
+/** Keeps a key that no filter has, like `nme`, out of a query. */
+type OnlyFilterKeys<Query> = { [Key in Exclude<keyof Query, FilterKey>]: never };
+
+type UserService = ReturnType<typeof createUserService>;

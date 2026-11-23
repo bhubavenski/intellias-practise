@@ -1,8 +1,6 @@
 import { err, ok, type Result } from 'neverthrow';
 import type { z } from 'zod';
 
-export type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };
-
 export function parseBody<T extends z.ZodType>(
   body: unknown,
   schema: T
@@ -12,3 +10,5 @@ export function parseBody<T extends z.ZodType>(
     ? ok(parsed.data)
     : err({ type: 'INVALID_BODY', issues: parsed.error.issues });
 }
+
+export type InvalidBody = { type: 'INVALID_BODY'; issues: z.core.$ZodIssue[] };

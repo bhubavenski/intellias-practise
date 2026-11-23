@@ -3,11 +3,6 @@ import { CheckIcon, ChevronUpDownIcon } from '@heroicons/react/24/outline';
 import type { Visibility } from '~/api/generated';
 import { VISIBILITY_OPTIONS, visibilityOption } from '~/features/post/visibility-options';
 
-type VisibilitySelectProps = {
-  visibility: Visibility;
-  onChange: (visibility: Visibility) => void;
-};
-
 /** Who will see the post. It opens upwards, since it sits in the bar at the bottom of the page. */
 export function VisibilitySelect({ visibility, onChange }: VisibilitySelectProps) {
   const { label, Icon } = visibilityOption(visibility);
@@ -41,3 +36,8 @@ export function VisibilitySelect({ visibility, onChange }: VisibilitySelectProps
     </Field>
   );
 }
+
+type VisibilitySelectProps = {
+  visibility: Visibility;
+  onChange: (visibility: Visibility) => void;
+};

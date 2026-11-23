@@ -29,16 +29,6 @@ import {
   type FeedFailure,
 } from './feed.queries';
 
-/** A post of the feed, as it shows: a repost shows the post it reposts, under its reposter. */
-export type FeedItem = { post: Post; repostedBy: Post['author'] | undefined };
-
-export type FeedPosts =
-  | { status: 'loading' }
-  | { status: 'loaded'; items: FeedItem[]; hasMore: boolean; isLoadingMore: boolean }
-  | { status: 'failed'; message: string };
-
-type LikeChange = { postId: number; isLiked: boolean };
-
 /** The feed at /feed: the tab and the filters of its address, and its posts, a page at a time. */
 export function useFeed() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -189,3 +179,13 @@ function toFeedItems(posts: Post[]): FeedItem[] {
   }
   return items;
 }
+
+/** A post of the feed, as it shows: a repost shows the post it reposts, under its reposter. */
+export type FeedItem = { post: Post; repostedBy: Post['author'] | undefined };
+
+export type FeedPosts =
+  | { status: 'loading' }
+  | { status: 'loaded'; items: FeedItem[]; hasMore: boolean; isLoadingMore: boolean }
+  | { status: 'failed'; message: string };
+
+type LikeChange = { postId: number; isLiked: boolean };

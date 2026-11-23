@@ -5,8 +5,6 @@ import { logger } from '../../logger.ts';
 import { globalExceptionHandler } from '../global-exception.ts';
 import { addToLogContext, getCurrentLogger, globalLogger } from '../global-logger.ts';
 
-type Entry = { level: string; message: string; context: Record<string, unknown> };
-
 let written: MockInstance<typeof logger.write>;
 
 beforeEach(() => {
@@ -106,3 +104,5 @@ describe('getCurrentLogger', () => {
     expect(getCurrentLogger()).toEqual({ logger, logContext: {} });
   });
 });
+
+type Entry = { level: string; message: string; context: Record<string, unknown> };

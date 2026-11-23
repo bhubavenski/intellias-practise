@@ -24,8 +24,6 @@ const REFRESH_TOKEN_COOKIE_OPTIONS = {
   sameSite: 'strict',
 } as const;
 
-type AuthError = InvalidBody | ServiceError<AuthService>;
-
 /** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
 const noBodySchema = z.object({});
 
@@ -95,8 +93,6 @@ function setRefreshTokenCookie(
 export function clearRefreshTokenCookie(ctx: Context): void {
   ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
 }
-
-export type AuthState = { auth: { userId: number; token: TokenPayload } };
 
 /** Reads `Authorization: Bearer <access token>`, sets `ctx.state.auth` and calls `next()`; answers 401 otherwise. */
 export function createAuthMiddleware(
@@ -250,3 +246,7 @@ function logSigninFailure(error: AuthError) {
     context: { ...logContext, reason: error.type },
   });
 }
+
+export type AuthState = { auth: { userId: number; token: TokenPayload } };
+
+type AuthError = InvalidBody | ServiceError<AuthService>;

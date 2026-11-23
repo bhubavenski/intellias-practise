@@ -5,10 +5,6 @@ import { AreaCard } from './area-card';
 import type { Loaded } from './library.hook';
 import { LibrarySectionHeader } from './library-section-header';
 
-export type AreaSummary = { area: BookArea; bookCount: number; topBook: BookListItem | null };
-
-type BookAreasProps = { areas: Loaded<AreaSummary[]> };
-
 export function BookAreas({ areas }: BookAreasProps) {
   return (
     <section aria-labelledby="book-areas-heading">
@@ -31,3 +27,7 @@ export function BookAreas({ areas }: BookAreasProps) {
     </section>
   );
 }
+
+export type AreaSummary = { area: BookArea; bookCount: number; topBook: BookListItem | null };
+
+type BookAreasProps = { areas: Loaded<AreaSummary[]> };

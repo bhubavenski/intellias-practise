@@ -21,17 +21,6 @@ import type {
 } from './user.schemas.ts';
 import { hashPassword } from './user.utils.ts';
 
-export type UserRepo = Pick<
-  ReturnType<typeof createUserRepo>,
-  | 'findByName'
-  | 'findById'
-  | 'findAccountById'
-  | 'findPasswordHashById'
-  | 'create'
-  | 'updateEmail'
-  | 'delete'
->;
-
 export function createUserService(userRepo: UserRepo) {
   /**
    * Postgres reports one of the unique keys a row violates, in an order it doesn't promise, so the
@@ -116,5 +105,16 @@ export function createUserService(userRepo: UserRepo) {
     },
   };
 }
+
+export type UserRepo = Pick<
+  ReturnType<typeof createUserRepo>,
+  | 'findByName'
+  | 'findById'
+  | 'findAccountById'
+  | 'findPasswordHashById'
+  | 'create'
+  | 'updateEmail'
+  | 'delete'
+>;
 
 export type UserService = ReturnType<typeof createUserService>;

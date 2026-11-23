@@ -6,10 +6,6 @@ import {
   type SocialLinks,
 } from '../profile.schemas.ts';
 
-type Platform = keyof SocialLinks;
-type AcceptedLink = { url: string; stored: string };
-type RejectedLink = { url: string; why: string };
-
 function linksWith(platform: Platform, url: string | null): Record<Platform, string | null> {
   const links: Record<Platform, string | null> = { linkedin: null, x: null };
   links[platform] = url;
@@ -115,3 +111,7 @@ describe('followedAuthorsSchema', () => {
     ]);
   });
 });
+
+type Platform = keyof SocialLinks;
+type AcceptedLink = { url: string; stored: string };
+type RejectedLink = { url: string; why: string };

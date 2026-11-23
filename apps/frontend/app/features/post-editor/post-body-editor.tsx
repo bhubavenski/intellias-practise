@@ -11,14 +11,6 @@ import { FormatToolbar } from './format-toolbar';
 import { SelectAllInBlock } from './select-all-in-block';
 import { SlashCommand } from './slash-command';
 
-export type BodyChange = { markdown: string; wordCount: number };
-
-type PostBodyEditorProps = {
-  initialMarkdown: string;
-  onChange: (change: BodyChange) => void;
-  isFocusMode: boolean;
-};
-
 const EXTENSIONS = [
   StarterKit.configure({
     heading: { levels: [...HEADING_LEVELS] },
@@ -92,3 +84,11 @@ function isInField(element: Element | null) {
 function countWords(text: string) {
   return text.split(/\s+/).filter(Boolean).length;
 }
+
+export type BodyChange = { markdown: string; wordCount: number };
+
+type PostBodyEditorProps = {
+  initialMarkdown: string;
+  onChange: (change: BodyChange) => void;
+  isFocusMode: boolean;
+};

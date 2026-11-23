@@ -1,8 +1,6 @@
 import { StarIcon } from '@heroicons/react/24/solid';
 import { SCORES } from './review-scales';
 
-type StarRatingProps = { score: number; className?: string };
-
 /** `score` is rounded to whole stars. */
 export function StarRating({ score, className = '' }: StarRatingProps) {
   const filledStars = Math.round(score);
@@ -22,3 +20,5 @@ export function StarRating({ score, className = '' }: StarRatingProps) {
     return `size-[1em] ${color}`;
   }
 }
+
+type StarRatingProps = { score: number; className?: string };

@@ -6,12 +6,6 @@ import { SAMPLE_LINK_URL } from '~/sample-form-values';
 
 const linkUrlSchema = z.union([z.literal(''), z.url({ protocol: /^https?$/ })]);
 
-type LinkFormProps = {
-  initialUrl: string;
-  onSave: (url: string) => void;
-  onCancel: () => void;
-};
-
 /** The address of the selected text's link. Escape leaves the link as it was. */
 export function LinkForm({ initialUrl, onSave, onCancel }: LinkFormProps) {
   const prefillForms = usePrefillForms();
@@ -69,3 +63,9 @@ export function LinkForm({ initialUrl, onSave, onCancel }: LinkFormProps) {
     onCancel();
   }
 }
+
+type LinkFormProps = {
+  initialUrl: string;
+  onSave: (url: string) => void;
+  onCancel: () => void;
+};

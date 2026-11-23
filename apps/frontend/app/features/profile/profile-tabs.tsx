@@ -5,21 +5,12 @@ import { ProfilePosts } from './profile-posts';
 import { ProfileSettings, type ProfileSettingsProps } from './profile-settings';
 import type { ProfileState } from './profile.hook';
 
-type ProfileTab = 'posts' | 'about' | 'settings';
-
 const READER_TABS: TabItem<ProfileTab>[] = [
   { id: 'posts', label: 'Posts' },
   { id: 'about', label: 'About' },
 ];
 
 const OWN_TABS: TabItem<ProfileTab>[] = [...READER_TABS, { id: 'settings', label: 'Settings' }];
-
-type ProfileTabsProps = {
-  userId: number;
-  profileState: ProfileState;
-  /** Adds the Settings tab, as on the user's own profile. */
-  onSaved?: ProfileSettingsProps['onSaved'];
-};
 
 /** The content of a profile, a tab at a time. The URL's `?tab=` keeps the open tab. */
 export function ProfileTabs({ userId, profileState, onSaved }: ProfileTabsProps) {
@@ -59,3 +50,12 @@ export function ProfileTabs({ userId, profileState, onSaved }: ProfileTabsProps)
     return tabs.find((tab) => tab.id === value)?.id ?? 'posts';
   }
 }
+
+type ProfileTab = 'posts' | 'about' | 'settings';
+
+type ProfileTabsProps = {
+  userId: number;
+  profileState: ProfileState;
+  /** Adds the Settings tab, as on the user's own profile. */
+  onSaved?: ProfileSettingsProps['onSaved'];
+};

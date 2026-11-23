@@ -4,8 +4,6 @@ import { FollowedAuthorsSection } from './followed-authors-section';
 import { InterestsSection } from './interests-section';
 import type { ProfileState } from './profile.hook';
 
-type ProfileAboutProps = { profileState: ProfileState };
-
 /** What the user reads about, and the authors they follow. */
 export function ProfileAbout({ profileState }: ProfileAboutProps) {
   const profile = profileState.status === 'loaded' ? profileState.profile : undefined;
@@ -26,3 +24,5 @@ export function ProfileAbout({ profileState }: ProfileAboutProps) {
     </div>
   );
 }
+
+type ProfileAboutProps = { profileState: ProfileState };

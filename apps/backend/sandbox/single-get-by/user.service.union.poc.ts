@@ -34,8 +34,6 @@ export function createUserService() {
   };
 }
 
-type UserService = ReturnType<typeof createUserService>;
-
 export async function usage(userService: UserService, queryFromForm: UserQuery): Promise<void> {
   // By id: the type lists EMAIL_HIDDEN too, though only the email lookup returns it.
   const byId = await userService.getUserBy({ id: 1 });
@@ -73,3 +71,5 @@ export async function checkTypes(userService: UserService): Promise<void> {
 
   expectTypeOf<ServiceError<UserService>>().toEqualTypeOf<UserNotFound | EmailHidden>();
 }
+
+type UserService = ReturnType<typeof createUserService>;

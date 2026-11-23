@@ -6,27 +6,6 @@ import { useNotificationsAbove } from '~/components/notify';
 import { Button } from '~/components/ui/button';
 import { VisibilitySelect } from './visibility-select';
 
-export type DraftStatus = 'empty' | 'saved' | 'not-saved' | 'cover-not-saved';
-
-type EditorStatusBarProps = {
-  isFocusMode: boolean;
-  onFocusModeChange: (isFocusMode: boolean) => void;
-  wordCount: number;
-  draftStatus: DraftStatus;
-  onDiscardDraft: () => void;
-  bodyLength: number;
-  maxBodyLength: number;
-  bodyError?: string;
-  visibility: Visibility;
-  onVisibilityChange: (visibility: Visibility) => void;
-  isPreviewing: boolean;
-  onPreviewChange: (isPreviewing: boolean) => void;
-  /** Saves a post that's already published, and discards the changes instead of a draft. */
-  isEditing: boolean;
-  isPublishing: boolean;
-  onPublish: () => void;
-};
-
 const NUMBER_FORMAT = new Intl.NumberFormat('en-US');
 
 const SWITCH =
@@ -158,3 +137,24 @@ export function EditorStatusBar({
     onDiscardDraft();
   }
 }
+
+export type DraftStatus = 'empty' | 'saved' | 'not-saved' | 'cover-not-saved';
+
+type EditorStatusBarProps = {
+  isFocusMode: boolean;
+  onFocusModeChange: (isFocusMode: boolean) => void;
+  wordCount: number;
+  draftStatus: DraftStatus;
+  onDiscardDraft: () => void;
+  bodyLength: number;
+  maxBodyLength: number;
+  bodyError?: string;
+  visibility: Visibility;
+  onVisibilityChange: (visibility: Visibility) => void;
+  isPreviewing: boolean;
+  onPreviewChange: (isPreviewing: boolean) => void;
+  /** Saves a post that's already published, and discards the changes instead of a draft. */
+  isEditing: boolean;
+  isPublishing: boolean;
+  onPublish: () => void;
+};

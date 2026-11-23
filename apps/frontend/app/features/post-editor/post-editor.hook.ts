@@ -48,18 +48,6 @@ const publishableDraftSchema = z.object({
     .max(MAX_BODY_LENGTH, `Write up to ${MAX_BODY_LENGTH} characters.`),
 });
 
-/** A file chosen as the cover, with its address on the page while it's shown, or the saved one. */
-type Cover = { file: File; url: string } | { imageId: string; url: string };
-
-/** Kept so that publishing again after a failure doesn't upload the same file twice. */
-type UploadedCover = { file: File; imageId: string };
-
-/** `sentDraft` is the draft as this attempt sent it, with its cover as the image id it sent. */
-type SentPost = PublishedPost & { sentDraft: PostDraft };
-
-/** The body editor starts again, empty, when the draft is discarded. */
-type BodyEditorStart = { key: number; markdown: string };
-
 /**
  * The post that `author` writes, or `editedPost` that they edit, kept as a draft on every change,
  * its preview, and publishing it. The cover is uploaded only when the post is published; until
@@ -361,3 +349,15 @@ function shownCoverOf(cover: DraftCover): Cover | undefined {
   if (cover.type !== 'image') return undefined;
   return { imageId: cover.imageId, url: imageUrl(cover.imageId) };
 }
+
+/** A file chosen as the cover, with its address on the page while it's shown, or the saved one. */
+type Cover = { file: File; url: string } | { imageId: string; url: string };
+
+/** Kept so that publishing again after a failure doesn't upload the same file twice. */
+type UploadedCover = { file: File; imageId: string };
+
+/** `sentDraft` is the draft as this attempt sent it, with its cover as the image id it sent. */
+type SentPost = PublishedPost & { sentDraft: PostDraft };
+
+/** The body editor starts again, empty, when the draft is discarded. */
+type BodyEditorStart = { key: number; markdown: string };

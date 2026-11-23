@@ -16,12 +16,6 @@ const RATED_THUMB_CLASS = '[&::-webkit-slider-thumb]:bg-book-ink [&::-moz-range-
 
 const UNRATED_THUMB_CLASS = '[&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:bg-white';
 
-type ScaleFieldProps = {
-  scale: ReviewScale;
-  value: Score | undefined;
-  onChange: (scale: ReviewScaleKey, score: Score) => void;
-};
-
 /**
  * A slider over the scores 1 to 5 of one scale, with what the chosen score means. Until it's moved
  * or clicked, it gives no score and its thumb is hollow.
@@ -96,3 +90,9 @@ export function ScaleField({ scale, value, onChange }: ScaleFieldProps) {
     return `linear-gradient(to right, var(--color-book-ink) ${fillEnd}, var(--color-book-line) ${fillEnd})`;
   }
 }
+
+type ScaleFieldProps = {
+  scale: ReviewScale;
+  value: Score | undefined;
+  onChange: (scale: ReviewScaleKey, score: Score) => void;
+};

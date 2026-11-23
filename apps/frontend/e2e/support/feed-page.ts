@@ -1,8 +1,6 @@
 import type { Page } from '@playwright/test';
 import { open } from './open';
 
-type Tab = 'For you' | 'Trending';
-
 /** The feed, `/feed`, as a user sees it. */
 export class FeedPage {
   constructor(readonly page: Page) {}
@@ -33,3 +31,5 @@ export class FeedPage {
     await field.press('Enter');
   }
 }
+
+type Tab = 'For you' | 'Trending';

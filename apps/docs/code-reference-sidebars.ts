@@ -1,14 +1,5 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
-type TypeDocSidebarItem =
-  | {type: 'doc'; id: string; label: string}
-  | {
-      type: 'category';
-      label: string;
-      items: TypeDocSidebarItem[];
-      link?: {type: 'doc'; id: string};
-    };
-
 const sidebars: SidebarsConfig = {
   codeReferenceSidebar: [
     packageCategory('Backend', 'backend'),
@@ -42,3 +33,12 @@ function withUniqueKey(item: TypeDocSidebarItem, parentKey: string): TypeDocSide
   const key = `${parentKey}/${item.label}`;
   return {...item, key, items: item.items.map((child) => withUniqueKey(child, key))};
 }
+
+type TypeDocSidebarItem =
+  | {type: 'doc'; id: string; label: string}
+  | {
+      type: 'category';
+      label: string;
+      items: TypeDocSidebarItem[];
+      link?: {type: 'doc'; id: string};
+    };

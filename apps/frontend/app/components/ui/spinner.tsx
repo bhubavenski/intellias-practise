@@ -1,8 +1,6 @@
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
 
-type SpinnerProps = { children: ReactNode; className?: string };
-
 /** A turning icon before the text that says what's loading. */
 export function Spinner({ children, className = '' }: SpinnerProps) {
   return (
@@ -12,3 +10,5 @@ export function Spinner({ children, className = '' }: SpinnerProps) {
     </span>
   );
 }
+
+type SpinnerProps = { children: ReactNode; className?: string };

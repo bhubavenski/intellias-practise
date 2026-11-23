@@ -3,12 +3,6 @@ import { Chip } from '~/components/ui/chip';
 import { InterestsForm } from './interests-form';
 import { ProfileSection, type SectionEditing } from './profile-section';
 
-type InterestsSectionProps = {
-  interests: Tag[];
-  /** Makes the section editable, as on the user's own profile. */
-  editing?: SectionEditing<Tag[]>;
-};
-
 export function InterestsSection({ interests, editing }: InterestsSectionProps) {
   const hasInterests = interests.length > 0;
   const isEditing = editing?.isEditing ?? false;
@@ -41,3 +35,9 @@ export function InterestsSection({ interests, editing }: InterestsSectionProps) 
     </ProfileSection>
   );
 }
+
+type InterestsSectionProps = {
+  interests: Tag[];
+  /** Makes the section editable, as on the user's own profile. */
+  editing?: SectionEditing<Tag[]>;
+};

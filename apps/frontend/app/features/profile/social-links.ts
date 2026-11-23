@@ -1,7 +1,5 @@
 import type { SocialLinks } from '~/api/generated';
 
-export type SocialLink = { platform: keyof SocialLinks; label: string; url: string };
-
 const PLATFORMS: { platform: keyof SocialLinks; label: string }[] = [
   { platform: 'x', label: 'X' },
   { platform: 'linkedin', label: 'LinkedIn' },
@@ -14,3 +12,5 @@ export function socialLinksToShow(links: SocialLinks): SocialLink[] {
     return url === null ? [] : [{ platform, label, url }];
   });
 }
+
+export type SocialLink = { platform: keyof SocialLinks; label: string; url: string };

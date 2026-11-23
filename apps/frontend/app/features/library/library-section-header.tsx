@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-type LibrarySectionHeaderProps = { id: string; title: string; action?: ReactNode };
-
 /** `id` is the heading's, for the section's `aria-labelledby`. */
 export function LibrarySectionHeader({ id, title, action }: LibrarySectionHeaderProps) {
   return (
@@ -13,3 +11,5 @@ export function LibrarySectionHeader({ id, title, action }: LibrarySectionHeader
     </div>
   );
 }
+
+type LibrarySectionHeaderProps = { id: string; title: string; action?: ReactNode };
