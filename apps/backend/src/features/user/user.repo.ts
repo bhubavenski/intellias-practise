@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, transaction } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type {
   Account,
@@ -88,14 +88,25 @@ export function createUserRepo(db: Kysely<DB>) {
     },
 
     /**
-     * `false` when there's no user with this id. The user's refresh tokens are deleted with them,
-     * by the foreign key.
+     * `false` when there's no user with this id. The user's content goes first, in the same
+     * transaction: deleting the user would delete their images before their posts, and a post's
+     * cover can't be deleted while the post shows it. The refresh tokens go with the user, by the
+     * foreign key.
      */
-    async delete(id: number) {
-      const deleted = await run(() =>
-        db.deleteFrom('user').where('id', '=', id).executeTakeFirst()
+    delete(userId: number) {
+      return transaction(db, (trx) =>
+        run(
+          async () => {
+            await trx.deleteFrom('content').where('authorId', '=', userId).execute();
+            const deleted = await trx
+              .deleteFrom('user')
+              .where('id', '=', userId)
+              .executeTakeFirst();
+            return deleted.numDeletedRows > 0n;
+          },
+          { debugLabel: 'delete' }
+        )
       );
-      return deleted.map(({ numDeletedRows }) => numDeletedRows > 0n);
     },
   };
 }

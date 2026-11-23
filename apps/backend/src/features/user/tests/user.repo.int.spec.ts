@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser, uniqueEmail } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
-import { userRepo } from '../../../../test/repos.ts';
+import { postRepo, userRepo } from '../../../../test/repos.ts';
 
 const user = { name: 'ivan', password: 'hash', email: 'Ivan.Petrov@Example.com' };
 
@@ -212,5 +212,28 @@ describe('delete', () => {
     expect(await db.selectFrom('refresh_token').select(['id', 'userId']).execute()).toEqual([
       { id: 'token-3', userId: anotherId },
     ]);
+  });
+
+  test('deletes a user whose post has a cover, with the post and the cover, and returns true', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+    const cover = await insertImageRow(id);
+    (
+      await postRepo.create({
+        authorId: id,
+        visibility: 'public',
+        title: 'Finished Clean Code',
+        summary: null,
+        body: '',
+        coverImageId: cover.id,
+        bookId: null,
+        tagIds: [],
+      })
+    )._unsafeUnwrap();
+
+    const result = await userRepo.delete(id);
+
+    expect(result.isOk() && result.value).toBe(true);
+    expect(await db.selectFrom('post').select('contentId').execute()).toEqual([]);
+    expect(await db.selectFrom('image').select('id').execute()).toEqual([]);
   });
 });
