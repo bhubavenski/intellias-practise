@@ -1,54 +1,56 @@
-import type { Kysely } from 'kysely';
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
-import type { DB } from '../../../db/generated/schema.generated.js';
 import { logger } from '../../logger.ts';
-import { BaseRepo } from '../base-repo.js';
+import { createRepoHelpers } from '../repo-helpers.ts';
 
 function pgError(code: string, constraint?: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code, constraint });
 }
 
-class TestRepo extends BaseRepo<'user'> {
-  constructor() {
-    super('user');
-  }
+function createTestRepo() {
+  const { errors, run, write } = createRepoHelpers('user');
 
-  get queryBuilder() {
-    return this.db;
-  }
+  return {
+    findSomething<T>(operation: () => Promise<T>) {
+      return run(operation);
+    },
 
-  findSomething<T>(operation: () => Promise<T>) {
-    return this.run(operation);
-  }
+    findLabeled<T>(operation: () => Promise<T>) {
+      return run(operation, { debugLabel: 'byLabel' });
+    },
 
-  findLabeled<T>(operation: () => Promise<T>) {
-    return this.run(operation, { debugLabel: 'byLabel' });
-  }
+    findThroughHelper<T>(operation: () => Promise<T>) {
+      return readThroughHelper(operation);
+    },
 
-  save<T>(operation: () => Promise<T>) {
-    return this.write(operation);
-  }
+    save<T>(operation: () => Promise<T>) {
+      return write(operation);
+    },
 
-  saveWithoutReferences<T>(operation: () => Promise<T>) {
-    return this.write(operation, { references: [] });
-  }
+    saveWithoutReferences<T>(operation: () => Promise<T>) {
+      return write(operation, { references: [] });
+    },
 
-  delete<T>(operation: () => Promise<T>) {
-    return this.run(operation, {
-      handlers: { FOREIGN_KEY_VIOLATION: (e) => this.errors.toInUse(e.error) },
-    });
-  }
+    delete<T>(operation: () => Promise<T>) {
+      return run(operation, {
+        handlers: { FOREIGN_KEY_VIOLATION: (e) => errors.toInUse(e.error) },
+      });
+    },
 
-  saveWithHandlers<T>(operation: () => Promise<T>) {
-    return this.run(operation, {
-      handlers: { NOT_NULL_VIOLATION: () => ({ type: 'MISSING_FIELD' as const }) },
-    });
+    saveWithHandlers<T>(operation: () => Promise<T>) {
+      return run(operation, {
+        handlers: { NOT_NULL_VIOLATION: () => ({ type: 'MISSING_FIELD' as const }) },
+      });
+    },
+  };
+
+  function readThroughHelper<T>(operation: () => Promise<T>) {
+    return run(operation);
   }
 }
 
-const testRepo = new TestRepo();
+const testRepo = createTestRepo();
 
 describe('run without handlers', () => {
   test("returns the query's value as ok", async () => {
@@ -64,6 +66,12 @@ describe('run without handlers', () => {
 
     await expect(reading).rejects.toThrow('user.findSomething failed [QUERY_ERROR]');
     await expect(reading).rejects.toMatchObject({ cause: error });
+  });
+
+  test('labels the failure with the inner function of the factory that called it', async () => {
+    const reading = testRepo.findThroughHelper(() => Promise.reject(pgError('42601')));
+
+    await expect(reading).rejects.toThrow('user.readThroughHelper failed [QUERY_ERROR]');
   });
 
   test('labels the failure with debugLabel when it is given', async () => {
@@ -134,17 +142,6 @@ describe('run', () => {
     await expect(testRepo.saveWithHandlers(() => Promise.reject(pgError('23505')))).rejects.toThrow(
       '[DUPLICATE_KEY]'
     );
-  });
-});
-
-describe('withDb', () => {
-  test('runs the queries through the executor, and leaves the repo as it is', () => {
-    const trx = {} as Kysely<DB>;
-
-    const bound = testRepo.withDb(trx);
-
-    expect(bound.queryBuilder).toBe(trx);
-    expect(testRepo.queryBuilder).not.toBe(trx);
   });
 });
 

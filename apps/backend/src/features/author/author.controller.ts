@@ -5,6 +5,7 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { AUTHOR_NOT_FOUND } from './author.errors.ts';
 import { authorKeySchema } from './author.schemas.ts';
 import type { AuthorService } from './author.service.ts';
 
@@ -51,7 +52,7 @@ export function createAuthorRouter(authorService: AuthorService, jwtSecret: stri
   router.get('/authors/:openLibraryKey', requireAuth, async (ctx) => {
     const key = authorKeySchema.safeParse(ctx.params.openLibraryKey);
     // A key of another shape is answered like a key that no author has.
-    if (!key.success) return sendAuthorError(ctx, { type: 'AUTHOR_NOT_FOUND' });
+    if (!key.success) return sendAuthorError(ctx, AUTHOR_NOT_FOUND);
 
     const result = await authorService.getAuthor(key.data);
 

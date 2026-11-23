@@ -7,6 +7,8 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { POST_NOT_FOUND } from '../post/post.errors.ts';
+import { COMMENT_NOT_FOUND } from './comment.errors.ts';
 import {
   commentDraftSchema,
   commentEditSchema,
@@ -90,7 +92,7 @@ export function createCommentRouter(
   router.get('/posts/:id/comments', requireAuth, async (ctx) => {
     const postId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a post's is answered like an id nobody has.
-    if (!postId.success) return sendCommentError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!postId.success) return sendCommentError(ctx, POST_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, commentPageSchema);
@@ -108,7 +110,7 @@ export function createCommentRouter(
 
   router.post('/posts/:id/comments', requireAuth, async (ctx) => {
     const postId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!postId.success) return sendCommentError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!postId.success) return sendCommentError(ctx, POST_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const draft = yield* parseBody(ctx.request.body, commentDraftSchema);
@@ -127,7 +129,7 @@ export function createCommentRouter(
 
   router.put('/comments/:id', requireAuth, async (ctx) => {
     const commentId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+    if (!commentId.success) return sendCommentError(ctx, COMMENT_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const edit = yield* parseBody(ctx.request.body, commentEditSchema);
@@ -146,7 +148,7 @@ export function createCommentRouter(
 
   router.delete('/comments/:id', requireAuth, async (ctx) => {
     const commentId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+    if (!commentId.success) return sendCommentError(ctx, COMMENT_NOT_FOUND);
 
     const result = await commentService.deleteComment(commentId.data, ctx.state.auth.userId);
 
@@ -162,7 +164,7 @@ export function createCommentRouter(
   router.get('/comments/:id/replies', requireAuth, async (ctx) => {
     const commentId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a comment's is answered like an id nobody has.
-    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+    if (!commentId.success) return sendCommentError(ctx, COMMENT_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, commentPageSchema);
@@ -180,7 +182,7 @@ export function createCommentRouter(
 
   router.put('/comments/:id/like', requireAuth, async (ctx) => {
     const commentId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+    if (!commentId.success) return sendCommentError(ctx, COMMENT_NOT_FOUND);
 
     const result = await commentService.likeComment(commentId.data, ctx.state.auth.userId);
 
@@ -194,7 +196,7 @@ export function createCommentRouter(
 
   router.delete('/comments/:id/like', requireAuth, async (ctx) => {
     const commentId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!commentId.success) return sendCommentError(ctx, { type: 'COMMENT_NOT_FOUND' });
+    if (!commentId.success) return sendCommentError(ctx, COMMENT_NOT_FOUND);
 
     const result = await commentService.unlikeComment(commentId.data, ctx.state.auth.userId);
 

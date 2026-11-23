@@ -160,7 +160,9 @@ describe('getProfile', () => {
     { emailIsPublic: false, viewerId: 1, shown: privateAccount.email, when: 'private, to its owner' },
     { emailIsPublic: true, viewerId: anotherUserId, shown: privateAccount.email, when: 'public' },
   ])('shows the email as $shown when it is $when', async ({ emailIsPublic, viewerId, shown }) => {
-    deps.userService.getAccount.mockImplementation(async () => ok({ ...privateAccount, emailIsPublic }));
+    deps.userService.getAccount.mockImplementation(async () =>
+      ok({ ...privateAccount, emailIsPublic })
+    );
 
     const result = await profileService.getProfile(1, viewerId);
 

@@ -6,7 +6,8 @@ import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
 import { logger } from '../../../lib/logger.ts';
 import { createAccessToken } from '../../auth/tokens.ts';
-import type { EmailTaken, UserNotFound, UserService, WrongPassword } from '../user.service.ts';
+import type { EmailTaken, UserNotFound, WrongPassword } from '../user.errors.ts';
+import type { UserService } from '../user.service.ts';
 
 let userService: Mocked<UserService>;
 let app: ReturnType<Koa['callback']>;

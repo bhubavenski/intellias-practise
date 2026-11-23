@@ -1,7 +1,7 @@
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { PostAccess } from '../post.repo.ts';
+import type { PostForPermissionCheck } from '../post.repo.ts';
 import type {
   FeedPeriod,
   NewPost,
@@ -61,11 +61,13 @@ function makeNewPost(overrides: Partial<NewPost> = {}): NewPost {
   return { ...makeDraft(), repostOfId: null, ...overrides };
 }
 
-function makeAccess(overrides: Partial<PostAccess> = {}): PostAccess {
+function makePostForPermissionCheck(
+  overrides: Partial<PostForPermissionCheck> = {}
+): PostForPermissionCheck {
   return {
     authorId: ivanId,
     visibility: 'public',
-    isReadable: true,
+    isReadableByViewer: true,
     coverImageId: null,
     isRepost: false,
     repostOfId: null,
@@ -86,8 +88,8 @@ beforeEach(() => {
       create: vi.fn(async () => ok(101)),
       update: vi.fn(async () => ok(undefined)),
       delete: vi.fn(async () => ok(undefined)),
-      findAccess: vi.fn(async () => ok(makeAccess())),
-      findIdByIdempotencyKey: vi.fn(async () => ok(undefined)),
+      findPostForPermissionCheck: vi.fn(async () => ok(makePostForPermissionCheck())),
+      findPostIdByIdempotencyKey: vi.fn(async () => ok(undefined)),
       findPosts: vi.fn(async () => ok([makePost()])),
       findTrendingPosts: vi.fn(async () => ok([makePost()])),
       countWallPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
@@ -117,25 +119,23 @@ describe('createPost', () => {
 
     expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: false });
     expect(deps.tagService.findOrCreateTags).toHaveBeenCalledWith(['law']);
-    expect(deps.postRepo.create).toHaveBeenCalledWith(
-      ivanId,
-      {
-        visibility: 'public',
-        title: 'Finished Clean Code',
-        summary: null,
-        body: '',
-        coverImageId: null,
-        bookId: null,
-        tagIds: [law.id],
-      },
-      null,
-      idempotencyKey
-    );
-    expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: ivanId, ids: [101] });
+    expect(deps.postRepo.create).toHaveBeenCalledWith({
+      authorId: ivanId,
+      visibility: 'public',
+      title: 'Finished Clean Code',
+      summary: null,
+      body: '',
+      coverImageId: null,
+      bookId: null,
+      tagIds: [law.id],
+      repostOfId: null,
+      idempotencyKey,
+    });
+    expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: ivanId, postIds: [101] });
   });
 
   test('returns the post that an earlier request with the key published, and stores nothing', async () => {
-    deps.postRepo.findIdByIdempotencyKey.mockImplementation(async () => ok(101));
+    deps.postRepo.findPostIdByIdempotencyKey.mockImplementation(async () => ok(101));
 
     const result = await postService.createPost(
       ivanId,
@@ -144,13 +144,13 @@ describe('createPost', () => {
     );
 
     expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: true });
-    expect(deps.postRepo.findIdByIdempotencyKey).toHaveBeenCalledWith(ivanId, idempotencyKey);
+    expect(deps.postRepo.findPostIdByIdempotencyKey).toHaveBeenCalledWith(ivanId, idempotencyKey);
     expect(deps.imageService.getOwnImage).not.toHaveBeenCalled();
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
   test('returns the post that a request with the key published meanwhile, when storing hits the key', async () => {
-    deps.postRepo.findIdByIdempotencyKey
+    deps.postRepo.findPostIdByIdempotencyKey
       .mockImplementationOnce(async () => ok(undefined))
       .mockImplementationOnce(async () => ok(101));
     deps.postRepo.create.mockImplementation(async () =>
@@ -196,10 +196,7 @@ describe('createPost', () => {
 
     expect(deps.bookService.findBookId).toHaveBeenCalledWith('OL17618370W');
     expect(deps.postRepo.create).toHaveBeenCalledWith(
-      ivanId,
-      expect.objectContaining({ bookId: 5 }),
-      null,
-      idempotencyKey
+      expect.objectContaining({ authorId: ivanId, bookId: 5, repostOfId: null, idempotencyKey })
     );
   });
 
@@ -246,7 +243,7 @@ describe('getPost', () => {
     const result = await postService.getPost(101, mariaId);
 
     expect(result._unsafeUnwrap()).toEqual(makePost());
-    expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: mariaId, ids: [101] });
+    expect(deps.postRepo.findPosts).toHaveBeenCalledWith({ viewerId: mariaId, postIds: [101] });
   });
 
   test('returns POST_NOT_FOUND when the repo finds no post the viewer may read', async () => {
@@ -268,48 +265,45 @@ describe('createPost, reposting', () => {
       makeNewPost({ title: null, repostOfId: originalId })
     );
 
-    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(originalId, mariaId);
+    expect(deps.postRepo.findPostForPermissionCheck).toHaveBeenCalledWith(originalId, mariaId);
     expect(deps.postRepo.create).toHaveBeenCalledWith(
-      mariaId,
-      expect.objectContaining({ title: null }),
-      originalId,
-      idempotencyKey
+      expect.objectContaining({
+        authorId: mariaId,
+        title: null,
+        repostOfId: originalId,
+        idempotencyKey,
+      })
     );
   });
 
   test('reposts a post for followers that the author may read', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'followers' }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'followers' }))
     );
 
     await postService.createPost(mariaId, idempotencyKey, makeNewPost({ repostOfId: originalId }));
 
     expect(deps.postRepo.create).toHaveBeenCalledWith(
-      mariaId,
-      expect.anything(),
-      originalId,
-      idempotencyKey
+      expect.objectContaining({ authorId: mariaId, repostOfId: originalId, idempotencyKey })
     );
   });
 
   test('reposts the original of a repost', async () => {
-    deps.postRepo.findAccess.mockImplementation(async (id) =>
-      ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : makeAccess())
+    const repost = makePostForPermissionCheck({ isRepost: true, repostOfId: originalId });
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async (postId) =>
+      ok(postId === 91 ? repost : makePostForPermissionCheck())
     );
 
     await postService.createPost(mariaId, idempotencyKey, makeNewPost({ repostOfId: 91 }));
 
     expect(deps.postRepo.create).toHaveBeenCalledWith(
-      mariaId,
-      expect.anything(),
-      originalId,
-      idempotencyKey
+      expect.objectContaining({ authorId: mariaId, repostOfId: originalId, idempotencyKey })
     );
   });
 
   test('returns UNKNOWN_POST for a post the author may not read, without storing', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'followers', isReadable: false }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'followers', isReadableByViewer: false }))
     );
 
     const result = await postService.createPost(
@@ -323,8 +317,8 @@ describe('createPost, reposting', () => {
   });
 
   test('returns NOT_REPOSTABLE for the author’s own private post', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private' }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'private' }))
     );
 
     const result = await postService.createPost(
@@ -339,16 +333,17 @@ describe('createPost, reposting', () => {
   test.each([
     { original: undefined, what: 'whose original is gone' },
     {
-      original: makeAccess({ visibility: 'private' }),
+      original: makePostForPermissionCheck({ visibility: 'private' }),
       what: "whose original is the author's own private post",
     },
     {
-      original: makeAccess({ visibility: 'followers', isReadable: false }),
+      original: makePostForPermissionCheck({ visibility: 'followers', isReadableByViewer: false }),
       what: "whose original is for the followers of a user the author doesn't follow",
     },
   ])('returns NOT_REPOSTABLE for a repost $what', async ({ original }) => {
-    deps.postRepo.findAccess.mockImplementation(async (id) =>
-      ok(id === 91 ? makeAccess({ isRepost: true, repostOfId: originalId }) : original)
+    const repost = makePostForPermissionCheck({ isRepost: true, repostOfId: originalId });
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async (postId) =>
+      ok(postId === 91 ? repost : original)
     );
 
     const result = await postService.createPost(
@@ -384,8 +379,8 @@ describe('replacePost', () => {
   });
 
   test('lets an edit leave a repost without a title', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ isRepost: true, repostOfId: 90 }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ isRepost: true, repostOfId: 90 }))
     );
 
     const result = await postService.replacePost(101, ivanId, makeDraft({ title: null }));
@@ -411,8 +406,8 @@ describe('replacePost', () => {
   });
 
   test("returns POST_NOT_FOUND for another user's private post, so that it isn't told", async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private', isReadable: false }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'private', isReadableByViewer: false }))
     );
 
     const result = await postService.replacePost(101, mariaId, makeDraft());
@@ -421,7 +416,7 @@ describe('replacePost', () => {
   });
 
   test('returns POST_NOT_FOUND for an id nobody has', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () => ok(undefined));
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () => ok(undefined));
 
     const result = await postService.replacePost(101, ivanId, makeDraft());
 
@@ -429,8 +424,8 @@ describe('replacePost', () => {
   });
 
   test('deletes the cover that the edit replaces, once the post is updated', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ coverImageId: coverId }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
     await postService.replacePost(101, ivanId, makeDraft({ coverImageId: newCoverId }));
@@ -442,8 +437,8 @@ describe('replacePost', () => {
   });
 
   test('deletes the cover that the edit removes', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ coverImageId: coverId }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
     await postService.replacePost(101, ivanId, makeDraft({ coverImageId: null }));
@@ -452,8 +447,8 @@ describe('replacePost', () => {
   });
 
   test('keeps the cover that the edit keeps', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ coverImageId: coverId }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
     await postService.replacePost(101, ivanId, makeDraft({ coverImageId: coverId }));
@@ -462,8 +457,8 @@ describe('replacePost', () => {
   });
 
   test('keeps the old cover when the new one is taken', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ coverImageId: coverId }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
     deps.postRepo.update.mockImplementation(async () =>
       err({ type: 'DUPLICATE_KEY', entity: 'post', key: 'coverImageId', cause: dbError() })
@@ -489,8 +484,8 @@ describe('likePost', () => {
   });
 
   test("returns POST_NOT_FOUND for another user's private post, without liking it", async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'private', isReadable: false }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'private', isReadableByViewer: false }))
     );
 
     const result = await postService.likePost(101, mariaId);
@@ -524,12 +519,12 @@ describe('checkPostReadable', () => {
     const result = await postService.checkPostReadable(101, mariaId);
 
     expect(result.isOk()).toBe(true);
-    expect(deps.postRepo.findAccess).toHaveBeenCalledWith(101, mariaId);
+    expect(deps.postRepo.findPostForPermissionCheck).toHaveBeenCalledWith(101, mariaId);
   });
 
   test('returns POST_NOT_FOUND for a post that the repo finds unreadable by the viewer', async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ visibility: 'followers', isReadable: false }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ visibility: 'followers', isReadableByViewer: false }))
     );
 
     expect((await postService.checkPostReadable(101, mariaId))._unsafeUnwrapErr()).toEqual({
@@ -540,8 +535,8 @@ describe('checkPostReadable', () => {
 
 describe('deletePost', () => {
   test("deletes the author's post and its cover", async () => {
-    deps.postRepo.findAccess.mockImplementation(async () =>
-      ok(makeAccess({ coverImageId: coverId }))
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
     const result = await postService.deletePost(101, ivanId);
@@ -585,7 +580,7 @@ describe('listUserPosts', () => {
       match: noMatch,
       visibilities: [],
       isRepost: undefined,
-      before: 40,
+      beforePostId: 40,
       limit: 3,
     });
   });
@@ -702,10 +697,10 @@ describe('the feeds', () => {
       });
       expect(deps.postRepo.findPosts).toHaveBeenCalledExactlyOnceWith({
         viewerId: mariaId,
-        followedBy: mariaId,
+        followerId: mariaId,
         match,
         publishedSince: undefined,
-        before: 40,
+        beforePostId: 40,
         limit: 3,
       });
     });

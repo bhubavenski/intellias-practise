@@ -1,37 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
 import { err, ok, type Result } from 'neverthrow';
-import sharp from 'sharp';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import type { ObjectStorage, StoredObject } from '../../lib/object-storage.ts';
-import type { imageRepo } from './image.repo.ts';
+import {
+  IMAGE_NOT_FOUND,
+  INVALID_IMAGE,
+  OWNER_NOT_FOUND,
+  UNKNOWN_IMAGE,
+  UNSUPPORTED_IMAGE_TYPE,
+  type ImageNotFound,
+  type InvalidImage,
+  type OwnerNotFound,
+  type UnknownImage,
+  type UnsupportedImageType,
+} from './image.errors.ts';
+import type { createImageRepo } from './image.repo.ts';
 import type { Image, StoredImage } from './image.schemas.ts';
+import { isAcceptedType, objectKeyOf, STORED_TYPE, toStoredImage } from './image.utils.ts';
 
-export type UnsupportedImageType = { type: 'UNSUPPORTED_IMAGE_TYPE' };
-
-export type InvalidImage = { type: 'INVALID_IMAGE' };
-
-export type ImageNotFound = { type: 'IMAGE_NOT_FOUND' };
-
-export type UnknownImage = { type: 'UNKNOWN_IMAGE' };
-
-/** The uploader was deleted after their access token was issued. */
-export type OwnerNotFound = { type: 'OWNER_NOT_FOUND' };
-
-export type ImageRepo = Pick<typeof imageRepo, 'create' | 'findById' | 'delete'>;
+export type ImageRepo = Pick<ReturnType<typeof createImageRepo>, 'create' | 'findById' | 'delete'>;
 
 export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
-
-const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-
-/** The longer side of a stored image, at most. */
-const MAX_SIDE = 2048;
-
-export const STORED_TYPE = 'image/webp';
-
-const OWNER_NOT_FOUND: OwnerNotFound = { type: 'OWNER_NOT_FOUND' };
-
-const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
 
 export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
   return {
@@ -44,12 +34,12 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
       file: Buffer
     ): Promise<Result<Image, UnsupportedImageType | InvalidImage | OwnerNotFound>> {
       const detected = await fileTypeFromBuffer(file);
-      if (detected === undefined || !ACCEPTED_TYPES.has(detected.mime)) {
-        return err({ type: 'UNSUPPORTED_IMAGE_TYPE' });
+      if (detected === undefined || !isAcceptedType(detected.mime)) {
+        return err(UNSUPPORTED_IMAGE_TYPE);
       }
 
       const processed = await toStoredImage(file);
-      if (processed === undefined) return err({ type: 'INVALID_IMAGE' });
+      if (processed === undefined) return err(INVALID_IMAGE);
 
       const image: StoredImage = {
         id: randomUUID(),
@@ -99,32 +89,12 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
     /** Only an image that has a row: a file whose row went with its owner isn't served. */
     async getImageFile(id: string): Promise<Result<StoredObject, ImageNotFound>> {
       const found = await imageRepo.findById(id);
-      if (found.unwrapOr(undefined) === undefined) return err({ type: 'IMAGE_NOT_FOUND' });
+      if (found.unwrapOr(undefined) === undefined) return err(IMAGE_NOT_FOUND);
 
       const file = await objectStorage.get(objectKeyOf(id));
-      return file ? ok(file) : err({ type: 'IMAGE_NOT_FOUND' });
+      return file ? ok(file) : err(IMAGE_NOT_FOUND);
     },
   };
 }
 
 export type ImageService = ReturnType<typeof createImageService>;
-
-export function objectKeyOf(id: string): string {
-  return `${id}.webp`;
-}
-
-/** `undefined` when sharp can't decode the file, e.g. a JPEG cut short. */
-export async function toStoredImage(
-  file: Buffer
-): Promise<{ data: Buffer; width: number; height: number } | undefined> {
-  try {
-    const { data, info } = await sharp(file)
-      .rotate()
-      .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 85 })
-      .toBuffer({ resolveWithObject: true });
-    return { data, width: info.width, height: info.height };
-  } catch {
-    return undefined;
-  }
-}

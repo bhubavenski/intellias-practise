@@ -2,14 +2,19 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { Author } from '../../author/index.ts';
-import { contentLikeRepo, postRepo, type Visibility } from '../../post/index.ts';
-import { tagRepo, type Tag } from '../../tag/index.ts';
-import { userRepo } from '../../user/index.ts';
-import { followedAuthorRepo } from '../followed-author.repo.ts';
-import { interestRepo } from '../interest.repo.ts';
+import type { Visibility } from '../../post/index.ts';
+import type { Tag } from '../../tag/index.ts';
 import type { UserSearch } from '../profile.schemas.ts';
-import { userFollowRepo } from '../user-follow.repo.ts';
-import { userSearchRepo } from '../user-search.repo.ts';
+import {
+  contentLikeRepo,
+  postRepo,
+  followedAuthorRepo,
+  interestRepo,
+  userFollowRepo,
+  userSearchRepo,
+  tagRepo,
+  userRepo,
+} from '../../../../test/repos.ts';
 
 type ProfileSections = { interests?: Tag[]; followedAuthors?: Author[] };
 
@@ -51,7 +56,7 @@ async function publishPost(
     bookId: null,
     tagIds: [],
   };
-  return (await postRepo.create(authorId, fields, repostOfId))._unsafeUnwrap();
+  return (await postRepo.create({ authorId, ...fields, repostOfId }))._unsafeUnwrap();
 }
 
 async function searchNames(search: Partial<UserSearch>, limit = 20, offset = 0) {

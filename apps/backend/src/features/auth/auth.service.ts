@@ -1,17 +1,17 @@
 import bcrypt from 'bcrypt';
 import { err, ok, safeTry } from 'neverthrow';
-import type { UserService, WrongPassword } from '../user/index.ts';
+import type { UserService } from '../user/index.ts';
+import { WRONG_PASSWORD } from '../user/user.errors.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
+import { TOKEN_INVALID } from './auth.errors.ts';
 import type { Credentials } from './auth.schema.ts';
-import type { refreshTokenRepo } from './refresh-token.repo.js';
-import {
-  createAccessToken,
-  createRefreshToken,
-  verifyToken,
-  type TokenInvalid,
-} from './tokens.js';
+import type { createRefreshTokenRepo } from './refresh-token.repo.ts';
+import { createAccessToken, createRefreshToken, verifyToken } from './tokens.js';
 
-export type RefreshTokenStore = Pick<typeof refreshTokenRepo, 'create' | 'exists' | 'delete'>;
+export type RefreshTokenStore = Pick<
+  ReturnType<typeof createRefreshTokenRepo>,
+  'create' | 'exists' | 'delete'
+>;
 
 export function createAuthService(
   userService: UserService,
@@ -49,8 +49,7 @@ export function createAuthService(
         const found = yield* await userService.getUser(credentials.name);
 
         const matches = await bcrypt.compare(credentials.password, found.password);
-        if (!matches)
-          return err<never, WrongPassword>({ type: 'WRONG_PASSWORD' });
+        if (!matches) return err(WRONG_PASSWORD);
 
         return ok(await issueTokens(found.id));
       });
@@ -60,10 +59,10 @@ export function createAuthService(
     async refresh(refreshToken: string) {
       return safeTry(async function* () {
         const payload = yield* verifyToken(refreshToken, 'refresh', jwtSecret);
-        if (payload.jti === undefined) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
+        if (payload.jti === undefined) return err(TOKEN_INVALID);
 
         const stored = yield* await refreshTokenRepo.exists(payload.jti);
-        if (!stored) return err<never, TokenInvalid>({ type: 'TOKEN_INVALID' });
+        if (!stored) return err(TOKEN_INVALID);
 
         return ok({ accessToken: createAccessToken(Number(payload.sub), jwtSecret) });
       });

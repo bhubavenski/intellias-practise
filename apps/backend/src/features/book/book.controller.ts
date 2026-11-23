@@ -5,6 +5,7 @@ import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { BOOK_NOT_FOUND } from './book.errors.ts';
 import {
   bookFiltersQuerySchema,
   bookKeySchema,
@@ -110,7 +111,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
   router.get('/books/:openLibraryKey', requireAuth, async (ctx) => {
     const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
     // A key that can't be a book's is answered like a key the catalog doesn't have.
-    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+    if (!key.success) return sendBookError(ctx, BOOK_NOT_FOUND);
 
     const result = await bookService.getBook(key.data, ctx.state.auth.userId);
 
@@ -125,7 +126,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
   router.get('/books/:openLibraryKey/reviews', requireAuth, async (ctx) => {
     const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
-    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+    if (!key.success) return sendBookError(ctx, BOOK_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const { before, limit } = yield* parseQuery(ctx.query, reviewPageQuerySchema);
@@ -143,7 +144,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
   router.put('/books/:openLibraryKey/review', requireAuth, async (ctx) => {
     const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
-    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+    if (!key.success) return sendBookError(ctx, BOOK_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const draft = yield* parseBody(ctx.request.body, bookReviewDraftSchema);
@@ -161,7 +162,7 @@ export function createBookRouter(bookService: BookService, jwtSecret: string): R
 
   router.delete('/books/:openLibraryKey/review', requireAuth, async (ctx) => {
     const key = bookKeySchema.safeParse(ctx.params.openLibraryKey);
-    if (!key.success) return sendBookError(ctx, { type: 'BOOK_NOT_FOUND' });
+    if (!key.success) return sendBookError(ctx, BOOK_NOT_FOUND);
 
     const result = await bookService.deleteReview(key.data, ctx.state.auth.userId);
 

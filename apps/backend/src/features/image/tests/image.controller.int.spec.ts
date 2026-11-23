@@ -6,8 +6,8 @@ import { makeImageFile } from '../../../../test/images.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
 import { db } from '../../../db/db.ts';
-import { imageRepo } from '../image.repo.ts';
 import { createImageService } from '../image.service.ts';
+import { imageRepo } from '../../../../test/repos.ts';
 
 let app: ReturnType<ReturnType<typeof createApp>['callback']>;
 let accessToken: string;

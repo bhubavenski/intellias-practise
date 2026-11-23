@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
 import type { Author } from '../author.schemas.ts';
-import { authorRepo } from '../author.repo.ts';
+import { authorRepo } from '../../../../test/repos.ts';
 
 async function searchNames(query: string, limit = 10) {
   const found = (await authorRepo.search(query, limit))._unsafeUnwrap();

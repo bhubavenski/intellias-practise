@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
 import { makeNewUser } from '../../../../test/users.ts';
-import { authorRepo, type Author } from '../../author/index.ts';
-import { userRepo } from '../../user/index.ts';
-import { followedAuthorRepo } from '../followed-author.repo.ts';
+import type { Author } from '../../author/index.ts';
+import { authorRepo, followedAuthorRepo, userRepo } from '../../../../test/repos.ts';
 
 let userId: number;
 let martin: Author;

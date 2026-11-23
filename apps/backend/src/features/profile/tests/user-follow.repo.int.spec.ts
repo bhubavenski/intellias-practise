@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { userRepo } from '../../user/index.ts';
-import { userFollowRepo } from '../user-follow.repo.ts';
+import { userFollowRepo, userRepo } from '../../../../test/repos.ts';
 
 let ivanId: number;
 let mariaId: number;

@@ -1,34 +1,30 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import type { InvalidRef } from '../../lib/repo/index.ts';
 import type { UserNotFound } from '../user/index.ts';
-import type { bookReviewRepo, ReviewPage } from './book-review.repo.ts';
-import type { BookCounts, bookRepo, ListedBook } from './book.repo.ts';
+import type { createBookReviewRepo, ReviewPage } from './book-review.repo.ts';
+import {
+  BOOK_NOT_FOUND,
+  toSaveError,
+  UNKNOWN_BOOK,
+  type BookNotFound,
+  type UnknownBook,
+} from './book.errors.ts';
+import type { createBookRepo } from './book.repo.ts';
 import {
   toBook,
-  type BookArea,
+  type BookCountList,
   type BookDetails,
   type BookFilters,
-  type BookListItem,
+  type BookList,
   type BookOrder,
   type BookRecommendation,
   type BookReview,
   type BookReviewDraft,
 } from './book.schemas.ts';
-
-export type UnknownBook = { type: 'UNKNOWN_BOOK' };
-
-export type BookNotFound = { type: 'BOOK_NOT_FOUND' };
-
-export type BookList = { books: BookListItem[]; total: number };
-
-export type BookCountList = {
-  areas: { area: BookArea; bookCount: number; topBook: BookListItem | null }[];
-  tags: BookCounts['tags'];
-};
+import { toBookListItem } from './book.utils.ts';
 
 export type BookDeps = {
   bookRepo: Pick<
-    typeof bookRepo,
+    ReturnType<typeof createBookRepo>,
     | 'findIdByKey'
     | 'findByKey'
     | 'findTags'
@@ -39,13 +35,10 @@ export type BookDeps = {
     | 'findTagsAmongInterests'
   >;
   bookReviewRepo: Pick<
-    typeof bookReviewRepo,
+    ReturnType<typeof createBookReviewRepo>,
     'save' | 'delete' | 'findById' | 'findByUser' | 'findPage'
   >;
 };
-
-const BOOK_NOT_FOUND: BookNotFound = { type: 'BOOK_NOT_FOUND' };
-const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
 export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
   return {
@@ -98,7 +91,7 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
     /** The id of the catalog's book with the key, for a content that's about it. */
     async findBookId(openLibraryKey: string): Promise<Result<number, UnknownBook>> {
       const id = (await bookRepo.findIdByKey(openLibraryKey)).unwrapOr(undefined);
-      return id === undefined ? err({ type: 'UNKNOWN_BOOK' }) : ok(id);
+      return id === undefined ? err(UNKNOWN_BOOK) : ok(id);
     },
 
     async listReviews(
@@ -171,17 +164,3 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
 }
 
 export type BookService = ReturnType<typeof createBookService>;
-
-function toBookListItem(listed: ListedBook): BookListItem {
-  const { id: _id, overallAverage, reviewCount, ...book } = listed;
-  return { ...toBook(book), rating: { average: overallAverage, count: reviewCount } };
-}
-
-/** What a failed save of a review means, by the key that its foreign key is on. */
-function toSaveError(error: InvalidRef): BookNotFound | UserNotFound {
-  // The reviewer was deleted after their token was issued.
-  if (error.key === 'userId') return USER_NOT_FOUND;
-  // The book was deleted after it was read.
-  if (error.key === 'bookId') return BOOK_NOT_FOUND;
-  throw new Error('Unexpected failure to save a review', { cause: error });
-}

@@ -8,6 +8,8 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { USER_NOT_FOUND } from '../user/user.errors.ts';
+import { POST_NOT_FOUND } from './post.errors.ts';
 import {
   followingFeedQuerySchema,
   MISSING_TITLE_MESSAGE,
@@ -188,7 +190,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
   router.get('/posts/:id', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a post's is answered like an id nobody has.
-    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const result = await postService.getPost(id.data, ctx.state.auth.userId);
 
@@ -203,7 +205,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.put('/posts/:id', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const draft = yield* parseBody(ctx.request.body, postDraftSchema);
@@ -222,7 +224,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.delete('/posts/:id', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const result = await postService.deletePost(id.data, ctx.state.auth.userId);
 
@@ -237,7 +239,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.put('/posts/:id/like', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const result = await postService.likePost(id.data, ctx.state.auth.userId);
 
@@ -251,7 +253,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
 
   router.delete('/posts/:id/like', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!id.success) return sendPostError(ctx, { type: 'POST_NOT_FOUND' });
+    if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const result = await postService.unlikePost(id.data, ctx.state.auth.userId);
 
@@ -266,7 +268,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
   router.get('/users/:id/posts', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a user's is answered like an id nobody has.
-    if (!userId.success) return sendWallError(ctx, { type: 'USER_NOT_FOUND' });
+    if (!userId.success) return sendWallError(ctx, USER_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const page = yield* parseQuery(ctx.query, wallQuerySchema);
@@ -285,7 +287,7 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
   router.get('/users/:id/posts/counts', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a user's is answered like an id nobody has.
-    if (!userId.success) return sendWallError(ctx, { type: 'USER_NOT_FOUND' });
+    if (!userId.success) return sendWallError(ctx, USER_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
       const filters = yield* parseQuery(ctx.query, wallCountsQuerySchema);

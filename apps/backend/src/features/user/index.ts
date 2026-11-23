@@ -1,10 +1,4 @@
-export { userRepo } from './user.repo.js';
+export { createUserRepo } from './user.repo.ts';
 export { emailSchema, type Account, type User } from './user.schemas.ts';
-export {
-  createUserService,
-  type EmailTaken,
-  type NameTaken,
-  type UserNotFound,
-  type UserService,
-  type WrongPassword,
-} from './user.service.js';
+export type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from './user.errors.ts';
+export { createUserService, type UserService } from './user.service.js';

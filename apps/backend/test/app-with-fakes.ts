@@ -1,24 +1,31 @@
-import { bookRepo, bookReviewRepo, createBookService } from '../src/features/book/index.ts';
-import {
-  commentLikeRepo,
-  commentRepo,
-  createCommentService,
-} from '../src/features/comment/index.ts';
-import { createImageService, imageRepo } from '../src/features/image/index.ts';
-import { contentLikeRepo, createPostService, postRepo } from '../src/features/post/index.ts';
-import { bioRepo } from '../src/features/profile/bio.repo.ts';
-import { followedAuthorRepo } from '../src/features/profile/followed-author.repo.ts';
-import { interestRepo } from '../src/features/profile/interest.repo.ts';
-import { postCountRepo } from '../src/features/profile/post-count.repo.ts';
-import { profileImageRepo } from '../src/features/profile/profile-image.repo.ts';
+import { createBookService } from '../src/features/book/index.ts';
+import { createCommentService } from '../src/features/comment/index.ts';
+import { createImageService } from '../src/features/image/index.ts';
+import { createPostService } from '../src/features/post/index.ts';
 import { createProfileService } from '../src/features/profile/profile.service.ts';
-import { socialLinkRepo } from '../src/features/profile/social-link.repo.ts';
-import { userFollowRepo } from '../src/features/profile/user-follow.repo.ts';
-import { userSearchRepo } from '../src/features/profile/user-search.repo.ts';
-import { createTagService, tagRepo } from '../src/features/tag/index.ts';
-import { createUserService, userRepo } from '../src/features/user/index.ts';
+import { createTagService } from '../src/features/tag/index.ts';
+import { createUserService } from '../src/features/user/index.ts';
 import { createApp } from '../src/create-app.ts';
 import { createFakeObjectStorage } from './fake-object-storage.ts';
+import {
+  bioRepo,
+  bookRepo,
+  bookReviewRepo,
+  commentLikeRepo,
+  commentRepo,
+  contentLikeRepo,
+  followedAuthorRepo,
+  imageRepo,
+  interestRepo,
+  postCountRepo,
+  postRepo,
+  profileImageRepo,
+  socialLinkRepo,
+  tagRepo,
+  userFollowRepo,
+  userRepo,
+  userSearchRepo,
+} from './repos.ts';
 
 /**
  * TODO: `createAppWithFakes` is misleading name, because the only fake thing about this `app` is the `objectStorage`, nothing else, but the name implies that all of the app components are faked. Better one could be `createAppWithFakeObjStorage`

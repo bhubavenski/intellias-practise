@@ -1,20 +1,13 @@
-import type { Kysely } from 'kysely';
 import { err, ok, type Result } from 'neverthrow';
 import { performance } from 'node:perf_hooks';
 import { getCallSites } from 'node:util';
-import { CONFIG } from '../../config.js';
-import {
-  keysOf,
-  type ReferenceKeysOf,
-  type UniqueKeysOf,
-} from '../../db/constraints.js';
-import type { TableName } from '../../db/database.js';
-import { db } from '../../db/db.js';
-import type { DB } from '../../db/generated/schema.generated.ts';
+import { CONFIG } from '../../config.ts';
+import { keysOf, type ReferenceKeysOf, type UniqueKeysOf } from '../../db/constraints.ts';
+import type { TableName } from '../../db/database.ts';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
-import { normalizeDbError, type NormalizedDbError } from './db-error.js';
-import { EntityErrorMapper } from './entity-error-mapper.js';
-import type { DuplicateKey, InvalidRef } from './repo-error.js';
+import { normalizeDbError, type NormalizedDbError } from './db-error.ts';
+import { createEntityErrorMapper } from './entity-error-mapper.ts';
+import type { DuplicateKey, InvalidRef } from './repo-error.ts';
 
 /** NormalizedDbError types without a handler are thrown. */
 type DbErrorHandlers<E> = {
@@ -45,37 +38,23 @@ type TypedHandlers<R> = {
   ) => R[K];
 };
 
-export abstract class BaseRepo<Table extends TableName> {
-  protected readonly errors: EntityErrorMapper<Table>;
+/**
+ * The helpers that run a repo's queries on `table`. `write` and `run` return the errors that the
+ * repo method expects in a `Result` and throw any other failure, and `errors` builds the
+ * `RepoError`s that a `run` handler returns.
+ */
+export function createRepoHelpers<Table extends TableName>(table: Table) {
+  const errors = createEntityErrorMapper(table);
+  const uniqueKeys = keysOf(table, 'unique');
+  const referenceKeys = keysOf(table, 'foreign');
 
-  constructor(protected readonly table: Table) {
-    this.errors = new EntityErrorMapper(table);
-    this.uniqueKeys = keysOf(table, 'unique');
-    this.referenceKeys = keysOf(table, 'foreign');
-  }
-
-  private readonly uniqueKeys: readonly UniqueKeysOf<Table>[];
-
-  private readonly referenceKeys: readonly ReferenceKeysOf<Table>[];
-
-  private executor: Kysely<DB> | undefined;
-
-  protected get db(): Kysely<DB> {
-    return this.executor ?? db;
-  }
-
-  /** Returns a copy whose queries run through `executor`, e.g. a transaction; this repo is unchanged. */
-  withDb(executor: Kysely<DB>): this {
-    const bound = Object.create(this) as this;
-    bound.executor = executor;
-    return bound;
-  }
+  return { errors, write, run };
 
   /**
    * Returns `DUPLICATE_KEY` / `INVALID_REF` only for the keys the table has, and throws any other
    * failure. `unique` / `references` narrow the keys the errors name.
    */
-  protected write<
+  function write<
     T,
     U extends UniqueKeysOf<Table> = UniqueKeysOf<Table>,
     F extends ReferenceKeysOf<Table> = ReferenceKeysOf<Table>,
@@ -87,22 +66,21 @@ export abstract class BaseRepo<Table extends TableName> {
     } = {}
   ) {
     const {
-      unique = this.uniqueKeys as readonly U[],
-      references = this.referenceKeys as readonly F[],
+      unique = uniqueKeys as readonly U[],
+      references = referenceKeys as readonly F[],
       ...queryOptions
     } = options;
 
     const handlers: DbErrorHandlers<WriteError<U, F>> = {};
     if (unique.length > 0) {
-      handlers.DUPLICATE_KEY = (e) =>
-        this.errors.toDuplicateKey(e.error, unique) as WriteError<U, F>;
+      handlers.DUPLICATE_KEY = (e) => errors.toDuplicateKey(e.error, unique) as WriteError<U, F>;
     }
     if (references.length > 0) {
       handlers.FOREIGN_KEY_VIOLATION = (e) =>
-        this.errors.toInvalidRef(e.error, references) as WriteError<U, F>;
+        errors.toInvalidRef(e.error, references) as WriteError<U, F>;
     }
 
-    return this.execute<T, WriteError<U, F>>(
+    return execute<T, WriteError<U, F>>(
       operation,
       { ...queryOptions, handlers },
       callerMethodName()
@@ -110,21 +88,18 @@ export abstract class BaseRepo<Table extends TableName> {
   }
 
   /** Returns only the NormalizedDbError types in `handlers`, and throws any other failure. */
-  protected run<
-    T,
-    R extends Partial<Record<NormalizedDbError['type'], unknown>> = {},
-  >(
+  function run<T, R extends Partial<Record<NormalizedDbError['type'], unknown>> = {}>(
     operation: () => Promise<T>,
     options: QueryOptions & { handlers?: TypedHandlers<R> } = {}
   ) {
-    return this.execute<T, R[keyof R]>(
+    return execute<T, R[keyof R]>(
       operation,
       options as RunOptions<R[keyof R]>,
       callerMethodName()
     );
   }
 
-  private async execute<T, E>(
+  async function execute<T, E>(
     operation: () => Promise<T>,
     options: RunOptions<E>,
     callerName: string | undefined
@@ -147,30 +122,27 @@ export abstract class BaseRepo<Table extends TableName> {
       if (label === undefined) {
         const { logger, logContext } = getCurrentLogger();
         logger.warn(
-          `A failed query on ${this.table} has no label, since the calling method ` +
-            `couldn't be detected (e.g. an arrow function property). Pass { debugLabel } to the helper.`,
+          `A failed query on ${table} has no label, since the calling method ` +
+            `couldn't be detected (e.g. an arrow function). Pass { debugLabel } to the helper.`,
           {
-            source: { file: 'base-repo.ts' },
-            context: { ...logContext, table: this.table },
+            source: { file: 'repo-helpers.ts' },
+            context: { ...logContext, table },
           }
         );
       }
 
-      throw new Error(
-        `${this.table}.${label ?? 'unknown'} failed [${dbError.type}]`,
-        {
-          cause: dbError.error,
-        }
-      );
+      throw new Error(`${table}.${label ?? 'unknown'} failed [${dbError.type}]`, {
+        cause: dbError.error,
+      });
     } finally {
       const ms = Math.round(performance.now() - started);
       if (ms > CONFIG.SLOW_QUERY_MS) {
         const { logger, logContext } = getCurrentLogger();
         logger.warn('Slow query', {
-          source: { file: 'base-repo.ts' },
+          source: { file: 'repo-helpers.ts' },
           context: {
             ...logContext,
-            query: `${this.table}.${label ?? 'unknown'}`,
+            query: `${table}.${label ?? 'unknown'}`,
             ms,
             thresholdMs: CONFIG.SLOW_QUERY_MS,
           },

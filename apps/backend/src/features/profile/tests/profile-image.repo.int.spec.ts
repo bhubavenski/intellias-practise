@@ -2,8 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
-import { userRepo } from '../../user/index.ts';
-import { profileImageRepo } from '../profile-image.repo.ts';
+import { profileImageRepo, userRepo } from '../../../../test/repos.ts';
 
 let userId: number;
 

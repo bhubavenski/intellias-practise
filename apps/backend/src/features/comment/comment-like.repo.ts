@@ -1,31 +1,31 @@
-import { BaseRepo } from '../../lib/repo/index.ts';
+import type { Kysely } from 'kysely';
+import type { DB } from '../../db/generated/schema.generated.ts';
+import { createRepoHelpers } from '../../lib/repo/index.ts';
 
-class CommentLikeRepo extends BaseRepo<'comment_like_xref'> {
-  constructor() {
-    super('comment_like_xref');
-  }
+export function createCommentLikeRepo(db: Kysely<DB>) {
+  const { run, write } = createRepoHelpers('comment_like_xref');
 
-  /** Liking again changes nothing. */
-  like(userId: number, commentId: number) {
-    return this.write(async () => {
-      await this.db
-        .insertInto('comment_like_xref')
-        .values({ userId, commentId })
-        .onConflict((conflict) => conflict.columns(['userId', 'commentId']).doNothing())
-        .execute();
-    });
-  }
+  return {
+    /** Liking again changes nothing. */
+    like(userId: number, commentId: number) {
+      return write(async () => {
+        await db
+          .insertInto('comment_like_xref')
+          .values({ userId, commentId })
+          .onConflict((conflict) => conflict.columns(['userId', 'commentId']).doNothing())
+          .execute();
+      });
+    },
 
-  /** Removing a like that isn't there changes nothing. */
-  unlike(userId: number, commentId: number) {
-    return this.run(async () => {
-      await this.db
-        .deleteFrom('comment_like_xref')
-        .where('userId', '=', userId)
-        .where('commentId', '=', commentId)
-        .execute();
-    });
-  }
+    /** Removing a like that isn't there changes nothing. */
+    unlike(userId: number, commentId: number) {
+      return run(async () => {
+        await db
+          .deleteFrom('comment_like_xref')
+          .where('userId', '=', userId)
+          .where('commentId', '=', commentId)
+          .execute();
+      });
+    },
+  };
 }
-
-export const commentLikeRepo = new CommentLikeRepo();

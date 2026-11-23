@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
-import { userRepo } from '../../../features/user/user.repo.js';
+import { createUserRepo } from '../../../features/user/user.repo.ts';
 import { transaction } from '../transaction.js';
 
 async function savedNames(): Promise<string[]> {
@@ -10,9 +10,10 @@ async function savedNames(): Promise<string[]> {
 }
 
 test('commits when the work returns ok', async () => {
-  const result = await transaction(async (trx) => {
-    await userRepo.withDb(trx).create(makeNewUser('ivan'));
-    return userRepo.withDb(trx).create(makeNewUser('maria'));
+  const result = await transaction(db, async (trx) => {
+    const userRepoInTransaction = createUserRepo(trx);
+    await userRepoInTransaction.create(makeNewUser('ivan'));
+    return userRepoInTransaction.create(makeNewUser('maria'));
   });
 
   expect(result.isOk()).toBe(true);
@@ -20,9 +21,10 @@ test('commits when the work returns ok', async () => {
 });
 
 test('rolls back everything and returns the error when the work returns err', async () => {
-  const result = await transaction(async (trx) => {
-    await userRepo.withDb(trx).create(makeNewUser('ivan'));
-    return userRepo.withDb(trx).create(makeNewUser('ivan'));
+  const result = await transaction(db, async (trx) => {
+    const userRepoInTransaction = createUserRepo(trx);
+    await userRepoInTransaction.create(makeNewUser('ivan'));
+    return userRepoInTransaction.create(makeNewUser('ivan'));
   });
 
   expect(result.isErr() && result.error).toMatchObject({ type: 'DUPLICATE_KEY', key: 'name' });
@@ -30,8 +32,8 @@ test('rolls back everything and returns the error when the work returns err', as
 });
 
 test('rolls back everything and rethrows when the work throws', async () => {
-  const work = transaction(async (trx) => {
-    await userRepo.withDb(trx).create(makeNewUser('ivan'));
+  const work = transaction(db, async (trx) => {
+    await createUserRepo(trx).create(makeNewUser('ivan'));
     throw new Error('boom');
   });
 

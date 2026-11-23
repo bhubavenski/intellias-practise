@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { expect, test } from 'vitest';
 import { createApp } from '../../../create-app.ts';
-import { tagRepo } from '../tag.repo.ts';
+import { tagRepo } from '../../../../test/repos.ts';
 
 const app = createApp().callback();
 

@@ -1,43 +1,38 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toPage } from '../../lib/page.ts';
-import type { InvalidRef } from '../../lib/repo/index.ts';
 import type { PostNotFound, PostService } from '../post/index.ts';
 import type { UserNotFound } from '../user/index.ts';
-import type { commentLikeRepo } from './comment-like.repo.ts';
-import type { commentRepo } from './comment.repo.ts';
+import type { createCommentLikeRepo } from './comment-like.repo.ts';
+import {
+  COMMENT_NOT_FOUND,
+  NOT_COMMENT_AUTHOR,
+  REPLY_TO_REPLY,
+  toLikeError,
+  toWriteError,
+  UNKNOWN_COMMENT,
+  type CommentNotFound,
+  type NotCommentAuthor,
+  type ReplyToReply,
+  type UnknownComment,
+} from './comment.errors.ts';
+import type { createCommentRepo } from './comment.repo.ts';
 import type {
   Comment,
   CommentDraft,
   CommentEdit,
   CommentPage,
   CommentPlacement,
+  Comments,
 } from './comment.schemas.ts';
-
-export type CommentNotFound = { type: 'COMMENT_NOT_FOUND' };
-
-export type NotCommentAuthor = { type: 'NOT_COMMENT_AUTHOR' };
-
-export type UnknownComment = { type: 'UNKNOWN_COMMENT' };
-
-export type ReplyToReply = { type: 'REPLY_TO_REPLY' };
-
-export type Comments = { comments: Comment[]; nextAfter: number | null };
 
 export type CommentDeps = {
   commentRepo: Pick<
-    typeof commentRepo,
+    ReturnType<typeof createCommentRepo>,
     'create' | 'findPlacement' | 'findAuthorId' | 'findComments' | 'updateText' | 'delete'
   >;
-  commentLikeRepo: Pick<typeof commentLikeRepo, 'like' | 'unlike'>;
+  commentLikeRepo: Pick<ReturnType<typeof createCommentLikeRepo>, 'like' | 'unlike'>;
   postService: Pick<PostService, 'checkPostReadable'>;
 };
-
-const COMMENT_NOT_FOUND: CommentNotFound = { type: 'COMMENT_NOT_FOUND' };
-const NOT_COMMENT_AUTHOR: NotCommentAuthor = { type: 'NOT_COMMENT_AUTHOR' };
-const UNKNOWN_COMMENT: UnknownComment = { type: 'UNKNOWN_COMMENT' };
-const REPLY_TO_REPLY: ReplyToReply = { type: 'REPLY_TO_REPLY' };
-const POST_NOT_FOUND: PostNotFound = { type: 'POST_NOT_FOUND' };
-const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
 
 /** Only who may read a post sees, likes and writes its comments. */
 export function createCommentService({ commentRepo, commentLikeRepo, postService }: CommentDeps) {
@@ -205,23 +200,3 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
 }
 
 export type CommentService = ReturnType<typeof createCommentService>;
-
-/** What a failed insert of a comment means, by the key that its foreign key is on. */
-function toWriteError(error: InvalidRef): PostNotFound | UnknownComment | UserNotFound {
-  // The author was deleted after their token was issued.
-  if (error.key === 'authorId') return USER_NOT_FOUND;
-  // The post was deleted after it was read.
-  if (error.key === 'contentId') return POST_NOT_FOUND;
-  // The comment replied to was deleted after it was read.
-  if (error.key === 'parentCommentId') return UNKNOWN_COMMENT;
-  throw new Error('Unexpected failure to write a comment', { cause: error });
-}
-
-/** What a failed like means, by the key that its foreign key is on. */
-function toLikeError(error: InvalidRef): UserNotFound | CommentNotFound {
-  // The user was deleted after their token was issued.
-  if (error.key === 'userId') return USER_NOT_FOUND;
-  // The comment was deleted after it was read.
-  if (error.key === 'commentId') return COMMENT_NOT_FOUND;
-  throw new Error('Unexpected failure to like a comment', { cause: error });
-}

@@ -7,6 +7,8 @@ import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { rowIdParamSchema } from '../../lib/row-id.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import { USER_NOT_FOUND } from '../user/user.errors.ts';
+import { UNKNOWN_USER } from './profile.errors.ts';
 import {
   bioSchema,
   followedAuthorsSchema,
@@ -153,7 +155,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
   router.get('/users/:id/profile', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);
     // An id that can't be a user's is answered like an id nobody has.
-    if (!userId.success) return sendProfileError(ctx, { type: 'USER_NOT_FOUND' });
+    if (!userId.success) return sendProfileError(ctx, USER_NOT_FOUND);
 
     const result = await profileService.getProfile(userId.data, ctx.state.auth.userId);
 
@@ -168,7 +170,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
 
   router.put('/users/:id/follow', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!userId.success) return sendFollowError(ctx, { type: 'UNKNOWN_USER' });
+    if (!userId.success) return sendFollowError(ctx, UNKNOWN_USER);
 
     const result = await profileService.followUser(ctx.state.auth.userId, userId.data);
 
@@ -182,7 +184,7 @@ export function createProfileRouter(profileService: ProfileService, jwtSecret: s
 
   router.delete('/users/:id/follow', requireAuth, async (ctx) => {
     const userId = rowIdParamSchema.safeParse(ctx.params.id);
-    if (!userId.success) return sendFollowError(ctx, { type: 'UNKNOWN_USER' });
+    if (!userId.success) return sendFollowError(ctx, UNKNOWN_USER);
 
     const result = await profileService.unfollowUser(ctx.state.auth.userId, userId.data);
 

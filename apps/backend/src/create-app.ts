@@ -2,67 +2,68 @@ import bodyParser from '@koa/bodyparser';
 import cors from '@koa/cors';
 import Koa from 'koa';
 import { CONFIG } from './config.js';
+import { db } from './db/db.ts';
 import { createAuthRouter } from './features/auth/auth.controller.js';
 import {
   createAuthService,
   type AuthService,
 } from './features/auth/auth.service.js';
-import { refreshTokenRepo } from './features/auth/refresh-token.repo.js';
+import { createRefreshTokenRepo } from './features/auth/refresh-token.repo.ts';
 import { createAuthorRouter } from './features/author/author.controller.ts';
 import {
-  authorRepo,
+  createAuthorRepo,
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
 import { createBookRouter } from './features/book/book.controller.ts';
 import {
-  bookRepo,
-  bookReviewRepo,
+  createBookRepo,
+  createBookReviewRepo,
   createBookService,
   type BookService,
 } from './features/book/index.ts';
 import { createCommentRouter } from './features/comment/comment.controller.ts';
 import {
-  commentLikeRepo,
-  commentRepo,
+  createCommentLikeRepo,
+  createCommentRepo,
   createCommentService,
   type CommentService,
 } from './features/comment/index.ts';
 import { createImageRouter } from './features/image/image.controller.ts';
 import {
+  createImageRepo,
   createImageService,
-  imageRepo,
   type ImageService,
 } from './features/image/index.ts';
 import { createPostRouter } from './features/post/post.controller.ts';
 import {
-  contentLikeRepo,
+  createContentLikeRepo,
+  createPostRepo,
   createPostService,
-  postRepo,
   type PostService,
 } from './features/post/index.ts';
-import { bioRepo } from './features/profile/bio.repo.ts';
-import { followedAuthorRepo } from './features/profile/followed-author.repo.ts';
-import { interestRepo } from './features/profile/interest.repo.ts';
-import { postCountRepo } from './features/profile/post-count.repo.ts';
-import { profileImageRepo } from './features/profile/profile-image.repo.ts';
+import { createBioRepo } from './features/profile/bio.repo.ts';
+import { createFollowedAuthorRepo } from './features/profile/followed-author.repo.ts';
+import { createInterestRepo } from './features/profile/interest.repo.ts';
+import { createPostCountRepo } from './features/profile/post-count.repo.ts';
+import { createProfileImageRepo } from './features/profile/profile-image.repo.ts';
 import { createProfileRouter } from './features/profile/profile.controller.ts';
 import {
   createProfileService,
   type ProfileService,
 } from './features/profile/profile.service.ts';
-import { socialLinkRepo } from './features/profile/social-link.repo.ts';
-import { userFollowRepo } from './features/profile/user-follow.repo.ts';
-import { userSearchRepo } from './features/profile/user-search.repo.ts';
+import { createSocialLinkRepo } from './features/profile/social-link.repo.ts';
+import { createUserFollowRepo } from './features/profile/user-follow.repo.ts';
+import { createUserSearchRepo } from './features/profile/user-search.repo.ts';
 import {
+  createTagRepo,
   createTagService,
-  tagRepo,
   type TagService,
 } from './features/tag/index.ts';
 import { createTagRouter } from './features/tag/tag.controller.ts';
 import {
+  createUserRepo,
   createUserService,
-  userRepo,
   type UserService,
 } from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
@@ -83,45 +84,48 @@ export type Deps = {
   commentService: CommentService;
 };
 
-const userService = createUserService(userRepo);
-const tagService = createTagService(tagRepo);
-const imageService = createImageService({ imageRepo, objectStorage });
-const bookService = createBookService({ bookRepo, bookReviewRepo });
+const userService = createUserService(createUserRepo(db));
+const tagService = createTagService(createTagRepo(db));
+const imageService = createImageService({ imageRepo: createImageRepo(db), objectStorage });
+const bookService = createBookService({
+  bookRepo: createBookRepo(db),
+  bookReviewRepo: createBookReviewRepo(db),
+});
 const postService = createPostService({
-  postRepo,
+  postRepo: createPostRepo(db),
   userService,
   tagService,
   imageService,
   bookService,
-  contentLikeRepo,
+  contentLikeRepo: createContentLikeRepo(db),
 });
 
 const defaultDeps: Deps = {
-  authService: createAuthService(
-    userService,
-    refreshTokenRepo,
-    CONFIG.JWT_SECRET
-  ),
+  authService: createAuthService(userService, createRefreshTokenRepo(db), CONFIG.JWT_SECRET),
   userService,
   profileService: createProfileService({
     userService,
     tagService,
     imageService,
-    profileImageRepo,
-    bioRepo,
-    socialLinkRepo,
-    interestRepo,
-    followedAuthorRepo,
-    userFollowRepo,
-    postCountRepo,
-    userSearchRepo,
+    profileImageRepo: createProfileImageRepo(db),
+    bioRepo: createBioRepo(db),
+    socialLinkRepo: createSocialLinkRepo(db),
+    interestRepo: createInterestRepo(db),
+    followedAuthorRepo: createFollowedAuthorRepo(db),
+    userFollowRepo: createUserFollowRepo(db),
+    postCountRepo: createPostCountRepo(db),
+    userSearchRepo: createUserSearchRepo(db),
   }),
   tagService,
-  authorService: createAuthorService(authorRepo),
+  authorService: createAuthorService(createAuthorRepo(db)),
   imageService,
   postService,
   bookService,
-  commentService: createCommentService({ commentRepo, commentLikeRepo, postService }),
+  commentService: createCommentService({
+    commentRepo: createCommentRepo(db),
+    commentLikeRepo: createCommentLikeRepo(db),
+    postService,
+  }),
 };
 
 const defaultAuthRateLimit: RateLimit = {

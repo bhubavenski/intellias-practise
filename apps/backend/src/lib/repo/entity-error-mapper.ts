@@ -13,38 +13,41 @@ type CatalogConstraint = {
 
 type FindConstraint = (name: string | undefined) => CatalogConstraint | undefined;
 
-export class EntityErrorMapper<T extends TableName> {
-  constructor(
-    private readonly table: T,
-    private readonly find: FindConstraint = findConstraint
-  ) {}
+export function createEntityErrorMapper<T extends TableName>(
+  table: T,
+  find: FindConstraint = findConstraint
+) {
+  return {
+    /** A constraint on a key outside `keys` gives `key: undefined`. */
+    toDuplicateKey<K extends UniqueKeysOf<T> = UniqueKeysOf<T>>(
+      error: DatabaseError,
+      keys?: readonly K[]
+    ): DuplicateKey<K> {
+      const key = pickKey('unique constraint', error, uniqueKeyOf(error), keys);
+      return { type: 'DUPLICATE_KEY', entity: table, key, cause: error };
+    },
 
-  /** A constraint on a key outside `keys` gives `key: undefined`. */
-  toDuplicateKey<K extends UniqueKeysOf<T> = UniqueKeysOf<T>>(
-    error: DatabaseError,
-    keys?: readonly K[]
-  ): DuplicateKey<K> {
-    const key = this.pickKey('unique constraint', error, this.uniqueKeyOf(error), keys);
-    return { type: 'DUPLICATE_KEY', entity: this.table, key, cause: error };
-  }
+    /** For INSERT and UPDATE, where this table holds the foreign key. */
+    toInvalidRef<K extends ReferenceKeysOf<T> = ReferenceKeysOf<T>>(
+      error: DatabaseError,
+      keys?: readonly K[]
+    ): InvalidRef<K> {
+      const key = pickKey('foreign key', error, foreignKeyOf(error), keys);
+      return { type: 'INVALID_REF', entity: table, key, cause: error };
+    },
 
-  /** For INSERT and UPDATE, where this table holds the foreign key. */
-  toInvalidRef<K extends ReferenceKeysOf<T> = ReferenceKeysOf<T>>(
-    error: DatabaseError,
-    keys?: readonly K[]
-  ): InvalidRef<K> {
-    const key = this.pickKey('foreign key', error, this.foreignKeyOf(error), keys);
-    return { type: 'INVALID_REF', entity: this.table, key, cause: error };
-  }
-
-  /** For DELETE, where the foreign key is in another table. */
-  toInUse<B extends TableName = TableName>(error: DatabaseError, tables?: readonly B[]): InUse<B> {
-    const by = this.pickKey('referencing foreign key', error, this.referencingTableOf(error), tables);
-    return { type: 'IN_USE', entity: this.table, by, cause: error };
-  }
+    /** For DELETE, where the foreign key is in another table. */
+    toInUse<B extends TableName = TableName>(
+      error: DatabaseError,
+      tables?: readonly B[]
+    ): InUse<B> {
+      const by = pickKey('referencing foreign key', error, referencingTableOf(error), tables);
+      return { type: 'IN_USE', entity: table, by, cause: error };
+    },
+  };
 
   /** Warns when the key isn't in the catalog or in `keys`. */
-  private pickKey<K extends string>(
+  function pickKey<K extends string>(
     kind: string,
     error: DatabaseError,
     key: string | undefined,
@@ -52,7 +55,7 @@ export class EntityErrorMapper<T extends TableName> {
   ): K | undefined {
     const { logger, logContext } = getCurrentLogger();
     const source = { file: 'entity-error-mapper.ts' };
-    const context = { ...logContext, entity: this.table, constraint: error.constraint };
+    const context = { ...logContext, entity: table, constraint: error.constraint };
 
     if (key === undefined) {
       logger.warn(`The ${kind} was not found in src/db/constraints.ts`, { source, context });
@@ -71,23 +74,23 @@ export class EntityErrorMapper<T extends TableName> {
     return picked;
   }
 
-  private uniqueKeyOf(error: DatabaseError): string | undefined {
-    const constraint = this.find(error.constraint);
-    return constraint?.kind === 'unique' && constraint.table === this.table
+  function uniqueKeyOf(error: DatabaseError): string | undefined {
+    const constraint = find(error.constraint);
+    return constraint?.kind === 'unique' && constraint.table === table
       ? constraint.columns.join('_')
       : undefined;
   }
 
-  private foreignKeyOf(error: DatabaseError): string | undefined {
-    const constraint = this.find(error.constraint);
-    return constraint?.kind === 'foreign' && constraint.table === this.table
+  function foreignKeyOf(error: DatabaseError): string | undefined {
+    const constraint = find(error.constraint);
+    return constraint?.kind === 'foreign' && constraint.table === table
       ? constraint.columns.join('_')
       : undefined;
   }
 
-  private referencingTableOf(error: DatabaseError): string | undefined {
-    const constraint = this.find(error.constraint);
-    return constraint?.kind === 'foreign' && constraint.references === this.table
+  function referencingTableOf(error: DatabaseError): string | undefined {
+    const constraint = find(error.constraint);
+    return constraint?.kind === 'foreign' && constraint.references === table
       ? constraint.table
       : undefined;
   }

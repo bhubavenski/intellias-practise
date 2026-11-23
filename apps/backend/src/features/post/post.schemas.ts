@@ -6,10 +6,7 @@ import { bookAreaSchema, bookKeySchema, type Book, type BookArea } from '../book
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
-
-export const VISIBILITIES = ['public', 'followers', 'private'] as const;
-
-export type Visibility = (typeof VISIBILITIES)[number];
+import { VISIBILITIES, type Visibility } from './visibility.ts';
 
 export const MISSING_TITLE_MESSAGE = 'Write a title.';
 
@@ -157,3 +154,18 @@ export type Post = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+export type Wall = { posts: Post[]; nextBefore: number | null };
+
+/** How many posts of a wall each tag and each book would list. */
+export type WallCounts = {
+  tags: { tag: Tag; postCount: number }[];
+  books: { book: Book; postCount: number }[];
+};
+
+export type FollowingFeed = Wall;
+
+export type TrendingFeed = { posts: Post[]; rankedAt: Date; nextOffset: number | null };
+
+/** `isReplayed` when an earlier request with the same idempotency key published the post. */
+export type PublishedPost = { post: Post; isReplayed: boolean };

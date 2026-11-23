@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { BookArea, CatalogBook } from '../../features/book/book.schemas.ts';
+import type { BookArea } from '../../features/book/book-area.ts';
+import type { CatalogBook } from '../../features/book/book.schemas.ts';
 
 /** A book as the seed file holds it: a row of the book table, and the names of its tags. */
 export type SeedBook = CatalogBook & { tagNames: string[] };

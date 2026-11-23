@@ -67,7 +67,9 @@ describe('signin', () => {
   });
 
   test('returns USER_NOT_FOUND when no user has the name', async () => {
-    userService.getUser.mockImplementation(async () => err({ type: 'USER_NOT_FOUND' }));
+    userService.getUser.mockImplementation(async () =>
+      err({ type: 'USER_NOT_FOUND' })
+    );
 
     const result = await authService.signin(credentials);
 

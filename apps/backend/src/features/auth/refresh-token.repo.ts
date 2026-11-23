@@ -1,25 +1,25 @@
-import { BaseRepo } from '../../lib/repo/index.js';
+import type { Kysely } from 'kysely';
+import type { DB } from '../../db/generated/schema.generated.ts';
+import { createRepoHelpers } from '../../lib/repo/index.ts';
 
-class RefreshTokenRepo extends BaseRepo<'refresh_token'> {
-  constructor() {
-    super('refresh_token');
-  }
+export function createRefreshTokenRepo(db: Kysely<DB>) {
+  const { run, write } = createRepoHelpers('refresh_token');
 
-  create(token: { id: string; userId: number; expiresAt: Date }) {
-    return this.write(() => this.db.insertInto('refresh_token').values(token).execute());
-  }
+  return {
+    create(token: { id: string; userId: number; expiresAt: Date }) {
+      return write(() => db.insertInto('refresh_token').values(token).execute());
+    },
 
-  async exists(id: string) {
-    const found = await this.run(() =>
-      this.db.selectFrom('refresh_token').select('id').where('id', '=', id).executeTakeFirst()
-    );
-    return found.map((row) => row !== undefined);
-  }
+    async exists(id: string) {
+      const found = await run(() =>
+        db.selectFrom('refresh_token').select('id').where('id', '=', id).executeTakeFirst()
+      );
+      return found.map((row) => row !== undefined);
+    },
 
-  /** Deleting a token that isn't there isn't an error. */
-  delete(id: string) {
-    return this.run(() => this.db.deleteFrom('refresh_token').where('id', '=', id).execute());
-  }
+    /** Deleting a token that isn't there isn't an error. */
+    delete(id: string) {
+      return run(() => db.deleteFrom('refresh_token').where('id', '=', id).execute());
+    },
+  };
 }
-
-export const refreshTokenRepo = new RefreshTokenRepo();

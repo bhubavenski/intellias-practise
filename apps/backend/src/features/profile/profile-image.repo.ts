@@ -1,4 +1,6 @@
-import { BaseRepo, transaction } from '../../lib/repo/index.ts';
+import type { Kysely, Transaction } from 'kysely';
+import type { DB } from '../../db/generated/schema.generated.ts';
+import { createRepoHelpers, transaction } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type { ProfileImages, ProfileImageSlot } from './profile.schemas.ts';
 
@@ -7,54 +9,55 @@ const COLUMN_OF = {
   cover: 'coverImageId',
 } as const satisfies Record<ProfileImageSlot, string>;
 
-class ProfileImageRepo extends BaseRepo<'user'> {
-  constructor() {
-    super('user');
-  }
+export function createProfileImageRepo(db: Kysely<DB>) {
+  const { run, write } = createRepoHelpers('user');
 
-  /** `undefined` when there's no user with this id. */
-  findByUser(userId: number) {
-    return this.run<ProfileImages | undefined>(async () => {
-      const row = await this.db
-        .selectFrom('user')
-        .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
-        .leftJoin('image as cover', 'cover.id', 'user.coverImageId')
-        .select([
-          'avatar.id as avatarId',
-          'avatar.width as avatarWidth',
-          'avatar.height as avatarHeight',
-          'cover.id as coverId',
-          'cover.width as coverWidth',
-          'cover.height as coverHeight',
-        ])
-        .where('user.id', '=', userId)
-        .executeTakeFirst();
-      if (row === undefined) return undefined;
+  return {
+    /** `undefined` when there's no user with this id. */
+    findByUser(userId: number) {
+      return run<ProfileImages | undefined>(async () => {
+        const row = await db
+          .selectFrom('user')
+          .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
+          .leftJoin('image as cover', 'cover.id', 'user.coverImageId')
+          .select([
+            'avatar.id as avatarId',
+            'avatar.width as avatarWidth',
+            'avatar.height as avatarHeight',
+            'cover.id as coverId',
+            'cover.width as coverWidth',
+            'cover.height as coverHeight',
+          ])
+          .where('user.id', '=', userId)
+          .executeTakeFirst();
+        if (row === undefined) return undefined;
 
-      return {
-        avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
-        cover: imageFromJoin(row.coverId, row.coverWidth, row.coverHeight),
-      };
-    });
-  }
+        return {
+          avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+          cover: imageFromJoin(row.coverId, row.coverWidth, row.coverHeight),
+        };
+      });
+    },
 
-  /**
-   * Returns the id of the image it replaced, or `undefined` when there's no user with this id. The
-   * user's row stays locked until the change commits, so that a replacement running at the same
-   * time gets this one's image as the one it replaced.
-   */
-  replaceForUser(userId: number, slot: ProfileImageSlot, imageId: string | null) {
-    return transaction((trx) => this.withDb(trx).lockAndReplace(userId, COLUMN_OF[slot], imageId));
-  }
+    /**
+     * Returns the id of the image it replaced, or `undefined` when there's no user with this id.
+     * The user's row stays locked until the change commits, so that a replacement running at the
+     * same time gets this one's image as the one it replaced.
+     */
+    replaceForUser(userId: number, slot: ProfileImageSlot, imageId: string | null) {
+      return transaction(db, (trx) => lockAndReplace(trx, userId, COLUMN_OF[slot], imageId));
+    },
+  };
 
-  private lockAndReplace(
+  function lockAndReplace(
+    trx: Transaction<DB>,
     userId: number,
     column: (typeof COLUMN_OF)[ProfileImageSlot],
     imageId: string | null
   ) {
-    return this.write(
+    return write(
       async () => {
-        const row = await this.db
+        const row = await trx
           .selectFrom('user')
           .select(['avatarImageId', 'coverImageId'])
           .where('id', '=', userId)
@@ -62,12 +65,10 @@ class ProfileImageRepo extends BaseRepo<'user'> {
           .executeTakeFirst();
         if (row === undefined) return undefined;
 
-        await this.db.updateTable('user').set(column, imageId).where('id', '=', userId).execute();
+        await trx.updateTable('user').set(column, imageId).where('id', '=', userId).execute();
         return { replacedImageId: row[column] };
       },
       { unique: [] }
     );
   }
 }
-
-export const profileImageRepo = new ProfileImageRepo();

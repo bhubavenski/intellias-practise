@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import type { Kysely } from 'kysely';
-import { objectKeyOf, STORED_TYPE, toStoredImage } from '../../features/image/image.service.ts';
+import { objectKeyOf, STORED_TYPE, toStoredImage } from '../../features/image/image.utils.ts';
 import type { ObjectStorage } from '../../lib/object-storage.ts';
 import { objectStorage } from '../../storage.ts';
 import {

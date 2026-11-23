@@ -3,6 +3,9 @@
  * Please do not edit it manually.
  */
 
+import type { BookArea } from "../../features/book/book-area.ts";
+import type { ContentKind } from "../../features/post/content-kind.ts";
+import type { Visibility } from "../../features/post/visibility.ts";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
@@ -19,7 +22,7 @@ export interface Author {
 }
 
 export interface Book {
-  area: string;
+  area: BookArea;
   authorNames: Generated<string[]>;
   coverId: number | null;
   firstPublishYear: number | null;
@@ -70,9 +73,9 @@ export interface Content {
   createdAt: Generated<Timestamp>;
   id: Generated<number>;
   idempotencyKey: string | null;
-  kind: string;
+  kind: ContentKind;
   updatedAt: Generated<Timestamp>;
-  visibility: string;
+  visibility: Visibility;
 }
 
 export interface ContentLikeXref {

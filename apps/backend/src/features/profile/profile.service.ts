@@ -1,63 +1,59 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
+import { toOffsetPage } from '../../lib/page.ts';
 import type { Author } from '../author/index.ts';
-import type { Image, ImageService, UnknownImage } from '../image/index.ts';
+import { UNKNOWN_IMAGE, type UnknownImage } from '../image/image.errors.ts';
+import type { Image, ImageService } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
-import type { User, UserNotFound, UserService } from '../user/index.ts';
-import type { bioRepo } from './bio.repo.ts';
-import type { followedAuthorRepo } from './followed-author.repo.ts';
-import type { interestRepo } from './interest.repo.ts';
-import type { postCountRepo } from './post-count.repo.ts';
-import type { profileImageRepo } from './profile-image.repo.ts';
+import type { User, UserService } from '../user/index.ts';
+import { USER_NOT_FOUND, type UserNotFound } from '../user/user.errors.ts';
+import type { createBioRepo } from './bio.repo.ts';
+import type { createFollowedAuthorRepo } from './followed-author.repo.ts';
+import type { createInterestRepo } from './interest.repo.ts';
+import type { createPostCountRepo } from './post-count.repo.ts';
+import type { createProfileImageRepo } from './profile-image.repo.ts';
+import {
+  CANNOT_FOLLOW_YOURSELF,
+  UNKNOWN_AUTHOR,
+  UNKNOWN_USER,
+  type CannotFollowYourself,
+  type UnknownAuthor,
+  type UnknownUser,
+} from './profile.errors.ts';
 import type {
-  FollowedUser,
+  FollowedUserList,
   FollowingPage,
   Profile,
   ProfileImageSlot,
   SocialLinks,
-  UserListItem,
+  UserList,
   UserSearchPage,
 } from './profile.schemas.ts';
-import type { socialLinkRepo } from './social-link.repo.ts';
-import type { userFollowRepo } from './user-follow.repo.ts';
-import type { userSearchRepo } from './user-search.repo.ts';
+import type { createSocialLinkRepo } from './social-link.repo.ts';
+import type { createUserFollowRepo } from './user-follow.repo.ts';
+import type { createUserSearchRepo } from './user-search.repo.ts';
 
 export type ProfileDeps = {
   userService: Pick<UserService, 'getUserById' | 'getAccount'>;
   tagService: Pick<TagService, 'findOrCreateTags'>;
   imageService: Pick<ImageService, 'getOwnImage' | 'deleteImage'>;
-  profileImageRepo: Pick<typeof profileImageRepo, 'findByUser' | 'replaceForUser'>;
-  bioRepo: Pick<typeof bioRepo, 'findByUser' | 'replaceForUser'>;
-  socialLinkRepo: Pick<typeof socialLinkRepo, 'findByUser' | 'replaceForUser'>;
-  interestRepo: Pick<typeof interestRepo, 'findByUser' | 'replaceForUser'>;
-  followedAuthorRepo: Pick<typeof followedAuthorRepo, 'findByUser' | 'replaceForUser'>;
+  profileImageRepo: Pick<
+    ReturnType<typeof createProfileImageRepo>,
+    'findByUser' | 'replaceForUser'
+  >;
+  bioRepo: Pick<ReturnType<typeof createBioRepo>, 'findByUser' | 'replaceForUser'>;
+  socialLinkRepo: Pick<ReturnType<typeof createSocialLinkRepo>, 'findByUser' | 'replaceForUser'>;
+  interestRepo: Pick<ReturnType<typeof createInterestRepo>, 'findByUser' | 'replaceForUser'>;
+  followedAuthorRepo: Pick<
+    ReturnType<typeof createFollowedAuthorRepo>,
+    'findByUser' | 'replaceForUser'
+  >;
   userFollowRepo: Pick<
-    typeof userFollowRepo,
+    ReturnType<typeof createUserFollowRepo>,
     'follow' | 'unfollow' | 'findCounts' | 'findFollowed'
   >;
-  postCountRepo: Pick<typeof postCountRepo, 'findByUser'>;
-  userSearchRepo: Pick<typeof userSearchRepo, 'search'>;
+  postCountRepo: Pick<ReturnType<typeof createPostCountRepo>, 'findByUser'>;
+  userSearchRepo: Pick<ReturnType<typeof createUserSearchRepo>, 'search'>;
 };
-
-export type UserList = { users: UserListItem[]; nextOffset: number | null };
-
-export type FollowedUserList = { users: FollowedUser[]; nextOffset: number | null };
-
-export type UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
-
-/** The user to follow or unfollow doesn't exist; USER_NOT_FOUND is about the signed-in user. */
-export type UnknownUser = { type: 'UNKNOWN_USER' };
-
-export type CannotFollowYourself = { type: 'CANNOT_FOLLOW_YOURSELF' };
-
-const USER_NOT_FOUND: UserNotFound = { type: 'USER_NOT_FOUND' };
-
-const UNKNOWN_AUTHOR: UnknownAuthor = { type: 'UNKNOWN_AUTHOR' };
-
-const UNKNOWN_IMAGE: UnknownImage = { type: 'UNKNOWN_IMAGE' };
-
-const UNKNOWN_USER: UnknownUser = { type: 'UNKNOWN_USER' };
-
-const CANNOT_FOLLOW_YOURSELF: CannotFollowYourself = { type: 'CANNOT_FOLLOW_YOURSELF' };
 
 export function createProfileService({
   userService,
@@ -115,10 +111,9 @@ export function createProfileService({
       return safeTry(async function* () {
         // One more than the page, to tell whether there's a next one.
         const found = yield* await userSearchRepo.search(viewerId, search, limit + 1, offset);
-        const hasNextPage = found.length > limit;
-        const nextOffset = hasNextPage ? offset + limit : null;
+        const page = toOffsetPage(found, offset, limit);
 
-        return ok({ users: found.slice(0, limit), nextOffset });
+        return ok({ users: page.items, nextOffset: page.nextOffset });
       });
     },
 
@@ -177,10 +172,6 @@ export function createProfileService({
       return ok(undefined);
     },
 
-    /**
-     * Checks the user first, since a delete that removes nothing can't tell a missing user.
-     * Unfollowing a user who isn't followed changes nothing.
-     */
     async listFollowing(
       followerId: number,
       { offset, limit }: FollowingPage
@@ -188,13 +179,16 @@ export function createProfileService({
       return safeTry(async function* () {
         // One more than the page, to tell whether there's a next one.
         const found = yield* await userFollowRepo.findFollowed(followerId, limit + 1, offset);
-        const hasNextPage = found.length > limit;
-        const nextOffset = hasNextPage ? offset + limit : null;
+        const page = toOffsetPage(found, offset, limit);
 
-        return ok({ users: found.slice(0, limit), nextOffset });
+        return ok({ users: page.items, nextOffset: page.nextOffset });
       });
     },
 
+    /**
+     * Checks the user first, since a delete that removes nothing can't tell a missing user.
+     * Unfollowing a user who isn't followed changes nothing.
+     */
     async unfollowUser(followerId: number, followedId: number): Promise<Result<void, UnknownUser>> {
       const user = await userService.getUserById(followedId);
       if (user.isErr()) return err(UNKNOWN_USER);

@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
-import { postRepo } from '../../post/index.ts';
-import { userRepo } from '../../user/index.ts';
-import { commentLikeRepo } from '../comment-like.repo.ts';
-import { commentRepo } from '../comment.repo.ts';
+import { commentLikeRepo, commentRepo, postRepo, userRepo } from '../../../../test/repos.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -13,7 +10,8 @@ beforeEach(async () => {
   ivanId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
   mariaId = (await userRepo.create(makeNewUser('maria')))._unsafeUnwrap().id;
   postId = (
-    await postRepo.create(ivanId, {
+    await postRepo.create({
+      authorId: ivanId,
       visibility: 'public',
       title: 'Finished Clean Code',
       summary: null,

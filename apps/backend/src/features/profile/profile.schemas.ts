@@ -160,3 +160,7 @@ export type UserListItem = Pick<
   | 'postCount'
   | 'likeCount'
 >;
+
+export type UserList = { users: UserListItem[]; nextOffset: number | null };
+
+export type FollowedUserList = { users: FollowedUser[]; nextOffset: number | null };

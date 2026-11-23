@@ -1,7 +1,7 @@
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { logger } from '../../logger.ts';
-import { EntityErrorMapper } from '../entity-error-mapper.js';
+import { createEntityErrorMapper } from '../entity-error-mapper.ts';
 
 const catalog = {
   user_name_key: { table: 'user', kind: 'unique', columns: ['name'] },
@@ -21,7 +21,7 @@ function violated(constraint: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { constraint });
 }
 
-const mapper = new EntityErrorMapper('user', findInFakeCatalog);
+const mapper = createEntityErrorMapper('user', findInFakeCatalog);
 let loggerWarn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {

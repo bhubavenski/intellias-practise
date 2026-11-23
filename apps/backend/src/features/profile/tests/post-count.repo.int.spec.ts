@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
-import { contentLikeRepo, postRepo, type Visibility } from '../../post/index.ts';
-import { userRepo } from '../../user/index.ts';
-import { postCountRepo } from '../post-count.repo.ts';
+import type { Visibility } from '../../post/index.ts';
+import { contentLikeRepo, postRepo, postCountRepo, userRepo } from '../../../../test/repos.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -30,7 +29,7 @@ async function publishPost(
     bookId: null,
     tagIds: [],
   };
-  return (await postRepo.create(authorId, fields, repostOfId))._unsafeUnwrap();
+  return (await postRepo.create({ authorId, ...fields, repostOfId }))._unsafeUnwrap();
 }
 
 describe('findByUser', () => {

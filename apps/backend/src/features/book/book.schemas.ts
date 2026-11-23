@@ -4,22 +4,7 @@ import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { Tag } from '../tag/index.ts';
 import type { User } from '../user/index.ts';
-
-export const BOOK_AREAS = [
-  'languages',
-  'frontend',
-  'backend',
-  'mobile',
-  'databases',
-  'security',
-  'devops',
-  'architecture',
-  'testing',
-  'algorithms',
-  'ai',
-] as const;
-
-export type BookArea = (typeof BOOK_AREAS)[number];
+import { BOOK_AREAS, type BookArea } from './book-area.ts';
 
 /** The scales a review scores a book on; only the overall score is required. */
 export const REVIEW_SCALES = [
@@ -54,6 +39,13 @@ export type RatingSummary = Record<ReviewScale, ScaleSummary>;
 
 /** A book of a list, with the average of its overall scores. */
 export type BookListItem = Book & { rating: ScaleSummary };
+
+export type BookList = { books: BookListItem[]; total: number };
+
+export type BookCountList = {
+  areas: { area: BookArea; bookCount: number; topBook: BookListItem | null }[];
+  tags: { tag: Tag; bookCount: number }[];
+};
 
 export type ReviewScores = { overall: number } & Record<
   Exclude<ReviewScale, 'overall'>,

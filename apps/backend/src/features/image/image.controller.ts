@@ -6,12 +6,15 @@ import { err, ok, safeTry, type Result } from 'neverthrow';
 import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
 import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
+import {
+  IMAGE_NOT_FOUND,
+  IMAGE_TOO_LARGE,
+  MISSING_IMAGE,
+  type ImageTooLarge,
+  type MissingImage,
+} from './image.errors.ts';
 import { imageIdSchema, MAX_IMAGE_BYTES } from './image.schemas.ts';
 import type { ImageService } from './image.service.ts';
-
-type MissingImage = { type: 'MISSING_IMAGE' };
-
-type ImageTooLarge = { type: 'IMAGE_TOO_LARGE' };
 
 type ImageError =
   | MissingImage
@@ -71,11 +74,11 @@ async function readImageFile(ctx: Context): Promise<Result<Buffer, MissingImage 
     await receiveImage(ctx, async () => {});
   } catch (error) {
     const isTooLarge = error instanceof multerCore.MulterError && error.code === 'LIMIT_FILE_SIZE';
-    return err(isTooLarge ? { type: 'IMAGE_TOO_LARGE' } : { type: 'MISSING_IMAGE' });
+    return err(isTooLarge ? IMAGE_TOO_LARGE : MISSING_IMAGE);
   }
 
   const file: multer.File | undefined = ctx.request.file;
-  return file ? ok(file.buffer) : err({ type: 'MISSING_IMAGE' });
+  return file ? ok(file.buffer) : err(MISSING_IMAGE);
 }
 
 export function createImageRouter(imageService: ImageService, jwtSecret: string): Router<AuthState> {
@@ -105,7 +108,7 @@ export function createImageRouter(imageService: ImageService, jwtSecret: string)
   router.get('/images/:id', async (ctx) => {
     const id = imageIdSchema.safeParse(ctx.params.id);
     // An id that isn't a UUID can't be an image's.
-    if (!id.success) return sendImageError(ctx, { type: 'IMAGE_NOT_FOUND' });
+    if (!id.success) return sendImageError(ctx, IMAGE_NOT_FOUND);
 
     const result = await imageService.getImageFile(id.data);
 

@@ -36,3 +36,5 @@ export type Comment = {
 
 /** Where a comment is: the content it's on, and the comment it replies to. */
 export type CommentPlacement = { contentId: number; parentCommentId: number | null };
+
+export type Comments = { comments: Comment[]; nextAfter: number | null };

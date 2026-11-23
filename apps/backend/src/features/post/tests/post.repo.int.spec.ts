@@ -4,11 +4,10 @@ import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { tagRepo, type Tag } from '../../tag/index.ts';
-import { userRepo } from '../../user/index.ts';
-import { contentLikeRepo } from '../content-like.repo.ts';
-import { postRepo, type PostFields, type WallFilter } from '../post.repo.ts';
+import type { Tag } from '../../tag/index.ts';
+import type { PostFields, WallFilter } from '../post.repo.ts';
 import type { Post, PostMatch } from '../post.schemas.ts';
+import { contentLikeRepo, postRepo, tagRepo, userRepo } from '../../../../test/repos.ts';
 
 const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 
@@ -48,7 +47,7 @@ async function follow(followerId: number, followedId: number) {
 }
 
 async function createPost(authorId: number, overrides: Partial<PostFields> = {}) {
-  return (await postRepo.create(authorId, makeFields(overrides)))._unsafeUnwrap();
+  return (await postRepo.create({ authorId, ...makeFields(overrides) }))._unsafeUnwrap();
 }
 
 async function findPosts(...args: Parameters<typeof postRepo.findPosts>) {
@@ -69,7 +68,7 @@ describe('create, then findPosts', () => {
 
     const id = await createPost(ivanId, { coverImageId: cover.id, tagIds: [ethics.id, law.id] });
 
-    expect(await findPosts({ viewerId: ivanId, ids: [id] })).toEqual([
+    expect(await findPosts({ viewerId: ivanId, postIds: [id] })).toEqual([
       {
         id,
         author: { id: ivanId, name: 'ivan', avatar: null },
@@ -102,7 +101,7 @@ describe('create, then findPosts', () => {
 
     const id = await createPost(ivanId);
 
-    const [post] = await findPosts({ viewerId: mariaId, ids: [id] });
+    const [post] = await findPosts({ viewerId: mariaId, postIds: [id] });
     expect(post?.author).toEqual({
       id: ivanId,
       name: 'ivan',
@@ -117,7 +116,7 @@ describe('create, then findPosts', () => {
 
     const id = await createPost(ivanId, { bookId: bookId! });
 
-    const [post] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
     expect(post?.book).toEqual({
       openLibraryKey: 'OL17618370W',
       title: 'Clean Code',
@@ -132,14 +131,20 @@ describe('create, then findPosts', () => {
     const cover = await insertImageRow(ivanId);
     await createPost(ivanId, { coverImageId: cover.id });
 
-    const result = await postRepo.create(ivanId, makeFields({ coverImageId: cover.id }));
+    const result = await postRepo.create({
+      authorId: ivanId,
+      ...makeFields({ coverImageId: cover.id }),
+    });
 
     expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'DUPLICATE_KEY', key: 'coverImageId' });
     expect(await countRows('content')).toBe(1);
   });
 
   test('returns INVALID_REF on authorId for an author that does not exist, and writes nothing', async () => {
-    const result = await postRepo.create(mariaId + 1, makeFields({ tagIds: [law.id] }));
+    const result = await postRepo.create({
+      authorId: mariaId + 1,
+      ...makeFields({ tagIds: [law.id] }),
+    });
 
     expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'authorId' });
     expect(await countRows('content')).toBe(0);
@@ -147,9 +152,9 @@ describe('create, then findPosts', () => {
   });
 
   test("returns DUPLICATE_KEY on authorId_idempotencyKey for a second post with the author's key, and writes nothing", async () => {
-    await postRepo.create(ivanId, makeFields(), null, idempotencyKey);
+    await postRepo.create({ authorId: ivanId, ...makeFields(), idempotencyKey });
 
-    const result = await postRepo.create(ivanId, makeFields(), null, idempotencyKey);
+    const result = await postRepo.create({ authorId: ivanId, ...makeFields(), idempotencyKey });
 
     expect(result._unsafeUnwrapErr()).toMatchObject({
       type: 'DUPLICATE_KEY',
@@ -159,12 +164,14 @@ describe('create, then findPosts', () => {
   });
 });
 
-describe('findIdByIdempotencyKey', () => {
+describe('findPostIdByIdempotencyKey', () => {
   test("finds the author's post by its idempotency key, and none for another author with the key", async () => {
-    const id = (await postRepo.create(ivanId, makeFields(), null, idempotencyKey))._unsafeUnwrap();
+    const id = (
+      await postRepo.create({ authorId: ivanId, ...makeFields(), idempotencyKey })
+    )._unsafeUnwrap();
 
-    const ivans = await postRepo.findIdByIdempotencyKey(ivanId, idempotencyKey);
-    const marias = await postRepo.findIdByIdempotencyKey(mariaId, idempotencyKey);
+    const ivans = await postRepo.findPostIdByIdempotencyKey(ivanId, idempotencyKey);
+    const marias = await postRepo.findPostIdByIdempotencyKey(mariaId, idempotencyKey);
 
     expect(ivans._unsafeUnwrap()).toBe(id);
     expect(marias._unsafeUnwrap()).toBeUndefined();
@@ -212,11 +219,16 @@ describe('findPosts', () => {
     expect(found.map((post) => post.id)).toEqual([second, first]);
   });
 
-  test('returns only the posts older than `before`, at most `limit`', async () => {
+  test('returns only the posts older than `beforePostId`, at most `limit`', async () => {
     const ids = [];
     for (let n = 0; n < 4; n++) ids.push(await createPost(ivanId));
 
-    const found = await findPosts({ viewerId: ivanId, authorId: ivanId, before: ids[3], limit: 2 });
+    const found = await findPosts({
+      viewerId: ivanId,
+      authorId: ivanId,
+      beforePostId: ids[3],
+      limit: 2,
+    });
 
     expect(found.map((post) => post.id)).toEqual([ids[2], ids[1]]);
   });
@@ -227,7 +239,11 @@ describe('findPosts', () => {
     const privateId = await createPost(ivanId, { visibility: 'private' });
     const publicOriginalId = await createPost(mariaId);
     const privateRepostId = (
-      await postRepo.create(ivanId, makeFields({ visibility: 'private' }), publicOriginalId)
+      await postRepo.create({
+        authorId: ivanId,
+        ...makeFields({ visibility: 'private' }),
+        repostOfId: publicOriginalId,
+      })
     )._unsafeUnwrap();
 
     const found = await findPosts({
@@ -242,7 +258,11 @@ describe('findPosts', () => {
   test('keeps only the reposts for isRepost true, and only the originals for false', async () => {
     const originalId = await createPost(ivanId);
     const repostId = (
-      await postRepo.create(ivanId, makeFields(), await createPost(mariaId))
+      await postRepo.create({
+        authorId: ivanId,
+        ...makeFields(),
+        repostOfId: await createPost(mariaId),
+      })
     )._unsafeUnwrap();
 
     const idsWith = async (isRepost: boolean) =>
@@ -255,7 +275,7 @@ describe('findPosts', () => {
   test('finds nothing for no ids, without a query', async () => {
     await createPost(ivanId);
 
-    expect(await findPosts({ viewerId: ivanId, ids: [] })).toEqual([]);
+    expect(await findPosts({ viewerId: ivanId, postIds: [] })).toEqual([]);
   });
 });
 
@@ -307,7 +327,7 @@ describe('countWallPosts', () => {
 
   test("counts a repost by its original's tags and book", async () => {
     const mariasPost = await createPost(mariaId, { tagIds: [ethics.id], bookId: kotlinId });
-    await postRepo.create(ivanId, makeFields(), mariasPost);
+    await postRepo.create({ authorId: ivanId, ...makeFields(), repostOfId: mariasPost });
 
     expect(await countIvansWall()).toEqual({
       tags: [['Ethics', 1]],
@@ -340,7 +360,11 @@ describe('countWallPosts', () => {
     await createPost(ivanId, { tagIds: [law.id], visibility: 'private' });
     await createPost(ivanId, { tagIds: [ethics.id], visibility: 'followers' });
     await follow(mariaId, ivanId);
-    await postRepo.create(ivanId, makeFields({ tagIds: [law.id] }), await createPost(mariaId));
+    await postRepo.create({
+      authorId: ivanId,
+      ...makeFields({ tagIds: [law.id] }),
+      repostOfId: await createPost(mariaId),
+    });
 
     const everyReadable = await countIvansWall();
     const originalsForFollowers = await countIvansWall({
@@ -359,7 +383,7 @@ describe('countWallPosts', () => {
 describe('update', () => {
   test("replaces the post's title, summary, body, cover, tags and visibility, and moves updatedAt", async () => {
     const id = await createPost(ivanId, { tagIds: [law.id] });
-    const [before] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const [before] = await findPosts({ viewerId: ivanId, postIds: [id] });
     const cover = await insertImageRow(ivanId);
 
     await postRepo.update(id, {
@@ -372,7 +396,7 @@ describe('update', () => {
       tagIds: [ethics.id],
     });
 
-    const [after] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const [after] = await findPosts({ viewerId: ivanId, postIds: [id] });
     expect(after).toMatchObject({
       visibility: 'private',
       title: 'Halfway through',
@@ -386,22 +410,22 @@ describe('update', () => {
   });
 });
 
-describe('findAccess', () => {
+describe('findPostForPermissionCheck', () => {
   test("returns the post's author, visibility, whether the viewer may read it, its cover and what it reposts", async () => {
     const cover = await insertImageRow(ivanId);
     const originalId = await createPost(mariaId);
     const id = (
-      await postRepo.create(
-        ivanId,
-        makeFields({ visibility: 'private', coverImageId: cover.id }),
-        originalId
-      )
+      await postRepo.create({
+        authorId: ivanId,
+        ...makeFields({ visibility: 'private', coverImageId: cover.id }),
+        repostOfId: originalId,
+      })
     )._unsafeUnwrap();
 
-    expect((await postRepo.findAccess(id, ivanId))._unsafeUnwrap()).toEqual({
+    expect((await postRepo.findPostForPermissionCheck(id, ivanId))._unsafeUnwrap()).toEqual({
       authorId: ivanId,
       visibility: 'private',
-      isReadable: true,
+      isReadableByViewer: true,
       coverImageId: cover.id,
       isRepost: true,
       repostOfId: originalId,
@@ -414,7 +438,7 @@ describe('findAccess', () => {
     const id = await createPost(ivanId, { visibility: 'followers' });
 
     const isReadableBy = async (viewerId: number) =>
-      (await postRepo.findAccess(id, viewerId))._unsafeUnwrap()?.isReadable;
+      (await postRepo.findPostForPermissionCheck(id, viewerId))._unsafeUnwrap()?.isReadableByViewer;
 
     expect(await isReadableBy(ivanId)).toBe(true);
     expect(await isReadableBy(mariaId)).toBe(true);
@@ -426,14 +450,14 @@ describe('findAccess', () => {
     const id = await createPost(ivanId, { visibility: 'private' });
 
     const isReadableBy = async (viewerId: number) =>
-      (await postRepo.findAccess(id, viewerId))._unsafeUnwrap()?.isReadable;
+      (await postRepo.findPostForPermissionCheck(id, viewerId))._unsafeUnwrap()?.isReadableByViewer;
 
     expect(await isReadableBy(ivanId)).toBe(true);
     expect(await isReadableBy(mariaId)).toBe(false);
   });
 
   test('finds nothing for an id nobody has', async () => {
-    expect((await postRepo.findAccess(1, ivanId))._unsafeUnwrap()).toBeUndefined();
+    expect((await postRepo.findPostForPermissionCheck(1, ivanId))._unsafeUnwrap()).toBeUndefined();
   });
 });
 
@@ -442,11 +466,15 @@ describe('reposts', () => {
     const originalId = await createPost(ivanId);
 
     const repostId = (
-      await postRepo.create(mariaId, makeFields({ title: null, body: 'Read this' }), originalId)
+      await postRepo.create({
+        authorId: mariaId,
+        ...makeFields({ title: null, body: 'Read this' }),
+        repostOfId: originalId,
+      })
     )._unsafeUnwrap();
 
-    const [repost] = await findPosts({ viewerId: mariaId, ids: [repostId] });
-    const [original] = await findPosts({ viewerId: mariaId, ids: [originalId] });
+    const [repost] = await findPosts({ viewerId: mariaId, postIds: [repostId] });
+    const [original] = await findPosts({ viewerId: mariaId, postIds: [originalId] });
     expect(repost).toMatchObject({
       isRepost: true,
       title: null,
@@ -459,12 +487,16 @@ describe('reposts', () => {
   test('keeps a repost whose original is deleted, as a repost without its original', async () => {
     const originalId = await createPost(ivanId);
     const repostId = (
-      await postRepo.create(mariaId, makeFields({ title: null, body: '' }), originalId)
+      await postRepo.create({
+        authorId: mariaId,
+        ...makeFields({ title: null, body: '' }),
+        repostOfId: originalId,
+      })
     )._unsafeUnwrap();
 
     await postRepo.delete(originalId);
 
-    expect((await findPosts({ viewerId: mariaId, ids: [repostId] }))[0]).toMatchObject({
+    expect((await findPosts({ viewerId: mariaId, postIds: [repostId] }))[0]).toMatchObject({
       isRepost: true,
       repostOf: null,
     });
@@ -472,12 +504,14 @@ describe('reposts', () => {
 
   test('hides from the viewer an original made private since', async () => {
     const originalId = await createPost(ivanId);
-    const repostId = (await postRepo.create(mariaId, makeFields(), originalId))._unsafeUnwrap();
+    const repostId = (
+      await postRepo.create({ authorId: mariaId, ...makeFields(), repostOfId: originalId })
+    )._unsafeUnwrap();
 
     await postRepo.update(originalId, makeFields({ visibility: 'private' }));
 
-    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [repostId] });
-    const [asIvan] = await findPosts({ viewerId: ivanId, ids: [repostId] });
+    const [asMaria] = await findPosts({ viewerId: mariaId, postIds: [repostId] });
+    const [asIvan] = await findPosts({ viewerId: ivanId, postIds: [repostId] });
     expect(asMaria?.repostOf).toBeNull();
     expect(asIvan?.repostOf?.id).toBe(originalId);
   });
@@ -486,10 +520,12 @@ describe('reposts', () => {
     const petarId = await createUserId('petar');
     await follow(mariaId, ivanId);
     const originalId = await createPost(ivanId, { visibility: 'followers' });
-    const repostId = (await postRepo.create(mariaId, makeFields(), originalId))._unsafeUnwrap();
+    const repostId = (
+      await postRepo.create({ authorId: mariaId, ...makeFields(), repostOfId: originalId })
+    )._unsafeUnwrap();
 
-    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [repostId] });
-    const [asPetar] = await findPosts({ viewerId: petarId, ids: [repostId] });
+    const [asMaria] = await findPosts({ viewerId: mariaId, postIds: [repostId] });
+    const [asPetar] = await findPosts({ viewerId: petarId, postIds: [repostId] });
     expect(asMaria?.repostOf?.id).toBe(originalId);
     expect(asPetar).toMatchObject({ isRepost: true, repostOf: null });
   });
@@ -503,8 +539,8 @@ describe('likes and comments', () => {
     await contentLikeRepo.like(ivanId, id);
     await contentLikeRepo.unlike(ivanId, id);
 
-    const [asMaria] = await findPosts({ viewerId: mariaId, ids: [id] });
-    const [asIvan] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const [asMaria] = await findPosts({ viewerId: mariaId, postIds: [id] });
+    const [asIvan] = await findPosts({ viewerId: ivanId, postIds: [id] });
 
     expect(asMaria).toMatchObject({ likeCount: 1, likedByMe: true });
     expect(asIvan).toMatchObject({ likeCount: 1, likedByMe: false });
@@ -522,7 +558,7 @@ describe('likes and comments', () => {
       .values({ contentId: id, authorId: ivanId, parentCommentId: commentId, text: 'Thanks' })
       .execute();
 
-    const [post] = await findPosts({ viewerId: ivanId, ids: [id] });
+    const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
 
     expect(post?.commentCount).toBe(2);
   });
@@ -577,14 +613,14 @@ describe('the feeds', () => {
 
   async function repost(authorId: number, originalId: number) {
     const fields = makeFields({ title: null, summary: null, body: '' });
-    return (await postRepo.create(authorId, fields, originalId))._unsafeUnwrap();
+    return (await postRepo.create({ authorId, ...fields, repostOfId: originalId }))._unsafeUnwrap();
   }
 
   async function idsOf(posts: Promise<Result<Post[], never>>) {
     return (await posts)._unsafeUnwrap().map((post) => post.id);
   }
 
-  describe('findPosts, followedBy', () => {
+  describe('findPosts, followerId', () => {
     test("keeps the public posts and the posts for followers of the users the user follows, without their private ones or the user's own", async () => {
       await follow(ivanId, mariaId);
       const mariasPublicPost = await createPost(mariaId);
@@ -593,7 +629,7 @@ describe('the feeds', () => {
       await createPost(petarId);
       await createPost(ivanId);
 
-      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followedBy: ivanId }));
+      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followerId: ivanId }));
 
       expect(ids).toEqual([mariasPostForFollowers, mariasPublicPost]);
     });
@@ -603,7 +639,7 @@ describe('the feeds', () => {
       const petarsPost = await createPost(petarId);
       const mariasRepost = await repost(mariaId, petarsPost);
 
-      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followedBy: ivanId }));
+      const ids = await idsOf(postRepo.findPosts({ viewerId: ivanId, followerId: ivanId }));
 
       expect(ids).toEqual([mariasRepost]);
     });

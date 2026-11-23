@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { userRepo } from '../../user/index.ts';
-import { imageRepo } from '../image.repo.ts';
 import type { StoredImage } from '../image.schemas.ts';
+import { imageRepo, userRepo } from '../../../../test/repos.ts';
 
 let ownerId: number;
 

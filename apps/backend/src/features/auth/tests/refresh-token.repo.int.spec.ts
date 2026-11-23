@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.js';
-import { userRepo } from '../../user/user.repo.js';
-import { refreshTokenRepo } from '../refresh-token.repo.js';
+import { refreshTokenRepo, userRepo } from '../../../../test/repos.ts';
 
 const expiresAt = new Date('2030-01-01T00:00:00Z');
 

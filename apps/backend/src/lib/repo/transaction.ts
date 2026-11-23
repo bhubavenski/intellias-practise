@@ -1,7 +1,6 @@
 import { err, ok, type Result } from 'neverthrow';
-import type { Transaction } from 'kysely';
+import type { Kysely, Transaction } from 'kysely';
 
-import { db } from '../../db/db.js';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
 import type { DB } from '../../db/generated/schema.generated.ts';
 
@@ -15,8 +14,12 @@ function errorTypeOf(error: unknown): unknown {
   return typeof error === 'object' && error !== null && 'type' in error ? error.type : undefined;
 }
 
-/** Rolls back when `work` returns `err` or throws; repos join with `repo.withDb(trx)`. */
+/**
+ * Rolls back when `work` returns `err` or throws. Repos join the transaction when their factories
+ * get `trx`, e.g. `createContentRepo(trx)`.
+ */
 export async function transaction<T, E>(
+  db: Kysely<DB>,
   work: (trx: Transaction<DB>) => Promise<Result<T, E>>
 ): Promise<Result<T, E>> {
   try {

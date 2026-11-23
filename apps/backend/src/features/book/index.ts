@@ -1,11 +1,12 @@
-export { bookReviewRepo } from './book-review.repo.ts';
-export { bookRepo } from './book.repo.ts';
+export { createBookReviewRepo } from './book-review.repo.ts';
+export { createBookRepo } from './book.repo.ts';
+export type { BookArea } from './book-area.ts';
 export {
   bookAreaSchema,
   bookKeySchema,
   toBook,
   type Book,
-  type BookArea,
   type CatalogBook,
 } from './book.schemas.ts';
-export { createBookService, type BookService, type UnknownBook } from './book.service.ts';
+export type { UnknownBook } from './book.errors.ts';
+export { createBookService, type BookService } from './book.service.ts';

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { userRepo } from '../../user/index.ts';
-import { bioRepo } from '../bio.repo.ts';
+import { bioRepo, userRepo } from '../../../../test/repos.ts';
 
 const bio = 'I read about software design, and review the books that changed how I write code.';
 

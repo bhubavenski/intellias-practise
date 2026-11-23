@@ -1,6 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { err, ok, type Result } from 'neverthrow';
+import {
+  TOKEN_EXPIRED,
+  TOKEN_INVALID,
+  type TokenExpired,
+  type TokenInvalid,
+} from './auth.errors.ts';
 
 const ISSUER = 'my-app';
 const ACCESS_TOKEN_TTL = '15m';
@@ -11,10 +17,6 @@ export type TokenType = 'access' | 'refresh';
 export type RefreshToken = { token: string; id: string; expiresAt: Date };
 
 export type TokenPayload = jwt.JwtPayload & { type: TokenType; sub: string };
-
-export type TokenExpired = { type: 'TOKEN_EXPIRED' };
-
-export type TokenInvalid = { type: 'TOKEN_INVALID' };
 
 export function createAccessToken(userId: number, secret: string): string {
   return jwt.sign({ type: 'access' }, secret, {
@@ -50,12 +52,12 @@ export function verifyToken(
     payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: ISSUER });
   } catch (error) {
     return error instanceof jwt.TokenExpiredError
-      ? err({ type: 'TOKEN_EXPIRED' })
-      : err({ type: 'TOKEN_INVALID' });
+      ? err(TOKEN_EXPIRED)
+      : err(TOKEN_INVALID);
   }
 
   if (typeof payload === 'string' || payload.type !== type || payload.sub === undefined) {
-    return err({ type: 'TOKEN_INVALID' });
+    return err(TOKEN_INVALID);
   }
   return ok({ ...payload, type, sub: payload.sub });
 }

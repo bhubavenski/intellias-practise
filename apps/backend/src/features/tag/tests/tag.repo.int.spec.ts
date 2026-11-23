@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
-import { userRepo } from '../../user/index.ts';
-import { tagRepo } from '../tag.repo.ts';
+import { tagRepo, userRepo } from '../../../../test/repos.ts';
 
 async function createTags(names: string[]) {
   return (await tagRepo.findOrCreateByNames(names))._unsafeUnwrap();

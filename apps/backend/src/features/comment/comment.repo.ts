@@ -1,5 +1,6 @@
-import { sql } from 'kysely';
-import { BaseRepo } from '../../lib/repo/index.ts';
+import { expressionBuilder, sql, type Kysely } from 'kysely';
+import type { DB } from '../../db/generated/schema.generated.ts';
+import { createRepoHelpers, filterCondition } from '../../lib/repo/index.ts';
 import type { Comment, CommentPlacement } from './comment.schemas.ts';
 
 type NewComment = CommentPlacement & { authorId: number; text: string };
@@ -16,97 +17,98 @@ export type CommentFilter = {
   limit?: number | undefined;
 };
 
-class CommentRepo extends BaseRepo<'comment'> {
-  constructor() {
-    super('comment');
-  }
+export function createCommentRepo(db: Kysely<DB>) {
+  const { run, write } = createRepoHelpers('comment');
 
-  async create(comment: NewComment) {
-    const inserted = await this.write(() =>
-      this.db.insertInto('comment').values(comment).returning('id').executeTakeFirstOrThrow()
-    );
-    return inserted.map(({ id }) => id);
-  }
+  return {
+    async create(comment: NewComment) {
+      const inserted = await write(() =>
+        db.insertInto('comment').values(comment).returning('id').executeTakeFirstOrThrow()
+      );
+      return inserted.map(({ id }) => id);
+    },
 
-  findPlacement(id: number) {
-    return this.run<CommentPlacement | undefined>(() =>
-      this.db
-        .selectFrom('comment')
-        .select(['contentId', 'parentCommentId'])
-        .where('id', '=', id)
-        .executeTakeFirst()
-    );
-  }
+    findPlacement(id: number) {
+      return run<CommentPlacement | undefined>(() =>
+        db
+          .selectFrom('comment')
+          .select(['contentId', 'parentCommentId'])
+          .where('id', '=', id)
+          .executeTakeFirst()
+      );
+    },
 
-  findAuthorId(id: number) {
-    return this.run<number | undefined>(async () => {
-      const row = await this.db
-        .selectFrom('comment')
-        .select('authorId')
-        .where('id', '=', id)
-        .executeTakeFirst();
-      return row?.authorId;
-    });
-  }
+    findAuthorId(id: number) {
+      return run<number | undefined>(async () => {
+        const row = await db
+          .selectFrom('comment')
+          .select('authorId')
+          .where('id', '=', id)
+          .executeTakeFirst();
+        return row?.authorId;
+      });
+    },
 
-  updateText(id: number, text: string) {
-    return this.run<void>(async () => {
-      await this.db.updateTable('comment').set({ text }).where('id', '=', id).execute();
-    });
-  }
+    updateText(id: number, text: string) {
+      return run<void>(async () => {
+        await db.updateTable('comment').set({ text }).where('id', '=', id).execute();
+      });
+    },
 
-  /** Its replies and likes go with it. */
-  delete(id: number) {
-    return this.run(async () => {
-      await this.db.deleteFrom('comment').where('id', '=', id).execute();
-    });
-  }
+    /** Its replies and likes go with it. */
+    delete(id: number) {
+      return run(async () => {
+        await db.deleteFrom('comment').where('id', '=', id).execute();
+      });
+    },
 
-  /** The oldest first. */
-  findComments({ viewerId, ids, contentId, parentCommentId, after, limit }: CommentFilter) {
-    return this.run<Comment[]>(async () => {
-      if (ids?.length === 0) return [];
+    /** The oldest first. */
+    findComments({ viewerId, limit, ...filters }: CommentFilter) {
+      return run<Comment[]>(async () => {
+        if (filters.ids?.length === 0) return [];
 
-      let query = this.db
-        .selectFrom('comment')
-        .innerJoin('user', 'user.id', 'comment.authorId')
-        .select([
-          'comment.id',
-          'comment.contentId',
-          'comment.authorId',
-          'user.name as authorName',
-          'comment.text',
-          'comment.parentCommentId',
-          'comment.createdAt',
-          sql<number>`(select count(*)::int from comment r where r."parentCommentId" = comment.id)`.as(
-            'replyCount'
-          ),
-          sql<number>`(select count(*)::int from comment_like_xref l where l."commentId" = comment.id)`.as(
-            'likeCount'
-          ),
-          sql<boolean>`exists(select 1 from comment_like_xref l where l."commentId" = comment.id and l."userId" = ${viewerId})`.as(
-            'likedByMe'
-          ),
-        ])
-        .orderBy('comment.id');
+        const eb = expressionBuilder<DB, 'comment'>();
+        const commentCondition = filterCondition(filters, {
+          ids: (ids) => eb('comment.id', 'in', ids),
+          contentId: (contentId) => eb('comment.contentId', '=', contentId),
+          parentCommentId: (parentCommentId) =>
+            parentCommentId === null
+              ? eb('comment.parentCommentId', 'is', null)
+              : eb('comment.parentCommentId', '=', parentCommentId),
+          after: (after) => eb('comment.id', '>', after),
+        });
 
-      if (ids !== undefined) query = query.where('comment.id', 'in', ids);
-      if (contentId !== undefined) query = query.where('comment.contentId', '=', contentId);
-      if (parentCommentId === null) query = query.where('comment.parentCommentId', 'is', null);
-      if (typeof parentCommentId === 'number') {
-        query = query.where('comment.parentCommentId', '=', parentCommentId);
-      }
-      if (after !== undefined) query = query.where('comment.id', '>', after);
-      if (limit !== undefined) query = query.limit(limit);
-
-      const rows = await query.execute();
-      return rows.map(({ contentId: postId, authorId, authorName, ...comment }): Comment => ({
-        ...comment,
-        postId,
-        author: { id: authorId, name: authorName },
-      }));
-    });
-  }
+        const rows = await db
+          .selectFrom('comment')
+          .innerJoin('user', 'user.id', 'comment.authorId')
+          .select([
+            'comment.id',
+            'comment.contentId',
+            'comment.authorId',
+            'user.name as authorName',
+            'comment.text',
+            'comment.parentCommentId',
+            'comment.createdAt',
+            sql<number>`(select count(*)::int from comment r where r."parentCommentId" = comment.id)`.as(
+              'replyCount'
+            ),
+            sql<number>`(select count(*)::int from comment_like_xref l where l."commentId" = comment.id)`.as(
+              'likeCount'
+            ),
+            sql<boolean>`exists(select 1 from comment_like_xref l where l."commentId" = comment.id and l."userId" = ${viewerId})`.as(
+              'likedByMe'
+            ),
+          ])
+          .where(commentCondition)
+          .orderBy('comment.id')
+          .limit(limit ?? null)
+          .execute();
+        return rows.map(({ contentId: postId, authorId, authorName, ...comment }): Comment => ({
+          ...comment,
+          postId,
+          author: { id: authorId, name: authorName },
+        }));
+      });
+    },
+  };
 }
-
-export const commentRepo = new CommentRepo();

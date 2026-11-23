@@ -9,9 +9,8 @@ import {
   tagBook,
 } from '../../../../test/books.ts';
 import { makeNewUser } from '../../../../test/users.ts';
-import { userRepo } from '../../user/index.ts';
-import { bookRepo } from '../book.repo.ts';
 import type { BookFilters, BookOrder, CatalogBook } from '../book.schemas.ts';
+import { bookRepo, userRepo } from '../../../../test/repos.ts';
 
 let readerIds: number[];
 
@@ -128,6 +127,40 @@ describe('search', () => {
     const difficultyUpTo2 = { scale: 'difficulty' as const, min: undefined, max: 2 };
 
     expect(await searchTitles({ scoreRanges: [difficultyUpTo2] })).toEqual(['Head First Java']);
+  });
+
+  test("keeps the books whose average on each chosen scale is between the range's min and max", async () => {
+    const [cleanCode, artOfProgramming, headFirstJava, sicp] = await insertBooks([
+      makeBook('Clean Code'),
+      makeBook('The Art of Computer Programming'),
+      makeBook('Head First Java'),
+      makeBook('Structure and Interpretation of Computer Programs'),
+    ]);
+    await insertReviews([
+      {
+        userId: readerIds[0]!,
+        bookId: cleanCode!,
+        scores: { overall: 4, depth: 4, difficulty: 2 },
+      },
+      {
+        userId: readerIds[0]!,
+        bookId: artOfProgramming!,
+        scores: { overall: 5, depth: 5, difficulty: 2 },
+      },
+      {
+        userId: readerIds[0]!,
+        bookId: headFirstJava!,
+        scores: { overall: 4, depth: 2, difficulty: 1 },
+      },
+      { userId: readerIds[0]!, bookId: sicp!, scores: { overall: 5, depth: 4, difficulty: 5 } },
+    ]);
+
+    const depthFrom3To4 = { scale: 'depth' as const, min: 3, max: 4 };
+    const difficultyUpTo3 = { scale: 'difficulty' as const, min: undefined, max: 3 };
+
+    expect(await searchTitles({ scoreRanges: [depthFrom3To4, difficultyUpTo3] })).toEqual([
+      'Clean Code',
+    ]);
   });
 
   test('keeps the books first published between the two years, without books without a year', async () => {

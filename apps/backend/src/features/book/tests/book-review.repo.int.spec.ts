@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { makeNewUser } from '../../../../test/users.ts';
-import { userRepo } from '../../user/index.ts';
-import { bookReviewRepo } from '../book-review.repo.ts';
 import type { BookReviewDraft } from '../book.schemas.ts';
+import { bookReviewRepo, userRepo } from '../../../../test/repos.ts';
 
 let ivanId: number;
 let mariaId: number;

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
-import { userRepo } from '../../user/index.ts';
 import type { SocialLinks } from '../profile.schemas.ts';
-import { socialLinkRepo } from '../social-link.repo.ts';
+import { socialLinkRepo, userRepo } from '../../../../test/repos.ts';
 
 const links: SocialLinks = {
   linkedin: 'https://www.linkedin.com/in/ivan-petrov',
