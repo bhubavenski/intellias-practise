@@ -5,7 +5,6 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 1. [Installation](#installation)
 2. [Local Development](#local-development)
 3. [Build](#build)
-4. [Deployment](#deployment)
 
 ## Installation
 
@@ -30,19 +29,3 @@ pnpm run build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-## Deployment
-
-Using SSH:
-
-```bash
-USE_SSH=true pnpm run deploy
-```
-
-Not using SSH:
-
-```bash
-GIT_USER=<Your GitHub username> pnpm run deploy
-```
-
-If you are using GitHub Pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
