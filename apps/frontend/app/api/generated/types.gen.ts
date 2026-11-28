@@ -759,6 +759,11 @@ export type InternalError = {
     message: string;
 };
 
+export type DatabaseUnreachableError = {
+    code: 'DATABASE_UNREACHABLE';
+    message: string;
+};
+
 /**
  * The book's `openLibraryKey`. One of another shape gets 404.
  */
@@ -3435,3 +3440,30 @@ export type GetImageResponses = {
 };
 
 export type GetImageResponse = GetImageResponses[keyof GetImageResponses];
+
+export type CheckHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/health';
+};
+
+export type CheckHealthErrors = {
+    /**
+     * `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
+     * password. The details are only logged.
+     *
+     */
+    503: DatabaseUnreachableError;
+};
+
+export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
+
+export type CheckHealthResponses = {
+    /**
+     * The database answered.
+     */
+    204: void;
+};
+
+export type CheckHealthResponse = CheckHealthResponses[keyof CheckHealthResponses];

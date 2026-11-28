@@ -46,6 +46,8 @@ tags:
     description: The comments under the posts, and the replies to them
   - name: feed
     description: The posts of the users the signed-in user follows, and the posts that draw the most attention
+  - name: health
+    description: Whether the API can serve requests
 
 paths:
   /register:
@@ -2133,6 +2135,27 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /health:
+    get:
+      tags: [health]
+      operationId: checkHealth
+      summary: Check that the API can serve requests
+      description: |
+        Runs `select 1` on the database. It needs no token. MinIO isn't checked here: the API
+        checks it only when it starts.
+      security: []
+      responses:
+        '204':
+          description: The database answered.
+        '503':
+          description: |
+            `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
+            password. The details are only logged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatabaseUnreachableError'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3869,3 +3892,13 @@ components:
         message:
           type: string
           examples: ['Internal server error']
+
+    DatabaseUnreachableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: DATABASE_UNREACHABLE
+        message:
+          type: string
+          examples: ['The database does not answer']

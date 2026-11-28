@@ -42,6 +42,10 @@ The catalog of programming books that the library lists and posts are about, by 
 
 The comments under the posts and the replies to them, one level deep, and their likes, for the readers of the post.
 
+### [Health](./health/Health.md)
+
+Whether the API can serve requests: the database answers a query.
+
 ## Inside a module
 
 ```mermaid

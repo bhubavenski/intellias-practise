@@ -29,6 +29,12 @@ import {
   createCommentService,
   type CommentService,
 } from './features/comment/index.ts';
+import { createHealthRouter } from './features/health/health.controller.ts';
+import {
+  createHealthRepo,
+  createHealthService,
+  type HealthService,
+} from './features/health/index.ts';
 import { createImageRouter } from './features/image/image.controller.ts';
 import {
   createImageRepo,
@@ -114,6 +120,7 @@ const defaultDeps: Deps = {
     commentLikeRepo: createCommentLikeRepo(db),
     postService,
   }),
+  healthService: createHealthService(createHealthRepo(db)),
 };
 
 const defaultAuthRateLimit: RateLimit = {
@@ -173,6 +180,8 @@ export function createApp(
 
   app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_SECRET).routes());
 
+  app.use(createHealthRouter(dependencies.healthService).routes());
+
   return app;
 }
 
@@ -192,4 +201,5 @@ export type Deps = {
   postService: PostService;
   bookService: BookService;
   commentService: CommentService;
+  healthService: HealthService;
 };
