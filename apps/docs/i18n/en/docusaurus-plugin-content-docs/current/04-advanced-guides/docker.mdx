@@ -23,13 +23,13 @@ The setup is split into seven files:
 
 | File | What it describes |
 |---|---|
-| `docker/compose.yaml` | The services shared by every mode: the app, the API, the database and the storage. |
-| `docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
-| `docker/compose.prod.yaml` | What production adds. |
-| `docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
+| `deployments/docker/compose.yaml` | The services shared by every mode: the app, the API, the database and the storage. |
+| `deployments/docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
+| `deployments/docker/compose.prod.yaml` | What production adds. |
+| `deployments/docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
 | `apps/backend/Dockerfile` | How the API's image is built, for development and for production. |
 | `apps/frontend/Dockerfile` | How the app's image is built, for development, for production and for the browser tests. |
-| `docker/minio/Dockerfile` | How MinIO is compiled from source. |
+| `deployments/docker/minio/Dockerfile` | How MinIO is compiled from source. |
 
 Compose reads the files it's given one after another, and each one adds to or replaces the settings of the one before. That's why the commands pass two files: `compose.yaml` and the mode's file. With demo data they pass a third one, `compose.demo.yaml`, after the mode's file. To avoid listing them every time, set them in `COMPOSE_FILE` (see [Configuration](../02-getting-started/configuration.mdx#tip-type-less)).
 
@@ -125,7 +125,7 @@ You run the API's commands in two ways:
 
 Compose gives each secret as a file in `/run/secrets` of the containers that use it, never as an environment variable. Environment variables show up in `docker inspect` and are inherited by every process in the container, while a file is read only by the code that opens it. The secrets themselves, and what happens when a file is missing, are in [Configuration](../02-getting-started/configuration.mdx#secrets).
 
-The test services use secrets of their own from `docker/test-secrets/`. That folder is in git, because only the test containers use these secrets, and those keep no data.
+The test services use secrets of their own from `deployments/docker/test-secrets/`. That folder is in git, because only the test containers use these secrets, and those keep no data.
 
 ## Data
 
@@ -139,7 +139,7 @@ The test database and storage keep their data in memory, not in a volume. So the
 
 ## MinIO from source
 
-MinIO stopped publishing images and its code repository is archived, so `docker/minio/Dockerfile` compiles its last release with Go. The first build takes about a minute, and later ones take the result from the cache.
+MinIO stopped publishing images and its code repository is archived, so `deployments/docker/minio/Dockerfile` compiles its last release with Go. The first build takes about a minute, and later ones take the result from the cache.
 
 MinIO's license is AGPL-3.0. It doesn't bind Library Community, because the API talks to MinIO only over S3's HTTP API.
 

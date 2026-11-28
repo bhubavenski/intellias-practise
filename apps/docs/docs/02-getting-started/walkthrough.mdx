@@ -12,7 +12,7 @@ title: Обиколка на приложението
 Нужни са ви Docker с Compose v2, кодът на проекта и трите файла с тайни от [Инсталация](./installation.mdx#стъпка-2-създайте-тайните). Пуснете тази команда от корена на проекта:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
 ```
 
 Командата изгражда продукционните образи, а `compose.demo.yaml` добавя демо данните и попълва формулярите с примерни данни. Преди да стартира API-то, услугата `migrate` изпълнява миграциите и зарежда началните и демо данните. Първото изграждане отнема няколко минути, защото MinIO се компилира от изходен код.
@@ -74,7 +74,7 @@ docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/comp
 Спрете системата с тази команда:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml down
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml down
 ```
 
 Данните остават в томовете на демо режима. При следващото стартиране обаче демо данните се зареждат отново, затова публикациите, ревютата, коментарите и харесванията, които сте направили като демо читател, се изтриват. Читателите, които сте регистрирали сами, и тяхното съдържание остават.

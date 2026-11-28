@@ -22,7 +22,7 @@ title: Начални данни
 В този режим не е нужно да зареждате данните сами. При всяко стартиране услугата `migrate` изпълнява миграциите, зарежда началните данни и спира. API-то стартира едва след като тя приключи успешно. Демо данните се зареждат само с `compose.demo.yaml` (вижте [Демо](#демо)).
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
 Редът `migrate-1 exited with code 0` в логовете означава, че данните са заредени. След него логовете може да замлъкнат, ако услугите вече работят: системата чака заявки.
@@ -30,7 +30,7 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
 За да заредите данните отново, без да спирате системата, пуснете само `migrate`:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml run --rm migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml run --rm migrate
 ```
 
 ### Начало на чисто
@@ -38,9 +38,9 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml run --rm migrat
 Ако искате база без регистрирани потребители и техните публикации, изтрийте тома ѝ и стартирайте отново. Таблиците и данните ще се създадат наново:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml down
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml down
 docker volume rm library-community_db-data
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
 Качените изображения остават в хранилището. За да изтриете и тях, пуснете `down -v` вместо първите две команди.
@@ -50,7 +50,7 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
 Файлът `compose.demo.yaml` се добавя към режима за разработка или към продукционния. С него услугата `migrate` зарежда при всяко стартиране и демо данните, а системата работи със своя база и свое хранилище за изображения:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
 С продукционния режим заменете `compose.dev.yaml` с `compose.prod.yaml`. Тогава не е нужно да пускате миграциите и данните ръчно, защото и там ги зарежда `migrate`.
@@ -60,9 +60,9 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compo
 Базата на демо режима е в тома `library-community-demo_db-data`. Изтрийте го и стартирайте отново, за да остане в базата само демо съдържанието:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml down
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml down
 docker volume rm library-community-demo_db-data
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
 ## Продукция
@@ -70,10 +70,10 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compo
 В продукция няма услуга `migrate`, затова миграциите и данните се зареждат с отделни команди, преди системата да стартира:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:migrate
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
 Демо данните не са задължителни. Ако не искате примерни читатели, пропуснете третата команда.
@@ -91,13 +91,13 @@ docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
 Първо запазете копие на базата:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml exec db pg_dump -U postgres postgres > backup.sql
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml exec db pg_dump -U postgres postgres > backup.sql
 ```
 
 След това спрете системата и изтрийте тома на базата:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml down
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml down
 docker volume rm library-community_db-data
 ```
 

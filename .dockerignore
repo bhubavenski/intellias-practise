@@ -1,6 +1,6 @@
 # The images are built from the repo root, so the secrets and the local files of every package are
 # kept out here
-docker/
+deployments/
 **/*.env*
 .git/
 **/node_modules/

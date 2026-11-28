@@ -12,7 +12,7 @@ This page describes what you can set up in Library Community and where. If you h
 
 ## Modes
 
-The system starts from the files in the `docker/` folder. The `compose.yaml` file holds the services shared by all modes, and `compose.dev.yaml` or `compose.prod.yaml` adds what the mode needs. You can add `compose.demo.yaml` to either mode.
+The system starts from the files in the `deployments/docker/` folder. The `compose.yaml` file holds the services shared by all modes, and `compose.dev.yaml` or `compose.prod.yaml` adds what the mode needs. You can add `compose.demo.yaml` to either mode.
 
 | File | What it adds |
 |---|---|
@@ -22,7 +22,7 @@ The system starts from the files in the `docker/` folder. The `compose.yaml` fil
 
 ## Secrets
 
-Passwords and keys are never environment variables. The system reads them from files in the `docker/secrets/` folder, which git ignores.
+Passwords and keys are never environment variables. The system reads them from files in the `deployments/docker/secrets/` folder, which git ignores.
 
 | File | What it is for |
 |---|---|
@@ -34,7 +34,7 @@ Each file holds only the value, with no other lines. Spaces at the start and the
 
 ## Environment variables
 
-The API is set up with variables in the `environment` section of the `backend` service in `docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT` and `STORAGE_ENDPOINT`.
+The API is set up with variables in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT` and `STORAGE_ENDPOINT`.
 
 The other variables have default values:
 
@@ -83,8 +83,8 @@ PostgreSQL takes the password from `db-password.txt` only when it creates the vo
 
 The production configuration assumes that the app is at `http://localhost:5173` and the API at `http://localhost:3000`. For another address, do the following:
 
-1. **API address for the browser.** Change `VITE_API_URL` in `docker/compose.prod.yaml`, in the `args` section of the `frontend` service. After the change you need a new image: start with `up --build`.
-2. **Allowed address of the app.** Set `CORS_ORIGIN` in the `environment` section of the `backend` service in `docker/compose.yaml`.
+1. **API address for the browser.** Change `VITE_API_URL` in `deployments/docker/compose.prod.yaml`, in the `args` section of the `frontend` service. After the change you need a new image: start with `up --build`.
+2. **Allowed address of the app.** Set `CORS_ORIGIN` in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`.
 3. **The same site.** The app and the API must be on the same site, for example `app.example.com` and `api.example.com`. The cookie that renews the session is `SameSite=Strict` and is not sent to another domain.
 
 :::warning Known limitations
@@ -111,19 +111,19 @@ Listing the `-f` flags every time is clumsy. Docker Compose reads them from the 
   <TabItem value="dev" label="Development" default>
 
 ```env title=".env"
-COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml
+COMPOSE_FILE=deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml
 ```
 
   </TabItem>
   <TabItem value="prod" label="Production">
 
 ```env title=".env"
-COMPOSE_FILE=docker/compose.yaml:docker/compose.prod.yaml
+COMPOSE_FILE=deployments/docker/compose.yaml:deployments/docker/compose.prod.yaml
 ```
 
   </TabItem>
 </Tabs>
 
-For demo data and filled-in forms, add `:docker/compose.demo.yaml` at the end of the line.
+For demo data and filled-in forms, add `:deployments/docker/compose.demo.yaml` at the end of the line.
 
 Git ignores the `.env` file. It is only a convenience: the installation works without it.

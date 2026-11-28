@@ -10,7 +10,7 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 | `apps/frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
 | `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
-| `docker/` | Docker Compose for the whole system: backend, frontend, PostgreSQL and MinIO. |
+| `deployments/docker/` | Docker Compose for the whole system: backend, frontend, PostgreSQL and MinIO. |
 
 1. [Requirements](#requirements)
 2. [Running the project](#running-the-project)
@@ -24,19 +24,19 @@ The project needs two things on your machine:
 
 ## Running the project
 
-The project runs in Docker Compose, from [compose.yaml](docker/compose.yaml) with the services of every environment and [compose.dev.yaml](docker/compose.dev.yaml) or [compose.prod.yaml](docker/compose.prod.yaml) with what an environment adds, and [compose.demo.yaml](docker/compose.demo.yaml) can go on top of either (see [Demo](#demo)). [Docker setup](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
+The project runs in Docker Compose, from [compose.yaml](deployments/docker/compose.yaml) with the services of every environment and [compose.dev.yaml](deployments/docker/compose.dev.yaml) or [compose.prod.yaml](deployments/docker/compose.prod.yaml) with what an environment adds, and [compose.demo.yaml](deployments/docker/compose.demo.yaml) can go on top of either (see [Demo](#demo)). [Docker setup](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/04-advanced-guides/docker.mdx) explains how the services, the images and the code mounted from the host work, why, and when each mode is useful.
 
 ### Development
 
 Compose finds its files through `COMPOSE_FILE`. Set it in a `.env` file in the repo root, so that `docker compose` works from the root with the development files:
 
 ```env
-COMPOSE_FILE=docker/compose.yaml:docker/compose.dev.yaml
+COMPOSE_FILE=deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml
 ```
 
 The commands below assume it. To start the project for the first time:
 
-1. Create `docker/secrets/db-password.txt` with the database password, `docker/secrets/jwt-secret.txt` with the JWT secret and `docker/secrets/storage-secret-key.txt` with MinIO's password, e.g. each with the output of `openssl rand -hex 32`. Git ignores the folder. The first build compiles MinIO from source, which takes a minute.
+1. Create `deployments/docker/secrets/db-password.txt` with the database password, `deployments/docker/secrets/jwt-secret.txt` with the JWT secret and `deployments/docker/secrets/storage-secret-key.txt` with MinIO's password, e.g. each with the output of `openssl rand -hex 32`. Git ignores the folder. The first build compiles MinIO from source, which takes a minute.
 2. Start everything:
    ```sh
    docker compose up --build
@@ -62,7 +62,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 
-The tests' secrets are committed in [docker/test-secrets/](docker/test-secrets/): only the test containers use them, and those keep no data.
+The tests' secrets are committed in [deployments/docker/test-secrets/](deployments/docker/test-secrets/): only the test containers use them, and those keep no data.
 
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
@@ -91,7 +91,7 @@ The demo readers sign in with the password of [readers.ts](apps/backend/src/db/d
 
 ### Demo
 
-[compose.demo.yaml](docker/compose.demo.yaml) goes on top of either environment, for looking around the app or showing it to others:
+[compose.demo.yaml](deployments/docker/compose.demo.yaml) goes on top of either environment, for looking around the app or showing it to others:
 
 - Its `migrate` service runs the migrations and loads the seeds and the demo data on every start, in production too.
 - The frontend's server fills in the forms that would start empty with sample data, such as a demo reader's name and password on Log in. It reads `PREFILL_FORMS` when it starts, so the environment's own images run the demo.
@@ -101,10 +101,10 @@ Stop the environment's containers first, then start the demo:
 
 ```sh
 docker compose down
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
-With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production images. To start the demo by default, add `:docker/compose.demo.yaml` to `COMPOSE_FILE` in `.env`.
+With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production images. To start the demo by default, add `:deployments/docker/compose.demo.yaml` to `COMPOSE_FILE` in `.env`.
 
 ### The API contract
 
@@ -118,9 +118,9 @@ The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/cli
 
 ### How the frontend reaches the API
 
-The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
+The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](deployments/docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](deployments/docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
 
 - Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
-- When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](docker/compose.yaml).
+- When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](deployments/docker/compose.yaml).
 
 [Auth.md](apps/backend/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.

@@ -12,7 +12,7 @@ This page is for you if you want to try Library Community before you develop it 
 You need Docker with Compose v2, the project's code and the three secret files from [Installation](./installation.mdx#step-2-create-the-secrets). Run this command from the project root:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
 ```
 
 The command builds the production images, and `compose.demo.yaml` adds the demo data and fills the forms in with sample data. Before the API starts, the `migrate` service runs the migrations and loads the seeds and the demo data. The first build takes a few minutes, because MinIO is compiled from source.
@@ -74,7 +74,7 @@ Your interests decide which books **Library** recommends, so after you change th
 Stop the system with this command:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml down
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml down
 ```
 
 The data stays in the demo mode's volumes. At the next start, however, the demo data is loaded again, so the posts, reviews, comments and likes you made as a demo reader are deleted. The readers you signed up yourself and their content stay.

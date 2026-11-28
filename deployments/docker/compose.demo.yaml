@@ -15,7 +15,7 @@ services:
   # no migrate service, Docker builds the Dockerfile's last stage, `production`.
   migrate:
     build:
-      context: ..
+      context: ../..
       dockerfile: apps/backend/Dockerfile
     command: >
       sh -c "pnpm run db:migrate &&

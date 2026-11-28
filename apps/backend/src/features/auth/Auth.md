@@ -47,7 +47,7 @@ Each token carries the user's id in `sub` and its kind in `type`, so a refresh t
 
 Every refresh token is also stored, by its `jti`, in the `refresh_token` table: registering and signing in add it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
 
-The API allows requests with cookies only from the frontend's origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's, `DOCS_ORIGIN`, when it's set (see [compose.yaml](../../../../../docker/compose.yaml)). A page there gets and sends the cookie by calling the API with `credentials: 'include'`. `localhost:5173` and `localhost:3000` are the same site, since the port doesn't count, so the `SameSite=Strict` cookie is sent.
+The API allows requests with cookies only from the frontend's origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's, `DOCS_ORIGIN`, when it's set (see [compose.yaml](../../../../../deployments/docker/compose.yaml)). A page there gets and sends the cookie by calling the API with `credentials: 'include'`. `localhost:5173` and `localhost:3000` are the same site, since the port doesn't count, so the `SameSite=Strict` cookie is sent.
 
 `createAuthMiddleware(jwtSecret)` guards a route that needs a signed-in user: it checks the access token in the `Authorization` header, sets `ctx.state.auth = { userId, token }` for the handlers after it, and calls `next()`. Otherwise it answers 401, with a code that says whether the token is missing, expired or invalid.
 

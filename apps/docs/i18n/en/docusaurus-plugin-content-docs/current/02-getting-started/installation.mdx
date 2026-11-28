@@ -27,13 +27,13 @@ cd intellias-practise
 
 ## Step 2. Create the secrets
 
-The system reads its passwords and keys from files. Create three files in the `docker/secrets/` folder, each with a long random string:
+The system reads its passwords and keys from files. Create three files in the `deployments/docker/secrets/` folder, each with a long random string:
 
 ```sh
-mkdir -p docker/secrets
-openssl rand -hex 32 > docker/secrets/db-password.txt
-openssl rand -hex 32 > docker/secrets/jwt-secret.txt
-openssl rand -hex 32 > docker/secrets/storage-secret-key.txt
+mkdir -p deployments/docker/secrets
+openssl rand -hex 32 > deployments/docker/secrets/db-password.txt
+openssl rand -hex 32 > deployments/docker/secrets/jwt-secret.txt
+openssl rand -hex 32 > deployments/docker/secrets/storage-secret-key.txt
 ```
 
 :::info
@@ -56,7 +56,7 @@ The API doesn't run the migrations by itself, and it doesn't start while a migra
 This mode is for development: the system runs the code from the `apps/backend/` and `apps/frontend/` folders, and changes show up at once.
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
 On every start the `migrate` service runs the migrations and loads the starting data before the API starts.
@@ -67,10 +67,10 @@ On every start the `migrate` service runs the migrations and loads the starting 
 In this mode the images hold only the compiled code and the dependencies needed to run. The commands come in this order: first the migrations, then the starting data, then the demo data and finally the start. The commands for migrations and data start the database and the image storage if they aren't running yet. If you don't want demo data, skip the third command.
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:migrate
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
 :::warning
@@ -87,13 +87,13 @@ The demo file uses the ports of the mode you add it to. If the system is already
 With the development mode:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
 With the production mode:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
 ```
 
 In both cases the `migrate` service runs the migrations and loads the starting and the demo data on every start, before the API starts.
@@ -112,10 +112,10 @@ The first build takes longer because the image storage (MinIO) is compiled from 
 Check that the services are running:
 
 ```sh
-docker compose -f docker/compose.yaml ps
+docker compose -f deployments/docker/compose.yaml ps
 ```
 
-In the demo mode, add `-f docker/compose.demo.yaml` too, because it runs as a separate project.
+In the demo mode, add `-f deployments/docker/compose.demo.yaml` too, because it runs as a separate project.
 
 Then open **http://localhost:5173**. You should see the Library Community home page.
 

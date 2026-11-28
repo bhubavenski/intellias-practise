@@ -27,13 +27,13 @@ cd intellias-practise
 
 ## Стъпка 2. Създайте тайните
 
-Системата чете паролите и ключовете си от файлове. Създайте три файла в папката `docker/secrets/`, всеки с дълъг случаен низ:
+Системата чете паролите и ключовете си от файлове. Създайте три файла в папката `deployments/docker/secrets/`, всеки с дълъг случаен низ:
 
 ```sh
-mkdir -p docker/secrets
-openssl rand -hex 32 > docker/secrets/db-password.txt
-openssl rand -hex 32 > docker/secrets/jwt-secret.txt
-openssl rand -hex 32 > docker/secrets/storage-secret-key.txt
+mkdir -p deployments/docker/secrets
+openssl rand -hex 32 > deployments/docker/secrets/db-password.txt
+openssl rand -hex 32 > deployments/docker/secrets/jwt-secret.txt
+openssl rand -hex 32 > deployments/docker/secrets/storage-secret-key.txt
 ```
 
 :::info
@@ -56,7 +56,7 @@ API-то не изпълнява миграциите само и не стар�
 Този режим е за разработка: системата изпълнява кода от папките `apps/backend/` и `apps/frontend/` и промените се виждат веднага.
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
 При всяко стартиране услугата `migrate` изпълнява миграциите и зарежда началните данни, преди да стартира API-то.
@@ -67,10 +67,10 @@ docker compose -f docker/compose.yaml -f docker/compose.dev.yaml up --build
 В този режим образите съдържат само компилирания код и зависимостите, нужни за работа. Командите са в този ред: първо миграциите, после началните данни, после демо данните и накрая стартирането. Командите за миграции и данни стартират базата данни и хранилището за изображения, ако още не работят. Ако не искате демо данни, пропуснете третата команда.
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:migrate
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
 :::warning
@@ -87,13 +87,13 @@ docker compose -f docker/compose.yaml -f docker/compose.prod.yaml up --build -d
 С режима за разработка:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.dev.yaml -f docker/compose.demo.yaml up --build
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
 С продукционния режим:
 
 ```sh
-docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/compose.demo.yaml up --build -d
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
 ```
 
 И в двата случая услугата `migrate` изпълнява миграциите и зарежда началните и демо данните при всяко стартиране, преди да стартира API-то.
@@ -112,10 +112,10 @@ docker compose -f docker/compose.yaml -f docker/compose.prod.yaml -f docker/comp
 Проверете, че услугите работят:
 
 ```sh
-docker compose -f docker/compose.yaml ps
+docker compose -f deployments/docker/compose.yaml ps
 ```
 
-В демо режима добавете и `-f docker/compose.demo.yaml`, защото той работи като отделен проект.
+В демо режима добавете и `-f deployments/docker/compose.demo.yaml`, защото той работи като отделен проект.
 
 След това отворете **http://localhost:5173**. Трябва да видите началната страница на Library Community.
 

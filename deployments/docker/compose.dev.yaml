@@ -19,7 +19,7 @@ services:
       # `pnpm start` in apps/docs/
       - DOCS_ORIGIN=http://localhost:3001
     volumes:
-      - ../apps/backend:/repo/apps/backend
+      - ../../apps/backend:/repo/apps/backend
       # Keeps the image's node_modules, built for Linux, from being hidden by the host's
       - /repo/apps/backend/node_modules
     depends_on:
@@ -32,7 +32,7 @@ services:
   # `docker compose run --rm --no-deps backend pnpm run db:rollback`
   migrate:
     build:
-      context: ..
+      context: ../..
       dockerfile: apps/backend/Dockerfile
       target: development
     # compose.demo.yaml adds the demo data
@@ -52,7 +52,7 @@ services:
       - jwt_secret
       - storage_secret_key
     volumes:
-      - ../apps/backend:/repo/apps/backend
+      - ../../apps/backend:/repo/apps/backend
       - /repo/apps/backend/node_modules
     depends_on:
       db:
@@ -77,18 +77,18 @@ services:
       # The API's address, as the browser reaches it. A trailing slash is dropped.
       - VITE_API_URL=http://localhost:3000
     volumes:
-      - ../apps/frontend:/repo/apps/frontend
+      - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules
       # `pnpm run api:generate` reads the contract. Only the file: the folder would hide the
       # packages that the image installed for it, and pnpm would install them again before every
       # script.
-      - ../packages/openapi/openapi.yaml:/repo/packages/openapi/openapi.yaml:ro
+      - ../../packages/openapi/openapi.yaml:/repo/packages/openapi/openapi.yaml:ro
 
   # The backend's tests: `docker compose run --rm backend-test`, or one project of them, e.g.
   # `docker compose run --rm backend-test pnpm run test:unit`
   backend-test:
     build:
-      context: ..
+      context: ../..
       dockerfile: apps/backend/Dockerfile
       target: development
     profiles: [test]
@@ -109,7 +109,7 @@ services:
       - source: test_storage_secret_key
         target: storage_secret_key
     volumes:
-      - ../apps/backend:/repo/apps/backend
+      - ../../apps/backend:/repo/apps/backend
       - /repo/apps/backend/node_modules
     depends_on:
       db-test:
@@ -155,13 +155,13 @@ services:
   # SameSite=Strict cookie, as in a browser on the host.
   e2e:
     build:
-      context: ..
+      context: ../..
       dockerfile: apps/frontend/Dockerfile
       target: e2e
     profiles: [test]
     network_mode: service:backend
     volumes:
-      - ../apps/frontend:/repo/apps/frontend
+      - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules
 
 secrets:

@@ -94,7 +94,7 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 
 The commands run in the backend container, whose environment has the connection settings, e.g. `docker compose exec backend pnpm run db:update`.
 
-The app doesn't run the migrations on startup. In development the `migrate` service of [compose.dev.yaml](../../../../docker/compose.dev.yaml) runs them before the app starts; in production, run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
+The app doesn't run the migrations on startup. In development the `migrate` service of [compose.dev.yaml](../../../../deployments/docker/compose.dev.yaml) runs them before the app starts; in production, run them before starting it. It checks that none is pending, and when one is, it logs its name and stops. A migration that the database has run but the folder doesn't have, e.g. after switching to an older branch, doesn't stop it.
 
 Knex knows an applied migration by its file name, and stops with "The migration directory is corrupt" when a name in `knex_migrations` has no file. Rename a migration that has run only together with its row in `knex_migrations`.
 
