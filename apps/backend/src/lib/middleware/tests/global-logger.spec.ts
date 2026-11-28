@@ -1,9 +1,14 @@
 import Koa, { type Middleware } from 'koa';
 import request from 'supertest';
-import { beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import { logger } from '../../logger.ts';
 import { globalExceptionHandler } from '../global-exception.ts';
-import { addToLogContext, getCurrentLogger, globalLogger } from '../global-logger.ts';
+import {
+  addToLogContext,
+  createGlobalLogger,
+  getCurrentLogger,
+  globalLogger,
+} from '../global-logger.ts';
 
 let written: MockInstance<typeof logger.write>;
 
@@ -96,6 +101,65 @@ describe('globalLogger', () => {
 
     expect(entryOf('Incoming GET request to /me')?.context).not.toHaveProperty('userId');
     expect(entryOf('Answered GET /me with 200')?.context).toMatchObject({ userId: 7 });
+  });
+});
+
+describe('globalLogger on /health', () => {
+  const probeIntervalMs = 10_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** An app answering `statuses`, with a logger of its own that counts no other test's answers. */
+  function healthApp(statuses: number[]) {
+    const app = new Koa();
+    app.use(createGlobalLogger());
+    app.use((ctx) => {
+      ctx.status = statuses.shift() ?? 204;
+    });
+    return app.callback();
+  }
+
+  async function probe(app: ReturnType<typeof healthApp>, times: number) {
+    for (let i = 0; i < times; i++) {
+      await request(app).get('/health');
+      vi.advanceTimersByTime(probeIntervalMs);
+    }
+  }
+
+  test('writes no entry for the requests of the first minute', async () => {
+    await probe(healthApp([]), 6);
+
+    expect(entries()).toEqual([]);
+  });
+
+  test('logs a minute of answers as one entry at info, at the next request', async () => {
+    await probe(healthApp([]), 7);
+
+    expect(entries()).toEqual([
+      expect.objectContaining({
+        level: 'info',
+        message: 'Answered 6 requests to /health in the last 60 s',
+        context: { path: '/health', answersByStatus: { 204: 6 } },
+      }),
+    ]);
+  });
+
+  test('logs the entry at error when one of the answers of its minute was a 503', async () => {
+    await probe(healthApp([204, 503]), 7);
+
+    expect(entries()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        context: { path: '/health', answersByStatus: { 204: 5, 503: 1 } },
+      }),
+    ]);
   });
 });
 
