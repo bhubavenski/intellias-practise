@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  # Без токена на Kubernetes в /run/secrets: тайните се монтират там само за четене и токенът няма
+  # къде да се монтира. Подът не говори с Kubernetes, така че токен не му трябва.
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    - name: migrate
+      image: library-community-backend:prod
+      imagePullPolicy: Never
+      command: ['pnpm', 'run', 'db:migrate']
+      env: &backend-env # същите env като на backend
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'postgres' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
+      volumeMounts: &secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: backend
+      image: library-community-backend:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *backend-env
+      volumeMounts: *secrets-mount
+  volumes:
+    - name: secrets
+      secret:
+        secretName: backend-secrets
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-data
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+  labels:
+    app: db
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: db
+      image: postgres:18
+      env:
+        - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/db_password }
+      ports:
+        - containerPort: 5432
+      readinessProbe:
+        exec:
+          command: ['pg_isready', '-U', 'postgres', '-d', 'postgres']
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 10
+      volumeMounts:
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+        # Postgres 18+ пази данните под /var/lib/postgresql
+        - { name: db-data, mountPath: /var/lib/postgresql }
+  volumes:
+    - name: secrets
+      secret:
+        secretName: backend-secrets
+        items:
+          - { key: db_password, path: db_password }
+    - name: db-data
+      persistentVolumeClaim:
+        claimName: db-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: storage-data
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage
+  labels:
+    app: storage
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: storage
+      image: library-community-storage:dev
+      imagePullPolicy: Never
+      env:
+        - { name: MINIO_ROOT_USER, value: library-community }
+        - { name: MINIO_ROOT_PASSWORD_FILE, value: /run/secrets/storage_secret_key }
+      ports:
+        - containerPort: 9000
+      readinessProbe:
+        httpGet:
+          path: /minio/health/live
+          port: 9000
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 10
+      volumeMounts:
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+        - { name: storage-data, mountPath: /data }
+  volumes:
+    - name: secrets
+      secret:
+        secretName: backend-secrets
+        items:
+          - { key: storage_secret_key, path: storage_secret_key }
+    - name: storage-data
+      persistentVolumeClaim:
+        claimName: storage-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage
+spec:
+  selector:
+    app: storage
+  ports:
+    - port: 9000
