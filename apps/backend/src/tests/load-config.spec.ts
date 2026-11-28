@@ -130,10 +130,12 @@ describe('loadConfig', () => {
     expect(() => loadConfigWith()).toThrow(/Missing secret "storage_secret_key"/);
   });
 
-  test('throws when the password secret is missing', () => {
+  test('throws when the password secret is missing, naming the file and where it looked', () => {
     fs.rmSync(path.join(secretsDir, 'db_password'));
 
-    expect(() => loadConfigWith()).toThrow(/Missing secret "db_password"/);
+    expect(() => loadConfigWith()).toThrow(
+      `Missing secret "db_password": no file found at ${secretsDir}/db_password. Check that the secrets are mounted in ${secretsDir}.`
+    );
   });
 
   test('throws when the JWT secret is missing', () => {
@@ -146,7 +148,9 @@ describe('loadConfig', () => {
     fs.rmSync(path.join(secretsDir, 'db_password'));
     fs.mkdirSync(path.join(secretsDir, 'db_password'));
 
-    expect(() => loadConfigWith()).toThrow(/is a directory, not a file/);
+    expect(() => loadConfigWith()).toThrow(
+      `Could not load secret "db_password": ${secretsDir}/db_password is a directory, not a file. Check that the secrets are mounted in ${secretsDir}.`
+    );
   });
 
   test('throws when the password secret is empty', () => {

@@ -15,19 +15,29 @@ The backend reads its configuration from environment variables, and its secrets 
 
 ### Environment variables
 
-The `environment:` of the `backend` service in [compose.yaml](../../docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. [compose.dev.yaml](../../docker/compose.dev.yaml) adds the development values, and its `backend-test` service sets the tests' own.
+The `environment:` of the `backend` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. [compose.dev.yaml](../../deployments/docker/compose.dev.yaml) adds the development values, and its `backend-test` service sets the tests' own. In Kubernetes, the `env:` of the backend's container sets the same variables, each value as a string (`'5432'`, not `5432`).
 
 ### Secrets
 
-Secrets are never environment variables. The backend reads each one from its file in `/run/secrets`, where Compose mounts the secrets:
+Secrets are never environment variables. The backend reads each one from its file in `/run/secrets`:
 
-- `db_password` is the database password, which Compose gives to PostgreSQL too.
+- `db_password` is the database password, which PostgreSQL gets too.
 - `jwt_secret` signs the access and refresh tokens.
 - `storage_secret_key` is MinIO's password, which the backend uses as its S3 secret key.
 
-Compose takes them from `docker/secrets/`, which git ignores, so each developer creates the files (see the [README](../../README.md#development)). The tests take theirs from `docker/test-secrets/`, which is committed. Each file holds only its value; surrounding whitespace is trimmed.
+Each file holds only its value; surrounding whitespace is trimmed. The app stops at startup when a file is missing or empty, or when the path is a directory, and the error names the file and the folder it looked in.
 
-The app stops at startup when a file is missing or empty, or when the path is a directory. Docker creates an empty directory there when the `file:` path of a secret in the Compose file doesn't exist; that path is relative to the `docker/` folder.
+The files get into `/run/secrets` in one of two ways:
+
+- **Docker Compose** mounts them from `deployments/docker/secrets/`, which git ignores, so each developer creates the files (see the [README](../../README.md#development)). The tests take theirs from `deployments/docker/test-secrets/`, which is committed. When the `file:` path of a secret in the Compose file doesn't exist, Docker mounts an empty directory in its place; that path is relative to the `deployments/docker/` folder.
+- **Kubernetes** mounts them from a `Secret` whose keys are the file names above, created from the same files and mounted as a volume at `/run/secrets`:
+  ```sh
+  kubectl create secret generic backend-secrets \
+    --from-file=db_password=deployments/docker/secrets/db-password.txt \
+    --from-file=jwt_secret=deployments/docker/secrets/jwt-secret.txt \
+    --from-file=storage_secret_key=deployments/docker/secrets/storage-secret-key.txt
+  ```
+  Kubernetes stores the values in base64 but writes them decoded into the files, so the backend reads them as they are. The backend's image is Alpine, where `/var/run` links to `/run`, so the service account token that Kubernetes mounts at `/var/run/secrets/kubernetes.io/serviceaccount` would land inside the same folder. The backend doesn't call the Kubernetes API, so its Pod sets `automountServiceAccountToken: false`.
 
 ## Scripts
 
@@ -66,7 +76,7 @@ The tests run with Vitest, in two projects:
 
 Each part of the code keeps its tests in a `tests/` folder next to it.
 
-The tests run in the `backend-test` service of [compose.dev.yaml](../../docker/compose.dev.yaml), against the test database and the tests' MinIO, which Compose starts first:
+The tests run in the `backend-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the test database and the tests' MinIO, which Compose starts first:
 
 ```sh
 docker compose run --rm backend-test

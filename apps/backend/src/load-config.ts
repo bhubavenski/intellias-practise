@@ -42,13 +42,13 @@ function readSecret(name: string, secretsDir: string): string {
 
   if (!fs.existsSync(secretPath)) {
     throw new Error(
-      `Missing secret "${name}": no file found at ${secretPath}. Check that the service lists it under "secrets:" in the Compose file.`
+      `Missing secret "${name}": no file found at ${secretPath}. Check that the secrets are mounted in ${secretsDir}.`
     );
   }
 
   if (!fs.statSync(secretPath).isFile()) {
     throw new Error(
-      `Invalid secret "${name}": ${secretPath} is a directory, not a file. Docker creates an empty directory when the path in the secret's "file:" entry does not exist on the host. That path is resolved relative to the directory of the Compose file, not the project root.`
+      `Could not load secret "${name}": ${secretPath} is a directory, not a file. Check that the secrets are mounted in ${secretsDir}.`
     );
   }
 
