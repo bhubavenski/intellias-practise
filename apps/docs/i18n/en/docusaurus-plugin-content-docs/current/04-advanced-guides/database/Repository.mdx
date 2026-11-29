@@ -31,7 +31,7 @@ Without a separate layer, this work falls on every service (`*.service.ts`) that
 
 This spreads database details through the application's logic. If a migration renames a constraint, the services that know the old name stop recognizing it, and the compiler notices nothing. The reader then gets a 500 instead of an answer that the name is taken.
 
-The repository layer keeps this knowledge in one place. Every repository is made by a function, for example `createUserRepo(db)`, which takes the database. It runs its queries through the helper methods that `createRepoHelpers(table)` gives it. They return an error that says in the application's words what happened, for example `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }`. PostgreSQL's codes and the constraint names stay in the layer.
+The repository layer keeps this knowledge in one place. Every repository is made by a function, for example `createUserRepo(db)`, which takes the database. It runs its queries through the helper method `run`, which `createRepoHelpers(table)` gives it, and returns an error of its module that says in the application's words what happened: a taken name comes back as `NAME_TAKEN`. PostgreSQL's codes and the constraint names stay in the layer.
 
 ```mermaid
 flowchart LR
@@ -48,10 +48,10 @@ flowchart LR
 
     subgraph after["With a repository layer"]
         direction TB
-        US2["user.service.ts<br/>DUPLICATE_KEY, key: name"]
-        PS2["post.service.ts<br/>INVALID_REF, key: repostOfId"]
-        IS2["image.service.ts<br/>IN_USE"]
-        BASE["createRepoHelpers<br/>PostgreSQL's codes<br/>and the constraint catalog"]
+        US2["user.service.ts<br/>NAME_TAKEN"]
+        PS2["post.service.ts<br/>NOT_REPOSTABLE"]
+        IS2["image.service.ts<br/>IMAGE_STILL_SHOWN"]
+        BASE["the repositories and createRepoHelpers<br/>PostgreSQL's codes<br/>and the constraint catalog"]
         PG2[("PostgreSQL")]
         US2 --> BASE
         PS2 --> BASE
@@ -67,8 +67,8 @@ A request from the browser passes through a controller, a service and a reposito
 ```mermaid
 flowchart TB
     C["Controller · auth.controller.ts<br/>409 USER_TAKEN"]
-    S["Service · user.service.ts<br/>NAME_TAKEN"]
-    R["Repository · user.repo.ts and repo-helpers.ts<br/>DUPLICATE_KEY, entity: user, key: name"]
+    S["Service · user.service.ts<br/>passes NAME_TAKEN on"]
+    R["Repository · user.repo.ts and repo-helpers.ts<br/>DUPLICATE_KEY on the column name → NAME_TAKEN"]
     D[("PostgreSQL<br/>23505, user_name_key")]
 
     C -->|calls| S
@@ -81,8 +81,8 @@ flowchart TB
 
 Each layer translates the error for the next one:
 
-- The repository runs the query and translates the database's error into an error of the table: which table it is and which key was violated.
-- The service applies the application's rules and translates the repository's error into an error of its own area, for example `NAME_TAKEN`.
+- The repository runs the query and translates the database's error into an error of its module: the layer tells it which key of the table was violated, and it picks the error, for example `NAME_TAKEN`.
+- The service applies the application's rules, and passes the repository's errors up or reacts to one of them.
 - The controller translates the service's error into an HTTP response, as the OpenAPI spec describes it.
 
 ## The main rule
@@ -93,7 +93,7 @@ Each layer translates the error for the next one:
 
 The application's logic, often called business logic, is the set of rules it keeps: a reader's name is unique, a repost can only be made of an existing post, and an image isn't deleted while it's a cover. When a write breaks such a rule, that's an expected case. Somewhere up the chain there's code that checks for exactly this error and chooses what to do, for example to answer with 409 and a message that the name is taken.
 
-Expected errors are returned as a value. The repositories' methods return a `Result` from the [neverthrow](https://github.com/supermacro/neverthrow) library: either `ok` with the query's result, or `err` with the error. This makes the errors part of the type the method returns: `userRepo.create` returns `Result<User, DuplicateKey<'email' | 'name'>>`. The service sees in the editor which errors it can get, and the exhaustive `switch` over the errors in the controller stops compiling until it handles each of them. A thrown error has no type, and nothing reminds the caller to handle it.
+Expected errors are returned as a value. The repositories' methods return a `Result` from the [neverthrow](https://github.com/supermacro/neverthrow) library: either `ok` with the query's result, or `err` with the error. This makes the errors part of the type the method returns: `userRepo.create` returns `Result<User, NameTaken | EmailTaken>`. The service sees in the editor which errors it can get, and the exhaustive `switch` over the errors in the controller stops compiling until it handles each of them. A thrown error has no type, and nothing reminds the caller to handle it.
 
 That's why the services work only with returned errors: everything that's returned is part of the application's rules, and everything that's thrown isn't.
 
@@ -108,7 +108,7 @@ The two kinds of errors differ like this:
 | | Expected error | Unexpected error |
 |---|---|---|
 | Example | A taken name or a reference to a deleted row | A lost connection, a query that took too long or a bug |
-| How it leaves the repository | Returned as `err` with a repository error | Thrown as an `Error`, with the driver's error in `cause` |
+| How it leaves the repository | Returned as `err` with an error of the module, for example `NAME_TAKEN` | Thrown as an `Error`, with the driver's error in `cause` |
 | Who handles it | The service and the controller, case by case | The global handler: writes it to the log and answers 500 |
 
 ### Which errors are expected
@@ -128,32 +128,33 @@ This split is a decision, not a limit of the layer: any error can become expecte
 
 ## How an error travels
 
-The repository doesn't catch errors itself: it passes every query as a function to one of the helper methods `write` and `run`, which it gets from `createRepoHelpers(table)`. The helper runs the query, and if it fails, handles the error in four steps:
+The repository doesn't catch errors itself: it passes every query as a function to the helper method `run`, which it gets from `createRepoHelpers(table)`, together with its error handlers in `errorHandlers`. `run` runs the query, and if it fails, handles the error in four steps:
 
-1. It gives the error a type that doesn't depend on the table, for example `DUPLICATE_KEY` for code `23505`. `db-error.ts` does this.
-2. It checks whether it has a handler for that type. `write` has handlers for a taken unique value and for a foreign key that points to a missing row, while `run` has only the handlers the repository gives it.
-3. If there's a handler, it builds the repository's error, and the helper returns it as `err`. To name the key, the handler looks the violated constraint up in the [constraint catalog](#how-the-repository-knows-the-keys).
-4. If there's no handler, the helper throws an error, which reaches the global handler.
+1. It gives the error a type that doesn't depend on the table, for example `DUPLICATE_KEY` for code `23505`. `normalizeDbError` in `db-error.ts` does this.
+2. It says what the error means for the repository's table. For a violated key, `toDbTableError` in `db-error.ts` looks the constraint up in the [constraint catalog](#how-the-repository-knows-the-keys) and adds its column, for example `{ type: 'DUPLICATE_KEY', column: 'name' }`. If the catalog doesn't tie the constraint to the table, the error is thrown.
+3. It gives the error to the handler for its type. The handler returns an error of the module, for example `NAME_TAKEN`, and `run` returns it as `err`.
+4. If the method has no handler for that type, or the handler returns `undefined`, `run` throws an error, which reaches the global handler.
 
 ```mermaid
 flowchart TD
     SVC["Service<br/>calls a repository method"]
-    REPO["Repository<br/>passes the query to a helper"]
-    BASE["repo-helpers.ts<br/>write or run"]
+    REPO["Repository<br/>passes the query and its handlers to run"]
+    BASE["repo-helpers.ts<br/>run"]
     PG[("PostgreSQL")]
     OK(["ok with the result → the service"])
-    DBERR["db-error.ts<br/>PostgreSQL code → the error's type"]
-    Q{"Does the helper have<br/>a handler for this type?"}
-    MAPPER["entity-error-mapper.ts<br/>finds the key in the constraint catalog"]
-    ERR(["err → the service → the controller"])
+    DBERR["db-error.ts · normalizeDbError<br/>PostgreSQL code → the error's type"]
+    TABLE["db-error.ts · toDbTableError<br/>finds the column in the constraint catalog"]
+    Q{"Does the method's handler<br/>return an error of the module?"}
+    ERR(["err with the module's error → the service → the controller"])
     THROW["throws an Error,<br/>the driver's error is in cause"]
     GLOBAL(["global-exception.ts<br/>writes to the log and answers 500"])
 
     SVC --> REPO --> BASE --> PG
     PG -->|success| OK
-    PG -->|failure| DBERR --> Q
-    Q -->|yes| MAPPER --> ERR
-    Q -->|no| THROW --> GLOBAL
+    PG -->|failure| DBERR --> TABLE --> Q
+    TABLE -->|the constraint isn't on the table| THROW
+    Q -->|yes| ERR
+    Q -->|"no handler, or it returns undefined"| THROW --> GLOBAL
 ```
 
 ## Example: signing up with a taken name
@@ -175,18 +176,19 @@ sequenceDiagram
     Users->>Repo: create
     Repo->>PG: INSERT INTO user
     PG-->>Repo: error 23505, constraint user_name_key
-    Repo-->>Users: err DUPLICATE_KEY, key name
+    Note over Repo: DUPLICATE_KEY on the column name → NAME_TAKEN
+    Repo-->>Users: err NAME_TAKEN
     Users-->>Auth: err NAME_TAKEN
     Auth-->>Ctrl: err NAME_TAKEN
     Ctrl-->>Reader: 409 USER_TAKEN
 ```
 
-The error names the **key** that was violated: the column or columns a constraint guards. A unique key doesn't allow two equal values, and a foreign key points to a row in another table. The `user` table has two unique keys, `name` and `email`, and two foreign ones, `avatarImageId` and `coverImageId`. A key of several columns is named by their names joined with `_`, for example the unique key `userId_bookId` of `book_review`.
+The layer tells the repository which **key** was violated: the column or columns a constraint guards. A unique key doesn't allow two equal values, and a foreign key points to a row in another table. The `user` table has two unique keys, `name` and `email`, and two foreign ones, `avatarImageId` and `coverImageId`. A key of several columns is named by their names joined with `_`, for example the unique key `userId_bookId` of `book_review`.
 
 Each layer does its part:
 
-1. `create` in `user.repo.ts` writes the new reader with `write`. The write sets no images, so the method leaves out the foreign keys and can only return `DuplicateKey<'email' | 'name'>`. For a taken name it returns `err({ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause })`.
-2. `createUser` in `user.service.ts` picks its own error by `key`: for `name` it returns `NAME_TAKEN`. For `email` it first checks whether the name is taken too, because PostgreSQL reports only one of the violated constraints and doesn't promise which. `register` in `auth.service.ts` passes the error up unchanged.
+1. `create` in `user.repo.ts` writes the new reader. Its handlers come from `mapCreateErrors()` in the same file: for a `DUPLICATE_KEY` on the column `name` it returns `NAME_TAKEN`, and on the column `email` it returns `EMAIL_TAKEN`. PostgreSQL reports only one of the violated constraints and doesn't promise which, so after `EMAIL_TAKEN` the method checks whether the name is taken too.
+2. `createUser` in `user.service.ts` and `register` in `auth.service.ts` pass the error up unchanged.
 3. `auth.controller.ts` answers `NAME_TAKEN` and `EMAIL_TAKEN` alike, with 409 `USER_TAKEN`, so that the client can't tell which value is taken. The reason stays in the log.
 
 Along the way, each stage drops a database detail that the next one doesn't use:
@@ -194,12 +196,12 @@ Along the way, each stage drops a database detail that the next one doesn't use:
 | Stage | Where it's built | Example |
 |---|---|---|
 | Driver error | `pg` | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
-| The error's type | `db-error.ts` | `{ type: 'DUPLICATE_KEY', error }` |
-| Repository error | `entity-error-mapper.ts` | `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name', cause }` |
-| Service error | `user.service.ts` | `{ type: 'NAME_TAKEN' }` |
+| The error's type | `normalizeDbError` in `db-error.ts` | `{ type: 'DUPLICATE_KEY', error }` |
+| The table's error | `toDbTableError` in `db-error.ts` | `{ type: 'DUPLICATE_KEY', column: 'name', error }` |
+| The module's error | `mapCreateErrors()` in `user.repo.ts` | `{ type: 'NAME_TAKEN' }` |
 | HTTP response | `auth.controller.ts` | `409 { code: 'USER_TAKEN', message: 'User with this name or email already exists' }` |
 
-The compiler guards against a missed case, because the `switch` over `key` in `user.service.ts` is exhaustive. If a migration adds a new unique key to `user`, `key` gets a new possible value, and the service stops compiling until it handles it.
+The compiler guards against a missed case, because the `switch` over `column` in `mapCreateErrors()` is exhaustive. If a migration adds a new unique key to `user`, `column` gets a new possible value, and the repository stops compiling until it handles it.
 
 ## How the repository knows the keys
 
@@ -209,33 +211,32 @@ PostgreSQL reports the name of the violated constraint, but not the column it's 
 flowchart LR
     MIG["Migrations"] -->|pnpm run db:update| PG[("PostgreSQL")]
     PG -->|generates| CAT["constraints.generated.ts<br/>user_name_key: table user,<br/>unique key, column name"]
-    CAT -->|at compile time| TYPES["The type of user's keys<br/>'email' or 'name'"]
-    CAT -->|on an error| KEY["user_name_key → key: 'name'"]
+    CAT -->|at compile time| TYPES["The type of user's columns<br/>'email' or 'name'"]
+    CAT -->|on an error| KEY["user_name_key → column: 'name'"]
 ```
 
 The catalog serves the layer in two ways:
 
-- **At compile time**, the types of the keys are derived from it. That's why `write` in the repository of `user` can only return `DuplicateKey<'email' | 'name'>`, and a key the table doesn't have doesn't compile.
+- **At compile time**, the types of the keys are derived from it. That's why the `DUPLICATE_KEY` handler in the repository of `user` only gets `column: 'email' | 'name'`, and a `case` for a key the table doesn't have doesn't compile.
 - **On an error**, the layer looks the constraint's name up in the catalog and finds its table and columns: `user_name_key` is the unique key `name` of `user`.
 
 The constraint's name isn't split into parts, because a table or a column can contain `_`. From `user_profile_user_id_key`, for example, you can't tell whether the key is `user_id` of `user_profile` or `profile_user_id` of `user`. PostgreSQL also cuts long names at 63 characters. So the layer doesn't depend on how the constraints are named, only on the catalog being up to date.
 
 :::warning
-Generate the catalog again after every migration that adds, removes or renames a constraint, as described in [A new migration](./Migrations.mdx#a-new-migration). If the catalog knows none of a table's unique keys, `write` has no handler for a taken value and throws the error, so the reader gets a 500. If it misses only some of the keys, the error comes back with `key: undefined`, and a warning appears in the log.
+Generate the catalog again after every migration that adds, removes or renames a constraint, as described in [A new migration](./Migrations.mdx#a-new-migration). If the catalog doesn't know the violated constraint, the error is thrown even when the method has a handler for it, so the reader gets a 500, and a warning appears in the log. The test `constraint-catalog.int.spec.ts`, which runs the catalog's query on the test database, fails as long as the committed catalog doesn't match the migrated database.
 :::
-
-That's why the service always handles the `key: undefined` case too. `user.service.ts`, for example, then checks whether the name is taken, as it does for `key: 'email'`.
 
 ## How to write a repository
 
 `apps/backend/src/features/user/user.repo.ts` is a complete example. Every repository follows these rules:
 
 - The repository is a function, for example `createUserRepo(db)`, which takes the database and returns an object with the repository's methods. The app calls it in `create-app.ts` with the database, and in a transaction it gets the transaction itself.
-- The function passes its table's name to `createRepoHelpers`, for example `createRepoHelpers('user')`. From it, the layer knows which table the errors are on and which keys they can name. This is the only required part. The call gives the repository the helper methods `write` and `run`, and `errors`, which builds the errors.
+- The function passes its table's name to `createRepoHelpers`, for example `createRepoHelpers('user')`. From it, the layer knows which table the errors are on and which columns it can name. This is the only required part. The call gives the repository the helper method `run`.
 - The queries are written with Kysely through the `db` that the function got.
-- Every query is passed as a function to a helper, which returns a `Result`. The value is shaped for the service with `.map`.
-- The keys aren't listed by hand, because the helpers read them from the constraint catalog.
-- The methods are written as methods of the returned object, and the inner queries as `function` declarations under the `return`. The helpers put the calling function's name in their messages, and an arrow function has no such name. When a helper is called inside an arrow function, for example in `transaction(db, (trx) => run(…))`, pass it `{ debugLabel }`.
+- Every query is passed as a function to `run`, which returns a `Result`. The value is shaped for the service with `.map`.
+- Every call of `run` gets its error handlers in `errorHandlers`, as described in [Error handlers](#error-handlers). A query that returns no errors passes `{ errorHandlers: {} }`.
+- The keys aren't listed by hand: the type of the columns the handlers get is derived from the constraint catalog.
+- The methods are written as methods of the returned object, and the inner queries as `function` declarations under the `return`. `run` puts the calling function's name in its messages, and an arrow function has no such name. When `run` is called inside an arrow function, for example in `transaction(db, (trx) => run(…))`, pass it `{ debugLabel }`.
 - The module exports the function. `create-app.ts` makes the repository with it, for example `createUserRepo(db)`, and passes it to the service when it's created.
 
 The shortest repository looks like this:
@@ -246,64 +247,54 @@ export function createTagRepo(db: Kysely<DB>) {
 
   return {
     findById(tagId: number) {
-      return run(() =>
-        db.selectFrom('tag').select(['id', 'name']).where('id', '=', tagId).executeTakeFirst()
+      return run(
+        () =>
+          db.selectFrom('tag').select(['id', 'name']).where('id', '=', tagId).executeTakeFirst(),
+        { errorHandlers: {} }
       );
     },
   };
 }
 ```
 
-### `write` or `run`
+### Error handlers
 
-`createRepoHelpers` gives two helpers, which differ in the errors they return:
+`run(operation, { errorHandlers })` returns as `err` only what the handlers return, and throws every other error. Each handler is for one type of error, and gets the error as the repository's table sees it:
 
-| Helper | For | Returns as `err` | Other errors |
-|---|---|---|---|
-| `write` | `INSERT` and `UPDATE` | `DUPLICATE_KEY` and `INVALID_REF`, only for the keys the table has | thrown |
-| `run` | `SELECT`, `DELETE` and everything else | only the types you gave a handler for in `handlers` | thrown |
+| Type | When | The handler also gets |
+|---|---|---|
+| `DUPLICATE_KEY` | A unique value of the table is already taken. | `column`: the unique key, for example `'name'` |
+| `FOREIGN_KEY_VIOLATION` | A foreign key of the table points to a row that's missing. | `column`: the foreign key, for example `'repostOfId'` |
+| `STILL_REFERENCED` | The row being deleted is still needed by a row of another table, whose foreign key points to it. | `referencedBy`: the other table, for example `'post'` |
 
-Without handlers, `run` never returns an error. That's enough for a `SELECT`, which changes no data and can't violate a constraint, and for a `DELETE` that nothing blocks.
+Every type also has `error`, the driver's original error. It's for the log only: don't make decisions based on it, and never put it in the module's error, because its `detail` field holds values from the row.
 
-### Narrowing the keys
+The two foreign key types describe the same PostgreSQL error from its two sides. The column `post.coverImageId`, for example, points to `image`:
 
-When a method can violate only some of the keys, name them in `write`'s `unique` and `references`. This narrows the error's type too:
+- If a post is written with an image that's missing, it violates `post_cover_image_fkey`, a key of `post` itself. The posts' repository gets `FOREIGN_KEY_VIOLATION` with `column: 'coverImageId'`.
+- If an image that a post still shows is deleted, the same key is violated, but the images' repository sees it from the other side: `STILL_REFERENCED` with `referencedBy: 'post'`.
 
-- `updateEmail` in `user.repo.ts` changes only the email, so it passes `{ unique: ['email'] }` and can only return `DuplicateKey<'email'>`.
-- `create` in the same file writes no images, so it passes `{ references: [] }`, and its error type has no `INVALID_REF`.
+A foreign key of a table to itself, for example a comment's `parentCommentId`, is a `FOREIGN_KEY_VIOLATION`.
 
-`unique` and `references` accept only the table's real keys, so a misspelled name doesn't compile.
+Each method's handlers are returned by a function after the repository's function, named after the operation, for example `mapCreateErrors()` in `user.repo.ts`. It returns them with `satisfies DbErrorHandlers<'user'>`. A handler makes a `switch` over `column`, with a `case` for each key and a `default` that assigns the value to `never`, and returns a constant from `<module>.errors.ts`, for example `NAME_TAKEN`.
+
+If the method doesn't expect a key, the handler returns `undefined` for it, and `run` throws the error. `updateEmail` in `user.repo.ts`, for example, changes only the email, so in `mapUpdateEmailErrors()` the case `name` returns `undefined`.
+
+The compiler checks the handlers against the constraint catalog:
+
+- The method's error type is what its handlers return: `updateEmail` can only return `EmailTaken`.
+- A handler for an error the table can't have, for example `DUPLICATE_KEY` on a table without unique keys, doesn't compile.
+- A `case` for a key the table doesn't have doesn't compile, and a new key of the table stops the `switch` from compiling until it gets its own `case`.
+
+With `{ errorHandlers: {} }`, `run` never returns an error. That's enough for a `SELECT`, which changes no data and can't violate a constraint, and for a `DELETE` that nothing blocks.
 
 ### An error on delete
 
-A `DELETE` returns an error only when another row still points to the deleted one through a foreign key with `RESTRICT`. With `CASCADE` and `SET NULL` the delete goes through (see [What happens on delete](./Schema.mdx#what-happens-on-delete)). To return this error, the method gives `run` a handler that builds it with `errors`. This is how `image.repo.ts` keeps an image from being deleted while it's an avatar or a cover:
-
-```ts
-delete(id: string) {
-  return run(
-    () => db.deleteFrom('image').where('id', '=', id).execute(),
-    { handlers: { FOREIGN_KEY_VIOLATION: (e) => errors.toInUse(e.error) } }
-  );
-},
-```
-
-`errors` builds the repository's errors for its table and finds the key in the catalog. `write` uses it on its own, and in `run` you call it in the handler.
+A `DELETE` gets `STILL_REFERENCED` only when another row still points to the deleted one through a foreign key with `RESTRICT`. With `CASCADE` and `SET NULL` the delete goes through (see [What happens on delete](./Schema.mdx#what-happens-on-delete)). This is how `delete` in `image.repo.ts` keeps an image from being deleted while it's an avatar or a cover: its handler from `mapDeleteErrors()` returns `IMAGE_STILL_SHOWN` on `STILL_REFERENCED`.
 
 ### The errors a service gets
 
-A service can get three kinds of errors from a repository:
-
-| Error | When | Extra field |
-|---|---|---|
-| `DUPLICATE_KEY` | A unique value is already taken. | `key`: the unique key, for example `'name'` |
-| `INVALID_REF` | On `INSERT` or `UPDATE`, a foreign key points to a row that's missing. | `key`: the foreign key, for example `'repostOfId'` |
-| `IN_USE` | On `DELETE`, another row still points to the deleted one. | `by`: the table that points to it |
-
-Each of them also has `entity`, the table, and `cause`, the driver's original error. `cause` is for the log only: don't make decisions based on it, and never send it to the client, because its `detail` field holds values from the row.
-
-`key` and `by` can be `undefined` when the catalog isn't up to date or the violated key isn't one the method expects. So always handle that case too.
-
-An example of `INVALID_REF` is a repost of a post that its author deletes right between the check and the write. `createPost` in `post.service.ts` recognizes the case by `key: 'repostOfId'` and answers that the post can't be reposted.
+A service gets errors of the module from the repository, and passes them on or reacts to one of them, without seeing a database error. An example is a repost of a post that its author deletes right between the check and the write: `mapCreateErrors()` in `post.repo.ts` turns a `FOREIGN_KEY_VIOLATION` on the column `repostOfId` into `NOT_REPOSTABLE`, and `createPost` in `post.service.ts` returns it unchanged.
 
 ## Transactions
 
@@ -359,21 +350,17 @@ Any database error can become expected if there's a case where the caller can re
 - A serialization failure (code `40001`) in a `SERIALIZABLE` transaction can become a signal to run the transaction again.
 - A query that took too long (code `57014`) can become a 503 response that asks the client to try again later.
 
-The change touches up to four files in `apps/backend/src/lib/repo/`. For a violated `CHECK`, the steps are these:
+The change touches up to three places. For a violated `CHECK`, the steps are these:
 
-1. In `db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`.
-2. In `repo-error.ts`, add the error the service will see, for example `InvalidValue` with the key it's on. Add it to `RepoError` and export it from `index.ts`.
-3. In `entity-error-mapper.ts`, add a method that builds it, for example `toInvalidValue`. The catalog is needed only when the error names a key. It lists only unique and foreign keys, so for `CHECK` constraints you also have to extend its generator, `apps/backend/src/db/scripts/generate-constraints.script.ts`.
-4. In `repo-helpers.ts`, add a handler to `write` if any write can get the error.
-
-If only some methods need the error, skip the fourth step: they return it through `run`, with a handler that calls the new method of `errors`.
+1. In `apps/backend/src/lib/repo/db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the handlers as it is, so the repositories' methods can already handle it.
+2. If the handler needs to know the column, as with `DUPLICATE_KEY`, the catalog has to list `CHECK` constraints too. Extend its query in `apps/backend/src/db/constraint-catalog.ts`, the `Constraint` type in `constraints.ts` and `toDbTableError` in `db-error.ts`. A serialization failure and a query that took too long have no column, so they skip this step.
+3. In the module, add the error to `<module>.errors.ts`, for example `INVALID_RATING`, and return it from a handler for the new type in the method's `map<Operation>Errors()`.
 
 ## Logs
 
 The layer writes a warning to the log when the code and the schema disagree or a query is slow:
 
-- The violated constraint is missing from the catalog. Usually a migration added or renamed it without the catalog being generated again after it.
-- The violated constraint's key isn't one the method expects in `unique`, `references` or its handler.
+- The violated constraint is missing from the catalog. Usually a migration added or renamed it without the catalog being generated again after it. The error is then thrown.
 - A failed query has no label, because the layer didn't detect the calling method's name. Usually the method is an arrow function property: make it a regular method or pass `{ debugLabel }` to the helper.
 - A query took longer than `SLOW_QUERY_MS` milliseconds, which is set in [Configuration](../../02-getting-started/configuration.mdx#environment-variables).
 
@@ -384,4 +371,4 @@ At the `debug` level, the layer also logs every rolled-back transaction. Thrown 
 The layer has the following limitations:
 
 - **Violated `NOT NULL` and `CHECK` constraints are always thrown.** This is acceptable as long as the request's validation checks the same rules before the write: then such an error means a bug. If a rule can only be checked in the database, make the error expected, as described in [A new expected error](#a-new-expected-error).
-- **Primary keys aren't in the catalog.** A duplicate primary key is thrown, and if the table also has unique keys, it comes back as `DUPLICATE_KEY` with `key: undefined`. This is acceptable for keys that the database or the application creates, like `user.id` and `image.id`, because a duplicate of them means a bug. When a primary key is made of values the reader chooses, remove the repeats before the write, as is done with the tags and authors in a reader's interests.
+- **Primary keys aren't in the catalog.** A duplicate primary key is always thrown, and the warning about a missing constraint appears in the log. This is acceptable for keys that the database or the application creates, like `user.id` and `image.id`, because a duplicate of them means a bug. When a primary key is made of values the reader chooses, remove the repeats before the write, as is done with the tags and authors in a reader's interests.

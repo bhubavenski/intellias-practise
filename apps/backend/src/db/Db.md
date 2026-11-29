@@ -22,7 +22,8 @@
 | [generated/constraints.generated.ts](./generated/constraints.generated.ts) | by [generate-constraints.script.ts](./scripts/generate-constraints.script.ts) | Every unique and foreign key, by name. |
 | [generated/open-library-authors.generated.json](./generated/open-library-authors.generated.json), [generated/open-library-books.generated.json](./generated/open-library-books.generated.json) | by [fetch-open-library-authors.script.ts](./scripts/fetch-open-library-authors.script.ts) and [fetch-open-library-books.script.ts](./scripts/fetch-open-library-books.script.ts) | The authors and the books that the seeds load. |
 | [scripts/](./scripts/) | no | The generators and what they need: the three `*.script.ts` files, the code that picks authors and books out of Open Library's answers, and the list of books to leave out. |
-| [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `keysOf`, `UniqueKeysOf`, `ReferenceKeysOf`. |
+| [constraint-catalog.ts](./constraint-catalog.ts) | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
+| [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `UniqueKeysOf`, `ReferenceKeysOf`, `ReferencingTablesOf`. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
 | [seeds/](./seeds/) | no | The data that the app needs in the tables, one seed per table. The authors and the books come from the generated JSON files. |
 | [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since the seed runner runs every file of a seeds directory. |
@@ -62,17 +63,28 @@ Besides the constraints, it lists the unique indexes that no constraint owns, su
 
 ### Why it exists
 
-When a write violates a unique or foreign key, Postgres reports the name of the violated constraint, but not the column it's on. The name is either built by Postgres from the table and the columns (`user_name_key`), or given explicitly in the migration. The catalog turns it back into the table and the columns, so the repo layer can return `{ type: 'DUPLICATE_KEY', entity: 'user', key: 'name' }` instead of a bare "something is taken". [Entity-Error-Mapper.md](../lib/repo/Entity-Error-Mapper.md#why-it-needs-the-constraint-catalog) explains why neither the name alone nor the error's text is enough.
+When a write violates a unique or foreign key, Postgres reports the name of the violated constraint, but not the column it's on. The name is either built by Postgres from the table and the columns (`user_name_key`), or given explicitly in the migration. The catalog turns it back into the table and the columns, so the repo layer can tell a repo `{ type: 'DUPLICATE_KEY', column: 'name' }` instead of a bare "something is taken", and the user repo returns `NAME_TAKEN`.
 
-Generating the catalog, instead of keeping a hand-written map, keeps it in step with the migrations. In addition, `satisfies` in `constraints.ts` checks every table and column in it against `DB`.
+The driver error has no other field that names the column reliably:
+
+| Field of the driver error | Example                               | Usable for the column?                                                |
+| ------------------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `constraint`              | `'user_name_key'`                     | yes: a stable name                                                    |
+| `table`                   | `'user'`                              | no: the repo knows its table anyway                                   |
+| `column`                  | –                                     | no: Postgres sets it only for NOT NULL violations                     |
+| `detail`                  | `'Key (name)=(ivan) already exists.'` | no: it's translated to the server's language, and it holds row values |
+
+Splitting the name instead (`user_name_key` → table `user`, column `name`) would break as soon as a name doesn't follow Postgres's default pattern (a name given in the migration), a table or column contains `_` (is `user_profile_user_id_key` on `user_profile.user_id` or on `user.profile_user_id`?), or Postgres cut a long name at 63 characters. So the design doesn't depend on how constraints are named, only on the catalog being regenerated after every migration, with `pnpm run db:types`.
+
+Generating the catalog, instead of keeping a hand-written map, keeps it in step with the migrations. In addition, `satisfies` in `constraints.ts` checks every table and column in it against `DB`, and the integration test [constraint-catalog.int.spec.ts](./tests/constraint-catalog.int.spec.ts) fails when the committed catalog differs from the one the migrated test database gives.
 
 ### What reads it
 
 | Export of [constraints.ts](./constraints.ts) | Used by | For |
 |---|---|---|
-| `findConstraint(name)` | [entity-error-mapper.ts](../lib/repo/entity-error-mapper.ts) | the constraint a driver error names |
-| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | [repo-helpers.ts](../lib/repo/repo-helpers.ts), the mapper | the keys a table's errors can name, as types: `UniqueKeysOf<'user'>` is `'email' \| 'name'` |
-| `keysOf(table, kind)` | [repo-helpers.ts](../lib/repo/repo-helpers.ts) | the same keys at runtime: `keysOf('user', 'unique')` is `['email', 'name']` |
+| `findConstraint(name)` | `toDbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the constraint a driver error names |
+| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | `DbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the `column` that a repo's error handlers can get, as a type: `UniqueKeysOf<'user'>` is `'email' \| 'name'` |
+| `ReferencingTablesOf<T>` | `DbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the tables whose foreign keys point to `T`, which `STILL_REFERENCED` names: `ReferencingTablesOf<'image'>` is `'post' \| 'user'` |
 
 A key is the constraint's column, or for a composite constraint its columns joined with `_` (`'orgId_handle'`).
 
@@ -122,12 +134,9 @@ Apart from the seeds' own tests, the integration tests don't run the seeds: a te
 
 1. Write the migration and run `pnpm run db:update`.
 2. Commit the migration together with the regenerated files.
-3. Run `pnpm exec tsc --noEmit`. Code that uses something the migration removed stops compiling, e.g. a query on a dropped column, or a `unique: [...]` option naming a key that no longer exists.
-
-The repos need no update by hand: their keys follow the catalog.
+3. Run `pnpm exec tsc --noEmit`. Code that uses something the migration removed stops compiling, e.g. a query on a dropped column, or a `case` in a repo's error handler for a key that no longer exists. A new unique or foreign key stops every error handler that switches over that kind of key of its table from compiling, until the handler has a `case` for the new key.
 
 ## See also
 
 - [Repo.md](../lib/repo/Repo.md): the repo layer, which builds on this folder
-- [Entity-Error-Mapper.md](../lib/repo/Entity-Error-Mapper.md): how the catalog turns a driver error into a `RepoError`
 - [Knex migrations](https://knexjs.org/guide/migrations.html) and [kysely-codegen](https://github.com/RobinBlomberg/kysely-codegen)
