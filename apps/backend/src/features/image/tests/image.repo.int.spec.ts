@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
+import { IMAGE_STILL_SHOWN, OWNER_NOT_FOUND } from '../image.errors.ts';
 import type { StoredImage } from '../image.schemas.ts';
 import { imageRepo, userRepo } from '../../../../test/repos.ts';
 
@@ -27,10 +28,10 @@ test('finds no image for an id nobody has', async () => {
   expect((await imageRepo.findById(randomUUID()))._unsafeUnwrap()).toBeUndefined();
 });
 
-test('returns INVALID_REF on ownerId for an owner that does not exist', async () => {
+test('returns OWNER_NOT_FOUND for an owner that does not exist', async () => {
   const result = await imageRepo.create(makeStoredImage(ownerId + 1));
 
-  expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'ownerId' });
+  expect(result._unsafeUnwrapErr()).toEqual(OWNER_NOT_FOUND);
 });
 
 test('deletes an image', async () => {
@@ -42,7 +43,7 @@ test('deletes an image', async () => {
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toBeUndefined();
 });
 
-test("returns IN_USE by post for a post's cover, and keeps it", async () => {
+test("returns IMAGE_STILL_SHOWN for a post's cover, and keeps it", async () => {
   const image = makeStoredImage(ownerId);
   await imageRepo.create(image);
   const { id: contentId } = await db
@@ -57,7 +58,7 @@ test("returns IN_USE by post for a post's cover, and keeps it", async () => {
 
   const result = await imageRepo.delete(image.id);
 
-  expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'IN_USE', by: 'post' });
+  expect(result._unsafeUnwrapErr()).toEqual(IMAGE_STILL_SHOWN);
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toEqual(image);
 });
 
@@ -70,14 +71,14 @@ test("deleting a user deletes their images' rows", async () => {
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toBeUndefined();
 });
 
-test("returns IN_USE by user for a user's avatar, and keeps it", async () => {
+test("returns IMAGE_STILL_SHOWN for a user's avatar, and keeps it", async () => {
   const image = makeStoredImage(ownerId);
   await imageRepo.create(image);
   await db.updateTable('user').set('avatarImageId', image.id).where('id', '=', ownerId).execute();
 
   const result = await imageRepo.delete(image.id);
 
-  expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'IN_USE', by: 'user' });
+  expect(result._unsafeUnwrapErr()).toEqual(IMAGE_STILL_SHOWN);
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toEqual(image);
 });
 

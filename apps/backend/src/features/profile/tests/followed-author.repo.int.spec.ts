@@ -3,6 +3,8 @@ import { insertAuthors } from '../../../../test/authors.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { Author } from '../../author/index.ts';
 import { authorRepo, followedAuthorRepo, userRepo } from '../../../../test/repos.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { UNKNOWN_AUTHOR } from '../profile.errors.ts';
 
 let userId: number;
 let martin: Author;
@@ -32,18 +34,18 @@ describe('replaceForUser, then findByUser', () => {
     expect(await followedBy(userId)).toEqual([beck]);
   });
 
-  test('returns INVALID_REF on userId for a user that does not exist', async () => {
+  test('returns USER_NOT_FOUND for a user that does not exist', async () => {
     const result = await followedAuthorRepo.replaceForUser(userId + 1, [martin.id]);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'userId' });
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 
-  test('returns INVALID_REF on authorId, and keeps the old authors, for an id that is no author’s', async () => {
+  test('returns UNKNOWN_AUTHOR, and keeps the old authors, for an id that is no author’s', async () => {
     await followedAuthorRepo.replaceForUser(userId, [martin.id]);
 
     const result = await followedAuthorRepo.replaceForUser(userId, [beck.id, beck.id + 100]);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'authorId' });
+    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_AUTHOR);
     expect(await followedBy(userId)).toEqual([martin]);
   });
 });

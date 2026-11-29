@@ -3,6 +3,8 @@ import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import { userFollowRepo, userRepo } from '../../../../test/repos.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { UNKNOWN_USER } from '../profile.errors.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -44,10 +46,16 @@ describe('follow, then findCounts', () => {
     expect((await countsOf(mariaId, ivanId)).followerCount).toBe(1);
   });
 
-  test('returns INVALID_REF on followedId for an id that is no user’s', async () => {
+  test('returns UNKNOWN_USER for an id that is no user’s', async () => {
     const result = await userFollowRepo.follow(ivanId, petarId + 1);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'followedId' });
+    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_USER);
+  });
+
+  test('returns USER_NOT_FOUND for a follower who does not exist', async () => {
+    const result = await userFollowRepo.follow(petarId + 1, ivanId);
+
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 
   test('throws for a user who follows themself, which the table does not allow', async () => {

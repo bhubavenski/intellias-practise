@@ -13,17 +13,7 @@ export function findConstraint(name: string | undefined): Constraint | undefined
     : undefined;
 }
 
-export function keysOf<T extends TableName, K extends Constraint['kind']>(
-  table: T,
-  kind: K
-): readonly KeysOf<T, K>[] {
-  const all: readonly Constraint[] = Object.values(constraints);
-  return all
-    .filter((constraint) => constraint.table === table && constraint.kind === kind)
-    .map((constraint) => constraint.columns.join('_') as KeysOf<T, K>);
-}
-
-/** `never` when the table has no such constraint, which leaves that error out of `write`'s type. */
+/** `never` when the table has no such constraint, which leaves that error out of its handlers. */
 export type KeysOf<T extends TableName, K extends Constraint['kind']> = JoinColumns<
   ConstraintOf<T, K>['columns']
 >;
@@ -32,7 +22,13 @@ export type UniqueKeysOf<T extends TableName> = KeysOf<T, 'unique'>;
 
 export type ReferenceKeysOf<T extends TableName> = KeysOf<T, 'foreign'>;
 
-type Constraint = {
+/** The tables whose foreign keys point to `T`; `never` when none does. */
+export type ReferencingTablesOf<T extends TableName> = Extract<
+  (typeof constraints)[keyof typeof constraints],
+  { kind: 'foreign'; references: T }
+>['table'];
+
+export type Constraint = {
   [T in TableName]: {
     table: T;
     kind: 'unique' | 'foreign';

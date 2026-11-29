@@ -1,6 +1,7 @@
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { IDEMPOTENCY_KEY_TAKEN, IMAGE_IN_USE } from '../post.errors.ts';
 import type { PostForPermissionCheck } from '../post.repo.ts';
 import type {
   FeedPeriod,
@@ -75,10 +76,6 @@ function makePostForPermissionCheck(
   };
 }
 
-function dbError() {
-  return new DatabaseError('constraint violated', 0, 'error');
-}
-
 let deps: { [K in keyof PostDeps]: Mocked<PostDeps[K]> };
 let postService: PostService;
 
@@ -149,22 +146,24 @@ describe('createPost', () => {
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
-  test('returns the post that a request with the key published meanwhile, when storing hits the key', async () => {
+  test('returns the post of another request with the key when storing finds the key taken', async () => {
     deps.postRepo.findPostIdByIdempotencyKey
       .mockImplementationOnce(async () => ok(undefined))
       .mockImplementationOnce(async () => ok(101));
-    deps.postRepo.create.mockImplementation(async () =>
-      err({
-        type: 'DUPLICATE_KEY',
-        entity: 'content',
-        key: 'authorId_idempotencyKey',
-        cause: dbError(),
-      })
-    );
+    deps.postRepo.create.mockImplementation(async () => err(IDEMPOTENCY_KEY_TAKEN));
 
     const result = await postService.createPost(ivanId, idempotencyKey, makeNewPost());
 
     expect(result._unsafeUnwrap()).toEqual({ post: makePost(), isReplayed: true });
+  });
+
+  test('throws when storing finds the key taken but no post of the author has it', async () => {
+    deps.postRepo.findPostIdByIdempotencyKey.mockImplementation(async () => ok(undefined));
+    deps.postRepo.create.mockImplementation(async () => err(IDEMPOTENCY_KEY_TAKEN));
+
+    await expect(postService.createPost(ivanId, idempotencyKey, makeNewPost())).rejects.toThrow(
+      'The idempotency key is taken, but no post of the author has it'
+    );
   });
 
   test('takes as the cover an image of the author’s', async () => {
@@ -213,24 +212,8 @@ describe('createPost', () => {
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
-  test("returns IMAGE_IN_USE when the cover's unique key is taken", async () => {
-    deps.postRepo.create.mockImplementation(async () =>
-      err({ type: 'DUPLICATE_KEY', entity: 'post', key: 'coverImageId', cause: dbError() })
-    );
-
-    const result = await postService.createPost(
-      ivanId,
-      idempotencyKey,
-      makeNewPost({ coverImageId: coverId })
-    );
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
-  });
-
   test('returns USER_NOT_FOUND when the author was deleted after their token was issued', async () => {
-    deps.postRepo.create.mockImplementation(async () =>
-      err({ type: 'INVALID_REF', entity: 'content', key: 'authorId', cause: dbError() })
-    );
+    deps.postRepo.create.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await postService.createPost(ivanId, idempotencyKey, makeNewPost());
 
@@ -354,20 +337,6 @@ describe('createPost, reposting', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
   });
-
-  test('returns NOT_REPOSTABLE when the original is deleted after it was checked', async () => {
-    deps.postRepo.create.mockImplementation(async () =>
-      err({ type: 'INVALID_REF', entity: 'post', key: 'repostOfId', cause: dbError() })
-    );
-
-    const result = await postService.createPost(
-      mariaId,
-      idempotencyKey,
-      makeNewPost({ repostOfId: originalId })
-    );
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
-  });
 });
 
 describe('replacePost', () => {
@@ -460,9 +429,7 @@ describe('replacePost', () => {
     deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
       ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
-    deps.postRepo.update.mockImplementation(async () =>
-      err({ type: 'DUPLICATE_KEY', entity: 'post', key: 'coverImageId', cause: dbError() })
-    );
+    deps.postRepo.update.mockImplementation(async () => err(IMAGE_IN_USE));
 
     const result = await postService.replacePost(
       101,
@@ -495,9 +462,7 @@ describe('likePost', () => {
   });
 
   test('returns USER_NOT_FOUND when the user was deleted after their token was issued', async () => {
-    deps.contentLikeRepo.like.mockImplementation(async () =>
-      err({ type: 'INVALID_REF', entity: 'content_like_xref', key: 'userId', cause: dbError() })
-    );
+    deps.contentLikeRepo.like.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await postService.likePost(101, mariaId);
 

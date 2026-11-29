@@ -3,6 +3,7 @@ import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser, uniqueEmail } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import { postRepo, userRepo } from '../../../../test/repos.ts';
+import { EMAIL_TAKEN, NAME_TAKEN } from '../user.errors.ts';
 
 const user = { name: 'ivan', password: 'hash', email: 'Ivan.Petrov@Example.com' };
 
@@ -13,19 +14,23 @@ describe('create', () => {
     expect(result.isOk() && result.value).toEqual({ id: 1, name: user.name });
   });
 
-  test('returns DUPLICATE_KEY on name for a taken name', async () => {
+  test('returns NAME_TAKEN for a taken name', async () => {
     await userRepo.create(user);
 
     const result = await userRepo.create({ ...user, email: uniqueEmail() });
 
-    expect(result.isErr() && result.error).toMatchObject({
-      type: 'DUPLICATE_KEY',
-      entity: 'user',
-      key: 'name',
-    });
+    expect(result.isErr() && result.error).toEqual(NAME_TAKEN);
   });
 
-  test('returns DUPLICATE_KEY on email for a taken email written in another case', async () => {
+  test('returns NAME_TAKEN when both the name and the email are taken', async () => {
+    await userRepo.create(user);
+
+    const result = await userRepo.create(user);
+
+    expect(result.isErr() && result.error).toEqual(NAME_TAKEN);
+  });
+
+  test('returns EMAIL_TAKEN for a taken email written in another case', async () => {
     await userRepo.create(user);
 
     const result = await userRepo.create({
@@ -34,11 +39,7 @@ describe('create', () => {
       email: 'ivan.petrov@example.com',
     });
 
-    expect(result.isErr() && result.error).toMatchObject({
-      type: 'DUPLICATE_KEY',
-      entity: 'user',
-      key: 'email',
-    });
+    expect(result.isErr() && result.error).toEqual(EMAIL_TAKEN);
   });
 });
 
@@ -139,7 +140,7 @@ describe('updateEmail', () => {
     expect(await accountEmail(id)).toEqual({ email: sameEmail.email, emailIsPublic: false });
   });
 
-  test("returns DUPLICATE_KEY on email for another user's email in another case, and changes nothing", async () => {
+  test("returns EMAIL_TAKEN for another user's email in another case, and changes nothing", async () => {
     await userRepo.create(user);
     const { id: mariaId } = (
       await userRepo.create({ name: 'maria', password: 'hash', email: 'maria@example.com' })
@@ -148,7 +149,7 @@ describe('updateEmail', () => {
 
     const result = await userRepo.updateEmail(mariaId, ivansEmail);
 
-    expect(result.isErr() && result.error).toMatchObject({ type: 'DUPLICATE_KEY', key: 'email' });
+    expect(result.isErr() && result.error).toEqual(EMAIL_TAKEN);
     expect(await accountEmail(mariaId)).toEqual({ email: 'maria@example.com', emailIsPublic: false });
   });
 

@@ -5,6 +5,8 @@ import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import type { BookReviewDraft } from '../book.schemas.ts';
 import { bookReviewRepo, userRepo } from '../../../../test/repos.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { BOOK_NOT_FOUND } from '../book.errors.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -55,10 +57,16 @@ describe('save', () => {
     expect(review).toMatchObject({ scores: { overall: 4 }, text: '' });
   });
 
-  test('returns INVALID_REF on bookId for a book that is gone', async () => {
+  test('returns BOOK_NOT_FOUND for a book that is gone', async () => {
     const result = await bookReviewRepo.save(ivanId, bookId + 1, makeDraft(5));
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'bookId' });
+    expect(result._unsafeUnwrapErr()).toEqual(BOOK_NOT_FOUND);
+  });
+
+  test('returns USER_NOT_FOUND for a reviewer that does not exist', async () => {
+    const result = await bookReviewRepo.save(mariaId + 1, bookId, makeDraft(5));
+
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 });
 

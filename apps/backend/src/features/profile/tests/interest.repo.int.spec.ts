@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { Tag } from '../../tag/index.ts';
 import { interestRepo, tagRepo, userRepo } from '../../../../test/repos.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 
 let userId: number;
 let law: Tag;
@@ -34,18 +35,19 @@ describe('replaceForUser, then findByUser', () => {
     expect(await interestsOf(userId)).toEqual([ethics]);
   });
 
-  test('returns INVALID_REF on userId for a user that does not exist', async () => {
+  test('returns USER_NOT_FOUND for a user that does not exist', async () => {
     const result = await interestRepo.replaceForUser(userId + 1, [law.id]);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'userId' });
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 
-  test('keeps the old interests when the new ones fail to insert', async () => {
+  test('throws for a tag that does not exist, and keeps the old interests', async () => {
     await interestRepo.replaceForUser(userId, [law.id]);
 
-    const result = await interestRepo.replaceForUser(userId, [ethics.id, ethics.id + 100]);
+    await expect(
+      interestRepo.replaceForUser(userId, [ethics.id, ethics.id + 100])
+    ).rejects.toThrow('[FOREIGN_KEY_VIOLATION on tagId]');
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'tagId' });
     expect(await interestsOf(userId)).toEqual([law]);
   });
 });

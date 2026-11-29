@@ -36,36 +36,43 @@ export function createBookRepo(db: Kysely<DB>) {
 
   return {
     findIdByKey(openLibraryKey: string) {
-      return run(async () => {
-        const found = await db
-          .selectFrom('book')
-          .select('id')
-          .where('openLibraryKey', '=', openLibraryKey)
-          .executeTakeFirst();
-        return found?.id;
-      });
+      return run(
+        async () => {
+          const found = await db
+            .selectFrom('book')
+            .select('id')
+            .where('openLibraryKey', '=', openLibraryKey)
+            .executeTakeFirst();
+          return found?.id;
+        },
+        { errorHandlers: {} }
+      );
     },
 
     findByKey(openLibraryKey: string) {
-      return run<StoredBook | undefined>(() =>
-        db
-          .selectFrom('book')
-          .select(['book.id', ...CATALOG_COLUMNS])
-          .where('openLibraryKey', '=', openLibraryKey)
-          .executeTakeFirst()
+      return run(
+        () =>
+          db
+            .selectFrom('book')
+            .select(['book.id', ...CATALOG_COLUMNS])
+            .where('openLibraryKey', '=', openLibraryKey)
+            .executeTakeFirst(),
+        { errorHandlers: {} }
       );
     },
 
     /** The book's tags, by name. */
     findTags(bookId: number) {
-      return run<Tag[]>(() =>
-        db
-          .selectFrom('book_tag_xref')
-          .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
-          .select(['tag.id', 'tag.name'])
-          .where('book_tag_xref.bookId', '=', bookId)
-          .orderBy('tag.normalizedName')
-          .execute()
+      return run(
+        () =>
+          db
+            .selectFrom('book_tag_xref')
+            .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
+            .select(['tag.id', 'tag.name'])
+            .where('book_tag_xref.bookId', '=', bookId)
+            .orderBy('tag.normalizedName')
+            .execute(),
+        { errorHandlers: {} }
       );
     },
 
@@ -76,27 +83,30 @@ export function createBookRepo(db: Kysely<DB>) {
      * query orders as `rating`.
      */
     search(filters: BookFilters, order: BookOrder, limit: number, offset: number) {
-      return run<BookPage>(async () => {
-        const matching = matchingBooks(filters);
+      return run(
+        async () => {
+          const matching = matchingBooks(filters);
 
-        const counted = await matching
-          .select(sql<number>`count(*)::int`.as('total'))
-          .executeTakeFirstOrThrow();
+          const counted = await matching
+            .select(sql<number>`count(*)::int`.as('total'))
+            .executeTakeFirstOrThrow();
 
-        const sortKeys = [
-          ...sortKeysByOrder(filters.query)[order],
-          sql.ref('book.title'),
-          sql.ref('book.id'),
-        ];
+          const sortKeys = [
+            ...sortKeysByOrder(filters.query)[order],
+            sql.ref('book.title'),
+            sql.ref('book.id'),
+          ];
 
-        const rows = await matching
-          .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
-          .orderBy(sql.join(sortKeys))
-          .limit(limit)
-          .offset(offset)
-          .execute();
-        return { books: rows, total: counted.total };
-      });
+          const rows = await matching
+            .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
+            .orderBy(sql.join(sortKeys))
+            .limit(limit)
+            .offset(offset)
+            .execute();
+          return { books: rows, total: counted.total };
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /**
@@ -104,66 +114,72 @@ export function createBookRepo(db: Kysely<DB>) {
      * them; for each tag, the books that match every filter and have the tag.
      */
     count(filters: BookFilters) {
-      return run<BookCounts>(async () => {
-        const byArea = await matchingBooks({ ...filters, areas: [] })
-          .select(['book.area', sql<number>`count(*)::int`.as('bookCount')])
-          .groupBy('book.area')
-          .execute();
+      return run(
+        async () => {
+          const byArea = await matchingBooks({ ...filters, areas: [] })
+            .select(['book.area', sql<number>`count(*)::int`.as('bookCount')])
+            .groupBy('book.area')
+            .execute();
 
-        const byTag = await matchingBooks(filters)
-          .innerJoin('book_tag_xref', 'book_tag_xref.bookId', 'book.id')
-          .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
-          .select(['tag.id', 'tag.name', sql<number>`count(*)::int`.as('bookCount')])
-          .groupBy(['tag.id', 'tag.name'])
-          .orderBy('bookCount', 'desc')
-          .orderBy('tag.normalizedName')
-          .execute();
+          const byTag = await matchingBooks(filters)
+            .innerJoin('book_tag_xref', 'book_tag_xref.bookId', 'book.id')
+            .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
+            .select(['tag.id', 'tag.name', sql<number>`count(*)::int`.as('bookCount')])
+            .groupBy(['tag.id', 'tag.name'])
+            .orderBy('bookCount', 'desc')
+            .orderBy('tag.normalizedName')
+            .execute();
 
-        // The best rated book of each area: the first row of each area, in the order of `rating`.
-        const topBooks = await matchingBooks({ ...filters, areas: [] })
-          .distinctOn('book.area')
-          .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
-          .orderBy('book.area')
-          .orderBy(ratingOrder)
-          .orderBy('book.title')
-          .orderBy('book.id')
-          .execute();
+          // The best rated book of each area: the first row of each area, in the order of `rating`.
+          const topBooks = await matchingBooks({ ...filters, areas: [] })
+            .distinctOn('book.area')
+            .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
+            .orderBy('book.area')
+            .orderBy(ratingOrder)
+            .orderBy('book.title')
+            .orderBy('book.id')
+            .execute();
 
-        const areaCounts = new Map(byArea.map((row) => [row.area, row.bookCount]));
-        const topBookOfArea = new Map(topBooks.map((book) => [book.area, book]));
-        return {
-          areas: BOOK_AREAS.map((area) => ({
-            area,
-            bookCount: areaCounts.get(area) ?? 0,
-            topBook: topBookOfArea.get(area) ?? null,
-          })),
-          tags: byTag.map(({ id, name, bookCount }) => ({ tag: { id, name }, bookCount })),
-        };
-      });
+          const areaCounts = new Map(byArea.map((row) => [row.area, row.bookCount]));
+          const topBookOfArea = new Map(topBooks.map((book) => [book.area, book]));
+          return {
+            areas: BOOK_AREAS.map((area) => ({
+              area,
+              bookCount: areaCounts.get(area) ?? 0,
+              topBook: topBookOfArea.get(area) ?? null,
+            })),
+            tags: byTag.map(({ id, name, bookCount }) => ({ tag: { id, name }, bookCount })),
+          };
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /** The scores of the book's reviews on each scale. */
     findRatingSummary(bookId: number) {
-      return run<RatingSummary>(async () => {
-        const row = await db
-          .selectFrom('book_review')
-          .select(
-            REVIEW_SCALES.flatMap((scale) => [
-              sql<number | null>`avg(${sql.ref(scale)})::float8`.as(`${scale}Average`),
-              sql<number>`count(${sql.ref(scale)})::int`.as(`${scale}Count`),
-            ])
-          )
-          .where('bookId', '=', bookId)
-          .executeTakeFirstOrThrow();
+      return run(
+        async () => {
+          const row = await db
+            .selectFrom('book_review')
+            .select(
+              REVIEW_SCALES.flatMap((scale) => [
+                sql<number | null>`avg(${sql.ref(scale)})::float8`.as(`${scale}Average`),
+                sql<number>`count(${sql.ref(scale)})::int`.as(`${scale}Count`),
+              ])
+            )
+            .where('bookId', '=', bookId)
+            .executeTakeFirstOrThrow();
 
-        const summary = Object.fromEntries(
-          REVIEW_SCALES.map((scale) => [
-            scale,
-            { average: row[`${scale}Average`], count: row[`${scale}Count`] },
-          ])
-        );
-        return summary as RatingSummary;
-      });
+          const summary = Object.fromEntries(
+            REVIEW_SCALES.map((scale) => [
+              scale,
+              { average: row[`${scale}Average`], count: row[`${scale}Count`] },
+            ])
+          );
+          return summary as RatingSummary;
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /**
@@ -171,59 +187,65 @@ export function createBookRepo(db: Kysely<DB>) {
      * interests first, then as `rating` orders them.
      */
     recommend(userId: number, limit: number) {
-      return run<ListedBook[]>(async () => {
-        const rows = await withRatingStats()
-          .selectFrom('book')
-          .leftJoin('stats', 'stats.bookId', 'book.id')
-          .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
-          .select(
-            sql<number>`(
-              select count(*)::int from book_tag_xref
-              join user_tag_xref on user_tag_xref."tagId" = book_tag_xref."tagId"
-              where book_tag_xref."bookId" = book.id and user_tag_xref."userId" = ${userId}
-            )`.as('matchCount')
-          )
-          .where((eb) =>
-            eb.not(
-              eb.exists(
-                eb
-                  .selectFrom('book_review')
-                  .whereRef('book_review.bookId', '=', 'book.id')
-                  .where('book_review.userId', '=', userId)
+      return run(
+        async () => {
+          const rows = await withRatingStats()
+            .selectFrom('book')
+            .leftJoin('stats', 'stats.bookId', 'book.id')
+            .select(['book.id', ...CATALOG_COLUMNS, ...RATING_COLUMNS])
+            .select(
+              sql<number>`(
+                select count(*)::int from book_tag_xref
+                join user_tag_xref on user_tag_xref."tagId" = book_tag_xref."tagId"
+                where book_tag_xref."bookId" = book.id and user_tag_xref."userId" = ${userId}
+              )`.as('matchCount')
+            )
+            .where((eb) =>
+              eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom('book_review')
+                    .whereRef('book_review.bookId', '=', 'book.id')
+                    .where('book_review.userId', '=', userId)
+                )
               )
             )
-          )
-          .orderBy('matchCount', 'desc')
-          .orderBy(ratingOrder)
-          .orderBy('book.title')
-          .orderBy('book.id')
-          .limit(limit)
-          .execute();
-        return rows.map(({ matchCount: _matchCount, ...row }) => row);
-      });
+            .orderBy('matchCount', 'desc')
+            .orderBy(ratingOrder)
+            .orderBy('book.title')
+            .orderBy('book.id')
+            .limit(limit)
+            .execute();
+          return rows.map(({ matchCount: _matchCount, ...row }) => row);
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /** The tags of each book that are among the user's interests, by name. */
     findTagsAmongInterests(userId: number, bookIds: number[]) {
-      return run<Map<number, Tag[]>>(async () => {
-        if (bookIds.length === 0) return new Map<number, Tag[]>();
+      return run(
+        async () => {
+          if (bookIds.length === 0) return new Map<number, Tag[]>();
 
-        const rows = await db
-          .selectFrom('book_tag_xref')
-          .innerJoin('user_tag_xref', 'user_tag_xref.tagId', 'book_tag_xref.tagId')
-          .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
-          .select(['book_tag_xref.bookId', 'tag.id', 'tag.name'])
-          .where('user_tag_xref.userId', '=', userId)
-          .where('book_tag_xref.bookId', 'in', bookIds)
-          .orderBy('tag.normalizedName')
-          .execute();
+          const rows = await db
+            .selectFrom('book_tag_xref')
+            .innerJoin('user_tag_xref', 'user_tag_xref.tagId', 'book_tag_xref.tagId')
+            .innerJoin('tag', 'tag.id', 'book_tag_xref.tagId')
+            .select(['book_tag_xref.bookId', 'tag.id', 'tag.name'])
+            .where('user_tag_xref.userId', '=', userId)
+            .where('book_tag_xref.bookId', 'in', bookIds)
+            .orderBy('tag.normalizedName')
+            .execute();
 
-        const tagsByBook = new Map<number, Tag[]>();
-        for (const { bookId, id, name } of rows) {
-          tagsByBook.set(bookId, [...(tagsByBook.get(bookId) ?? []), { id, name }]);
-        }
-        return tagsByBook;
-      });
+          const tagsByBook = new Map<number, Tag[]>();
+          for (const { bookId, id, name } of rows) {
+            tagsByBook.set(bookId, [...(tagsByBook.get(bookId) ?? []), { id, name }]);
+          }
+          return tagsByBook;
+        },
+        { errorHandlers: {} }
+      );
     },
   };
 

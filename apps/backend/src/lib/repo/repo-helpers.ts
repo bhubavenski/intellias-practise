@@ -2,70 +2,59 @@ import { err, ok, type Result } from 'neverthrow';
 import { performance } from 'node:perf_hooks';
 import { getCallSites } from 'node:util';
 import { CONFIG } from '../../config.ts';
-import { keysOf, type ReferenceKeysOf, type UniqueKeysOf } from '../../db/constraints.ts';
 import type { TableName } from '../../db/database.ts';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
-import { normalizeDbError, type NormalizedDbError } from './db-error.ts';
-import { createEntityErrorMapper } from './entity-error-mapper.ts';
-import type { DuplicateKey, InvalidRef } from './repo-error.ts';
+import {
+  normalizeDbError,
+  toDbTableError,
+  type NormalizedDbError,
+  type DbTableError,
+} from './db-error.ts';
 
 /**
- * The helpers that run a repo's queries on `table`. `write` and `run` return the errors that the
- * repo method expects in a `Result` and throw any other failure, and `errors` builds the
- * `RepoError`s that a `run` handler returns.
+ * The helper that runs a repo's queries on `table`.
+ *
+ * @example
+ * const { run } = createRepoHelpers('refresh_token');
  */
 export function createRepoHelpers<Table extends TableName>(table: Table) {
-  const errors = createEntityErrorMapper(table);
-  const uniqueKeys = keysOf(table, 'unique');
-  const referenceKeys = keysOf(table, 'foreign');
-
-  return { errors, write, run };
+  return { run };
 
   /**
-   * Returns `DUPLICATE_KEY` / `INVALID_REF` only for the keys the table has, and throws any other
-   * failure. `unique` / `references` narrow the keys the errors name.
+   * Returns the errors that `errorHandlers` make, and throws any other failure. A handler gets the
+   * error as a repo on `table` sees it ({@link DbTableError}), with the column of a violated key,
+   * and returns `undefined` for a column that the repo method doesn't expect, which is then thrown
+   * too.
+   *
+   * @example
+   * // An empty `errorHandlers` throws every failure, whichever of the {@link NormalizedDbError}
+   * // types it is: `Error('refresh_token.delete failed [CONNECTION_ERROR]')`, with the database's
+   * // error as its `cause`. The result never holds an error.
+   * run(() => db.deleteFrom('refresh_token').where('id', '=', id).execute(), {
+   *   errorHandlers: {},
+   * }); // Promise<Result<DeleteResult[], never>>
+   *
+   * @example
+   * // A FOREIGN_KEY_VIOLATION on `userId` comes back as `err(USER_NOT_FOUND)`. Every other
+   * // failure is thrown as above.
+   * run(() => db.insertInto('refresh_token').values(token).execute(), {
+   *   errorHandlers: {
+   *     FOREIGN_KEY_VIOLATION: (violation) => {
+   *       switch (violation.column) {
+   *         case 'userId':
+   *           return USER_NOT_FOUND;
+   *       }
+   *     },
+   *   },
+   * }); // Promise<Result<InsertResult[], UserNotFound>>
    */
-  function write<
-    T,
-    U extends UniqueKeysOf<Table> = UniqueKeysOf<Table>,
-    F extends ReferenceKeysOf<Table> = ReferenceKeysOf<Table>,
-  >(
+  function run<T, R extends Partial<Record<DbTableError<Table>['type'], unknown>> = {}>(
     operation: () => Promise<T>,
-    options: QueryOptions & {
-      unique?: readonly U[];
-      references?: readonly F[];
-    } = {}
+    options: QueryOptions & { errorHandlers: TypedErrorHandlers<Table, R> }
   ) {
-    const {
-      unique = uniqueKeys as readonly U[],
-      references = referenceKeys as readonly F[],
-      ...queryOptions
-    } = options;
-
-    const handlers: DbErrorHandlers<WriteError<U, F>> = {};
-    if (unique.length > 0) {
-      handlers.DUPLICATE_KEY = (e) => errors.toDuplicateKey(e.error, unique) as WriteError<U, F>;
-    }
-    if (references.length > 0) {
-      handlers.FOREIGN_KEY_VIOLATION = (e) =>
-        errors.toInvalidRef(e.error, references) as WriteError<U, F>;
-    }
-
-    return execute<T, WriteError<U, F>>(
+    return execute<T, Exclude<R[keyof R], undefined>>(
       operation,
-      { ...queryOptions, handlers },
-      callerMethodName()
-    );
-  }
-
-  /** Returns only the NormalizedDbError types in `handlers`, and throws any other failure. */
-  function run<T, R extends Partial<Record<NormalizedDbError['type'], unknown>> = {}>(
-    operation: () => Promise<T>,
-    options: QueryOptions & { handlers?: TypedHandlers<R> } = {}
-  ) {
-    return execute<T, R[keyof R]>(
-      operation,
-      options as RunOptions<R[keyof R]>,
+      options as RunOptions<Exclude<R[keyof R], undefined>>,
       callerMethodName()
     );
   }
@@ -81,13 +70,15 @@ export function createRepoHelpers<Table extends TableName>(table: Table) {
     try {
       return ok(await operation());
     } catch (caught) {
-      const dbError = normalizeDbError(caught);
-      const handle = options.handlers?.[dbError.type] as
-        | ((e: NormalizedDbError) => E)
-        | undefined;
+      const normalized = normalizeDbError(caught);
+      const dbError = toDbTableError(normalized, table);
 
-      if (handle) {
-        return err(handle(dbError));
+      if (dbError !== undefined) {
+        const handle = options.errorHandlers[dbError.type] as
+          | ((e: DbTableError<Table>) => E | undefined)
+          | undefined;
+        const handled = handle?.(dbError);
+        if (handled !== undefined) return err(handled);
       }
 
       if (label === undefined) {
@@ -102,9 +93,10 @@ export function createRepoHelpers<Table extends TableName>(table: Table) {
         );
       }
 
-      throw new Error(`${table}.${label ?? 'unknown'} failed [${dbError.type}]`, {
-        cause: dbError.error,
-      });
+      throw new Error(
+        `${table}.${label ?? 'unknown'} failed [${failureOf(normalized, dbError)}]`,
+        { cause: normalized.error }
+      );
     } finally {
       const ms = Math.round(performance.now() - started);
       if (ms > CONFIG.SLOW_QUERY_MS) {
@@ -123,16 +115,56 @@ export function createRepoHelpers<Table extends TableName>(table: Table) {
   }
 }
 
-/** Call it from the helper before any `await`, or the stack no longer has the repo method. */
+/**
+ * The name of the repo method that called the helper. Call it from the helper before any `await`,
+ * or the stack no longer has the repo method.
+ *
+ * @example
+ * // refreshTokenRepo.delete(id) → run(…) → callerMethodName()
+ * callerMethodName(); // 'delete'
+ *
+ * @example
+ * // A query in a callback without a name: ids.map((id) => run(…)) → callerMethodName()
+ * callerMethodName(); // undefined
+ */
 function callerMethodName(): string | undefined {
   return getCallSites(3)[2]?.functionName || undefined;
 }
 
-/** NormalizedDbError types without a handler are thrown. */
-type DbErrorHandlers<E> = {
-  [K in NormalizedDbError['type']]?: (
-    dbError: Extract<NormalizedDbError, { type: K }>
-  ) => E;
+/**
+ * The error's type, and the column or table it's about.
+ *
+ * @example
+ * failureOf(normalized, { type: 'FOREIGN_KEY_VIOLATION', column: 'bookId', error });
+ * // 'FOREIGN_KEY_VIOLATION on bookId'
+ *
+ * @example
+ * failureOf(normalized, { type: 'STILL_REFERENCED', referencedBy: 'content', error });
+ * // 'STILL_REFERENCED by content'
+ *
+ * @example
+ * // A violated key that the constraint catalog doesn't place on or point to the table.
+ * failureOf({ type: 'DUPLICATE_KEY', error }, undefined); // 'DUPLICATE_KEY'
+ */
+function failureOf<Table extends TableName>(
+  normalized: NormalizedDbError,
+  dbError: DbTableError<Table> | undefined
+): string {
+  if (dbError === undefined) return normalized.type;
+  if ('column' in dbError) return `${dbError.type} on ${dbError.column}`;
+  if ('referencedBy' in dbError) return `${dbError.type} by ${dbError.referencedBy}`;
+  return dbError.type;
+}
+
+/**
+ * The handlers a repo on `Table` can give `run`. A repo lists them per operation, in a function
+ * such as `mapCreateErrors()` that returns them with `satisfies DbErrorHandlers<'user'>`: that
+ * types each handler's error, and keeps what the handlers return as the operation's errors.
+ */
+export type DbErrorHandlers<Table extends TableName> = {
+  [K in DbTableError<Table>['type']]?: (
+    dbError: Extract<DbTableError<Table>, { type: K }>
+  ) => unknown;
 };
 
 type QueryOptions = {
@@ -140,19 +172,18 @@ type QueryOptions = {
   debugLabel?: string;
 };
 
+/** What `execute` needs of the error handlers; `run` gives them their exact types. */
 type RunOptions<E> = QueryOptions & {
-  handlers?: DbErrorHandlers<E>;
+  errorHandlers: Partial<Record<string, (dbError: never) => E | undefined>>;
 };
 
-type ErrorIfKeys<K, E> = [K] extends [never] ? never : E;
-
-type WriteError<U extends string, F extends string> =
-  | ErrorIfKeys<U, DuplicateKey<U>>
-  | ErrorIfKeys<F, InvalidRef<F>>;
-
-/** Typed per NormalizedDbError type so that `R` is inferred from every handler, not just the first. */
-type TypedHandlers<R> = {
-  [K in keyof R & NormalizedDbError['type']]: (
-    dbError: Extract<NormalizedDbError, { type: K }>
-  ) => R[K];
+/**
+ * Typed per error type so that `R` is inferred from every handler, not just the first. A handler
+ * for an error that the table can't have, such as DUPLICATE_KEY on a table without unique keys,
+ * doesn't compile.
+ */
+type TypedErrorHandlers<Table extends TableName, R> = {
+  [K in keyof R]: K extends DbTableError<Table>['type']
+    ? (dbError: Extract<DbTableError<Table>, { type: K }>) => R[K] | undefined
+    : never;
 };

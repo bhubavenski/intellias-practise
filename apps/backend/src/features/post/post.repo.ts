@@ -6,9 +6,12 @@ import {
   escapeLike,
   filterCondition,
   transaction,
+  type DbErrorHandlers,
 } from '../../lib/repo/index.ts';
 import { createContentTagRepo } from './content-tag.repo.ts';
 import { createContentRepo } from './content.repo.ts';
+import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
+import { IMAGE_IN_USE, NOT_REPOSTABLE } from './post.errors.ts';
 import { toBook } from '../book/index.ts';
 import type { Post, PostFields, PostMatch, WallCounts } from './post.schemas.ts';
 import {
@@ -22,7 +25,7 @@ import {
 import type { Visibility } from './visibility.ts';
 
 export function createPostRepo(db: Kysely<DB>) {
-  const { run, write } = createRepoHelpers('post');
+  const { run } = createRepoHelpers('post');
   const contentRepo = createContentRepo(db);
   const contentTagRepo = createContentTagRepo(db);
 
@@ -89,65 +92,73 @@ export function createPostRepo(db: Kysely<DB>) {
      * that doesn't exist answers `undefined`.
      */
     findPostForPermissionCheck(postId: number, viewerId: number) {
-      return run<PostForPermissionCheck | undefined>(() =>
-        db
-          .selectFrom('content')
-          .innerJoin('post', 'post.contentId', 'content.id')
-          .select([
-            'content.authorId',
-            'content.visibility',
-            readableBy(viewerId).$castTo<boolean>().as('isReadableByViewer'),
-            'post.coverImageId',
-            'post.isRepost',
-            'post.repostOfId',
-          ])
-          .where('content.id', '=', postId)
-          .executeTakeFirst()
+      return run(
+        () =>
+          db
+            .selectFrom('content')
+            .innerJoin('post', 'post.contentId', 'content.id')
+            .select([
+              'content.authorId',
+              'content.visibility',
+              readableBy(viewerId).$castTo<boolean>().as('isReadableByViewer'),
+              'post.coverImageId',
+              'post.isRepost',
+              'post.repostOfId',
+            ])
+            .where('content.id', '=', postId)
+            .executeTakeFirst(),
+        { errorHandlers: {} }
       );
     },
 
     findPostIdByIdempotencyKey(authorId: number, idempotencyKey: string) {
-      return run<number | undefined>(async () => {
-        const publishedPost = await db
-          .selectFrom('content')
-          .innerJoin('post', 'post.contentId', 'content.id')
-          .select('content.id')
-          .where('content.authorId', '=', authorId)
-          .where('content.idempotencyKey', '=', idempotencyKey)
-          .executeTakeFirst();
-        return publishedPost?.id;
-      });
+      return run(
+        async () => {
+          const publishedPost = await db
+            .selectFrom('content')
+            .innerJoin('post', 'post.contentId', 'content.id')
+            .select('content.id')
+            .where('content.authorId', '=', authorId)
+            .where('content.idempotencyKey', '=', idempotencyKey)
+            .executeTakeFirst();
+          return publishedPost?.id;
+        },
+        { errorHandlers: {} }
+      );
     },
 
     findPosts,
 
     /** In the order of their places, the first first. Of two in the same place, the newer first. */
     async findTrendingPosts(trendingFilter: TrendingFilter): Promise<Result<Post[], never>> {
-      const rankedRows = await run(() => {
-        const hoursOld = sql<number>`extract(epoch from (${trendingFilter.rankedAt}::timestamptz - content."createdAt")) / 3600`;
-        const score = sql<number>`(${LIKE_COUNT} + 2 * ${COMMENT_COUNT} + 3 * ${REPOST_COUNT}) / power(${hoursOld} + 2, 1.5)`;
-        const matchingIds = matchingPostIds(trendingFilter.viewerId, trendingFilter.match);
-        return db
-          .selectFrom('content')
-          .innerJoin('post', 'post.contentId', 'content.id')
-          .select('content.id')
-          .where(
-            postFilterCondition({
-              viewerId: trendingFilter.viewerId,
-              visibilities: ['public'],
-              isRepost: false,
-              publishedSince: trendingFilter.publishedSince,
-            })
-          )
-          .where('content.createdAt', '<=', trendingFilter.rankedAt)
-          .where('content.id', 'in', matchingIds)
-          .orderBy(score, 'desc')
-          .orderBy('content.createdAt', 'desc')
-          .orderBy('content.id', 'desc')
-          .offset(trendingFilter.offset)
-          .limit(trendingFilter.limit)
-          .execute();
-      });
+      const rankedRows = await run(
+        () => {
+          const hoursOld = sql<number>`extract(epoch from (${trendingFilter.rankedAt}::timestamptz - content."createdAt")) / 3600`;
+          const score = sql<number>`(${LIKE_COUNT} + 2 * ${COMMENT_COUNT} + 3 * ${REPOST_COUNT}) / power(${hoursOld} + 2, 1.5)`;
+          const matchingIds = matchingPostIds(trendingFilter.viewerId, trendingFilter.match);
+          return db
+            .selectFrom('content')
+            .innerJoin('post', 'post.contentId', 'content.id')
+            .select('content.id')
+            .where(
+              postFilterCondition({
+                viewerId: trendingFilter.viewerId,
+                visibilities: ['public'],
+                isRepost: false,
+                publishedSince: trendingFilter.publishedSince,
+              })
+            )
+            .where('content.createdAt', '<=', trendingFilter.rankedAt)
+            .where('content.id', 'in', matchingIds)
+            .orderBy(score, 'desc')
+            .orderBy('content.createdAt', 'desc')
+            .orderBy('content.id', 'desc')
+            .offset(trendingFilter.offset)
+            .limit(trendingFilter.limit)
+            .execute();
+        },
+        { errorHandlers: {} }
+      );
       if (rankedRows.isErr()) return err(rankedRows.error);
 
       const rankedPostIds = rankedRows.value.map((rankedRow) => rankedRow.id);
@@ -168,58 +179,61 @@ export function createPostRepo(db: Kysely<DB>) {
      * first.
      */
     countWallPosts(wallFilter: WallFilter) {
-      return run<WallCounts>(async () => {
-        const postCountsPerTag = await db
-          .selectFrom(wallMatches(wallFilter, wallFilter.match).as('wall'))
-          .innerJoin('content_tag_xref', 'content_tag_xref.contentId', 'wall.matchedPostId')
-          .innerJoin('tag', 'tag.id', 'content_tag_xref.tagId')
-          .select([
-            'tag.id',
-            'tag.name',
-            sql<number>`count(distinct wall."postId")::int`.as('postCount'),
-          ])
-          .groupBy(['tag.id', 'tag.name'])
-          .orderBy('postCount', 'desc')
-          .orderBy('tag.normalizedName')
-          .execute();
+      return run(
+        async () => {
+          const postCountsPerTag = await db
+            .selectFrom(wallMatches(wallFilter, wallFilter.match).as('wall'))
+            .innerJoin('content_tag_xref', 'content_tag_xref.contentId', 'wall.matchedPostId')
+            .innerJoin('tag', 'tag.id', 'content_tag_xref.tagId')
+            .select([
+              'tag.id',
+              'tag.name',
+              sql<number>`count(distinct wall."postId")::int`.as('postCount'),
+            ])
+            .groupBy(['tag.id', 'tag.name'])
+            .orderBy('postCount', 'desc')
+            .orderBy('tag.normalizedName')
+            .execute();
 
-        const matchWithoutBook: PostMatch = { ...wallFilter.match, bookKey: undefined };
-        const postCountsPerBook = await db
-          .selectFrom(wallMatches(wallFilter, matchWithoutBook).as('wall'))
-          .innerJoin('content', 'content.id', 'wall.matchedPostId')
-          .innerJoin('book', 'book.id', 'content.bookId')
-          .select([
-            'book.openLibraryKey',
-            'book.title',
-            'book.authorNames',
-            'book.firstPublishYear',
-            'book.coverId',
-            'book.area',
-            sql<number>`count(distinct wall."postId")::int`.as('postCount'),
-          ])
-          .groupBy('book.id')
-          .orderBy('postCount', 'desc')
-          .orderBy('book.title')
-          .execute();
+          const matchWithoutBook: PostMatch = { ...wallFilter.match, bookKey: undefined };
+          const postCountsPerBook = await db
+            .selectFrom(wallMatches(wallFilter, matchWithoutBook).as('wall'))
+            .innerJoin('content', 'content.id', 'wall.matchedPostId')
+            .innerJoin('book', 'book.id', 'content.bookId')
+            .select([
+              'book.openLibraryKey',
+              'book.title',
+              'book.authorNames',
+              'book.firstPublishYear',
+              'book.coverId',
+              'book.area',
+              sql<number>`count(distinct wall."postId")::int`.as('postCount'),
+            ])
+            .groupBy('book.id')
+            .orderBy('postCount', 'desc')
+            .orderBy('book.title')
+            .execute();
 
-        return {
-          tags: postCountsPerTag.map((tagRow) => ({
-            tag: { id: tagRow.id, name: tagRow.name },
-            postCount: tagRow.postCount,
-          })),
-          books: postCountsPerBook.map((bookRow) => ({
-            book: toBook({
-              openLibraryKey: bookRow.openLibraryKey,
-              title: bookRow.title,
-              authorNames: bookRow.authorNames,
-              firstPublishYear: bookRow.firstPublishYear,
-              coverId: bookRow.coverId,
-              area: bookRow.area,
-            }),
-            postCount: bookRow.postCount,
-          })),
-        };
-      });
+          return {
+            tags: postCountsPerTag.map((tagRow) => ({
+              tag: { id: tagRow.id, name: tagRow.name },
+              postCount: tagRow.postCount,
+            })),
+            books: postCountsPerBook.map((bookRow) => ({
+              book: toBook({
+                openLibraryKey: bookRow.openLibraryKey,
+                title: bookRow.title,
+                authorNames: bookRow.authorNames,
+                firstPublishYear: bookRow.firstPublishYear,
+                coverId: bookRow.coverId,
+                area: bookRow.area,
+              }),
+              postCount: bookRow.postCount,
+            })),
+          };
+        },
+        { errorHandlers: {} }
+      );
     },
   };
 
@@ -227,49 +241,51 @@ export function createPostRepo(db: Kysely<DB>) {
   async function findPosts(postFilter: PostFilter): Promise<Result<Post[], never>> {
     if (postFilter.postIds?.length === 0) return ok([]);
 
-    const foundRows = await run(() =>
-      db
-        .selectFrom('content')
-        .innerJoin('post', 'post.contentId', 'content.id')
-        .innerJoin('user', 'user.id', 'content.authorId')
-        .leftJoin('image', 'image.id', 'post.coverImageId')
-        .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
-        .leftJoin('book', 'book.id', 'content.bookId')
-        .select([
-          'content.id',
-          'content.authorId',
-          'user.name as authorName',
-          'avatar.id as avatarId',
-          'avatar.width as avatarWidth',
-          'avatar.height as avatarHeight',
-          'content.visibility',
-          'post.title',
-          'post.summary',
-          'post.body',
-          'post.isRepost',
-          'post.repostOfId',
-          'image.id as coverId',
-          'image.width as coverWidth',
-          'image.height as coverHeight',
-          'book.openLibraryKey as bookKey',
-          'book.title as bookTitle',
-          'book.authorNames as bookAuthorNames',
-          'book.firstPublishYear as bookFirstPublishYear',
-          'book.coverId as bookCoverId',
-          'book.area as bookArea',
-          LIKE_COUNT.as('likeCount'),
-          COMMENT_COUNT.as('commentCount'),
-          sql<boolean>`exists(select 1 from content_like_xref l where l."contentId" = content.id and l."userId" = ${postFilter.viewerId})`.as(
-            'likedByMe'
-          ),
-          REPOST_COUNT.as('repostCount'),
-          'content.createdAt',
-          'content.updatedAt',
-        ])
-        .where(postFilterCondition(postFilter))
-        .orderBy('content.id', 'desc')
-        .limit(postFilter.limit ?? null)
-        .execute()
+    const foundRows = await run(
+      () =>
+        db
+          .selectFrom('content')
+          .innerJoin('post', 'post.contentId', 'content.id')
+          .innerJoin('user', 'user.id', 'content.authorId')
+          .leftJoin('image', 'image.id', 'post.coverImageId')
+          .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
+          .leftJoin('book', 'book.id', 'content.bookId')
+          .select([
+            'content.id',
+            'content.authorId',
+            'user.name as authorName',
+            'avatar.id as avatarId',
+            'avatar.width as avatarWidth',
+            'avatar.height as avatarHeight',
+            'content.visibility',
+            'post.title',
+            'post.summary',
+            'post.body',
+            'post.isRepost',
+            'post.repostOfId',
+            'image.id as coverId',
+            'image.width as coverWidth',
+            'image.height as coverHeight',
+            'book.openLibraryKey as bookKey',
+            'book.title as bookTitle',
+            'book.authorNames as bookAuthorNames',
+            'book.firstPublishYear as bookFirstPublishYear',
+            'book.coverId as bookCoverId',
+            'book.area as bookArea',
+            LIKE_COUNT.as('likeCount'),
+            COMMENT_COUNT.as('commentCount'),
+            sql<boolean>`exists(select 1 from content_like_xref l where l."contentId" = content.id and l."userId" = ${postFilter.viewerId})`.as(
+              'likedByMe'
+            ),
+            REPOST_COUNT.as('repostCount'),
+            'content.createdAt',
+            'content.updatedAt',
+          ])
+          .where(postFilterCondition(postFilter))
+          .orderBy('content.id', 'desc')
+          .limit(postFilter.limit ?? null)
+          .execute(),
+      { errorHandlers: {} }
     );
     if (foundRows.isErr()) return err(foundRows.error);
 
@@ -394,12 +410,15 @@ export function createPostRepo(db: Kysely<DB>) {
   }
 
   function insertPost(trx: Transaction<DB>, newPostRow: NewPostRow) {
-    return write(async () => {
-      await trx
-        .insertInto('post')
-        .values({ ...newPostRow, isRepost: newPostRow.repostOfId !== null })
-        .execute();
-    });
+    return run(
+      async () => {
+        await trx
+          .insertInto('post')
+          .values({ ...newPostRow, isRepost: newPostRow.repostOfId !== null })
+          .execute();
+      },
+      { errorHandlers: mapCreateErrors() }
+    );
   }
 
   function changePost(
@@ -407,10 +426,73 @@ export function createPostRepo(db: Kysely<DB>) {
     postId: number,
     changedFields: Omit<NewPostRow, 'contentId' | 'repostOfId'>
   ) {
-    return write(async () => {
-      await trx.updateTable('post').set(changedFields).where('contentId', '=', postId).execute();
-    });
+    return run(
+      async () => {
+        await trx.updateTable('post').set(changedFields).where('contentId', '=', postId).execute();
+      },
+      { errorHandlers: mapUpdateErrors() }
+    );
   }
+}
+
+function mapCreateErrors() {
+  return {
+    DUPLICATE_KEY: (violation) => {
+      switch (violation.column) {
+        case 'coverImageId':
+          return IMAGE_IN_USE;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled unique key', { cause: unhandled });
+        }
+      }
+    },
+    FOREIGN_KEY_VIOLATION: (violation) => {
+      switch (violation.column) {
+        // The reposted post was deleted after it was checked.
+        case 'repostOfId':
+          return NOT_REPOSTABLE;
+        // The cover was deleted after it was checked.
+        case 'coverImageId':
+          return UNKNOWN_IMAGE;
+        case 'contentId':
+          return undefined;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled foreign key', { cause: unhandled });
+        }
+      }
+    },
+  } satisfies DbErrorHandlers<'post'>;
+}
+
+function mapUpdateErrors() {
+  return {
+    DUPLICATE_KEY: (violation) => {
+      switch (violation.column) {
+        case 'coverImageId':
+          return IMAGE_IN_USE;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled unique key', { cause: unhandled });
+        }
+      }
+    },
+    FOREIGN_KEY_VIOLATION: (violation) => {
+      switch (violation.column) {
+        // The cover was deleted after it was checked.
+        case 'coverImageId':
+          return UNKNOWN_IMAGE;
+        case 'contentId':
+        case 'repostOfId':
+          return undefined;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled foreign key', { cause: unhandled });
+        }
+      }
+    },
+  } satisfies DbErrorHandlers<'post'>;
 }
 
 /**

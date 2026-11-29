@@ -1,5 +1,4 @@
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import {
@@ -7,6 +6,7 @@ import {
   type FakeObjectStorage,
 } from '../../../../test/fake-object-storage.ts';
 import { makeImageFile, makePhotoWithExif, makeSidewaysPhoto } from '../../../../test/images.ts';
+import { IMAGE_STILL_SHOWN, OWNER_NOT_FOUND } from '../image.errors.ts';
 import type { StoredImage } from '../image.schemas.ts';
 import { createImageService, type ImageRepo, type ImageService } from '../image.service.ts';
 
@@ -95,14 +95,7 @@ describe('uploadImage', () => {
   });
 
   test('returns OWNER_NOT_FOUND for a deleted owner, and deletes the stored file', async () => {
-    imageRepo.create.mockImplementation(async () =>
-      err({
-        type: 'INVALID_REF',
-        entity: 'image',
-        key: 'ownerId',
-        cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
-      })
-    );
+    imageRepo.create.mockImplementation(async () => err(OWNER_NOT_FOUND));
 
     const result = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
 
@@ -152,14 +145,7 @@ describe('deleteImage', () => {
 
   test('keeps the stored file of an image that is still shown', async () => {
     const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-    imageRepo.delete.mockImplementation(async () =>
-      err({
-        type: 'IN_USE',
-        entity: 'image',
-        by: 'post',
-        cause: new DatabaseError('delete violates foreign key constraint', 0, 'error'),
-      })
-    );
+    imageRepo.delete.mockImplementation(async () => err(IMAGE_STILL_SHOWN));
 
     await imageService.deleteImage(uploaded._unsafeUnwrap().id);
 

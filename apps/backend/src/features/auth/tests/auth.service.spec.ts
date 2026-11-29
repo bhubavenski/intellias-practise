@@ -1,10 +1,9 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { InvalidRef } from '../../../lib/repo/index.ts';
 import type { UserService } from '../../user/index.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.ts';
 
@@ -76,20 +75,14 @@ describe('signin', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
 
-  test('throws when the refresh token cannot be stored', async () => {
+  test('returns USER_NOT_FOUND for a user deleted before the refresh token is stored', async () => {
     const user = await makeFakeUser('secret-1');
     userService.getUserWithPasswordHashBy.mockImplementation(async () => ok(user));
-    const missingUser: InvalidRef<'userId'> = {
-      type: 'INVALID_REF',
-      entity: 'refresh_token',
-      key: 'userId',
-      cause: new DatabaseError('test error', 0, 'error'),
-    };
-    refreshTokenRepo.create.mockImplementation(async () => err(missingUser));
+    refreshTokenRepo.create.mockImplementation(async () => err(USER_NOT_FOUND));
 
-    await expect(authService.signin(credentials)).rejects.toThrow(
-      'Refresh token references a missing user'
-    );
+    const result = await authService.signin(credentials);
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 
@@ -120,6 +113,15 @@ describe('register', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NAME_TAKEN' });
     expect(refreshTokenRepo.create).not.toHaveBeenCalled();
+  });
+
+  test('throws for a new user deleted before the refresh token is stored', async () => {
+    userService.createUser.mockImplementation(async () => ok({ id: 1, name: 'ivan' }));
+    refreshTokenRepo.create.mockImplementation(async () => err(USER_NOT_FOUND));
+
+    await expect(authService.register(registration)).rejects.toThrow(
+      'User 1 is gone right after it was registered'
+    );
   });
 });
 

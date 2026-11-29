@@ -1,7 +1,7 @@
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { makeBookFilters } from '../../../../test/books.ts';
+import { BOOK_NOT_FOUND } from '../book.errors.ts';
 import type { ListedBook } from '../book.repo.ts';
 import type { BookReview, BookReviewDraft, CatalogBook, RatingSummary } from '../book.schemas.ts';
 import { createBookService, type BookDeps, type BookService } from '../book.service.ts';
@@ -41,10 +41,6 @@ const ivansReview: BookReview = {
   updatedAt: new Date('2026-10-12T09:30:00.000Z'),
 };
 const draft: BookReviewDraft = { scores: ivansReview.scores, text: 'Read it twice.' };
-
-function dbError() {
-  return new DatabaseError('constraint violated', 0, 'error');
-}
 
 let deps: { [K in keyof BookDeps]: Mocked<BookDeps[K]> };
 let bookService: BookService;
@@ -192,17 +188,12 @@ describe('reviews', () => {
     expect(deps.bookReviewRepo.save).toHaveBeenCalledExactlyOnceWith(1, 3, draft);
   });
 
-  test.each([
-    { key: 'userId', error: 'USER_NOT_FOUND', why: 'a reviewer deleted after signing in' },
-    { key: 'bookId', error: 'BOOK_NOT_FOUND', why: 'a book deleted after it was found' },
-  ] as const)('returns $error for $why', async ({ key, error }) => {
-    deps.bookReviewRepo.save.mockImplementation(async () =>
-      err({ type: 'INVALID_REF', entity: 'book_review', key, cause: dbError() })
-    );
+  test('returns BOOK_NOT_FOUND for a book deleted after it was found', async () => {
+    deps.bookReviewRepo.save.mockImplementation(async () => err(BOOK_NOT_FOUND));
 
     const result = await bookService.saveReview('OL17618370W', 1, draft);
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: error });
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'BOOK_NOT_FOUND' });
   });
 
   test("deletes the user's review of the book", async () => {

@@ -19,14 +19,10 @@ describe('create and exists', () => {
     expect((await refreshTokenRepo.exists('token-2'))._unsafeUnwrap()).toBe(false);
   });
 
-  test('returns INVALID_REF for a user that does not exist', async () => {
+  test('returns USER_NOT_FOUND for a user that does not exist', async () => {
     const result = await refreshTokenRepo.create({ id: 'token-1', userId: 999, expiresAt });
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({
-      type: 'INVALID_REF',
-      entity: 'refresh_token',
-      key: 'userId',
-    });
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'USER_NOT_FOUND' });
   });
 });
 

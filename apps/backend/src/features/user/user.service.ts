@@ -1,9 +1,6 @@
 import bcrypt from 'bcrypt';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import type { DuplicateKey } from '../../lib/repo/index.ts';
 import {
-  EMAIL_TAKEN,
-  NAME_TAKEN,
   USER_NOT_FOUND,
   WRONG_PASSWORD,
   type EmailTaken,
@@ -22,31 +19,6 @@ import type {
 import { hashPassword } from './user.utils.ts';
 
 export function createUserService(userRepo: UserRepo) {
-  /**
-   * Postgres reports one of the unique keys a row violates, in an order it doesn't promise, so the
-   * name is looked up when it reports another one. `key` is undefined when the constraint catalog
-   * is stale.
-   */
-  async function toTakenError(
-    duplicate: DuplicateKey<'name' | 'email'>,
-    name: string
-  ): Promise<NameTaken | EmailTaken> {
-    switch (duplicate.key) {
-      case 'name':
-        return NAME_TAKEN;
-      case 'email':
-      case undefined: {
-        const sameName = await userRepo.findByName(name);
-        const nameIsTaken = sameName.map((user) => user !== undefined).unwrapOr(false);
-        return nameIsTaken ? NAME_TAKEN : EMAIL_TAKEN;
-      }
-      default: {
-        const unhandled: never = duplicate.key;
-        throw new Error('Unhandled unique key of user', { cause: unhandled });
-      }
-    }
-  }
-
   return {
     async getUserWithPasswordHashBy(
       name: string
@@ -72,10 +44,7 @@ export function createUserService(userRepo: UserRepo) {
     async createUser(user: CreateUser): Promise<Result<User, NameTaken | EmailTaken>> {
       const passwordHash = await hashPassword(user.password);
 
-      const created = await userRepo.create({ ...user, password: passwordHash });
-      if (created.isOk()) return ok(created.value);
-
-      return err(await toTakenError(created.error, user.name));
+      return userRepo.create({ ...user, password: passwordHash });
     },
 
     async updateEmail(
@@ -83,9 +52,8 @@ export function createUserService(userRepo: UserRepo) {
       setting: EmailSetting
     ): Promise<Result<EmailSetting, UserNotFound | EmailTaken>> {
       const updated = await userRepo.updateEmail(id, setting);
-      if (updated.isErr()) return err(EMAIL_TAKEN);
 
-      return updated.value ? ok(setting) : err(USER_NOT_FOUND);
+      return updated.andThen((found) => (found ? ok(setting) : err(USER_NOT_FOUND)));
     },
 
     async deleteAccount(

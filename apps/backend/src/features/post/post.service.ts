@@ -10,8 +10,6 @@ import {
   NOT_POST_AUTHOR,
   NOT_REPOSTABLE,
   POST_NOT_FOUND,
-  toLikeError,
-  toWriteError,
   UNKNOWN_POST,
   type DraftError,
   type MissingTitle,
@@ -73,19 +71,14 @@ export function createPostService({
           idempotencyKey,
         });
         if (created.isErr()) {
-          // Another request with the key published the post after it was looked up.
-          const isKeyTaken =
-            created.error.type === 'DUPLICATE_KEY' &&
-            created.error.key === 'authorId_idempotencyKey';
-          const publishedMeanwhile = isKeyTaken
-            ? await findPublishedPost(authorId, idempotencyKey)
-            : undefined;
-          if (publishedMeanwhile) return ok({ post: publishedMeanwhile, isReplayed: true });
+          if (created.error.type !== 'IDEMPOTENCY_KEY_TAKEN') return err(created.error);
 
-          // The reposted post was deleted after it was checked.
-          const isRepostGone =
-            created.error.type === 'INVALID_REF' && created.error.key === 'repostOfId';
-          return err(isRepostGone ? NOT_REPOSTABLE : toWriteError(created.error));
+          // Another request with the key published the post after it was looked up.
+          const publishedByOtherRequest = await findPublishedPost(authorId, idempotencyKey);
+          if (publishedByOtherRequest === undefined) {
+            throw new Error('The idempotency key is taken, but no post of the author has it');
+          }
+          return ok({ post: publishedByOtherRequest, isReplayed: true });
         }
 
         const post = await readWrittenPost(created.value, authorId);
@@ -116,8 +109,7 @@ export function createPostService({
         const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
-        const updated = await postRepo.update(postId, fieldsOf(draft, tags, bookId));
-        if (updated.isErr()) return err(toWriteError(updated.error));
+        yield* await postRepo.update(postId, fieldsOf(draft, tags, bookId));
 
         const replacedCover =
           postBeforeEdit.coverImageId !== draft.coverImageId ? postBeforeEdit.coverImageId : null;
@@ -153,8 +145,7 @@ export function createPostService({
       return safeTry(async function* () {
         yield* await findReadable(postId, userId);
 
-        const liked = await contentLikeRepo.like(userId, postId);
-        if (liked.isErr()) return err(toLikeError(liked.error));
+        yield* await contentLikeRepo.like(userId, postId);
         return ok(undefined);
       });
     },

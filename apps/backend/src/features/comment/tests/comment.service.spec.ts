@@ -1,7 +1,7 @@
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
-import type { InvalidRef } from '../../../lib/repo/index.ts';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { POST_NOT_FOUND } from '../../post/post.errors.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import type { Comment } from '../comment.schemas.ts';
 import { createCommentService, type CommentDeps, type CommentService } from '../comment.service.ts';
 
@@ -21,15 +21,6 @@ function makeComment(overrides: Partial<Comment> = {}): Comment {
     likedByMe: false,
     createdAt: new Date('2026-10-19T10:05:00Z'),
     ...overrides,
-  };
-}
-
-function invalidRef<K extends string>(key: K): InvalidRef<K> {
-  return {
-    type: 'INVALID_REF',
-    entity: 'comment',
-    key,
-    cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
   };
 }
 
@@ -123,19 +114,15 @@ describe('createComment', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_COMMENT' });
   });
 
-  test.each([
-    { key: 'authorId', error: 'USER_NOT_FOUND', when: 'the author was deleted' },
-    { key: 'contentId', error: 'POST_NOT_FOUND', when: 'the post was deleted' },
-    { key: 'parentCommentId', error: 'UNKNOWN_COMMENT', when: 'the parent was deleted' },
-  ] as const)('returns $error when $when after the checks', async ({ key, error }) => {
-    deps.commentRepo.create.mockImplementation(async () => err(invalidRef(key)));
+  test('returns POST_NOT_FOUND when the post was deleted after the checks', async () => {
+    deps.commentRepo.create.mockImplementation(async () => err(POST_NOT_FOUND));
 
     const result = await commentService.createComment(postId, mariaId, {
       text: 'Agreed',
       parentCommentId: null,
     });
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: error });
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'POST_NOT_FOUND' });
   });
 });
 
@@ -291,7 +278,7 @@ describe('likeComment and unlikeComment', () => {
   });
 
   test('returns USER_NOT_FOUND when the user was deleted after their token was issued', async () => {
-    deps.commentLikeRepo.like.mockImplementation(async () => err(invalidRef('userId')));
+    deps.commentLikeRepo.like.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await commentService.likeComment(501, ivanId);
 

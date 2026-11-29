@@ -1,7 +1,7 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toOffsetPage } from '../../lib/page.ts';
 import type { Author } from '../author/index.ts';
-import { UNKNOWN_IMAGE, type UnknownImage } from '../image/image.errors.ts';
+import type { UnknownImage } from '../image/image.errors.ts';
 import type { Image, ImageService } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { User, UserService } from '../user/index.ts';
@@ -13,7 +13,6 @@ import type { createPostCountRepo } from './post-count.repo.ts';
 import type { createProfileImageRepo } from './profile-image.repo.ts';
 import {
   CANNOT_FOLLOW_YOURSELF,
-  UNKNOWN_AUTHOR,
   UNKNOWN_USER,
   type CannotFollowYourself,
   type UnknownAuthor,
@@ -104,10 +103,7 @@ export function createProfileService({
         const userTags = yield* await tagService.findOrCreateTags(names);
 
         const tagIds = userTags.map((tag) => tag.id);
-        const replaced = await interestRepo.replaceForUser(userId, tagIds);
-        // INVALID_REF on userId: the user was deleted after the check. The tags can't be gone,
-        // since nothing deletes tags.
-        if (replaced.isErr()) return err(USER_NOT_FOUND);
+        yield* await interestRepo.replaceForUser(userId, tagIds);
 
         return ok(userTags);
       });
@@ -124,11 +120,7 @@ export function createProfileService({
       return safeTry(async function* () {
         yield* await userService.getUserBy(userId);
 
-        const replaced = await followedAuthorRepo.replaceForUser(userId, [...new Set(authorIds)]);
-        if (replaced.isErr()) {
-          // INVALID_REF on userId: the user was deleted after the check.
-          return err(replaced.error.key === 'authorId' ? UNKNOWN_AUTHOR : USER_NOT_FOUND);
-        }
+        yield* await followedAuthorRepo.replaceForUser(userId, [...new Set(authorIds)]);
 
         return followedAuthorRepo.findByUser(userId);
       });
@@ -141,12 +133,7 @@ export function createProfileService({
     ): Promise<Result<void, UnknownUser | CannotFollowYourself | UserNotFound>> {
       if (followerId === followedId) return err(CANNOT_FOLLOW_YOURSELF);
 
-      const followed = await userFollowRepo.follow(followerId, followedId);
-      if (followed.isErr()) {
-        // INVALID_REF on followerId: the signed-in user was deleted after their token was issued.
-        return err(followed.error.key === 'followedId' ? UNKNOWN_USER : USER_NOT_FOUND);
-      }
-      return ok(undefined);
+      return userFollowRepo.follow(followerId, followedId);
     },
 
     async getFollowedUsersBy(
@@ -185,9 +172,7 @@ export function createProfileService({
       return safeTry(async function* () {
         yield* await userService.getUserBy(userId);
 
-        const replaced = await socialLinkRepo.replaceForUser(userId, links);
-        // INVALID_REF on userId: the user was deleted after the check.
-        if (replaced.isErr()) return err(USER_NOT_FOUND);
+        yield* await socialLinkRepo.replaceForUser(userId, links);
 
         return ok(links);
       });
@@ -213,13 +198,11 @@ export function createProfileService({
         let image: Image | null = null;
         if (imageId !== null) image = yield* await imageService.getOwnImageBy(imageId, userId);
 
-        const replaced = await profileImageRepo.replaceForUser(userId, slot, imageId);
-        // INVALID_REF on the image: it was deleted after the check.
-        if (replaced.isErr()) return err(UNKNOWN_IMAGE);
+        const replaced = yield* await profileImageRepo.replaceForUser(userId, slot, imageId);
         // The user was deleted after the check.
-        if (replaced.value === undefined) return err(USER_NOT_FOUND);
+        if (replaced === undefined) return err(USER_NOT_FOUND);
 
-        const { replacedImageId } = replaced.value;
+        const { replacedImageId } = replaced;
         if (replacedImageId !== null && replacedImageId !== imageId) {
           await imageService.deleteImage(replacedImageId);
         }

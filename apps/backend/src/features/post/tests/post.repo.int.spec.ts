@@ -1,10 +1,19 @@
 import type { Result } from 'neverthrow';
+import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import type { Tag } from '../../tag/index.ts';
+import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import {
+  IDEMPOTENCY_KEY_TAKEN,
+  IMAGE_IN_USE,
+  NOT_REPOSTABLE,
+  POST_NOT_FOUND,
+} from '../post.errors.ts';
 import type { WallFilter } from '../post.repo.ts';
 import type { Post, PostFields, PostMatch } from '../post.schemas.ts';
 import { contentLikeRepo, postRepo, tagRepo, userRepo } from '../../../../test/repos.ts';
@@ -127,7 +136,7 @@ describe('create, then findPosts', () => {
     });
   });
 
-  test('returns DUPLICATE_KEY on coverImageId for another post’s cover, and writes nothing', async () => {
+  test('returns IMAGE_IN_USE for another post’s cover, and writes nothing', async () => {
     const cover = await insertImageRow(ivanId);
     await createPost(ivanId, { coverImageId: cover.id });
 
@@ -136,30 +145,51 @@ describe('create, then findPosts', () => {
       ...makeFields({ coverImageId: cover.id }),
     });
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'DUPLICATE_KEY', key: 'coverImageId' });
+    expect(result._unsafeUnwrapErr()).toEqual(IMAGE_IN_USE);
     expect(await countRows('content')).toBe(1);
   });
 
-  test('returns INVALID_REF on authorId for an author that does not exist, and writes nothing', async () => {
+  test('returns UNKNOWN_IMAGE for a cover that no image has, and writes nothing', async () => {
+    const result = await postRepo.create({
+      authorId: ivanId,
+      ...makeFields({ coverImageId: randomUUID() }),
+    });
+
+    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_IMAGE);
+    expect(await countRows('content')).toBe(0);
+  });
+
+  test('returns NOT_REPOSTABLE for a repost of a post that is gone, and writes nothing', async () => {
+    const originalId = await createPost(ivanId);
+    await postRepo.delete(originalId);
+
+    const result = await postRepo.create({
+      authorId: mariaId,
+      ...makeFields(),
+      repostOfId: originalId,
+    });
+
+    expect(result._unsafeUnwrapErr()).toEqual(NOT_REPOSTABLE);
+    expect(await countRows('content')).toBe(0);
+  });
+
+  test('returns USER_NOT_FOUND for an author that does not exist, and writes nothing', async () => {
     const result = await postRepo.create({
       authorId: mariaId + 1,
       ...makeFields({ tagIds: [law.id] }),
     });
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'authorId' });
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
     expect(await countRows('content')).toBe(0);
     expect(await countRows('content_tag_xref')).toBe(0);
   });
 
-  test("returns DUPLICATE_KEY on authorId_idempotencyKey for a second post with the author's key, and writes nothing", async () => {
+  test("returns IDEMPOTENCY_KEY_TAKEN for a second post with the author's key, and writes nothing", async () => {
     await postRepo.create({ authorId: ivanId, ...makeFields(), idempotencyKey });
 
     const result = await postRepo.create({ authorId: ivanId, ...makeFields(), idempotencyKey });
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({
-      type: 'DUPLICATE_KEY',
-      key: 'authorId_idempotencyKey',
-    });
+    expect(result._unsafeUnwrapErr()).toEqual(IDEMPOTENCY_KEY_TAKEN);
     expect(await countRows('content')).toBe(1);
   });
 });
@@ -408,6 +438,21 @@ describe('update', () => {
     });
     expect(after!.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
   });
+
+  test('returns IMAGE_IN_USE for another post’s cover, and keeps the post', async () => {
+    const cover = await insertImageRow(ivanId);
+    await createPost(ivanId, { coverImageId: cover.id });
+    const id = await createPost(ivanId, { title: 'Before' });
+
+    const result = await postRepo.update(
+      id,
+      makeFields({ title: 'After', coverImageId: cover.id })
+    );
+
+    const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
+    expect(result._unsafeUnwrapErr()).toEqual(IMAGE_IN_USE);
+    expect(post).toMatchObject({ title: 'Before', coverImage: null });
+  });
 });
 
 describe('findPostForPermissionCheck', () => {
@@ -563,12 +608,21 @@ describe('likes and comments', () => {
     expect(post?.commentCount).toBe(2);
   });
 
-  test('returns INVALID_REF on userId for a like by a user that does not exist', async () => {
+  test('returns USER_NOT_FOUND for a like by a user that does not exist', async () => {
     const id = await createPost(ivanId);
 
     const result = await contentLikeRepo.like(mariaId + 1, id);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'userId' });
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
+  });
+
+  test('returns POST_NOT_FOUND for a like of a post that is gone', async () => {
+    const id = await createPost(ivanId);
+    await postRepo.delete(id);
+
+    const result = await contentLikeRepo.like(mariaId, id);
+
+    expect(result._unsafeUnwrapErr()).toEqual(POST_NOT_FOUND);
   });
 });
 

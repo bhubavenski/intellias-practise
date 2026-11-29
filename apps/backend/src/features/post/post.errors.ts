@@ -1,7 +1,6 @@
-import type { DuplicateKey, InvalidRef } from '../../lib/repo/index.ts';
 import type { UnknownBook } from '../book/book.errors.ts';
-import { UNKNOWN_IMAGE, type UnknownImage } from '../image/image.errors.ts';
-import { USER_NOT_FOUND, type UserNotFound } from '../user/user.errors.ts';
+import type { UnknownImage } from '../image/image.errors.ts';
+import type { UserNotFound } from '../user/user.errors.ts';
 
 export const POST_NOT_FOUND: PostNotFound = { type: 'POST_NOT_FOUND' };
 
@@ -15,26 +14,7 @@ export const NOT_REPOSTABLE: NotRepostable = { type: 'NOT_REPOSTABLE' };
 
 export const MISSING_TITLE: MissingTitle = { type: 'MISSING_TITLE' };
 
-/** What a failed write of a post means, by the key that its constraint is on. */
-export function toWriteError(
-  error: DuplicateKey | InvalidRef
-): UserNotFound | UnknownImage | ImageInUse {
-  if (error.type === 'DUPLICATE_KEY' && error.key === 'coverImageId') return IMAGE_IN_USE;
-  // The author was deleted after their token was issued.
-  if (error.key === 'authorId') return USER_NOT_FOUND;
-  // The cover was deleted after it was checked.
-  if (error.key === 'coverImageId') return UNKNOWN_IMAGE;
-  throw new Error('Unexpected failure to write a post', { cause: error });
-}
-
-/** What a failed like means, by the key that its foreign key is on. */
-export function toLikeError(error: InvalidRef): UserNotFound | PostNotFound {
-  // The user was deleted after their token was issued.
-  if (error.key === 'userId') return USER_NOT_FOUND;
-  // The post was deleted after it was read.
-  if (error.key === 'contentId') return POST_NOT_FOUND;
-  throw new Error('Unexpected failure to like a post', { cause: error });
-}
+export const IDEMPOTENCY_KEY_TAKEN: IdempotencyKeyTaken = { type: 'IDEMPOTENCY_KEY_TAKEN' };
 
 export type PostNotFound = { type: 'POST_NOT_FOUND' };
 
@@ -45,6 +25,9 @@ export type ImageInUse = { type: 'IMAGE_IN_USE' };
 export type UnknownPost = { type: 'UNKNOWN_POST' };
 
 export type NotRepostable = { type: 'NOT_REPOSTABLE' };
+
+/** Another request with the same idempotency key has published its post. */
+export type IdempotencyKeyTaken = { type: 'IDEMPOTENCY_KEY_TAKEN' };
 
 /** An edit that leaves a post that isn't a repost without a title. */
 export type MissingTitle = { type: 'MISSING_TITLE' };

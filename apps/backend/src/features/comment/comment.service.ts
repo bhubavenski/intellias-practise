@@ -7,8 +7,6 @@ import {
   COMMENT_NOT_FOUND,
   NOT_COMMENT_AUTHOR,
   REPLY_TO_REPLY,
-  toLikeError,
-  toWriteError,
   UNKNOWN_COMMENT,
   type CommentNotFound,
   type NotCommentAuthor,
@@ -38,17 +36,16 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
         yield* await postService.checkPostReadable(postId, authorId);
         if (parentCommentId !== null) yield* await checkParent(parentCommentId, postId);
 
-        const created = await commentRepo.create({
+        const commentId = yield* await commentRepo.create({
           contentId: postId,
           authorId,
           parentCommentId,
           text,
         });
-        if (created.isErr()) return err(toWriteError(created.error));
 
         const [comment] = yield* await commentRepo.findComments({
           viewerId: authorId,
-          ids: [created.value],
+          ids: [commentId],
         });
         if (comment === undefined) throw new Error('A comment is gone right after it was written');
         return ok(comment);
@@ -136,8 +133,7 @@ export function createCommentService({ commentRepo, commentLikeRepo, postService
       return safeTry(async function* () {
         yield* await findReadable(commentId, userId);
 
-        const liked = await commentLikeRepo.like(userId, commentId);
-        if (liked.isErr()) return err(toLikeError(liked.error));
+        yield* await commentLikeRepo.like(userId, commentId);
         return ok(undefined);
       });
     },

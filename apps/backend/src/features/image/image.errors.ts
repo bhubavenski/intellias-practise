@@ -12,6 +12,8 @@ export const MISSING_IMAGE: MissingImage = { type: 'MISSING_IMAGE' };
 
 export const IMAGE_TOO_LARGE: ImageTooLarge = { type: 'IMAGE_TOO_LARGE' };
 
+export const IMAGE_STILL_SHOWN: ImageStillShown = { type: 'IMAGE_STILL_SHOWN' };
+
 export type UnsupportedImageType = { type: 'UNSUPPORTED_IMAGE_TYPE' };
 
 export type InvalidImage = { type: 'INVALID_IMAGE' };
@@ -26,3 +28,6 @@ export type OwnerNotFound = { type: 'OWNER_NOT_FOUND' };
 export type MissingImage = { type: 'MISSING_IMAGE' };
 
 export type ImageTooLarge = { type: 'IMAGE_TOO_LARGE' };
+
+/** A post's cover or a user's avatar or cover is the image. */
+export type ImageStillShown = { type: 'IMAGE_STILL_SHOWN' };

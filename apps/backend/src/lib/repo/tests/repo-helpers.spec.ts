@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, expectTypeOf, test, vi } from 'vitest';
 import { logger } from '../../logger.ts';
 import { createRepoHelpers } from '../repo-helpers.ts';
 
@@ -9,15 +9,15 @@ function pgError(code: string, constraint?: string): DatabaseError {
 }
 
 function createTestRepo() {
-  const { errors, run, write } = createRepoHelpers('user');
+  const { run } = createRepoHelpers('user');
 
   return {
     findSomething<T>(operation: () => Promise<T>) {
-      return run(operation);
+      return run(operation, { errorHandlers: {} });
     },
 
     findLabeled<T>(operation: () => Promise<T>) {
-      return run(operation, { debugLabel: 'byLabel' });
+      return run(operation, { debugLabel: 'byLabel', errorHandlers: {} });
     },
 
     findThroughHelper<T>(operation: () => Promise<T>) {
@@ -25,34 +25,50 @@ function createTestRepo() {
     },
 
     save<T>(operation: () => Promise<T>) {
-      return write(operation);
-    },
-
-    saveWithoutReferences<T>(operation: () => Promise<T>) {
-      return write(operation, { references: [] });
+      return run(operation, {
+        errorHandlers: {
+          DUPLICATE_KEY: (violation) => ({ type: 'TAKEN' as const, column: violation.column }),
+          FOREIGN_KEY_VIOLATION: (violation) =>
+            violation.column === 'avatarImageId' ? { type: 'NO_AVATAR' as const } : undefined,
+        },
+      });
     },
 
     delete<T>(operation: () => Promise<T>) {
       return run(operation, {
-        handlers: { FOREIGN_KEY_VIOLATION: (e) => errors.toInUse(e.error) },
+        errorHandlers: {
+          STILL_REFERENCED: (violation) => ({
+            type: 'IN_USE' as const,
+            by: violation.referencedBy,
+          }),
+        },
       });
     },
 
     saveWithHandlers<T>(operation: () => Promise<T>) {
       return run(operation, {
-        handlers: { NOT_NULL_VIOLATION: () => ({ type: 'MISSING_FIELD' as const }) },
+        errorHandlers: { NOT_NULL_VIOLATION: () => ({ type: 'MISSING_FIELD' as const }) },
       });
     },
   };
 
   function readThroughHelper<T>(operation: () => Promise<T>) {
-    return run(operation);
+    return run(operation, { errorHandlers: {} });
   }
 }
 
 const testRepo = createTestRepo();
 
-describe('run without handlers', () => {
+describe('run without errorHandlers', () => {
+  test("doesn't compile", () => {
+    const { run } = createRepoHelpers('user');
+
+    // @ts-expect-error errorHandlers is required, even as an empty object
+    expectTypeOf(run).toBeCallableWith(async () => 42);
+  });
+});
+
+describe('run with empty errorHandlers', () => {
   test("returns the query's value as ok", async () => {
     const result = await testRepo.findSomething(async () => 42);
 
@@ -81,58 +97,52 @@ describe('run without handlers', () => {
   });
 });
 
-describe('write', () => {
-  test('returns DUPLICATE_KEY for a violated unique key', async () => {
-    const error = pgError('23505', 'user_name_key');
+describe('run with errorHandlers', () => {
+  test('gives a DUPLICATE_KEY handler the column of the violated unique key', async () => {
+    const result = await testRepo.save(() => Promise.reject(pgError('23505', 'user_name_key')));
 
-    const result = await testRepo.save(() => Promise.reject(error));
-
-    expect(result.isErr() && result.error).toEqual({
-      type: 'DUPLICATE_KEY',
-      entity: 'user',
-      key: 'name',
-      cause: error,
-    });
+    expect(result.isErr() && result.error).toEqual({ type: 'TAKEN', column: 'name' });
   });
 
-  test('returns INVALID_REF for a violated foreign key', async () => {
-    const error = pgError('23503', 'user_avatar_image_fkey');
-
-    const result = await testRepo.save(() => Promise.reject(error));
-
-    expect(result.isErr() && result.error).toEqual({
-      type: 'INVALID_REF',
-      entity: 'user',
-      key: 'avatarImageId',
-      cause: error,
-    });
-  });
-
-  test('throws a foreign key violation when the write is given no references', async () => {
-    const saving = testRepo.saveWithoutReferences(() =>
+  test('gives a FOREIGN_KEY_VIOLATION handler the column of the violated foreign key', async () => {
+    const result = await testRepo.save(() =>
       Promise.reject(pgError('23503', 'user_avatar_image_fkey'))
     );
 
-    await expect(saving).rejects.toThrow('[FOREIGN_KEY_VIOLATION]');
+    expect(result.isErr() && result.error).toEqual({ type: 'NO_AVATAR' });
   });
 
-  test('throws any other failure', async () => {
-    await expect(testRepo.save(() => Promise.reject(pgError('23502')))).rejects.toThrow(
-      '[NOT_NULL_VIOLATION]'
+  test('gives a STILL_REFERENCED handler the table whose row still points to the deleted one', async () => {
+    const result = await testRepo.delete(() =>
+      Promise.reject(pgError('23503', 'content_author_fkey'))
+    );
+
+    expect(result.isErr() && result.error).toEqual({ type: 'IN_USE', by: 'content' });
+  });
+
+  test('throws a violation whose handler returns undefined for its column, naming the column', async () => {
+    const saving = testRepo.save(() => Promise.reject(pgError('23503', 'user_cover_image_fkey')));
+
+    await expect(saving).rejects.toThrow(
+      'user.save failed [FOREIGN_KEY_VIOLATION on coverImageId]'
     );
   });
-});
 
-describe('run', () => {
-  test('returns IN_USE from a foreign key handler built with toInUse', async () => {
+  test('throws a violation of a constraint missing from the catalog', async () => {
     vi.spyOn(logger, 'warn').mockImplementation(() => logger);
 
-    const result = await testRepo.delete(() => Promise.reject(pgError('23503', 'post_author_fkey')));
+    const saving = testRepo.save(() => Promise.reject(pgError('23505', 'user_nickname_key')));
 
-    expect(result.isErr() && result.error).toMatchObject({ type: 'IN_USE', entity: 'user' });
+    await expect(saving).rejects.toThrow('user.save failed [DUPLICATE_KEY]');
   });
 
-  test('returns the errors its handlers map', async () => {
+  test("throws a violation of another table's key that doesn't point to the table", async () => {
+    const saving = testRepo.save(() => Promise.reject(pgError('23503', 'comment_content_fkey')));
+
+    await expect(saving).rejects.toThrow('user.save failed [FOREIGN_KEY_VIOLATION]');
+  });
+
+  test('returns the errors its error handlers map', async () => {
     const result = await testRepo.saveWithHandlers(() => Promise.reject(pgError('23502')));
 
     expect(result.isErr() && result.error).toEqual({ type: 'MISSING_FIELD' });

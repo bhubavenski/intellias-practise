@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { SocialLinks } from '../profile.schemas.ts';
 import { socialLinkRepo, userRepo } from '../../../../test/repos.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 
 const links: SocialLinks = {
   linkedin: 'https://www.linkedin.com/in/ivan-petrov',
@@ -52,14 +53,10 @@ describe('replaceForUser', () => {
     });
   });
 
-  test('returns INVALID_REF on userId for a user that does not exist', async () => {
+  test('returns USER_NOT_FOUND for a user that does not exist', async () => {
     const result = await socialLinkRepo.replaceForUser(userId + 1, links);
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({
-      type: 'INVALID_REF',
-      entity: 'user_social_link',
-      key: 'userId',
-    });
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 
   test('keeps the old links when the new ones fail to insert', async () => {

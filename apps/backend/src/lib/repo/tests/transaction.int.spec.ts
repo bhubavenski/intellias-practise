@@ -27,7 +27,7 @@ test('rolls back everything and returns the error when the work returns err', as
     return userRepoInTransaction.create(makeNewUser('ivan'));
   });
 
-  expect(result.isErr() && result.error).toMatchObject({ type: 'DUPLICATE_KEY', key: 'name' });
+  expect(result.isErr() && result.error).toEqual({ type: 'NAME_TAKEN' });
   expect(await savedNames()).toEqual([]);
 });
 

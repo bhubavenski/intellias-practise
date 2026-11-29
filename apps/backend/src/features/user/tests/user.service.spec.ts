@@ -1,23 +1,13 @@
 import bcrypt from 'bcrypt';
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { DuplicateKey } from '../../../lib/repo/index.ts';
+import { EMAIL_TAKEN, NAME_TAKEN } from '../user.errors.ts';
 import { createUserService, type UserRepo, type UserService } from '../user.service.ts';
 
 const user = { id: 1, name: 'ivan' };
 const userWithPasswordHash = { ...user, password: 'hash' };
 const account = { ...user, email: 'Ivan.Petrov@Example.com', emailIsPublic: false, avatar: null };
 const newUser = { name: 'ivan', password: 'secret-1', email: 'Ivan.Petrov@Example.com' };
-
-function duplicateOn<K extends 'name' | 'email'>(key: K | undefined): DuplicateKey<K> {
-  return {
-    type: 'DUPLICATE_KEY',
-    entity: 'user',
-    key,
-    cause: new DatabaseError('duplicate key value violates unique constraint', 0, 'error'),
-  };
-}
 
 let userRepo: Mocked<UserRepo>;
 let userService: UserService;
@@ -105,34 +95,8 @@ describe('createUser', () => {
     expect(result.isOk() && result.value).toEqual(user);
   });
 
-  test('returns NAME_TAKEN for DUPLICATE_KEY on name, without looking the name up', async () => {
-    userRepo.create.mockImplementation(async () => err(duplicateOn('name')));
-
-    const result = await userService.createUser(newUser);
-
-    expect(result.isErr() && result.error).toEqual({ type: 'NAME_TAKEN' });
-    expect(userRepo.findByName).not.toHaveBeenCalled();
-  });
-
-  test.each<{ key: DuplicateKey<'email'>['key']; on: string }>([
-    { key: 'email', on: 'email' },
-    { key: undefined, on: 'a constraint missing from the catalog' },
-  ])(
-    'returns EMAIL_TAKEN for DUPLICATE_KEY on $on while the name is free',
-    async ({ key }) => {
-      userRepo.create.mockImplementation(async () => err(duplicateOn(key)));
-      userRepo.findByName.mockImplementation(async () => ok(undefined));
-
-      const result = await userService.createUser(newUser);
-
-      expect(result.isErr() && result.error).toEqual({ type: 'EMAIL_TAKEN' });
-      expect(userRepo.findByName).toHaveBeenCalledWith('ivan');
-    }
-  );
-
-  test('returns NAME_TAKEN for DUPLICATE_KEY on email when the name is taken too', async () => {
-    userRepo.create.mockImplementation(async () => err(duplicateOn('email')));
-    userRepo.findByName.mockImplementation(async () => ok(userWithPasswordHash));
+  test("returns the repo's NAME_TAKEN for a taken name", async () => {
+    userRepo.create.mockImplementation(async () => err(NAME_TAKEN));
 
     const result = await userService.createUser(newUser);
 
@@ -152,8 +116,8 @@ describe('updateEmail', () => {
     expect(userRepo.updateEmail).toHaveBeenCalledExactlyOnceWith(1, setting);
   });
 
-  test('returns EMAIL_TAKEN for DUPLICATE_KEY on email', async () => {
-    userRepo.updateEmail.mockImplementation(async () => err(duplicateOn('email')));
+  test("returns the repo's EMAIL_TAKEN for another user's email", async () => {
+    userRepo.updateEmail.mockImplementation(async () => err(EMAIL_TAKEN));
 
     const result = await userService.updateEmail(1, setting);
 

@@ -15,12 +15,14 @@ export function createPostCountRepo(db: Kysely<DB>) {
   return {
     /** `undefined` when there's no user with this id. */
     findByUser(userId: number) {
-      return run<PostCounts | undefined>(() =>
-        db
-          .selectFrom('user')
-          .select([POST_COUNT.as('postCount'), LIKE_COUNT.as('likeCount')])
-          .where('id', '=', userId)
-          .executeTakeFirst()
+      return run(
+        () =>
+          db
+            .selectFrom('user')
+            .select([POST_COUNT.as('postCount'), LIKE_COUNT.as('likeCount')])
+            .where('id', '=', userId)
+            .executeTakeFirst(),
+        { errorHandlers: {} }
       );
     },
   };

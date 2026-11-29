@@ -27,74 +27,77 @@ export function createUserSearchRepo(db: Kysely<DB>) {
       const searchedCount = tagIds.length + authorKeys.length;
       if (match === 'partial' && searchedCount === 0) return ok([]);
 
-      return run(async () => {
-        let found = db
-          .selectFrom('user')
-          .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
-          .select([
-            'user.id',
-            'user.name',
-            'user.bio',
-            'avatar.id as avatarId',
-            'avatar.width as avatarWidth',
-            'avatar.height as avatarHeight',
-            FOLLOWER_COUNT.as('followerCount'),
-            POST_COUNT.as('postCount'),
-            LIKE_COUNT.as('likeCount'),
-          ])
-          .where('user.id', '!=', viewerId);
+      return run(
+        async () => {
+          let found = db
+            .selectFrom('user')
+            .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
+            .select([
+              'user.id',
+              'user.name',
+              'user.bio',
+              'avatar.id as avatarId',
+              'avatar.width as avatarWidth',
+              'avatar.height as avatarHeight',
+              FOLLOWER_COUNT.as('followerCount'),
+              POST_COUNT.as('postCount'),
+              LIKE_COUNT.as('likeCount'),
+            ])
+            .where('user.id', '!=', viewerId);
 
-        if (searchedCount > 0) {
-          const matchedCount = matchedCountOf(tagIds, authorKeys);
-          if (match === 'exact') {
-            found = found.where(matchedCount, '=', searchedCount);
-          } else {
-            found = found
-              .where(matchedCount, '>', 0)
-              .where(matchedCount, '<', searchedCount)
-              .orderBy(matchedCount, 'desc');
+          if (searchedCount > 0) {
+            const matchedCount = matchedCountOf(tagIds, authorKeys);
+            if (match === 'exact') {
+              found = found.where(matchedCount, '=', searchedCount);
+            } else {
+              found = found
+                .where(matchedCount, '>', 0)
+                .where(matchedCount, '<', searchedCount)
+                .orderBy(matchedCount, 'desc');
+            }
           }
-        }
-        if (query !== undefined) {
-          const contains = `%${escapeLike(query)}%`;
-          const startsWith = `${escapeLike(query)}%`;
-          found = found
-            .where((eb) =>
-              eb.or([eb('user.name', 'ilike', contains), sql<boolean>`${query} <% "user".name`])
-            )
-            .orderBy(sql`lower("user".name) = ${query}`, 'desc')
-            .orderBy(sql`lower("user".name) like ${startsWith}`, 'desc')
-            .orderBy(sql`word_similarity(${query}, "user".name)`, 'desc');
-        }
+          if (query !== undefined) {
+            const contains = `%${escapeLike(query)}%`;
+            const startsWith = `${escapeLike(query)}%`;
+            found = found
+              .where((eb) =>
+                eb.or([eb('user.name', 'ilike', contains), sql<boolean>`${query} <% "user".name`])
+              )
+              .orderBy(sql`lower("user".name) = ${query}`, 'desc')
+              .orderBy(sql`lower("user".name) like ${startsWith}`, 'desc')
+              .orderBy(sql`word_similarity(${query}, "user".name)`, 'desc');
+          }
 
-        const rows = await found
-          .orderBy(FOLLOWER_COUNT, 'desc')
-          .orderBy('user.name')
-          .orderBy('user.id')
-          .limit(limit)
-          .offset(offset)
-          .execute();
+          const rows = await found
+            .orderBy(FOLLOWER_COUNT, 'desc')
+            .orderBy('user.name')
+            .orderBy('user.id')
+            .limit(limit)
+            .offset(offset)
+            .execute();
 
-        const userIds = rows.map((row) => row.id);
-        const interests = Map.groupBy(await findInterests(userIds), (tag) => tag.userId);
-        const followedAuthors = Map.groupBy(
-          await findFollowedAuthors(userIds),
-          (author) => author.userId
-        );
+          const userIds = rows.map((row) => row.id);
+          const interests = Map.groupBy(await findInterests(userIds), (tag) => tag.userId);
+          const followedAuthors = Map.groupBy(
+            await findFollowedAuthors(userIds),
+            (author) => author.userId
+          );
 
-        return rows.map((row) => ({
-          user: { id: row.id, name: row.name },
-          bio: row.bio,
-          avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
-          interests: (interests.get(row.id) ?? []).map(({ id, name }) => ({ id, name })),
-          followedAuthors: (followedAuthors.get(row.id) ?? []).map(
-            ({ id, name, openLibraryKey, topWork }) => ({ id, name, openLibraryKey, topWork })
-          ),
-          followerCount: row.followerCount,
-          postCount: row.postCount,
-          likeCount: row.likeCount,
-        }));
-      });
+          return rows.map((row) => ({
+            user: { id: row.id, name: row.name },
+            bio: row.bio,
+            avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+            interests: (interests.get(row.id) ?? []).map(({ id, name }) => ({ id, name })),
+            followedAuthors: (followedAuthors.get(row.id) ?? []).map(
+              ({ id, name, openLibraryKey, topWork }) => ({ id, name, openLibraryKey, topWork })
+            ),
+            followerCount: row.followerCount,
+            postCount: row.postCount,
+            likeCount: row.likeCount,
+          }));
+        },
+        { errorHandlers: {} }
+      );
     },
   };
 

@@ -1,8 +1,8 @@
 import { describe, expect, expectTypeOf, test } from 'vitest';
 import {
   findConstraint,
-  keysOf,
   type ReferenceKeysOf,
+  type ReferencingTablesOf,
   type UniqueKeysOf,
 } from '../constraints.ts';
 
@@ -28,17 +28,18 @@ describe('findConstraint', () => {
   });
 });
 
-describe('keysOf', () => {
-  test("lists a table's unique keys", () => {
-    expect(keysOf('user', 'unique')).toEqual(['email', 'name']);
-  });
-
-  test('gives an empty list when the table has no such constraint', () => {
-    expect(keysOf('tag', 'foreign')).toEqual([]);
-  });
-
-  test('types the keys from the catalog', () => {
+describe('key types', () => {
+  test("types a table's keys from the catalog", () => {
     expectTypeOf<UniqueKeysOf<'user'>>().toEqualTypeOf<'email' | 'name'>();
     expectTypeOf<ReferenceKeysOf<'tag'>>().toBeNever();
+  });
+
+  test('joins the columns of a key on more than one column', () => {
+    expectTypeOf<UniqueKeysOf<'content'>>().toEqualTypeOf<'authorId_idempotencyKey'>();
+  });
+
+  test('types the tables whose foreign keys point to a table', () => {
+    expectTypeOf<ReferencingTablesOf<'image'>>().toEqualTypeOf<'post' | 'user'>();
+    expectTypeOf<ReferencingTablesOf<'user_follow_xref'>>().toBeNever();
   });
 });

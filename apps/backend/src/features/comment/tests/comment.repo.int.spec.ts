@@ -3,6 +3,9 @@ import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import { commentLikeRepo, commentRepo, postRepo, userRepo } from '../../../../test/repos.ts';
+import { POST_NOT_FOUND } from '../../post/post.errors.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { COMMENT_NOT_FOUND, UNKNOWN_COMMENT } from '../comment.errors.ts';
 
 let ivanId: number;
 let mariaId: number;
@@ -57,10 +60,10 @@ describe('create, then findComments', () => {
   });
 
   test.each([
-    { key: 'contentId', change: () => ({ contentId: postId + 1 }) },
-    { key: 'authorId', change: () => ({ authorId: mariaId + 1 }) },
-    { key: 'parentCommentId', change: () => ({ parentCommentId: 999 }) },
-  ])('returns INVALID_REF on $key for a row that does not exist', async ({ key, change }) => {
+    { key: 'contentId', error: POST_NOT_FOUND, change: () => ({ contentId: postId + 1 }) },
+    { key: 'authorId', error: USER_NOT_FOUND, change: () => ({ authorId: mariaId + 1 }) },
+    { key: 'parentCommentId', error: UNKNOWN_COMMENT, change: () => ({ parentCommentId: 999 }) },
+  ])('returns $error.type for a $key that no row has', async ({ error, change }) => {
     const result = await commentRepo.create({
       contentId: postId,
       authorId: mariaId,
@@ -69,7 +72,7 @@ describe('create, then findComments', () => {
       ...change(),
     });
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key });
+    expect(result._unsafeUnwrapErr()).toEqual(error);
   });
 });
 
@@ -176,6 +179,20 @@ describe('likes', () => {
     const [unliked] = await findComments({ viewerId: ivanId, ids: [id] });
     expect(liked).toMatchObject({ likeCount: 1, likedByMe: true });
     expect(unliked).toMatchObject({ likeCount: 0, likedByMe: false });
+  });
+
+  test('returns COMMENT_NOT_FOUND for a like of a comment that does not exist', async () => {
+    const result = await commentLikeRepo.like(ivanId, 999);
+
+    expect(result._unsafeUnwrapErr()).toEqual(COMMENT_NOT_FOUND);
+  });
+
+  test('returns USER_NOT_FOUND for a like by a user that does not exist', async () => {
+    const id = await comment(mariaId, 'First');
+
+    const result = await commentLikeRepo.like(mariaId + 1, id);
+
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
   });
 });
 

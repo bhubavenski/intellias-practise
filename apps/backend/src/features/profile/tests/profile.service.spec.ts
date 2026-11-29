@@ -1,8 +1,9 @@
 import { err, ok } from 'neverthrow';
-import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { InvalidRef } from '../../../lib/repo/index.ts';
+import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
 import type { Account } from '../../user/index.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
+import { UNKNOWN_AUTHOR, UNKNOWN_USER } from '../profile.errors.ts';
 import { createProfileService, type ProfileDeps, type ProfileService } from '../profile.service.ts';
 import type {
   ProfileImageSlot,
@@ -41,42 +42,6 @@ function makeListedUser(id: number, name: string): UserListItem {
     followerCount: 0,
     postCount: 0,
     likeCount: 0,
-  };
-}
-
-function invalidUserRef(): InvalidRef<'userId'> {
-  return {
-    type: 'INVALID_REF',
-    entity: 'user_social_link',
-    key: 'userId',
-    cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
-  };
-}
-
-function invalidImageRef(): InvalidRef<'avatarImageId'> {
-  return {
-    type: 'INVALID_REF',
-    entity: 'user',
-    key: 'avatarImageId',
-    cause: new DatabaseError('update violates foreign key constraint', 0, 'error'),
-  };
-}
-
-function invalidAuthorRef(): InvalidRef<'authorId'> {
-  return {
-    type: 'INVALID_REF',
-    entity: 'user_author_xref',
-    key: 'authorId',
-    cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
-  };
-}
-
-function invalidFollowRef(key: 'followerId' | 'followedId'): InvalidRef<typeof key> {
-  return {
-    type: 'INVALID_REF',
-    entity: 'user_follow_xref',
-    key,
-    cause: new DatabaseError('insert violates foreign key constraint', 0, 'error'),
   };
 }
 
@@ -228,7 +193,7 @@ describe('replaceInterests', () => {
   });
 
   test('returns USER_NOT_FOUND when the user is deleted after the check', async () => {
-    deps.interestRepo.replaceForUser.mockImplementation(async () => err(invalidUserRef()));
+    deps.interestRepo.replaceForUser.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await profileService.replaceInterests(1, ['Law']);
 
@@ -256,7 +221,7 @@ describe('replaceFollowedAuthors', () => {
   });
 
   test("returns UNKNOWN_AUTHOR for an id that is no author's", async () => {
-    deps.followedAuthorRepo.replaceForUser.mockImplementation(async () => err(invalidAuthorRef()));
+    deps.followedAuthorRepo.replaceForUser.mockImplementation(async () => err(UNKNOWN_AUTHOR));
 
     const result = await profileService.replaceFollowedAuthors(1, [martin.id, 999]);
 
@@ -264,7 +229,7 @@ describe('replaceFollowedAuthors', () => {
   });
 
   test('returns USER_NOT_FOUND when the user is deleted after the check', async () => {
-    deps.followedAuthorRepo.replaceForUser.mockImplementation(async () => err(invalidUserRef()));
+    deps.followedAuthorRepo.replaceForUser.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await profileService.replaceFollowedAuthors(1, [martin.id]);
 
@@ -290,7 +255,7 @@ describe('replaceSocialLinks', () => {
   });
 
   test('returns USER_NOT_FOUND when the user is deleted after the check', async () => {
-    deps.socialLinkRepo.replaceForUser.mockImplementation(async () => err(invalidUserRef()));
+    deps.socialLinkRepo.replaceForUser.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await profileService.replaceSocialLinks(1, links);
 
@@ -365,7 +330,7 @@ describe('replaceProfileImage', () => {
   });
 
   test('returns UNKNOWN_IMAGE when the image is deleted after the check', async () => {
-    deps.profileImageRepo.replaceForUser.mockImplementation(async () => err(invalidImageRef()));
+    deps.profileImageRepo.replaceForUser.mockImplementation(async () => err(UNKNOWN_IMAGE));
 
     const result = await profileService.replaceProfileImage(1, 'avatar', portrait.id);
 
@@ -407,7 +372,7 @@ describe('followUser', () => {
   });
 
   test('returns UNKNOWN_USER for an id that is no user’s', async () => {
-    deps.userFollowRepo.follow.mockImplementation(async () => err(invalidFollowRef('followedId')));
+    deps.userFollowRepo.follow.mockImplementation(async () => err(UNKNOWN_USER));
 
     const result = await profileService.followUser(1, 999);
 
@@ -415,7 +380,7 @@ describe('followUser', () => {
   });
 
   test('returns USER_NOT_FOUND when the signed-in user was deleted after their token was issued', async () => {
-    deps.userFollowRepo.follow.mockImplementation(async () => err(invalidFollowRef('followerId')));
+    deps.userFollowRepo.follow.mockImplementation(async () => err(USER_NOT_FOUND));
 
     const result = await profileService.followUser(1, anotherUserId);
 

@@ -1,6 +1,7 @@
 import type { Kysely, Transaction } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, transaction } from '../../lib/repo/index.ts';
+import { createRepoHelpers, transaction, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type { ProfileImages, ProfileImageSlot } from './profile.schemas.ts';
 
@@ -10,33 +11,36 @@ const COLUMN_OF = {
 } as const satisfies Record<ProfileImageSlot, string>;
 
 export function createProfileImageRepo(db: Kysely<DB>) {
-  const { run, write } = createRepoHelpers('user');
+  const { run } = createRepoHelpers('user');
 
   return {
     /** `undefined` when there's no user with this id. */
     findByUser(userId: number) {
-      return run<ProfileImages | undefined>(async () => {
-        const row = await db
-          .selectFrom('user')
-          .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
-          .leftJoin('image as cover', 'cover.id', 'user.coverImageId')
-          .select([
-            'avatar.id as avatarId',
-            'avatar.width as avatarWidth',
-            'avatar.height as avatarHeight',
-            'cover.id as coverId',
-            'cover.width as coverWidth',
-            'cover.height as coverHeight',
-          ])
-          .where('user.id', '=', userId)
-          .executeTakeFirst();
-        if (row === undefined) return undefined;
+      return run(
+        async () => {
+          const row = await db
+            .selectFrom('user')
+            .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
+            .leftJoin('image as cover', 'cover.id', 'user.coverImageId')
+            .select([
+              'avatar.id as avatarId',
+              'avatar.width as avatarWidth',
+              'avatar.height as avatarHeight',
+              'cover.id as coverId',
+              'cover.width as coverWidth',
+              'cover.height as coverHeight',
+            ])
+            .where('user.id', '=', userId)
+            .executeTakeFirst();
+          if (row === undefined) return undefined;
 
-        return {
-          avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
-          cover: imageFromJoin(row.coverId, row.coverWidth, row.coverHeight),
-        };
-      });
+          return {
+            avatar: imageFromJoin(row.avatarId, row.avatarWidth, row.avatarHeight),
+            cover: imageFromJoin(row.coverId, row.coverWidth, row.coverHeight),
+          };
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /**
@@ -55,7 +59,7 @@ export function createProfileImageRepo(db: Kysely<DB>) {
     column: (typeof COLUMN_OF)[ProfileImageSlot],
     imageId: string | null
   ) {
-    return write(
+    return run(
       async () => {
         const row = await trx
           .selectFrom('user')
@@ -68,7 +72,24 @@ export function createProfileImageRepo(db: Kysely<DB>) {
         await trx.updateTable('user').set(column, imageId).where('id', '=', userId).execute();
         return { replacedImageId: row[column] };
       },
-      { unique: [] }
+      { errorHandlers: mapReplaceErrors() }
     );
   }
+}
+
+function mapReplaceErrors() {
+  return {
+    FOREIGN_KEY_VIOLATION: (violation) => {
+      switch (violation.column) {
+        // The image was deleted after the check.
+        case 'avatarImageId':
+        case 'coverImageId':
+          return UNKNOWN_IMAGE;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled foreign key', { cause: unhandled });
+        }
+      }
+    },
+  } satisfies DbErrorHandlers<'user'>;
 }

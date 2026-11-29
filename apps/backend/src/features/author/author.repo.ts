@@ -16,30 +16,34 @@ export function createAuthorRepo(db: Kysely<DB>) {
       const contains = `%${escapeLike(query)}%`;
       const startsWith = `${escapeLike(query)}%`;
 
-      return run<Author[]>(() =>
-        db
-          .selectFrom('author')
-          .select(['id', 'name', 'openLibraryKey', 'topWork'])
-          .where((eb) =>
-            eb.or([eb('name', 'ilike', contains), sql<boolean>`${query} <% author.name`])
-          )
-          .orderBy(sql`lower(author.name) = ${query}`, 'desc')
-          .orderBy(sql`lower(author.name) like ${startsWith}`, 'desc')
-          .orderBy(sql`word_similarity(${query}, author.name)`, 'desc')
-          .orderBy('name')
-          .orderBy('id')
-          .limit(limit)
-          .execute()
+      return run(
+        () =>
+          db
+            .selectFrom('author')
+            .select(['id', 'name', 'openLibraryKey', 'topWork'])
+            .where((eb) =>
+              eb.or([eb('name', 'ilike', contains), sql<boolean>`${query} <% author.name`])
+            )
+            .orderBy(sql`lower(author.name) = ${query}`, 'desc')
+            .orderBy(sql`lower(author.name) like ${startsWith}`, 'desc')
+            .orderBy(sql`word_similarity(${query}, author.name)`, 'desc')
+            .orderBy('name')
+            .orderBy('id')
+            .limit(limit)
+            .execute(),
+        { errorHandlers: {} }
       );
     },
 
     findByKey(openLibraryKey: string) {
-      return run<Author | undefined>(() =>
-        db
-          .selectFrom('author')
-          .select(['id', 'name', 'openLibraryKey', 'topWork'])
-          .where('openLibraryKey', '=', openLibraryKey)
-          .executeTakeFirst()
+      return run(
+        () =>
+          db
+            .selectFrom('author')
+            .select(['id', 'name', 'openLibraryKey', 'topWork'])
+            .where('openLibraryKey', '=', openLibraryKey)
+            .executeTakeFirst(),
+        { errorHandlers: {} }
       );
     },
   };

@@ -6,7 +6,6 @@ import type { ObjectStorage, StoredObject } from '../../lib/object-storage.ts';
 import {
   IMAGE_NOT_FOUND,
   INVALID_IMAGE,
-  OWNER_NOT_FOUND,
   UNKNOWN_IMAGE,
   UNSUPPORTED_IMAGE_TYPE,
   type ImageNotFound,
@@ -49,7 +48,7 @@ export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
       const created = await imageRepo.create(image);
       if (created.isErr()) {
         await objectStorage.delete(objectKeyOf(image.id));
-        return err(OWNER_NOT_FOUND);
+        return err(created.error);
       }
 
       return ok({ id: image.id, width: image.width, height: image.height });

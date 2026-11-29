@@ -3,7 +3,6 @@ import type { UserNotFound } from '../user/index.ts';
 import type { createBookReviewRepo, ReviewPage } from './book-review.repo.ts';
 import {
   BOOK_NOT_FOUND,
-  toSaveError,
   UNKNOWN_BOOK,
   type BookNotFound,
   type UnknownBook,
@@ -95,12 +94,11 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
       return safeTry(async function* () {
         const bookId = yield* await findStoredBookId(openLibraryKey);
 
-        const saved = await bookReviewRepo.save(userId, bookId, draft);
-        if (saved.isErr()) return err(toSaveError(saved.error));
+        const reviewId = yield* await bookReviewRepo.save(userId, bookId, draft);
 
-        const review = yield* await bookReviewRepo.findById(saved.value);
+        const review = yield* await bookReviewRepo.findById(reviewId);
         if (review === undefined) {
-          throw new Error(`Review ${saved.value} is gone right after it was saved`);
+          throw new Error(`Review ${reviewId} is gone right after it was saved`);
         }
         return ok(review);
       });

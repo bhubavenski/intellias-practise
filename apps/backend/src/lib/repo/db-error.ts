@@ -1,4 +1,12 @@
 import { DatabaseError } from 'pg';
+import {
+  findConstraint,
+  type ReferenceKeysOf,
+  type ReferencingTablesOf,
+  type UniqueKeysOf,
+} from '../../db/constraints.ts';
+import type { TableName } from '../../db/database.ts';
+import { getCurrentLogger } from '../middleware/global-logger.ts';
 
 const CONNECTION_ERROR_CODES = new Set([
   'ECONNREFUSED',
@@ -35,6 +43,40 @@ export function normalizeDbError(error: unknown): NormalizedDbError {
   return { type: 'UNKNOWN_ERROR', error };
 }
 
+/**
+ * The error as a repo on `table` sees it. A violated key of `table` names its column, a foreign key
+ * of another table that points to `table` is STILL_REFERENCED, and a foreign key of `table` to
+ * itself counts as the first. `undefined` for a key that the constraint catalog doesn't place on or
+ * point to `table`: the repo can't tell what it means, so it's thrown.
+ */
+export function toDbTableError<T extends TableName>(
+  dbError: NormalizedDbError,
+  table: T
+): DbTableError<T> | undefined {
+  if (dbError.type !== 'DUPLICATE_KEY' && dbError.type !== 'FOREIGN_KEY_VIOLATION') return dbError;
+
+  const constraint = findConstraint(dbError.error.constraint);
+  if (constraint === undefined) {
+    const { logger, logContext } = getCurrentLogger();
+    logger.warn('A constraint is missing from the catalog: run `pnpm run db:types`', {
+      source: { file: 'db-error.ts' },
+      context: { ...logContext, table, constraint: dbError.error.constraint },
+    });
+    return undefined;
+  }
+
+  if (constraint.table === table) {
+    const column = constraint.columns.join('_');
+    return { type: dbError.type, column, error: dbError.error } as DbTableError<T>;
+  }
+  if (dbError.type === 'FOREIGN_KEY_VIOLATION' && constraint.references === table) {
+    const referencedBy = constraint.table;
+    const stillReferenced = { type: 'STILL_REFERENCED', referencedBy, error: dbError.error };
+    return stillReferenced as DbTableError<T>;
+  }
+  return undefined;
+}
+
 /** A Node network error: pg couldn't reach the server or lost the connection, so there's no PostgreSQL code. */
 function isConnectionError(error: unknown): error is NodeJS.ErrnoException {
   return (
@@ -54,3 +96,21 @@ export type NormalizedDbError =
   | { type: 'FOREIGN_KEY_VIOLATION'; error: DatabaseError }
   | { type: 'QUERY_ERROR'; error: DatabaseError }
   | { type: 'UNKNOWN_ERROR'; error: unknown };
+
+export type DbTableError<T extends TableName> =
+  | Exclude<NormalizedDbError, { type: 'DUPLICATE_KEY' | 'FOREIGN_KEY_VIOLATION' }>
+  | IfKeys<
+      UniqueKeysOf<T>,
+      { type: 'DUPLICATE_KEY'; column: UniqueKeysOf<T>; error: DatabaseError }
+    >
+  | IfKeys<
+      ReferenceKeysOf<T>,
+      { type: 'FOREIGN_KEY_VIOLATION'; column: ReferenceKeysOf<T>; error: DatabaseError }
+    >
+  | IfKeys<
+      ReferencingTablesOf<T>,
+      { type: 'STILL_REFERENCED'; referencedBy: ReferencingTablesOf<T>; error: DatabaseError }
+    >;
+
+/** `never` when `K` is, so that a table without such keys has no such error. */
+type IfKeys<K, E> = [K] extends [never] ? never : E;

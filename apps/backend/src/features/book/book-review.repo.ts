@@ -1,8 +1,10 @@
 import { expressionBuilder, sql, type Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import { toPage } from '../../lib/page.ts';
-import { createRepoHelpers, filterCondition } from '../../lib/repo/index.ts';
+import { createRepoHelpers, filterCondition, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/image.schemas.ts';
+import { USER_NOT_FOUND } from '../user/user.errors.ts';
+import { BOOK_NOT_FOUND } from './book.errors.ts';
 import type { BookReview, BookReviewDraft } from './book.schemas.ts';
 
 const REVIEW_COLUMNS = [
@@ -24,14 +26,14 @@ const REVIEW_COLUMNS = [
 ] as const;
 
 export function createBookReviewRepo(db: Kysely<DB>) {
-  const { run, write } = createRepoHelpers('book_review');
+  const { run } = createRepoHelpers('book_review');
 
   return {
     /**
      * Writes the user's review of the book, or replaces the scores and the text of the one there.
      */
     save(userId: number, bookId: number, { scores, text }: BookReviewDraft) {
-      return write(
+      return run(
         async () => {
           const row = await db
             .insertInto('book_review')
@@ -47,56 +49,68 @@ export function createBookReviewRepo(db: Kysely<DB>) {
             .executeTakeFirstOrThrow();
           return row.id;
         },
-        { unique: [] }
+        { errorHandlers: mapSaveErrors() }
       );
     },
 
     /** Removing a review that isn't there changes nothing. */
     delete(userId: number, bookId: number) {
-      return run(async () => {
-        await db
-          .deleteFrom('book_review')
-          .where('userId', '=', userId)
-          .where('bookId', '=', bookId)
-          .execute();
-      });
+      return run(
+        async () => {
+          await db
+            .deleteFrom('book_review')
+            .where('userId', '=', userId)
+            .where('bookId', '=', bookId)
+            .execute();
+        },
+        { errorHandlers: {} }
+      );
     },
 
     findById(id: number) {
-      return run(async () => {
-        const row = await selectReviews().where('book_review.id', '=', id).executeTakeFirst();
-        return row && toReview(row);
-      });
+      return run(
+        async () => {
+          const row = await selectReviews().where('book_review.id', '=', id).executeTakeFirst();
+          return row && toReview(row);
+        },
+        { errorHandlers: {} }
+      );
     },
 
     findByUser(userId: number, bookId: number) {
-      return run(async () => {
-        const row = await selectReviews()
-          .where('book_review.userId', '=', userId)
-          .where('book_review.bookId', '=', bookId)
-          .executeTakeFirst();
-        return row && toReview(row);
-      });
+      return run(
+        async () => {
+          const row = await selectReviews()
+            .where('book_review.userId', '=', userId)
+            .where('book_review.bookId', '=', bookId)
+            .executeTakeFirst();
+          return row && toReview(row);
+        },
+        { errorHandlers: {} }
+      );
     },
 
     /** A page of the book's reviews, the newest first, older than the review `before`. */
     findPage(bookId: number, before: number | undefined, limit: number) {
-      return run<ReviewPage>(async () => {
-        const eb = expressionBuilder<DB, 'book_review'>();
-        const reviewCondition = filterCondition(
-          { before },
-          { before: (before) => eb('book_review.id', '<', before) }
-        );
+      return run(
+        async () => {
+          const eb = expressionBuilder<DB, 'book_review'>();
+          const reviewCondition = filterCondition(
+            { before },
+            { before: (before) => eb('book_review.id', '<', before) }
+          );
 
-        const rows = await selectReviews()
-          .where('book_review.bookId', '=', bookId)
-          .where(reviewCondition)
-          .orderBy('book_review.id', 'desc')
-          .limit(limit + 1)
-          .execute();
-        const page = toPage(rows, limit);
-        return { reviews: page.items.map(toReview), nextBefore: page.next };
-      });
+          const rows = await selectReviews()
+            .where('book_review.bookId', '=', bookId)
+            .where(reviewCondition)
+            .orderBy('book_review.id', 'desc')
+            .limit(limit + 1)
+            .execute();
+          const page = toPage(rows, limit);
+          return { reviews: page.items.map(toReview), nextBefore: page.next };
+        },
+        { errorHandlers: {} }
+      );
     },
   };
 
@@ -107,6 +121,25 @@ export function createBookReviewRepo(db: Kysely<DB>) {
       .leftJoin('image as avatar', 'avatar.id', 'user.avatarImageId')
       .select(REVIEW_COLUMNS);
   }
+}
+
+function mapSaveErrors() {
+  return {
+    FOREIGN_KEY_VIOLATION: (violation) => {
+      switch (violation.column) {
+        // The reviewer was deleted after their token was issued.
+        case 'userId':
+          return USER_NOT_FOUND;
+        // The book was deleted after it was read.
+        case 'bookId':
+          return BOOK_NOT_FOUND;
+        default: {
+          const unhandled: never = violation.column;
+          throw new Error('Unhandled foreign key', { cause: unhandled });
+        }
+      }
+    },
+  } satisfies DbErrorHandlers<'book_review'>;
 }
 
 function toReview(row: ReviewRow): BookReview {

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { profileImageRepo, userRepo } from '../../../../test/repos.ts';
+import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
 
 let userId: number;
 
@@ -80,13 +81,13 @@ describe('replaceForUser', () => {
     expect(result._unsafeUnwrap()).toBeUndefined();
   });
 
-  test('returns INVALID_REF on avatarImageId for an id that no image has, and keeps the avatar', async () => {
+  test('returns UNKNOWN_IMAGE for an id that no image has, and keeps the avatar', async () => {
     const avatar = await insertImageRow(userId);
     await profileImageRepo.replaceForUser(userId, 'avatar', avatar.id);
 
     const result = await profileImageRepo.replaceForUser(userId, 'avatar', randomUUID());
 
-    expect(result._unsafeUnwrapErr()).toMatchObject({ type: 'INVALID_REF', key: 'avatarImageId' });
+    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_IMAGE);
     expect((await profileImageRepo.findByUser(userId))._unsafeUnwrap()?.avatar?.id).toBe(avatar.id);
   });
 });

@@ -20,14 +20,10 @@ export function createAuthService(
       userId,
       expiresAt: refreshToken.expiresAt,
     });
-    if (saved.isErr()) {
-      throw new Error('Refresh token references a missing user', { cause: saved.error.cause });
-    }
-
-    return {
+    return saved.map(() => ({
       accessToken: createAccessToken(userId, jwtSecret),
       refreshToken: { token: refreshToken.token, expiresAt: refreshToken.expiresAt },
-    };
+    }));
   }
 
   return {
@@ -35,7 +31,14 @@ export function createAuthService(
       return safeTry(async function* () {
         const created = yield* await userService.createUser(user);
 
-        return ok({ user: created, ...(await issueTokens(created.id)) });
+        const tokens = await issueTokens(created.id);
+        if (tokens.isErr()) {
+          throw new Error(`User ${created.id} is gone right after it was registered`, {
+            cause: tokens.error,
+          });
+        }
+
+        return ok({ user: created, ...tokens.value });
       });
     },
 
@@ -46,7 +49,8 @@ export function createAuthService(
         const matches = await bcrypt.compare(credentials.password, found.password);
         if (!matches) return err(WRONG_PASSWORD);
 
-        return ok(await issueTokens(found.id));
+        const tokens = yield* await issueTokens(found.id);
+        return ok(tokens);
       });
     },
 
