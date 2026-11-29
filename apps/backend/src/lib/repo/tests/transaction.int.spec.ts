@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { makeNewUser } from '../../../../test/users.ts';
-import { db } from '../../../db/db.js';
+import { db } from '../../../db/db.ts';
 import { createUserRepo } from '../../../features/user/user.repo.ts';
-import { transaction } from '../transaction.js';
+import { transaction } from '../transaction.ts';
 
 async function savedNames(): Promise<string[]> {
   const rows = await db.selectFrom('user').select('name').orderBy('name').execute();

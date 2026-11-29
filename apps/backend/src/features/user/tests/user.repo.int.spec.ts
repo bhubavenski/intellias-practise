@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser, uniqueEmail } from '../../../../test/users.ts';
-import { db } from '../../../db/db.js';
+import { db } from '../../../db/db.ts';
 import { postRepo, userRepo } from '../../../../test/repos.ts';
 
 const user = { name: 'ivan', password: 'hash', email: 'Ivan.Petrov@Example.com' };

@@ -6,7 +6,7 @@ import type { CreateUser } from '../user/user.schemas.ts';
 import { TOKEN_INVALID } from './auth.errors.ts';
 import type { Credentials } from './auth.schema.ts';
 import type { createRefreshTokenRepo } from './refresh-token.repo.ts';
-import { createAccessToken, createRefreshToken, verifyToken } from './tokens.js';
+import { createAccessToken, createRefreshToken, verifyToken } from './tokens.ts';
 
 export function createAuthService(
   userService: UserService,

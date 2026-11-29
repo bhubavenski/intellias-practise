@@ -4,14 +4,14 @@ import { err, ok } from 'neverthrow';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { CONFIG } from '../../../config.ts';
-import { createApp } from '../../../create-app.js';
+import { createApp } from '../../../create-app.ts';
 import { logger } from '../../../lib/logger.ts';
 import type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from '../../user/index.ts';
-import { globalExceptionHandler } from '../../../lib/middleware/global-exception.js';
+import { globalExceptionHandler } from '../../../lib/middleware/global-exception.ts';
 import type { RateLimit } from '../../../lib/middleware/rate-limit.ts';
-import { createAuthMiddleware, type AuthState } from '../auth.controller.js';
+import { createAuthMiddleware, type AuthState } from '../auth.controller.ts';
 import type { AuthService } from '../auth.service.ts';
-import { createAccessToken, createRefreshToken } from '../tokens.js';
+import { createAccessToken, createRefreshToken } from '../tokens.ts';
 
 let authService: Mocked<AuthService>;
 let app: ReturnType<Koa['callback']>;

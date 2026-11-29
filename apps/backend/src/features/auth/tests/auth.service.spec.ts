@@ -3,10 +3,10 @@ import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
 import { DatabaseError } from 'pg';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import type { InvalidRef } from '../../../lib/repo/index.js';
-import type { UserService } from '../../user/index.js';
-import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.js';
-import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.js';
+import type { InvalidRef } from '../../../lib/repo/index.ts';
+import type { UserService } from '../../user/index.ts';
+import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.ts';
+import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.ts';
 
 const credentials = { name: 'ivan', password: 'secret-1' };
 const registration = { ...credentials, email: 'Ivan.Petrov@Example.com' };

@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'vitest';
-import { createTestKnex } from '../../../test/knex.js';
-import { CONFIG } from '../../config.js';
+import { createTestKnex } from '../../../test/knex.ts';
+import { CONFIG } from '../../config.ts';
 
 const knex = createTestKnex(CONFIG);
 

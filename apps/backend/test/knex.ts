@@ -1,5 +1,5 @@
 import { knex, type Knex } from 'knex';
-import type { Config } from '../src/load-config.js';
+import type { Config } from '../src/load-config.ts';
 
 export function createTestKnex(config: Config): Knex {
   return knex({

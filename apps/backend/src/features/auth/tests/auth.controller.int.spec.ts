@@ -2,10 +2,10 @@ import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { describe, expect, test } from 'vitest';
 import { makeRegistration, uniqueEmail } from '../../../../test/users.ts';
-import { CONFIG } from '../../../config.js';
-import { createApp } from '../../../create-app.js';
-import { db } from '../../../db/db.js';
-import { verifyToken } from '../tokens.js';
+import { CONFIG } from '../../../config.ts';
+import { createApp } from '../../../create-app.ts';
+import { db } from '../../../db/db.ts';
+import { verifyToken } from '../tokens.ts';
 
 const app = createApp().callback();
 const data = makeRegistration('ivan');

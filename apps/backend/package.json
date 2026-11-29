@@ -4,7 +4,7 @@
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm run clean && tsc",
-    "dev": "nodemon --watch src --watch knexfile.ts --ext ts --signal SIGTERM --exec \"tsc && node --inspect=0.0.0.0:9227 dist/src/app.js\"",
+    "dev": "nodemon --watch src --watch knexfile.ts --ext ts --signal SIGTERM --exec \"node --inspect=0.0.0.0:9227 src/app.ts\"",
     "check:cycles": "madge --circular --extensions ts src",
     "lint": "declaration-order",
     "lint:fix": "declaration-order --fix",

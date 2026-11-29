@@ -6,7 +6,11 @@ import type { DB } from '../../db/generated/schema.generated.ts';
 
 /** Kysely rolls back only on a thrown error, so an err Result is thrown inside it with this. */
 class Rollback<E> {
-  constructor(readonly error: E) {}
+  readonly error: E;
+
+  constructor(error: E) {
+    this.error = error;
+  }
 }
 
 /** Only the type is logged: the whole error can hold row values. */

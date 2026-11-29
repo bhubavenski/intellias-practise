@@ -12,9 +12,9 @@ import {
 } from '../../lib/middleware/rate-limit.ts';
 import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
 import type { ServiceError } from '../../lib/service-error.ts';
-import { credentialsSchema, registrationSchema } from './auth.schema.js';
-import type { AuthService } from './auth.service.js';
-import { verifyToken, type TokenPayload } from './tokens.js';
+import { credentialsSchema, registrationSchema } from './auth.schema.ts';
+import type { AuthService } from './auth.service.ts';
+import { verifyToken, type TokenPayload } from './tokens.ts';
 
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
 

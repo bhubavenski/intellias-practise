@@ -1,13 +1,13 @@
 import bodyParser from '@koa/bodyparser';
 import cors from '@koa/cors';
 import Koa from 'koa';
-import { CONFIG } from './config.js';
+import { CONFIG } from './config.ts';
 import { db } from './db/db.ts';
-import { createAuthRouter } from './features/auth/auth.controller.js';
+import { createAuthRouter } from './features/auth/auth.controller.ts';
 import {
   createAuthService,
   type AuthService,
-} from './features/auth/auth.service.js';
+} from './features/auth/auth.service.ts';
 import { createRefreshTokenRepo } from './features/auth/refresh-token.repo.ts';
 import { createAuthorRouter } from './features/author/author.controller.ts';
 import {
@@ -73,7 +73,7 @@ import {
   type UserService,
 } from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
-import { globalExceptionHandler } from './lib/middleware/global-exception.js';
+import { globalExceptionHandler } from './lib/middleware/global-exception.ts';
 import { globalLogger } from './lib/middleware/global-logger.ts';
 import type { RateLimit } from './lib/middleware/rate-limit.ts';
 import { objectStorage } from './storage.ts';

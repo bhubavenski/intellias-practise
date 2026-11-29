@@ -1,5 +1,5 @@
-import type { ColumnName, TableName } from './database.js';
-import { constraints as generated } from './generated/constraints.generated.js';
+import type { ColumnName, TableName } from './database.ts';
+import { constraints as generated } from './generated/constraints.generated.ts';
 
 /**
  * Keyed by the name of the constraint or the unique index in Postgres, which a driver error reports

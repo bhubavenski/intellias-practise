@@ -1,5 +1,5 @@
-import { loadConfig } from '../src/load-config.js';
-import { createTestKnex } from './knex.js';
+import { loadConfig } from '../src/load-config.ts';
+import { createTestKnex } from './knex.ts';
 
 export default async function setup(): Promise<void> {
   const knex = createTestKnex(loadConfig(process.env));

@@ -19,6 +19,8 @@
     // Stricter Typechecking Options
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    // Only syntax that Node can strip, so that `pnpm run dev` runs the sources without compiling them
+    "erasableSyntaxOnly": true,
 
     // Style Options
     // "noImplicitReturns": true,

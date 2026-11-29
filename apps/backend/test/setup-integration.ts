@@ -1,6 +1,6 @@
 import { afterAll, beforeEach } from 'vitest';
-import { db } from '../src/db/db.js';
-import { resetDb } from './reset-db.js';
+import { db } from '../src/db/db.ts';
+import { resetDb } from './reset-db.ts';
 
 beforeEach(resetDb);
 

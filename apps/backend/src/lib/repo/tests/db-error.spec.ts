@@ -1,6 +1,6 @@
 import { DatabaseError } from 'pg';
 import { describe, expect, test } from 'vitest';
-import { normalizeDbError } from '../db-error.js';
+import { normalizeDbError } from '../db-error.ts';
 
 function pgError(code: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code });

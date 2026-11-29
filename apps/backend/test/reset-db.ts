@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { db } from '../src/db/db.js';
+import { db } from '../src/db/db.ts';
 
 /** Keeps knex's own tables, and resets the ids. */
 export async function resetDb(): Promise<void> {

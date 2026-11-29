@@ -4,7 +4,7 @@ import {
   keysOf,
   type ReferenceKeysOf,
   type UniqueKeysOf,
-} from '../constraints.js';
+} from '../constraints.ts';
 
 describe('findConstraint', () => {
   test('finds a constraint by its name', () => {

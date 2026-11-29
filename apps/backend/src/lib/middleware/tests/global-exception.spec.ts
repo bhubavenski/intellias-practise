@@ -3,7 +3,7 @@ import Koa, { type Middleware } from 'koa';
 import request from 'supertest';
 import { describe, expect, test, vi } from 'vitest';
 import { logger } from '../../logger.ts';
-import { globalExceptionHandler } from '../global-exception.js';
+import { globalExceptionHandler } from '../global-exception.ts';
 
 function appWith(route: Middleware) {
   const app = new Koa();

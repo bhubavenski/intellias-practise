@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.js';
+import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.ts';
 
 const SECRET = 'test-jwt-secret';
 const MINUTE = 60_000;
