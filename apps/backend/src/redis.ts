@@ -2,8 +2,16 @@ import { logger } from '@library-community/service-lib';
 import { Redis } from 'ioredis';
 import { CONFIG } from './config.ts';
 
-/** Connects on its first command, so that importing it, e.g. in a test, opens no connection. */
-export const redis = new Redis(CONFIG.REDIS_URL, { lazyConnect: true });
+/**
+ * Connects on its first command, so that importing it, e.g. in a test, opens no connection. While
+ * Redis is down, a command fails after one attempt to connect of at most a second, so that a
+ * rate-limited request gets its 500 quickly, not after ioredis's 20 attempts of 10 seconds each.
+ */
+export const redis = new Redis(CONFIG.REDIS_URL, {
+  lazyConnect: true,
+  connectTimeout: 1_000,
+  maxRetriesPerRequest: 1,
+});
 redis.on('error', logConnectionError);
 
 /**
