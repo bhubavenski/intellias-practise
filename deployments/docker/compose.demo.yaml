@@ -31,7 +31,8 @@ services:
       - STORAGE_ENDPOINT=http://storage:9000
     secrets:
       - db_password
-      - jwt_secret
+      - jwt_private_key
+      - jwt_public_key
       - storage_secret_key
     depends_on:
       db:

@@ -9,7 +9,7 @@ import type { Comment } from '../comment.schemas.ts';
 import type { CommentService } from '../comment.service.ts';
 
 const ivanId = 7;
-const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(ivanId, CONFIG.JWT_PRIVATE_KEY);
 const comment: Comment = {
   id: 501,
   postId: 101,

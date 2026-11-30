@@ -117,9 +117,9 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
   }
 }
 
-export function createProfileRouter(profileService: ProfileService, jwtSecret: string): Router<AuthState> {
+export function createProfileRouter(profileService: ProfileService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.get('/users', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {

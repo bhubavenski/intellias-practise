@@ -34,7 +34,8 @@ services:
     # The backend reads each secret from its file in /run/secrets, never from a variable
     secrets:
       - db_password
-      - jwt_secret
+      - jwt_private_key
+      - jwt_public_key
       - storage_secret_key
     depends_on:
       db:
@@ -94,7 +95,11 @@ volumes:
 secrets:
   db_password:
     file: ./secrets/db-password.txt
-  jwt_secret:
-    file: ./secrets/jwt-secret.txt
+  # The RSA key pair of the tokens: core signs them with the private key, and every service checks
+  # them with the public key
+  jwt_private_key:
+    file: ./secrets/jwt-private-key.pem
+  jwt_public_key:
+    file: ./secrets/jwt-public-key.pem
   storage_secret_key:
     file: ./secrets/storage-secret-key.txt

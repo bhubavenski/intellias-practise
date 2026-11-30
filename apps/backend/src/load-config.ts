@@ -11,7 +11,8 @@ const ConfigSchema = z.object({
   DB_NAME: z.string(),
   DB_USERNAME: z.string(),
   DB_PASSWORD: z.string(),
-  JWT_SECRET: z.string(),
+  JWT_PRIVATE_KEY: z.string(),
+  JWT_PUBLIC_KEY: z.string(),
 
   APP_PORT: z.coerce.number().int().min(1).max(65535),
   CORS_ORIGIN: z
@@ -43,7 +44,8 @@ export function loadConfig(
   return ConfigSchema.parse({
     ...env,
     DB_PASSWORD: readSecret('db_password', secretsDir),
-    JWT_SECRET: readSecret('jwt_secret', secretsDir),
+    JWT_PRIVATE_KEY: readSecret('jwt_private_key', secretsDir),
+    JWT_PUBLIC_KEY: readSecret('jwt_public_key', secretsDir),
     STORAGE_SECRET_KEY: readSecret('storage_secret_key', secretsDir),
   });
 }

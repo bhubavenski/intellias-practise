@@ -47,9 +47,9 @@ function sendBookError(ctx: Context, error: BookError) {
   }
 }
 
-export function createBookRouter(bookService: BookService, jwtSecret: string): Router<AuthState> {
+export function createBookRouter(bookService: BookService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.get('/books', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {

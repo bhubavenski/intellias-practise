@@ -145,9 +145,9 @@ function logPostDeleted(postId: number) {
   logger.info('Post deleted', { source: LOG_SOURCE, context: { ...logContext, postId } });
 }
 
-export function createPostRouter(postService: PostService, jwtSecret: string): Router<AuthState> {
+export function createPostRouter(postService: PostService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.post('/posts', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {

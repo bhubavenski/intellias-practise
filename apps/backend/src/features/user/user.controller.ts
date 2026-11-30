@@ -44,9 +44,9 @@ function sendUserError(ctx: Context, error: UserError) {
   }
 }
 
-export function createUserRouter(userService: UserService, jwtSecret: string): Router<AuthState> {
+export function createUserRouter(userService: UserService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.get('/me', requireAuth, async (ctx) => {
     const result = await userService.getAccountBy(ctx.state.auth.userId);

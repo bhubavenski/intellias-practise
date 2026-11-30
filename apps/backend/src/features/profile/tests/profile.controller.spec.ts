@@ -45,7 +45,7 @@ const listedUser = {
   postCount: 8,
   likeCount: 140,
 };
-const accessToken = createAccessToken(user.id, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(user.id, CONFIG.JWT_PRIVATE_KEY);
 
 let profileService: Mocked<ProfileService>;
 let app: ReturnType<Koa['callback']>;

@@ -6,22 +6,22 @@ import { WRONG_PASSWORD } from '../user/user.errors.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
 import type { Credentials } from './auth.schema.ts';
 import type { createRefreshTokenRepo } from './refresh-token.repo.ts';
-import { createAccessToken, createRefreshToken } from './tokens.ts';
+import { createAccessToken, createRefreshToken, type JwtKeys } from './tokens.ts';
 
 export function createAuthService(
   userService: UserService,
   refreshTokenRepo: RefreshTokenStore,
-  jwtSecret: string
+  jwtKeys: JwtKeys
 ) {
   async function issueTokens(userId: number) {
-    const refreshToken = createRefreshToken(userId, jwtSecret);
+    const refreshToken = createRefreshToken(userId, jwtKeys.privateKey);
     const saved = await refreshTokenRepo.create({
       id: refreshToken.id,
       userId,
       expiresAt: refreshToken.expiresAt,
     });
     return saved.map(() => ({
-      accessToken: createAccessToken(userId, jwtSecret),
+      accessToken: createAccessToken(userId, jwtKeys.privateKey),
       refreshToken: { token: refreshToken.token, expiresAt: refreshToken.expiresAt },
     }));
   }
@@ -57,19 +57,19 @@ export function createAuthService(
     /** Issues only a new access token; the refresh token isn't rotated. A revoked one is `TOKEN_INVALID`. */
     async refresh(refreshToken: string) {
       return safeTry(async function* () {
-        const payload = yield* verifyToken(refreshToken, 'refresh', jwtSecret);
+        const payload = yield* verifyToken(refreshToken, 'refresh', jwtKeys.publicKey);
         if (payload.jti === undefined) return err(TOKEN_INVALID);
 
         const stored = yield* await refreshTokenRepo.exists(payload.jti);
         if (!stored) return err(TOKEN_INVALID);
 
-        return ok({ accessToken: createAccessToken(Number(payload.sub), jwtSecret) });
+        return ok({ accessToken: createAccessToken(Number(payload.sub), jwtKeys.privateKey) });
       });
     },
 
     /** An invalid or expired token has nothing to revoke, so it's ignored. */
     async signout(refreshToken: string) {
-      const verified = verifyToken(refreshToken, 'refresh', jwtSecret);
+      const verified = verifyToken(refreshToken, 'refresh', jwtKeys.publicKey);
       if (verified.isOk() && verified.value.jti !== undefined) {
         await refreshTokenRepo.delete(verified.value.jti);
       }

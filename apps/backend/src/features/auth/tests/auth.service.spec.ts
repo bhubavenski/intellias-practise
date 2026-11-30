@@ -1,8 +1,9 @@
-import { verifyToken } from '@library-community/service-lib';
+import { TOKEN_ISSUER, verifyToken } from '@library-community/service-lib';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { makeJwtKeys } from '../../../../test/jwt-keys.ts';
 import type { UserService } from '../../user/index.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.ts';
@@ -10,7 +11,7 @@ import { createAccessToken, createRefreshToken } from '../tokens.ts';
 
 const credentials = { name: 'ivan', password: 'secret-1' };
 const registration = { ...credentials, email: 'Ivan.Petrov@Example.com' };
-const SECRET = 'test-jwt-secret';
+const JWT_KEYS = makeJwtKeys();
 
 let userService: Mocked<UserService>;
 let refreshTokenRepo: Mocked<RefreshTokenStore>;
@@ -30,7 +31,7 @@ beforeEach(() => {
     exists: vi.fn(async () => ok(true)),
     delete: vi.fn(async () => ok([])),
   };
-  authService = createAuthService(userService, refreshTokenRepo, SECRET);
+  authService = createAuthService(userService, refreshTokenRepo, JWT_KEYS);
 });
 
 async function makeFakeUser(plainPassword: string) {
@@ -46,8 +47,13 @@ describe('signin', () => {
     const result = await authService.signin(credentials);
 
     const { accessToken, refreshToken } = result._unsafeUnwrap();
-    expect(verifyToken(accessToken, 'access', SECRET)._unsafeUnwrap().sub).toBe(String(user.id));
-    const refreshPayload = verifyToken(refreshToken.token, 'refresh', SECRET)._unsafeUnwrap();
+    const accessPayload = verifyToken(accessToken, 'access', JWT_KEYS.publicKey)._unsafeUnwrap();
+    expect(accessPayload.sub).toBe(String(user.id));
+    const refreshPayload = verifyToken(
+      refreshToken.token,
+      'refresh',
+      JWT_KEYS.publicKey
+    )._unsafeUnwrap();
     expect(refreshPayload.sub).toBe(String(user.id));
     expect(refreshTokenRepo.create).toHaveBeenCalledExactlyOnceWith({
       id: refreshPayload.jti,
@@ -97,8 +103,12 @@ describe('register', () => {
     expect(userService.createUser).toHaveBeenCalledWith(registration);
     const { user, accessToken, refreshToken } = result._unsafeUnwrap();
     expect(user).toEqual({ id: 1, name: 'ivan' });
-    expect(verifyToken(accessToken, 'access', SECRET)._unsafeUnwrap().sub).toBe('1');
-    const refreshPayload = verifyToken(refreshToken.token, 'refresh', SECRET)._unsafeUnwrap();
+    expect(verifyToken(accessToken, 'access', JWT_KEYS.publicKey)._unsafeUnwrap().sub).toBe('1');
+    const refreshPayload = verifyToken(
+      refreshToken.token,
+      'refresh',
+      JWT_KEYS.publicKey
+    )._unsafeUnwrap();
     expect(refreshPayload.sub).toBe('1');
     expect(refreshTokenRepo.create).toHaveBeenCalledExactlyOnceWith({
       id: refreshPayload.jti,
@@ -128,17 +138,19 @@ describe('register', () => {
 
 describe('refresh', () => {
   test('returns a new access token for a stored refresh token', async () => {
-    const { token, id } = createRefreshToken(7, SECRET);
+    const { token, id } = createRefreshToken(7, JWT_KEYS.privateKey);
     refreshTokenRepo.exists.mockImplementation(async () => ok(true));
 
     const result = await authService.refresh(token);
 
-    expect(verifyToken(result._unsafeUnwrap().accessToken, 'access', SECRET)._unsafeUnwrap().sub).toBe('7');
+    const refreshed = result._unsafeUnwrap();
+    const accessPayload = verifyToken(refreshed.accessToken, 'access', JWT_KEYS.publicKey);
+    expect(accessPayload._unsafeUnwrap().sub).toBe('7');
     expect(refreshTokenRepo.exists).toHaveBeenCalledWith(id);
   });
 
   test('returns TOKEN_INVALID for a revoked refresh token', async () => {
-    const { token } = createRefreshToken(7, SECRET);
+    const { token } = createRefreshToken(7, JWT_KEYS.privateKey);
     refreshTokenRepo.exists.mockImplementation(async () => ok(false));
 
     const result = await authService.refresh(token);
@@ -147,7 +159,11 @@ describe('refresh', () => {
   });
 
   test('returns TOKEN_INVALID for a refresh token without an id, without querying the database', async () => {
-    const token = jwt.sign({ type: 'refresh' }, SECRET, { subject: '7', issuer: 'my-app' });
+    const token = jwt.sign({ type: 'refresh' }, JWT_KEYS.privateKey, {
+      algorithm: 'RS256',
+      subject: '7',
+      issuer: TOKEN_ISSUER,
+    });
 
     const result = await authService.refresh(token);
 
@@ -156,7 +172,7 @@ describe('refresh', () => {
   });
 
   test('returns TOKEN_INVALID for an access token, without querying the database', async () => {
-    const result = await authService.refresh(createAccessToken(7, SECRET));
+    const result = await authService.refresh(createAccessToken(7, JWT_KEYS.privateKey));
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'TOKEN_INVALID' });
     expect(refreshTokenRepo.exists).not.toHaveBeenCalled();
@@ -165,7 +181,7 @@ describe('refresh', () => {
 
 describe('signout', () => {
   test('revokes the refresh token', async () => {
-    const { token, id } = createRefreshToken(7, SECRET);
+    const { token, id } = createRefreshToken(7, JWT_KEYS.privateKey);
     refreshTokenRepo.delete.mockImplementation(async () => ok([]));
 
     await authService.signout(token);
@@ -174,7 +190,7 @@ describe('signout', () => {
   });
 
   test('ignores a token that is not a valid refresh token', async () => {
-    await authService.signout(createAccessToken(7, SECRET));
+    await authService.signout(createAccessToken(7, JWT_KEYS.privateKey));
     await authService.signout('not-a-token');
 
     expect(refreshTokenRepo.delete).not.toHaveBeenCalled();

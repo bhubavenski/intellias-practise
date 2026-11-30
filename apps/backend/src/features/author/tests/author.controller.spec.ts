@@ -14,7 +14,7 @@ const martin = {
   topWork: 'Clean Code',
 };
 const authors = [martin];
-const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(7, CONFIG.JWT_PRIVATE_KEY);
 
 let authorService: Mocked<AuthorService>;
 let app: ReturnType<Koa['callback']>;

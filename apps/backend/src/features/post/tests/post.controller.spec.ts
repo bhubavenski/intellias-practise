@@ -10,7 +10,7 @@ import type { PostService } from '../post.service.ts';
 
 const ivanId = 7;
 const law = { id: 10, name: 'Law' };
-const accessToken = createAccessToken(ivanId, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(ivanId, CONFIG.JWT_PRIVATE_KEY);
 const idempotencyKey = '8e03978e-40d5-43e8-bc93-6894a57f9324';
 const post: Post = {
   id: 101,

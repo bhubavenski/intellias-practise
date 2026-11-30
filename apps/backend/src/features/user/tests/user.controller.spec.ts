@@ -24,7 +24,7 @@ beforeEach(() => {
   app = createApp({ userService }).callback();
 });
 
-const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(7, CONFIG.JWT_PRIVATE_KEY);
 
 describe('GET /me', () => {
   const account = {

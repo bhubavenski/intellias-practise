@@ -10,15 +10,19 @@ import {
 /** The `iss` of every token: a token that another issuer signed is `TOKEN_INVALID`. */
 export const TOKEN_ISSUER = 'my-app';
 
-/** A token of the other type is `TOKEN_INVALID`, so a refresh token can't be used as an access token. */
+/**
+ * Checks a token that the backend signed with RS256 against its public key in PEM, so that a
+ * service can check a token without being able to issue one. A token of the other type is
+ * `TOKEN_INVALID`, so a refresh token can't be used as an access token.
+ */
 export function verifyToken(
   token: string,
   type: TokenType,
-  secret: string
+  publicKey: string
 ): Result<TokenPayload, TokenExpired | TokenInvalid> {
   let payload: string | jwt.JwtPayload;
   try {
-    payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: TOKEN_ISSUER });
+    payload = jwt.verify(token, publicKey, { algorithms: ['RS256'], issuer: TOKEN_ISSUER });
   } catch (error) {
     return error instanceof jwt.TokenExpiredError
       ? err(TOKEN_EXPIRED)

@@ -33,7 +33,7 @@ const review: BookReview = {
   createdAt: new Date('2026-10-12T09:30:00.000Z'),
   updatedAt: new Date('2026-10-12T09:30:00.000Z'),
 };
-const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(7, CONFIG.JWT_PRIVATE_KEY);
 
 let bookService: Mocked<BookService>;
 let app: ReturnType<Koa['callback']>;

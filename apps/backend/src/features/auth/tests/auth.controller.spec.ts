@@ -10,6 +10,7 @@ import Koa from 'koa';
 import { err, ok } from 'neverthrow';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { makeJwtKeys } from '../../../../test/jwt-keys.ts';
 import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
 import type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from '../../user/index.ts';
@@ -427,11 +428,11 @@ describe('rate limit', () => {
 });
 
 describe('auth middleware', () => {
-  const SECRET = 'test-jwt-secret';
+  const JWT_KEYS = makeJwtKeys();
 
   function protectedApp() {
     const router = new Router<AuthState>();
-    router.get('/me', createAuthMiddleware(SECRET), (ctx) => {
+    router.get('/me', createAuthMiddleware(JWT_KEYS.publicKey), (ctx) => {
       ctx.body = ctx.state.auth;
     });
     const app = new Koa();
@@ -441,7 +442,7 @@ describe('auth middleware', () => {
   }
 
   test('sets the user id and the verified token on ctx.state and lets the request through', async () => {
-    const accessToken = createAccessToken(7, SECRET);
+    const accessToken = createAccessToken(7, JWT_KEYS.privateKey);
 
     const response = await request(protectedApp())
       .get('/me')
@@ -471,7 +472,7 @@ describe('auth middleware', () => {
   });
 
   test('answers 401 for a refresh token sent as the access token', async () => {
-    const { token: refreshToken } = createRefreshToken(7, SECRET);
+    const { token: refreshToken } = createRefreshToken(7, JWT_KEYS.privateKey);
 
     const response = await request(protectedApp())
       .get('/me')
@@ -481,9 +482,20 @@ describe('auth middleware', () => {
     expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
   });
 
+  test("answers 401 for an access token signed with another key pair's private key", async () => {
+    const accessToken = createAccessToken(7, makeJwtKeys().privateKey);
+
+    const response = await request(protectedApp())
+      .get('/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ code: 'INVALID_ACCESS_TOKEN', message: 'Invalid access token' });
+  });
+
   test('answers 401 for an expired access token', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const accessToken = createAccessToken(7, SECRET);
+    const accessToken = createAccessToken(7, JWT_KEYS.privateKey);
     vi.setSystemTime(Date.now() + 16 * 60_000);
 
     const response = await request(protectedApp())

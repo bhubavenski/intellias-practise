@@ -30,9 +30,9 @@ function sendAuthorError(ctx: Context, error: AuthorError) {
   }
 }
 
-export function createAuthorRouter(authorService: AuthorService, jwtSecret: string): Router<AuthState> {
+export function createAuthorRouter(authorService: AuthorService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.get('/authors', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {

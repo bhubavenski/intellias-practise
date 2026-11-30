@@ -8,7 +8,7 @@ import { createAccessToken } from '../../auth/tokens.ts';
 import type { TagService } from '../tag.service.ts';
 
 const tags = [{ id: 1, name: 'Software Architecture' }];
-const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(7, CONFIG.JWT_PRIVATE_KEY);
 
 let tagService: Mocked<TagService>;
 let app: ReturnType<Koa['callback']>;

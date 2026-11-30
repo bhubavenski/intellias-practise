@@ -10,7 +10,7 @@ import { MAX_IMAGE_BYTES } from '../image.schemas.ts';
 import type { ImageService } from '../image.service.ts';
 
 const image = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 1600, height: 900 };
-const accessToken = createAccessToken(7, CONFIG.JWT_SECRET);
+const accessToken = createAccessToken(7, CONFIG.JWT_PRIVATE_KEY);
 
 let imageService: Mocked<ImageService>;
 let app: ReturnType<Koa['callback']>;

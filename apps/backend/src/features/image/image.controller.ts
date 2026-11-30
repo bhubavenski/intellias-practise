@@ -79,9 +79,9 @@ async function readImageFile(ctx: Context): Promise<Result<Buffer, MissingImage 
   return file ? ok(file.buffer) : err(MISSING_IMAGE);
 }
 
-export function createImageRouter(imageService: ImageService, jwtSecret: string): Router<AuthState> {
+export function createImageRouter(imageService: ImageService, jwtPublicKey: string): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.post('/images', requireAuth, async (ctx) => {
     const logicResult = await safeTry(async function* () {

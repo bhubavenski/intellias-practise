@@ -52,7 +52,8 @@ services:
       - STORAGE_ENDPOINT=http://storage:9000
     secrets:
       - db_password
-      - jwt_secret
+      - jwt_private_key
+      - jwt_public_key
       - storage_secret_key
     volumes:
       - ../../apps/backend:/repo/apps/backend
@@ -109,8 +110,10 @@ services:
     secrets:
       - source: test_db_password
         target: db_password
-      - source: test_jwt_secret
-        target: jwt_secret
+      - source: test_jwt_private_key
+        target: jwt_private_key
+      - source: test_jwt_public_key
+        target: jwt_public_key
       - source: test_storage_secret_key
         target: storage_secret_key
     volumes:
@@ -175,7 +178,9 @@ secrets:
   # Committed: only the test containers use them, and they keep no data
   test_db_password:
     file: ./test-secrets/db-password.txt
-  test_jwt_secret:
-    file: ./test-secrets/jwt-secret.txt
+  test_jwt_private_key:
+    file: ./test-secrets/jwt-private-key.pem
+  test_jwt_public_key:
+    file: ./test-secrets/jwt-public-key.pem
   test_storage_secret_key:
     file: ./test-secrets/storage-secret-key.txt

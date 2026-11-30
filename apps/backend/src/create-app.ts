@@ -97,7 +97,10 @@ const postService = createPostService({
 });
 
 const defaultDeps: Deps = {
-  authService: createAuthService(userService, createRefreshTokenRepo(db), CONFIG.JWT_SECRET),
+  authService: createAuthService(userService, createRefreshTokenRepo(db), {
+    privateKey: CONFIG.JWT_PRIVATE_KEY,
+    publicKey: CONFIG.JWT_PUBLIC_KEY,
+  }),
   userService,
   profileService: createProfileService({
     userService,
@@ -159,28 +162,28 @@ export function createApp(
   app.use(createAuthRouter(dependencies.authService, authRateLimit).routes());
 
   app.use(
-    createUserRouter(dependencies.userService, CONFIG.JWT_SECRET).routes()
+    createUserRouter(dependencies.userService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
 
   app.use(
-    createProfileRouter(dependencies.profileService, CONFIG.JWT_SECRET).routes()
+    createProfileRouter(dependencies.profileService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
 
   app.use(createTagRouter(dependencies.tagService).routes());
 
   app.use(
-    createAuthorRouter(dependencies.authorService, CONFIG.JWT_SECRET).routes()
+    createAuthorRouter(dependencies.authorService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
 
   app.use(
-    createImageRouter(dependencies.imageService, CONFIG.JWT_SECRET).routes()
+    createImageRouter(dependencies.imageService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
 
-  app.use(createPostRouter(dependencies.postService, CONFIG.JWT_SECRET).routes());
+  app.use(createPostRouter(dependencies.postService, CONFIG.JWT_PUBLIC_KEY).routes());
 
-  app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_SECRET).routes());
+  app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_PUBLIC_KEY).routes());
 
-  app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_SECRET).routes());
+  app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_PUBLIC_KEY).routes());
 
   app.use(createHealthRouter(dependencies.healthService).routes());
 

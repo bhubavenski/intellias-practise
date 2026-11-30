@@ -9,7 +9,8 @@ let secretsDir: string;
 beforeEach(() => {
   secretsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-'));
   fs.writeFileSync(path.join(secretsDir, 'db_password'), '  s3cret\n');
-  fs.writeFileSync(path.join(secretsDir, 'jwt_secret'), 'jwt-s3cret\n');
+  fs.writeFileSync(path.join(secretsDir, 'jwt_private_key'), 'private-key-pem\n');
+  fs.writeFileSync(path.join(secretsDir, 'jwt_public_key'), 'public-key-pem\n');
   fs.writeFileSync(path.join(secretsDir, 'storage_secret_key'), 'storage-s3cret\n');
 });
 
@@ -38,7 +39,8 @@ describe('loadConfig', () => {
       DB_NAME: 'app',
       DB_USERNAME: 'postgres',
       DB_PASSWORD: 's3cret',
-      JWT_SECRET: 'jwt-s3cret',
+      JWT_PRIVATE_KEY: 'private-key-pem',
+      JWT_PUBLIC_KEY: 'public-key-pem',
       APP_PORT: 3000,
       CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
@@ -138,10 +140,10 @@ describe('loadConfig', () => {
     );
   });
 
-  test('throws when the JWT secret is missing', () => {
-    fs.rmSync(path.join(secretsDir, 'jwt_secret'));
+  test.each(['jwt_private_key', 'jwt_public_key'])('throws when the %s secret is missing', (name) => {
+    fs.rmSync(path.join(secretsDir, name));
 
-    expect(() => loadConfigWith()).toThrow(/Missing secret "jwt_secret"/);
+    expect(() => loadConfigWith()).toThrow(`Missing secret "${name}"`);
   });
 
   test('throws when the password secret is a directory', () => {

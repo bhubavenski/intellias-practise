@@ -87,10 +87,10 @@ function logCommentDeleted(commentId: number) {
 
 export function createCommentRouter(
   commentService: CommentService,
-  jwtSecret: string
+  jwtPublicKey: string
 ): Router<AuthState> {
   const router = new Router<AuthState>();
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  const requireAuth = createAuthMiddleware(jwtPublicKey);
 
   router.get('/posts/:id/comments', requireAuth, async (ctx) => {
     const postId = rowIdParamSchema.safeParse(ctx.params.id);

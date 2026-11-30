@@ -11,13 +11,13 @@ const app = createApp().callback();
 const data = makeRegistration('ivan');
 
 async function expectSignedIn(response: request.Response, userId: number) {
-  expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(
+  expect(verifyToken(response.body.accessToken, 'access', CONFIG.JWT_PUBLIC_KEY)._unsafeUnwrap().sub).toBe(
     String(userId)
   );
   const cookie = response.headers['set-cookie']![0]!;
   expect(cookie).toMatch(/^refreshToken=[^;]+;.*httponly/);
   const refreshToken = cookie.slice('refreshToken='.length, cookie.indexOf(';'));
-  const { jti } = verifyToken(refreshToken, 'refresh', CONFIG.JWT_SECRET)._unsafeUnwrap();
+  const { jti } = verifyToken(refreshToken, 'refresh', CONFIG.JWT_PUBLIC_KEY)._unsafeUnwrap();
   const stored = await db.selectFrom('refresh_token').selectAll().where('id', '=', jti!).execute();
   expect(stored).toEqual([{ id: jti, userId, expiresAt: expect.any(Date) }]);
 }
@@ -132,7 +132,7 @@ describe('POST /refresh and POST /signout', () => {
 
     const refreshed = await browser.post('/refresh');
     expect(refreshed.status).toBe(200);
-    expect(verifyToken(refreshed.body.accessToken, 'access', CONFIG.JWT_SECRET)._unsafeUnwrap().sub).toBe(
+    expect(verifyToken(refreshed.body.accessToken, 'access', CONFIG.JWT_PUBLIC_KEY)._unsafeUnwrap().sub).toBe(
       String(registered.body.user.id)
     );
 

@@ -5,7 +5,7 @@ import { verifyToken, type TokenPayload } from './tokens.ts';
 
 /** Reads `Authorization: Bearer <access token>`, sets `ctx.state.auth` and calls `next()`; answers 401 otherwise. */
 export function createAuthMiddleware(
-  jwtSecret: string
+  jwtPublicKey: string
 ): RouterMiddleware<AuthState> {
   return async (ctx, next) => {
     const [scheme, token] = ctx.get('Authorization').split(' ');
@@ -18,7 +18,7 @@ export function createAuthMiddleware(
       );
     }
 
-    const verified = verifyToken(token, 'access', jwtSecret);
+    const verified = verifyToken(token, 'access', jwtPublicKey);
     if (verified.isErr()) {
       if (verified.error.type === 'TOKEN_EXPIRED') {
         return sendUnauthorized(
