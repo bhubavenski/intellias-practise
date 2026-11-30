@@ -22,7 +22,8 @@ The `environment:` of the `backend` service in [compose.yaml](../../deployments/
 Secrets are never environment variables. The backend reads each one from its file in `/run/secrets`:
 
 - `db_password` is the database password, which PostgreSQL gets too.
-- `jwt_secret` signs the access and refresh tokens.
+- `jwt_private_key` is the RSA private key, in PEM, that signs the access and refresh tokens. Only the backend gets it.
+- `jwt_public_key` is its public key, which checks the tokens. Every service that checks a token gets it.
 - `storage_secret_key` is MinIO's password, which the backend uses as its S3 secret key.
 
 Each file holds only its value; surrounding whitespace is trimmed. The app stops at startup when a file is missing or empty, or when the path is a directory, and the error names the file and the folder it looked in.
@@ -34,7 +35,8 @@ The files get into `/run/secrets` in one of two ways:
   ```sh
   kubectl create secret generic backend-secrets \
     --from-file=db_password=deployments/docker/secrets/db-password.txt \
-    --from-file=jwt_secret=deployments/docker/secrets/jwt-secret.txt \
+    --from-file=jwt_private_key=deployments/docker/secrets/jwt-private-key.pem \
+    --from-file=jwt_public_key=deployments/docker/secrets/jwt-public-key.pem \
     --from-file=storage_secret_key=deployments/docker/secrets/storage-secret-key.txt
   ```
   Kubernetes stores the values in base64 but writes them decoded into the files, so the backend reads them as they are. The backend's image is Alpine, where `/var/run` links to `/run`, so the service account token that Kubernetes mounts at `/var/run/secrets/kubernetes.io/serviceaccount` would land inside the same folder. The backend doesn't call the Kubernetes API, so its Pod sets `automountServiceAccountToken: false`.

@@ -27,17 +27,24 @@ cd intellias-practise
 
 ## Step 2. Create the secrets
 
-The system reads its passwords and keys from files. Create three files in the `deployments/docker/secrets/` folder, each with a long random string:
+The system reads its passwords and keys from files. Create four files in the `deployments/docker/secrets/` folder: two passwords, each a long random string, and an RSA key pair, with which the API signs and checks the sign-in tokens:
 
 ```sh
 mkdir -p deployments/docker/secrets
 openssl rand -hex 32 > deployments/docker/secrets/db-password.txt
-openssl rand -hex 32 > deployments/docker/secrets/jwt-secret.txt
 openssl rand -hex 32 > deployments/docker/secrets/storage-secret-key.txt
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deployments/docker/secrets/jwt-private-key.pem
+openssl pkey -in deployments/docker/secrets/jwt-private-key.pem -pubout -out deployments/docker/secrets/jwt-public-key.pem
 ```
 
 :::info
-If you don't have `openssl`, write another long random string into each file. What each file is for is described in [Configuration](./configuration.mdx).
+If you don't have `openssl`, write another long random string into each of the two `.txt` files, and create the key pair with Node:
+
+```sh
+node -e "const { generateKeyPairSync } = require('node:crypto'); const fs = require('node:fs'); const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } }); fs.writeFileSync('deployments/docker/secrets/jwt-private-key.pem', keys.privateKey); fs.writeFileSync('deployments/docker/secrets/jwt-public-key.pem', keys.publicKey);"
+```
+
+What each file is for is described in [Configuration](./configuration.mdx).
 :::
 
 ## Step 3. Start the system

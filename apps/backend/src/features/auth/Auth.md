@@ -36,7 +36,7 @@ flowchart LR
 
 ## Tokens
 
-The tokens are JSON Web Tokens, signed with HS256 and `JWT_SECRET`, which the backend reads from the `jwt_secret` secret:
+The tokens are JSON Web Tokens, signed with RS256. The backend signs them with the private key from the `jwt_private_key` secret, and every service checks them with the public key from `jwt_public_key`, so a service that only checks tokens can't issue one:
 
 | Token | Lives | Used for |
 |---|---|---|
@@ -49,7 +49,7 @@ Every refresh token is also stored, by its `jti`, in the `refresh_token` table: 
 
 The API allows requests with cookies only from the frontend's origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's, `DOCS_ORIGIN`, when it's set (see [compose.yaml](../../../../../deployments/docker/compose.yaml)). A page there gets and sends the cookie by calling the API with `credentials: 'include'`. `localhost:5173` and `localhost:3000` are the same site, since the port doesn't count, so the `SameSite=Strict` cookie is sent.
 
-`createAuthMiddleware(jwtSecret)` guards a route that needs a signed-in user: it checks the access token in the `Authorization` header, sets `ctx.state.auth = { userId, token }` for the handlers after it, and calls `next()`. Otherwise it answers 401, with a code that says whether the token is missing, expired or invalid.
+`createAuthMiddleware(jwtPublicKey)`, from the shared package `@library-community/service-lib`, guards a route that needs a signed-in user: it checks the access token in the `Authorization` header, sets `ctx.state.auth = { userId, token }` for the handlers after it, and calls `next()`. Otherwise it answers 401, with a code that says whether the token is missing, expired or invalid.
 
 ## Tests
 

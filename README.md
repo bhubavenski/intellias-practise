@@ -37,7 +37,7 @@ COMPOSE_FILE=deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml
 
 The commands below assume it. To start the project for the first time:
 
-1. Create `deployments/docker/secrets/db-password.txt` with the database password, `deployments/docker/secrets/jwt-secret.txt` with the JWT secret and `deployments/docker/secrets/storage-secret-key.txt` with MinIO's password, e.g. each with the output of `openssl rand -hex 32`. Git ignores the folder. The first build compiles MinIO from source, which takes a minute.
+1. Create the secrets in `deployments/docker/secrets/`, which git ignores: `db-password.txt` with the database password and `storage-secret-key.txt` with MinIO's password, e.g. each with the output of `openssl rand -hex 32`, and the RSA key pair that signs and checks the tokens, with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deployments/docker/secrets/jwt-private-key.pem` and then `openssl pkey -in deployments/docker/secrets/jwt-private-key.pem -pubout -out deployments/docker/secrets/jwt-public-key.pem`. The first build compiles MinIO from source, which takes a minute.
 2. Start everything:
    ```sh
    docker compose up --build

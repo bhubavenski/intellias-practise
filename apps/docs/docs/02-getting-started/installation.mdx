@@ -27,17 +27,24 @@ cd intellias-practise
 
 ## Стъпка 2. Създайте тайните
 
-Системата чете паролите и ключовете си от файлове. Създайте три файла в папката `deployments/docker/secrets/`, всеки с дълъг случаен низ:
+Системата чете паролите и ключовете си от файлове. Създайте четири файла в папката `deployments/docker/secrets/`: две пароли, всяка с дълъг случаен низ, и двойка RSA ключове, с които API-то подписва и проверява токените за вход:
 
 ```sh
 mkdir -p deployments/docker/secrets
 openssl rand -hex 32 > deployments/docker/secrets/db-password.txt
-openssl rand -hex 32 > deployments/docker/secrets/jwt-secret.txt
 openssl rand -hex 32 > deployments/docker/secrets/storage-secret-key.txt
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deployments/docker/secrets/jwt-private-key.pem
+openssl pkey -in deployments/docker/secrets/jwt-private-key.pem -pubout -out deployments/docker/secrets/jwt-public-key.pem
 ```
 
 :::info
-Ако нямате `openssl`, запишете във всеки файл друг дълъг случаен низ. За какво служи всеки файл, е описано в [Конфигурация](./configuration.mdx).
+Ако нямате `openssl`, запишете във всеки от двата файла `.txt` друг дълъг случаен низ, а двойката ключове създайте с Node:
+
+```sh
+node -e "const { generateKeyPairSync } = require('node:crypto'); const fs = require('node:fs'); const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } }); fs.writeFileSync('deployments/docker/secrets/jwt-private-key.pem', keys.privateKey); fs.writeFileSync('deployments/docker/secrets/jwt-public-key.pem', keys.publicKey);"
+```
+
+За какво служи всеки файл, е описано в [Конфигурация](./configuration.mdx).
 :::
 
 ## Стъпка 3. Стартирайте системата

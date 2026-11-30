@@ -27,10 +27,11 @@ Passwords and keys are never environment variables. The system reads them from f
 | File | What it is for |
 |---|---|
 | `db-password.txt` | The database password. PostgreSQL gets the same password. |
-| `jwt-secret.txt` | Signs the sign-in tokens. |
+| `jwt-private-key.pem` | The RSA private key with which the API signs the sign-in tokens. Only the API gets it. |
+| `jwt-public-key.pem` | The RSA public key with which every service checks the sign-in tokens, without being able to issue new ones. |
 | `storage-secret-key.txt` | The password of the image storage (MinIO). The app also uses it as the key to the storage. |
 
-Each file holds only the value, with no other lines. Spaces at the start and the end are removed. The app stops at startup if the file is missing, is empty or the path is a folder. The message names the secret with the problem.
+A `.txt` file holds only the value, with no other lines, and a `.pem` file holds the key as `openssl` writes it. Spaces at the start and the end are removed. The app stops at startup if the file is missing, is empty or the path is a folder. The message names the secret with the problem.
 
 ## Environment variables
 
