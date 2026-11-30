@@ -18,13 +18,13 @@ export function createContentRepo(db: Kysely<DB>) {
       return inserted.map(({ id }) => id);
     },
 
-    /** Sets `updatedAt` too. */
-    change(id: number, { visibility, bookId }: ContentChange) {
+    /** Sets `updatedAt` too, also when `changes` is empty. */
+    change(id: number, changes: ContentChanges) {
       return run(
         async () => {
           await db
             .updateTable('content')
-            .set({ visibility, bookId, updatedAt: sql`now()` })
+            .set({ ...changes, updatedAt: sql`now()` })
             .where('id', '=', id)
             .execute();
         },
@@ -72,6 +72,8 @@ function mapCreateErrors() {
   } satisfies DbErrorHandlers<'content'>;
 }
 
+export type ContentChanges = { visibility?: Visibility; bookId?: number | null };
+
 type NewContent = {
   authorId: number;
   kind: 'post';
@@ -79,5 +81,3 @@ type NewContent = {
   bookId: number | null;
   idempotencyKey: string | null;
 };
-
-type ContentChange = { visibility: Visibility; bookId: number | null };

@@ -1067,15 +1067,15 @@ paths:
           $ref: '#/components/responses/PostNotFound'
         '500':
           $ref: '#/components/responses/InternalError'
-    put:
+    patch:
       tags: [posts]
-      operationId: replacePost
+      operationId: changePost
       summary: Edit a post
       description: |
-        Replaces the post's title, summary, body, cover, book, tags and visibility, and sets
-        `updatedAt`. Only its author may. A cover that the edit removes or replaces is deleted. A
-        repost stays a repost of the same post, and may be left without a title; any other post
-        needs one.
+        Changes only the fields that the body has, and sets `updatedAt`; a field left out keeps its
+        value. Only the post's author may. A cover that the edit removes or replaces is deleted. A
+        repost stays a repost of the same post, and its title may be cleared; any other post needs
+        one.
       security:
         - bearerAuth: []
       requestBody:
@@ -1083,7 +1083,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PostDraft'
+              $ref: '#/components/schemas/PostChanges'
       responses:
         '200':
           description: The post as it's stored.
@@ -3236,6 +3236,51 @@ components:
         visibility:
           $ref: '#/components/schemas/Visibility'
           default: public
+
+    PostChanges:
+      type: object
+      description: |
+        The fields that an edit of a post changes. A field left out keeps its value, and `null`
+        clears it.
+      properties:
+        title:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 150
+          description: Trimmed. Only a repost's may be cleared.
+          examples: ['Halfway through Clean Code']
+        summary:
+          type: [string, 'null']
+          maxLength: 300
+          description: Trimmed; an empty one is null.
+          examples: ['The chapter on names changed how I review code.']
+        body:
+          type: string
+          maxLength: 10000
+          description: In GitHub Flavored Markdown. Trimmed.
+          examples: ['I started it for the **rules**, and kept reading for the examples.']
+        coverImageId:
+          type: [string, 'null']
+          format: uuid
+          description: One of the author's images, from `POST /images`.
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        bookKey:
+          type: [string, 'null']
+          pattern: '^OL[0-9]+W$'
+          description: The `openLibraryKey` of the book the post is about, from `GET /books`.
+          examples: ['OL17618370W']
+        tags:
+          type: array
+          maxItems: 5
+          description: They replace all of the post's tags.
+          items:
+            type: string
+            description: A tag's name, 1 to 50 characters once trimmed.
+            minLength: 1
+            maxLength: 50
+            examples: ['software craftsmanship']
+        visibility:
+          $ref: '#/components/schemas/Visibility'
 
     NewPost:
       description: A new post, which needs a title unless it has `repostOfId`.

@@ -399,6 +399,39 @@ export type PostDraft = {
 };
 
 /**
+ * The fields that an edit of a post changes. A field left out keeps its value, and `null`
+ * clears it.
+ *
+ */
+export type PostChanges = {
+    /**
+     * Trimmed. Only a repost's may be cleared.
+     */
+    title?: string | null;
+    /**
+     * Trimmed; an empty one is null.
+     */
+    summary?: string | null;
+    /**
+     * In GitHub Flavored Markdown. Trimmed.
+     */
+    body?: string;
+    /**
+     * One of the author's images, from `POST /images`.
+     */
+    coverImageId?: string | null;
+    /**
+     * The `openLibraryKey` of the book the post is about, from `GET /books`.
+     */
+    bookKey?: string | null;
+    /**
+     * They replace all of the post's tags.
+     */
+    tags?: Array<string>;
+    visibility?: Visibility;
+};
+
+/**
  * A new post, which needs a title unless it has `repostOfId`.
  */
 export type NewPost = PostDraft & {
@@ -2013,8 +2046,8 @@ export type GetPostResponses = {
 
 export type GetPostResponse = GetPostResponses[keyof GetPostResponses];
 
-export type ReplacePostData = {
-    body: PostDraft;
+export type ChangePostData = {
+    body: PostChanges;
     path: {
         /**
          * The post's `id`. One that isn't a positive integer gets 404.
@@ -2025,7 +2058,7 @@ export type ReplacePostData = {
     url: '/posts/{id}';
 };
 
-export type ReplacePostErrors = {
+export type ChangePostErrors = {
     /**
      * `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
      * empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
@@ -2067,9 +2100,9 @@ export type ReplacePostErrors = {
     500: InternalError;
 };
 
-export type ReplacePostError = ReplacePostErrors[keyof ReplacePostErrors];
+export type ChangePostError = ChangePostErrors[keyof ChangePostErrors];
 
-export type ReplacePostResponses = {
+export type ChangePostResponses = {
     /**
      * The post as it's stored.
      */
@@ -2078,7 +2111,7 @@ export type ReplacePostResponses = {
     };
 };
 
-export type ReplacePostResponse = ReplacePostResponses[keyof ReplacePostResponses];
+export type ChangePostResponse = ChangePostResponses[keyof ChangePostResponses];
 
 export type UnlikePostData = {
     body?: never;

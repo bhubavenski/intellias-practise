@@ -411,7 +411,7 @@ describe('countWallPosts', () => {
 });
 
 describe('update', () => {
-  test("replaces the post's title, summary, body, cover, tags and visibility, and moves updatedAt", async () => {
+  test("changes the post's title, summary, body, cover, tags and visibility, and moves updatedAt", async () => {
     const id = await createPost(ivanId, { tagIds: [law.id] });
     const [before] = await findPosts({ viewerId: ivanId, postIds: [id] });
     const cover = await insertImageRow(ivanId);
@@ -439,15 +439,39 @@ describe('update', () => {
     expect(after!.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
   });
 
+  test('changes only the title, and keeps the fields that the changes leave out', async () => {
+    const id = await createPost(ivanId, { visibility: 'followers', tagIds: [law.id] });
+
+    await postRepo.update(id, { title: 'Halfway through' });
+
+    const [after] = await findPosts({ viewerId: ivanId, postIds: [id] });
+    expect(after).toMatchObject({
+      title: 'Halfway through',
+      summary: 'On names',
+      body: 'The chapter on names changed how I review code.',
+      visibility: 'followers',
+      tags: [law],
+    });
+  });
+
+  test("moves updatedAt for changes that leave the post's own fields as they are", async () => {
+    const id = await createPost(ivanId, { tagIds: [law.id] });
+    const [before] = await findPosts({ viewerId: ivanId, postIds: [id] });
+
+    const result = await postRepo.update(id, { tagIds: [] });
+
+    const [after] = await findPosts({ viewerId: ivanId, postIds: [id] });
+    expect(result.isOk()).toBe(true);
+    expect(after).toMatchObject({ title: 'Finished Clean Code', tags: [] });
+    expect(after!.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
+  });
+
   test('returns IMAGE_IN_USE for another post’s cover, and keeps the post', async () => {
     const cover = await insertImageRow(ivanId);
     await createPost(ivanId, { coverImageId: cover.id });
     const id = await createPost(ivanId, { title: 'Before' });
 
-    const result = await postRepo.update(
-      id,
-      makeFields({ title: 'After', coverImageId: cover.id })
-    );
+    const result = await postRepo.update(id, { title: 'After', coverImageId: cover.id });
 
     const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
     expect(result._unsafeUnwrapErr()).toEqual(IMAGE_IN_USE);

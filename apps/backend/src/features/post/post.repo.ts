@@ -9,7 +9,7 @@ import {
   type DbErrorHandlers,
 } from '../../lib/repo/index.ts';
 import { createContentTagRepo } from './content-tag.repo.ts';
-import { createContentRepo } from './content.repo.ts';
+import { createContentRepo, type ContentChanges } from './content.repo.ts';
 import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
 import { IMAGE_IN_USE, NOT_REPOSTABLE } from './post.errors.ts';
 import { toBook } from '../book/index.ts';
@@ -58,24 +58,32 @@ export function createPostRepo(db: Kysely<DB>) {
       });
     },
 
-    /** Replaces all of the post's fields in one transaction, and sets `updatedAt`. */
-    update(postId: number, postFields: PostFields) {
+    /**
+     * Changes only the fields that `changes` has, in one transaction, and sets `updatedAt`. Tags
+     * that `changes` has replace all of the post's tags.
+     */
+    update(postId: number, changes: Partial<PostFields>) {
+      const contentChanges: ContentChanges = {};
+      if (changes.visibility !== undefined) contentChanges.visibility = changes.visibility;
+      if (changes.bookId !== undefined) contentChanges.bookId = changes.bookId;
+
+      const postRowChanges: PostRowChanges = {};
+      if (changes.title !== undefined) postRowChanges.title = changes.title;
+      if (changes.summary !== undefined) postRowChanges.summary = changes.summary;
+      if (changes.body !== undefined) postRowChanges.body = changes.body;
+      if (changes.coverImageId !== undefined) postRowChanges.coverImageId = changes.coverImageId;
+      const isPostRowChanged = Object.keys(postRowChanges).length > 0;
+
       return transaction(db, async (trx) => {
         const contentRepoInTransaction = createContentRepo(trx);
         const contentTagRepoInTransaction = createContentTagRepo(trx);
 
         return safeTry(async function* () {
-          yield* await contentRepoInTransaction.change(postId, {
-            visibility: postFields.visibility,
-            bookId: postFields.bookId,
-          });
-          yield* await changePost(trx, postId, {
-            title: postFields.title,
-            summary: postFields.summary,
-            body: postFields.body,
-            coverImageId: postFields.coverImageId,
-          });
-          yield* await contentTagRepoInTransaction.replaceForContent(postId, postFields.tagIds);
+          yield* await contentRepoInTransaction.change(postId, contentChanges);
+          if (isPostRowChanged) yield* await changePost(trx, postId, postRowChanges);
+          if (changes.tagIds !== undefined) {
+            yield* await contentTagRepoInTransaction.replaceForContent(postId, changes.tagIds);
+          }
           return ok(undefined);
         });
       });
@@ -424,11 +432,11 @@ export function createPostRepo(db: Kysely<DB>) {
   function changePost(
     trx: Transaction<DB>,
     postId: number,
-    changedFields: Omit<NewPostRow, 'contentId' | 'repostOfId'>
+    postRowChanges: PostRowChanges
   ) {
     return run(
       async () => {
-        await trx.updateTable('post').set(changedFields).where('contentId', '=', postId).execute();
+        await trx.updateTable('post').set(postRowChanges).where('contentId', '=', postId).execute();
       },
       { errorHandlers: mapUpdateErrors() }
     );
@@ -565,3 +573,5 @@ type NewPostRow = {
   coverImageId: string | null;
   repostOfId: number | null;
 };
+
+type PostRowChanges = Partial<Omit<NewPostRow, 'contentId' | 'repostOfId'>>;

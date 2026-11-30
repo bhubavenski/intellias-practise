@@ -1,7 +1,7 @@
 import { del, get, set } from 'idb-keyval';
 import { ok, Result, ResultAsync } from 'neverthrow';
 import { z } from 'zod';
-import type { Book, BookArea, Visibility } from '~/api/generated';
+import type { Book, BookArea, PostChanges, Visibility } from '~/api/generated';
 import { normalizeTagName } from '~/features/catalog/tag-names';
 
 const bookSchema = z.object({
@@ -147,6 +147,26 @@ export function isUnchangedDraft(draft: PostDraft, start: PostDraft): boolean {
     draft.visibility === start.visibility &&
     coverKey(draft.cover) === coverKey(start.cover)
   );
+}
+
+/**
+ * The fields of `draft` that differ from `start`, as the API takes them, compared as
+ * `isUnchangedDraft` compares them. A cover file that isn't uploaded yet counts as no cover.
+ */
+export function changesOf(draft: PostDraft, start: PostDraft): PostChanges {
+  const changes: PostChanges = {};
+  if (draft.title.trim() !== start.title.trim()) changes.title = draft.title;
+  if (draft.summary.trim() !== start.summary.trim()) changes.summary = draft.summary;
+  if (draft.body.trim() !== start.body.trim()) changes.body = draft.body;
+  if (tagsKey(draft.tags) !== tagsKey(start.tags)) changes.tags = draft.tags;
+  if (draft.book?.openLibraryKey !== start.book?.openLibraryKey) {
+    changes.bookKey = draft.book?.openLibraryKey ?? null;
+  }
+  if (draft.visibility !== start.visibility) changes.visibility = draft.visibility;
+  if (coverKey(draft.cover) !== coverKey(start.cover)) {
+    changes.coverImageId = draft.cover.type === 'image' ? draft.cover.imageId : null;
+  }
+  return changes;
 }
 
 function tagsKey(tags: string[]): string {

@@ -208,7 +208,7 @@ describe('visibility', () => {
   test("answers 404 POST_NOT_FOUND to an edit of another user's private post", async () => {
     const published = await publish(ivan, { title: 'Only for me', visibility: 'private' });
 
-    const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
+    const response = await as(maria, request(app).patch(`/posts/${published.id}`)).send({
       title: 'x',
     });
 
@@ -217,12 +217,12 @@ describe('visibility', () => {
 });
 
 describe('editing', () => {
-  test('replaces the title, summary, body, cover, tags and visibility, and deletes the cover it replaces', async () => {
+  test('changes the title, summary, body, cover, tags and visibility, and deletes the cover it replaces', async () => {
     const oldCover = await uploadCover(ivan);
     const published = await publish(ivan, { title: 'Started Clean Code', coverImageId: oldCover });
     const newCover = await uploadCover(ivan);
 
-    const edited = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
+    const edited = await as(ivan, request(app).patch(`/posts/${published.id}`)).send({
       title: 'Finished Clean Code',
       summary: 'On names',
       body: 'The chapter on names changed how I review code.',
@@ -246,10 +246,35 @@ describe('editing', () => {
     expect((await request(app).get(`/images/${newCover}`)).status).toBe(200);
   });
 
+  test('keeps the fields that the edit leaves out, and the cover with them', async () => {
+    const cover = await uploadCover(ivan);
+    const published = await publish(ivan, {
+      title: 'Started Clean Code',
+      body: 'Notes on names',
+      coverImageId: cover,
+      tags: ['Refactoring'],
+      visibility: 'followers',
+    });
+
+    const edited = await as(ivan, request(app).patch(`/posts/${published.id}`)).send({
+      title: 'Finished Clean Code',
+    });
+
+    expect(edited.status).toBe(200);
+    expect(edited.body.post).toMatchObject({
+      title: 'Finished Clean Code',
+      body: 'Notes on names',
+      coverImage: { id: cover },
+      tags: [{ name: 'Refactoring' }],
+      visibility: 'followers',
+    });
+    expect((await request(app).get(`/images/${cover}`)).status).toBe(200);
+  });
+
   test("answers 403 NOT_POST_AUTHOR to an edit of another user's public post, and keeps it", async () => {
     const published = await publish(ivan, { title: 'Finished Clean Code' });
 
-    const response = await as(maria, request(app).put(`/posts/${published.id}`)).send({
+    const response = await as(maria, request(app).patch(`/posts/${published.id}`)).send({
       title: 'Mine',
     });
     const read = await as(maria, request(app).get(`/posts/${published.id}`));
@@ -318,11 +343,12 @@ describe('reposts', () => {
     expect(read.body.post).toMatchObject({ isRepost: true, repostOf: null });
   });
 
-  test('lets an edit leave a repost without a title, and keeps what it reposts', async () => {
+  test('lets an edit clear the title of a repost, and keeps what it reposts', async () => {
     const original = await publish(ivan, { title: 'Finished Clean Code' });
     const repost = await publish(maria, { title: 'Read this', repostOfId: original.id });
 
-    const edited = await as(maria, request(app).put(`/posts/${repost.id}`)).send({
+    const edited = await as(maria, request(app).patch(`/posts/${repost.id}`)).send({
+      title: null,
       body: 'Still worth it',
     });
 
@@ -334,10 +360,11 @@ describe('reposts', () => {
     });
   });
 
-  test("answers 400 INVALID_BODY to an edit that leaves a post that isn't a repost without a title", async () => {
+  test("answers 400 INVALID_BODY to an edit that clears the title of a post that isn't a repost", async () => {
     const published = await publish(ivan, { title: 'Finished Clean Code' });
 
-    const response = await as(ivan, request(app).put(`/posts/${published.id}`)).send({
+    const response = await as(ivan, request(app).patch(`/posts/${published.id}`)).send({
+      title: null,
       body: 'Notes',
     });
 

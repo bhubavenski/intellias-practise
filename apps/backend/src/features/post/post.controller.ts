@@ -15,7 +15,7 @@ import {
   MISSING_TITLE_MESSAGE,
   newPostHeadersSchema,
   newPostSchema,
-  postDraftSchema,
+  postChangesSchema,
   trendingFeedQuerySchema,
   wallCountsQuerySchema,
   wallQuerySchema,
@@ -185,13 +185,13 @@ export function createPostRouter(postService: PostService, jwtSecret: string): R
     );
   });
 
-  router.put('/posts/:id', requireAuth, async (ctx) => {
+  router.patch('/posts/:id', requireAuth, async (ctx) => {
     const id = rowIdParamSchema.safeParse(ctx.params.id);
     if (!id.success) return sendPostError(ctx, POST_NOT_FOUND);
 
     const logicResult = await safeTry(async function* () {
-      const draft = yield* parseBody(ctx.request.body, postDraftSchema);
-      return await postService.replacePost(id.data, ctx.state.auth.userId, draft);
+      const changes = yield* parseBody(ctx.request.body, postChangesSchema);
+      return await postService.changePost(id.data, ctx.state.auth.userId, changes);
     });
 
     logicResult.match(
@@ -324,7 +324,7 @@ type PostError =
   | ServiceError<
       Pick<
         PostService,
-        'createPost' | 'getPostBy' | 'replacePost' | 'deletePost' | 'likePost' | 'unlikePost'
+        'createPost' | 'getPostBy' | 'changePost' | 'deletePost' | 'likePost' | 'unlikePost'
       >
     >;
 

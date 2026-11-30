@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   newPostSchema,
+  postChangesSchema,
   postDraftSchema,
   wallQuerySchema,
   type PostMatch,
@@ -93,6 +94,28 @@ describe('newPostSchema', () => {
   test('rejects a new post without a title that is not a repost, with an issue on the title', () => {
     expect(newPostSchema.safeParse({ body: 'Notes', coverImageId }).error?.issues).toMatchObject([
       { path: ['title'], message: 'Write a title.' },
+    ]);
+  });
+});
+
+describe('postChangesSchema', () => {
+  test('takes an edit of the title alone, without filling in the fields it leaves out', () => {
+    expect(postChangesSchema.parse({ title: '  Halfway through \n' })).toEqual({
+      title: 'Halfway through',
+    });
+  });
+
+  test('keeps null for a field that the edit clears', () => {
+    expect(postChangesSchema.parse({ title: null, coverImageId: null, bookKey: null })).toEqual({
+      title: null,
+      coverImageId: null,
+      bookKey: null,
+    });
+  });
+
+  test('checks the fields that the edit has as a draft does', () => {
+    expect(postChangesSchema.safeParse({ title: '   ' }).error?.issues).toMatchObject([
+      { path: ['title'], message: 'Write 1 to 150 characters.' },
     ]);
   });
 });

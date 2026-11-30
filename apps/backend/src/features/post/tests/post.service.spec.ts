@@ -339,36 +339,52 @@ describe('createPost, reposting', () => {
   });
 });
 
-describe('replacePost', () => {
-  test('returns MISSING_TITLE for an edit that leaves a post without a title', async () => {
-    const result = await postService.replacePost(101, ivanId, makeDraft({ title: null }));
+describe('changePost', () => {
+  test('returns MISSING_TITLE for an edit that clears the title of a post', async () => {
+    const result = await postService.changePost(101, ivanId, { title: null });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'MISSING_TITLE' });
     expect(deps.postRepo.update).not.toHaveBeenCalled();
   });
 
-  test('lets an edit leave a repost without a title', async () => {
+  test('lets an edit clear the title of a repost', async () => {
     deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
       ok(makePostForPermissionCheck({ isRepost: true, repostOfId: 90 }))
     );
 
-    const result = await postService.replacePost(101, ivanId, makeDraft({ title: null }));
+    const result = await postService.changePost(101, ivanId, { title: null });
 
     expect(result.isOk()).toBe(true);
   });
 
-  test('replaces the fields of the author’s post, and returns it as stored', async () => {
-    const result = await postService.replacePost(101, ivanId, makeDraft({ visibility: 'private' }));
+  test('changes only the fields that the edit has, and returns the post as stored', async () => {
+    const result = await postService.changePost(101, ivanId, { visibility: 'private' });
 
-    expect(result.isOk()).toBe(true);
-    expect(deps.postRepo.update).toHaveBeenCalledWith(
-      101,
-      expect.objectContaining({ visibility: 'private' })
-    );
+    expect(result._unsafeUnwrap()).toEqual(makePost());
+    expect(deps.postRepo.update).toHaveBeenCalledExactlyOnceWith(101, { visibility: 'private' });
+    expect(deps.tagService.findOrCreateTags).not.toHaveBeenCalled();
+    expect(deps.bookService.getBookIdBy).not.toHaveBeenCalled();
+    expect(deps.imageService.getOwnImageBy).not.toHaveBeenCalled();
+  });
+
+  test('stores the changed book by its id, and the changed tags by their ids', async () => {
+    await postService.changePost(101, ivanId, { bookKey: 'OL17618370W', tags: ['law'] });
+
+    expect(deps.postRepo.update).toHaveBeenCalledExactlyOnceWith(101, {
+      bookId: 5,
+      tagIds: [law.id],
+    });
+  });
+
+  test('stores a removed book as null, without looking it up', async () => {
+    await postService.changePost(101, ivanId, { bookKey: null });
+
+    expect(deps.postRepo.update).toHaveBeenCalledExactlyOnceWith(101, { bookId: null });
+    expect(deps.bookService.getBookIdBy).not.toHaveBeenCalled();
   });
 
   test("returns NOT_POST_AUTHOR for another user's public post, without changing it", async () => {
-    const result = await postService.replacePost(101, mariaId, makeDraft());
+    const result = await postService.changePost(101, mariaId, { body: 'Notes' });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_POST_AUTHOR' });
     expect(deps.postRepo.update).not.toHaveBeenCalled();
@@ -379,7 +395,7 @@ describe('replacePost', () => {
       ok(makePostForPermissionCheck({ visibility: 'private', isReadableByViewer: false }))
     );
 
-    const result = await postService.replacePost(101, mariaId, makeDraft());
+    const result = await postService.changePost(101, mariaId, { body: 'Notes' });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'POST_NOT_FOUND' });
   });
@@ -387,7 +403,7 @@ describe('replacePost', () => {
   test('returns POST_NOT_FOUND for an id nobody has', async () => {
     deps.postRepo.findPostForPermissionCheck.mockImplementation(async () => ok(undefined));
 
-    const result = await postService.replacePost(101, ivanId, makeDraft());
+    const result = await postService.changePost(101, ivanId, { body: 'Notes' });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'POST_NOT_FOUND' });
   });
@@ -397,8 +413,9 @@ describe('replacePost', () => {
       ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
-    await postService.replacePost(101, ivanId, makeDraft({ coverImageId: newCoverId }));
+    await postService.changePost(101, ivanId, { coverImageId: newCoverId });
 
+    expect(deps.imageService.getOwnImageBy).toHaveBeenCalledExactlyOnceWith(newCoverId, ivanId);
     expect(deps.imageService.deleteImage).toHaveBeenCalledExactlyOnceWith(coverId);
     expect(deps.postRepo.update.mock.invocationCallOrder[0]).toBeLessThan(
       deps.imageService.deleteImage.mock.invocationCallOrder[0]!
@@ -410,17 +427,27 @@ describe('replacePost', () => {
       ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
-    await postService.replacePost(101, ivanId, makeDraft({ coverImageId: null }));
+    await postService.changePost(101, ivanId, { coverImageId: null });
 
     expect(deps.imageService.deleteImage).toHaveBeenCalledExactlyOnceWith(coverId);
   });
 
-  test('keeps the cover that the edit keeps', async () => {
+  test('keeps the cover that the edit sends again', async () => {
     deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
       ok(makePostForPermissionCheck({ coverImageId: coverId }))
     );
 
-    await postService.replacePost(101, ivanId, makeDraft({ coverImageId: coverId }));
+    await postService.changePost(101, ivanId, { coverImageId: coverId });
+
+    expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
+  });
+
+  test('keeps the cover that the edit leaves out', async () => {
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
+    );
+
+    await postService.changePost(101, ivanId, { title: 'Halfway through Clean Code' });
 
     expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
   });
@@ -431,11 +458,7 @@ describe('replacePost', () => {
     );
     deps.postRepo.update.mockImplementation(async () => err(IMAGE_IN_USE));
 
-    const result = await postService.replacePost(
-      101,
-      ivanId,
-      makeDraft({ coverImageId: newCoverId })
-    );
+    const result = await postService.changePost(101, ivanId, { coverImageId: newCoverId });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
     expect(deps.imageService.deleteImage).not.toHaveBeenCalled();

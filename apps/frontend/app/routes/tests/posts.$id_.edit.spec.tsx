@@ -93,7 +93,7 @@ describe('EditPostPage', () => {
     expect(fetchPost).toHaveBeenCalledExactlyOnceWith(101);
   });
 
-  test('saves the edited post with its cover, book and tags kept, and goes to its page', async () => {
+  test("saves only the changed title, and goes to the post's page", async () => {
     const cover = { id: '3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b', width: 1200, height: 800 };
     vi.mocked(fetchPost).mockReturnValue(okAsync({ ...ownPost, coverImage: cover }));
     renderEditPostPage();
@@ -106,14 +106,19 @@ describe('EditPostPage', () => {
     await screen.findByText('At /posts/101');
     expect(saveEditedPost).toHaveBeenCalledExactlyOnceWith(101, {
       title: 'Halfway through Clean Code',
-      summary: 'On names',
-      body: expect.stringContaining('The chapter on names changed how I review code.'),
-      tags: ['Software engineering'],
-      bookKey: 'OL17618370W',
-      visibility: 'followers',
-      coverImageId: cover.id,
     });
     expect(localStorage.getItem(`post-draft:${SIGNED_IN_USER.id}:101`)).toBeNull();
+  });
+
+  test('saves a removed book as null', async () => {
+    renderEditPostPage();
+    await findTitleField();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Clean Code' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByText('At /posts/101');
+    expect(saveEditedPost).toHaveBeenCalledExactlyOnceWith(101, { bookKey: null });
   });
 
   test("restores the changes kept from the last visit, and Discard changes goes back to the saved post", async () => {

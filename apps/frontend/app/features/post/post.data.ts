@@ -2,20 +2,20 @@ import type { ResultAsync } from 'neverthrow';
 import { send, toResult } from '~/api/client';
 import type { CallError } from '~/api/errors';
 import {
+  changePost,
   createPost,
   deletePost,
   getPost,
   likePost,
-  replacePost,
   unlikePost,
+  type ChangePostError,
   type CreatePostError,
   type DeletePostError,
   type GetPostError,
   type LikePostError,
   type NewPost,
   type Post,
-  type PostDraft,
-  type ReplacePostError,
+  type PostChanges,
   type UnlikePostError,
 } from '~/api/generated';
 
@@ -62,11 +62,11 @@ export function publishPost(
 
 export function saveEditedPost(
   postId: number,
-  draft: PostDraft
-): ResultAsync<Post, ReplacePostError | CallError> {
+  changes: PostChanges
+): ResultAsync<Post, ChangePostError | CallError> {
   const signal = AbortSignal.timeout(ANSWER_TIMEOUT_MS);
 
-  return send(replacePost({ path: { id: postId }, body: draft, signal }))
+  return send(changePost({ path: { id: postId }, body: changes, signal }))
     .andThen(toResult)
     .map(({ post }) => post);
 }

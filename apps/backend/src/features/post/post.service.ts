@@ -24,7 +24,8 @@ import type {
   FollowingFeedPage,
   NewPost,
   Post,
-  PostDraft,
+  PostChanges,
+  PostFields,
   PublishedPost,
   TrendingFeed,
   TrendingFeedPage,
@@ -94,26 +95,28 @@ export function createPostService({
     },
 
     /**
-     * A cover that the edit removes or replaces is deleted. A repost stays a repost of the same
-     * post, and may be left without a title; any other post needs one.
+     * Changes only the fields that `changes` has. A cover that the edit removes or replaces is
+     * deleted. A repost stays a repost of the same post, and may be left without a title; any
+     * other post needs one.
      */
-    async replacePost(
+    async changePost(
       postId: number,
       editorId: number,
-      draft: PostDraft
+      changes: PostChanges
     ): Promise<Result<Post, PostNotFound | NotPostAuthor | MissingTitle | DraftError>> {
       return safeTry(async function* () {
         const postBeforeEdit = yield* await findChangeable(postId, editorId);
-        if (draft.title === null && !postBeforeEdit.isRepost) return err(MISSING_TITLE);
-        yield* await checkCover(draft.coverImageId, editorId);
-        const bookId = yield* await findBookId(draft.bookKey);
-        const tags = yield* await tagService.findOrCreateTags(draft.tags);
+        if (changes.title === null && !postBeforeEdit.isRepost) return err(MISSING_TITLE);
+        const fieldChanges = yield* await findFieldChanges(changes, editorId);
 
-        yield* await postRepo.update(postId, fieldsOf(draft, tags, bookId));
+        yield* await postRepo.update(postId, fieldChanges);
 
-        const replacedCover =
-          postBeforeEdit.coverImageId !== draft.coverImageId ? postBeforeEdit.coverImageId : null;
-        if (replacedCover !== null) await imageService.deleteImage(replacedCover);
+        const isCoverChanged =
+          changes.coverImageId !== undefined &&
+          changes.coverImageId !== postBeforeEdit.coverImageId;
+        if (isCoverChanged && postBeforeEdit.coverImageId !== null) {
+          await imageService.deleteImage(postBeforeEdit.coverImageId);
+        }
 
         return ok(await readWrittenPost(postId, editorId));
       });
@@ -315,6 +318,32 @@ export function createPostService({
     const original = await findReadable(originalId, authorId);
     const isRepostable = original.isOk() && original.value.visibility !== 'private';
     return isRepostable ? ok(originalId) : err(NOT_REPOSTABLE);
+  }
+
+  /** The changes as a post stores them: its book by id, and its tags by their ids. */
+  async function findFieldChanges(
+    changes: PostChanges,
+    editorId: number
+  ): Promise<Result<Partial<PostFields>, DraftError>> {
+    return safeTry(async function* () {
+      const fieldChanges: Partial<PostFields> = {};
+      if (changes.visibility !== undefined) fieldChanges.visibility = changes.visibility;
+      if (changes.title !== undefined) fieldChanges.title = changes.title;
+      if (changes.summary !== undefined) fieldChanges.summary = changes.summary;
+      if (changes.body !== undefined) fieldChanges.body = changes.body;
+      if (changes.coverImageId !== undefined) {
+        yield* await checkCover(changes.coverImageId, editorId);
+        fieldChanges.coverImageId = changes.coverImageId;
+      }
+      if (changes.bookKey !== undefined) {
+        fieldChanges.bookId = yield* await findBookId(changes.bookKey);
+      }
+      if (changes.tags !== undefined) {
+        const tags = yield* await tagService.findOrCreateTags(changes.tags);
+        fieldChanges.tagIds = tags.map((tag) => tag.id);
+      }
+      return ok(fieldChanges);
+    });
   }
 
   async function findBookId(bookKey: string | null): Promise<Result<number | null, UnknownBook>> {

@@ -10,31 +10,47 @@ import { VISIBILITIES, type Visibility } from './visibility.ts';
 
 export const MISSING_TITLE_MESSAGE = 'Write a title.';
 
-/**
- * A post as its author writes it, and as an edit replaces it. Whether it may go without a title
- * depends on whether it's a repost, which the post service checks for an edit.
- */
-export const postDraftSchema = z.object({
+/** Each field of a post as its author writes it, without the value a new post starts from. */
+const postFieldSchemas = {
   title: z
     .string()
     .trim()
     .min(1, 'Write 1 to 150 characters.')
     .max(150, 'Write 1 to 150 characters.')
-    .nullable()
-    .default(null),
+    .nullable(),
   summary: z
     .string()
     .trim()
     .max(300, 'Write up to 300 characters.')
     .transform((summary) => summary || null)
-    .nullable()
-    .default(null),
-  body: z.string().trim().max(10000, 'Write up to 10000 characters.').default(''),
-  coverImageId: imageIdSchema.nullable().default(null),
-  bookKey: bookKeySchema.nullable().default(null),
-  tags: z.array(tagNameSchema).max(5, 'Add up to 5 tags.').default([]),
-  visibility: z.enum(VISIBILITIES).default('public'),
+    .nullable(),
+  body: z.string().trim().max(10000, 'Write up to 10000 characters.'),
+  coverImageId: imageIdSchema.nullable(),
+  bookKey: bookKeySchema.nullable(),
+  tags: z.array(tagNameSchema).max(5, 'Add up to 5 tags.'),
+  visibility: z.enum(VISIBILITIES),
+};
+
+/**
+ * A post as its author writes it. Whether it may go without a title depends on whether it's a
+ * repost, which `newPostSchema` checks.
+ */
+export const postDraftSchema = z.object({
+  title: postFieldSchemas.title.default(null),
+  summary: postFieldSchemas.summary.default(null),
+  body: postFieldSchemas.body.default(''),
+  coverImageId: postFieldSchemas.coverImageId.default(null),
+  bookKey: postFieldSchemas.bookKey.default(null),
+  tags: postFieldSchemas.tags.default([]),
+  visibility: postFieldSchemas.visibility.default('public'),
 });
+
+/**
+ * The fields that an edit changes: a field left out keeps its value, and `null` clears it. Whether
+ * the edit may clear the title depends on whether the post is a repost, which the post service
+ * checks.
+ */
+export const postChangesSchema = z.object(postFieldSchemas).partial();
 
 /** A new post, with a title, or a repost of another post. */
 export const newPostSchema = postDraftSchema
@@ -102,6 +118,8 @@ function toPostPage<T extends MatchFilters>({ query, tagId, bookKey, area, ...pa
 }
 
 export type PostDraft = z.output<typeof postDraftSchema>;
+
+export type PostChanges = z.output<typeof postChangesSchema>;
 
 /** A draft's fields as a post stores them: its book by id, and its tags by their ids. */
 export type PostFields = {

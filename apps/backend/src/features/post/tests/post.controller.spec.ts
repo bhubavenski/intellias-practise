@@ -44,7 +44,7 @@ beforeEach(() => {
   postService = {
     createPost: vi.fn(async () => ok({ post, isReplayed: false })),
     getPostBy: vi.fn(async () => ok(post)),
-    replacePost: vi.fn(async () => ok(post)),
+    changePost: vi.fn(async () => ok(post)),
     deletePost: vi.fn(async () => ok(undefined)),
     getPostsBy: vi.fn(async () => ok({ posts: [post], nextBefore: null })),
     countUserPosts: vi.fn(async () => ok({ tags: [{ tag: law, postCount: 2 }], books: [] })),
@@ -213,11 +213,11 @@ describe('POST /posts, reposting', () => {
   );
 });
 
-describe('PUT /posts/:id', () => {
-  test('answers 400 INVALID_BODY with an issue on the title when the edit leaves a post without one', async () => {
-    postService.replacePost.mockImplementation(async () => err({ type: 'MISSING_TITLE' }));
+describe('PATCH /posts/:id', () => {
+  test('answers 400 INVALID_BODY with an issue on the title when the edit clears the title of a post', async () => {
+    postService.changePost.mockImplementation(async () => err({ type: 'MISSING_TITLE' }));
 
-    const response = await asIvan(request(app).put('/posts/101')).send({ body: 'Notes' });
+    const response = await asIvan(request(app).patch('/posts/101')).send({ title: null });
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
@@ -227,24 +227,24 @@ describe('PUT /posts/:id', () => {
     });
   });
 
-  test('answers 200 with the post, edited from the draft', async () => {
-    const response = await asIvan(request(app).put('/posts/101')).send({
+  test('answers 200 with the post, changed by only the fields that the body has', async () => {
+    const response = await asIvan(request(app).patch('/posts/101')).send({
       title: 'Halfway through',
       visibility: 'private',
     });
 
     expect(response.status).toBe(200);
-    expect(postService.replacePost).toHaveBeenCalledExactlyOnceWith(
-      101,
-      ivanId,
-      expect.objectContaining({ title: 'Halfway through', visibility: 'private' })
-    );
+    expect(response.body).toEqual({ post: postJson });
+    expect(postService.changePost).toHaveBeenCalledExactlyOnceWith(101, ivanId, {
+      title: 'Halfway through',
+      visibility: 'private',
+    });
   });
 
   test("answers 403 NOT_POST_AUTHOR for another user's post", async () => {
-    postService.replacePost.mockImplementation(async () => err({ type: 'NOT_POST_AUTHOR' }));
+    postService.changePost.mockImplementation(async () => err({ type: 'NOT_POST_AUTHOR' }));
 
-    const response = await asIvan(request(app).put('/posts/101')).send({ title: 'Mine now' });
+    const response = await asIvan(request(app).patch('/posts/101')).send({ title: 'Mine now' });
 
     expect(response.status).toBe(403);
     expect(response.body).toEqual({

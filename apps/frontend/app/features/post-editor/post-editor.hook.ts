@@ -17,6 +17,7 @@ import { coverFileError } from './cover-file';
 import type { DraftStatus } from './editor-status-bar';
 import type { BodyChange } from './post-body-editor';
 import {
+  changesOf,
   discardDraft,
   discardDraftCoverFile,
   EMPTY_DRAFT,
@@ -249,24 +250,24 @@ export function usePostEditor(author: User, editedPost?: Post) {
 
   function sendPost(idempotencyKey: string): ResultAsync<SentPost, PublishFailure> {
     return coverImageId().andThen((imageId) => {
-      const fields = postFields(imageId);
       const sentCover: DraftCover = imageId ? { type: 'image', imageId } : { type: 'none' };
       const sentDraft = { ...draft, cover: sentCover };
 
-      return withFreshAccessToken(() => saveOrPublish(fields, idempotencyKey)).map((published) => ({
-        ...published,
-        sentDraft,
-      }));
+      return withFreshAccessToken(() => saveOrPublish(sentDraft, idempotencyKey)).map(
+        (published) => ({ ...published, sentDraft })
+      );
     });
   }
 
+  /** An edit sends only the fields that differ from the post as it was when the editor opened. */
   function saveOrPublish(
-    fields: PostFields,
+    sentDraft: PostDraft,
     idempotencyKey: string
   ): ResultAsync<PublishedPost, PublishFailure> {
-    if (!editedPost) return publishPost(fields, idempotencyKey);
+    if (!editedPost) return publishPost(postFieldsOf(sentDraft), idempotencyKey);
 
-    return saveEditedPost(editedPost.id, fields).map((post) => ({ post, isReplayed: false }));
+    const changes = changesOf(sentDraft, startingDraft);
+    return saveEditedPost(editedPost.id, changes).map((post) => ({ post, isReplayed: false }));
   }
 
   function coverImageId(): ResultAsync<string | null, PublishFailure> {
@@ -288,13 +289,6 @@ export function usePostEditor(author: User, editedPost?: Post) {
     changeDraft({ cover: { type: 'image', imageId } });
     discardDraftCoverFile(draftSlot);
     setIsCoverFileKept(true);
-  }
-
-  function postFields(coverImageId: string | null): PostFields {
-    const { title, summary, body, tags, book, visibility } = draft;
-    const bookKey = book?.openLibraryKey ?? null;
-
-    return { title, summary, body, tags, bookKey, visibility, coverImageId };
   }
 
   function showPublishedPost({ post, isReplayed, sentDraft }: SentPost) {
@@ -342,6 +336,14 @@ function draftOf({ title, summary, body, tags, book, visibility, coverImage }: P
     visibility,
     cover: coverImage ? { type: 'image', imageId: coverImage.id } : { type: 'none' },
   };
+}
+
+function postFieldsOf(draft: PostDraft): PostFields {
+  const { title, summary, body, tags, book, visibility, cover } = draft;
+  const bookKey = book?.openLibraryKey ?? null;
+  const coverImageId = cover.type === 'image' ? cover.imageId : null;
+
+  return { title, summary, body, tags, bookKey, visibility, coverImageId };
 }
 
 /** A cover file kept in the browser shows once it's read, after the page opens. */

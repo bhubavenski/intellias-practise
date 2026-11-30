@@ -1,9 +1,9 @@
 import { callErrorMessage, SOMETHING_WENT_WRONG, unknownErrorMessage } from '~/api/error-messages';
 import type { CallError } from '~/api/errors';
 import type {
+  ChangePostError,
   CreatePostError,
   RefreshError,
-  ReplacePostError,
   UploadImageError,
   ValidationIssue,
 } from '~/api/generated';
@@ -82,7 +82,7 @@ function notification(message: string): PublishFeedback {
 export type PublishFailure =
   | UploadImageError
   | CreatePostError
-  | ReplacePostError
+  | ChangePostError
   | RefreshError
   | CallError;
 

@@ -107,7 +107,7 @@ describe('publishPost', () => {
 });
 
 describe('saveEditedPost', () => {
-  test('returns NETWORK_ERROR when PUT /posts/{id} gets no answer in 30 seconds', async () => {
+  test('returns NETWORK_ERROR when PATCH /posts/{id} gets no answer in 30 seconds', async () => {
     fetchNeverAnswering();
     const timeout = makeTimeoutsRunOutAtOnce();
 
