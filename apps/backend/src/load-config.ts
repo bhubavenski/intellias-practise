@@ -1,10 +1,9 @@
-import fs from 'node:fs';
+import {
+  DOCKER_CONTAINER_SECRETS_DIR,
+  logConfigSchema,
+  readSecret,
+} from '@library-community/service-lib';
 import z from 'zod';
-
-const DOCKER_CONTAINER_SECRETS_DIR = '/run/secrets' as const;
-
-/** Ordered from the most to the least verbose: the logger compares by position. */
-export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 
 const ConfigSchema = z.object({
   DB_HOST: z.string(),
@@ -24,8 +23,7 @@ const ConfigSchema = z.object({
     .transform((url) => new URL(url).origin)
     .optional(),
 
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
-  LOG_FORMAT: z.enum(['json', 'pretty']).default('json'),
+  ...logConfigSchema.shape,
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
 
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
@@ -36,29 +34,6 @@ const ConfigSchema = z.object({
   STORAGE_SECRET_KEY: z.string(),
   STORAGE_BUCKET: z.string().min(3).default('images'),
 });
-
-function readSecret(name: string, secretsDir: string): string {
-  const secretPath = `${secretsDir}/${name}`;
-
-  if (!fs.existsSync(secretPath)) {
-    throw new Error(
-      `Missing secret "${name}": no file found at ${secretPath}. Check that the secrets are mounted in ${secretsDir}.`
-    );
-  }
-
-  if (!fs.statSync(secretPath).isFile()) {
-    throw new Error(
-      `Could not load secret "${name}": ${secretPath} is a directory, not a file. Check that the secrets are mounted in ${secretsDir}.`
-    );
-  }
-
-  const value = fs.readFileSync(secretPath, 'utf8').trim();
-  if (value === '') {
-    throw new Error(`Missing secret "${name}": file at ${secretPath} is empty.`);
-  }
-
-  return value;
-}
 
 /** The secrets come from their files in `secretsDir`, never from the variables themselves. */
 export function loadConfig(

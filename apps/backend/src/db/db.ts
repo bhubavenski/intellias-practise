@@ -1,8 +1,7 @@
+import { getCurrentLogger, logger } from '@library-community/service-lib';
 import { Kysely, PostgresDialect, type LogEvent } from 'kysely';
 import { Pool, type DatabaseError } from 'pg';
 import { CONFIG } from '../config.ts';
-import { logger } from '../lib/logger.ts';
-import { getCurrentLogger } from '../lib/middleware/global-logger.ts';
 import type { DB } from './generated/schema.generated.ts';
 
 const pool = new Pool({

@@ -1,6 +1,6 @@
 import Router from '@koa/router';
+import type { ServiceError } from '@library-community/service-lib';
 import type { Context } from 'koa';
-import type { ServiceError } from '../../lib/service-error.ts';
 import type { HealthService } from './health.service.ts';
 
 function sendHealthError(ctx: Context, error: HealthError) {

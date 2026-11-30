@@ -1,12 +1,12 @@
 import { DatabaseError } from 'pg';
-import {
-  findConstraint,
-  type ReferenceKeysOf,
-  type ReferencingTablesOf,
-  type UniqueKeysOf,
-} from '../../db/constraints.ts';
-import type { TableName } from '../../db/database.ts';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
+import type {
+  ReferenceKeysOf,
+  ReferencingTablesOf,
+  RepoTypes,
+  TableOf,
+  UniqueKeysOf,
+} from './constraint.ts';
 
 const CONNECTION_ERROR_CODES = new Set([
   'ECONNREFUSED',
@@ -46,16 +46,17 @@ export function normalizeDbError(error: unknown): NormalizedDbError {
 /**
  * The error as a repo on `table` sees it. A violated key of `table` names its column, a foreign key
  * of another table that points to `table` is STILL_REFERENCED, and a foreign key of `table` to
- * itself counts as the first. `undefined` for a key that the constraint catalog doesn't place on or
- * point to `table`: the repo can't tell what it means, so it's thrown.
+ * itself counts as the first. `undefined` for a key that `catalog` doesn't place on or point to
+ * `table`: the repo can't tell what it means, so it's thrown.
  */
-export function toDbTableError<T extends TableName>(
+export function toDbTableError<Types extends RepoTypes, T extends TableOf<Types['db']>>(
   dbError: NormalizedDbError,
-  table: T
-): DbTableError<T> | undefined {
+  table: T,
+  catalog: Types['catalog']
+): DbTableError<Types, T> | undefined {
   if (dbError.type !== 'DUPLICATE_KEY' && dbError.type !== 'FOREIGN_KEY_VIOLATION') return dbError;
 
-  const constraint = findConstraint(dbError.error.constraint);
+  const constraint = findConstraint(catalog, dbError.error.constraint);
   if (constraint === undefined) {
     const { logger, logContext } = getCurrentLogger();
     logger.warn('A constraint is missing from the catalog: run `pnpm run db:types`', {
@@ -67,14 +68,22 @@ export function toDbTableError<T extends TableName>(
 
   if (constraint.table === table) {
     const column = constraint.columns.join('_');
-    return { type: dbError.type, column, error: dbError.error } as DbTableError<T>;
+    return { type: dbError.type, column, error: dbError.error } as DbTableError<Types, T>;
   }
   if (dbError.type === 'FOREIGN_KEY_VIOLATION' && constraint.references === table) {
     const referencedBy = constraint.table;
     const stillReferenced = { type: 'STILL_REFERENCED', referencedBy, error: dbError.error };
-    return stillReferenced as DbTableError<T>;
+    return stillReferenced as DbTableError<Types, T>;
   }
   return undefined;
+}
+
+/**
+ * The constraint or the unique index that a driver error names in `constraint`, which the catalog
+ * is keyed by.
+ */
+function findConstraint(catalog: RepoTypes['catalog'], name: string | undefined) {
+  return name !== undefined && Object.hasOwn(catalog, name) ? catalog[name] : undefined;
 }
 
 /** A Node network error: pg couldn't reach the server or lost the connection, so there's no PostgreSQL code. */
@@ -97,19 +106,23 @@ export type NormalizedDbError =
   | { type: 'QUERY_ERROR'; error: DatabaseError }
   | { type: 'UNKNOWN_ERROR'; error: unknown };
 
-export type DbTableError<T extends TableName> =
+export type DbTableError<Types extends RepoTypes, T extends TableOf<Types['db']>> =
   | Exclude<NormalizedDbError, { type: 'DUPLICATE_KEY' | 'FOREIGN_KEY_VIOLATION' }>
   | IfKeys<
-      UniqueKeysOf<T>,
-      { type: 'DUPLICATE_KEY'; column: UniqueKeysOf<T>; error: DatabaseError }
+      UniqueKeysOf<Types, T>,
+      { type: 'DUPLICATE_KEY'; column: UniqueKeysOf<Types, T>; error: DatabaseError }
     >
   | IfKeys<
-      ReferenceKeysOf<T>,
-      { type: 'FOREIGN_KEY_VIOLATION'; column: ReferenceKeysOf<T>; error: DatabaseError }
+      ReferenceKeysOf<Types, T>,
+      { type: 'FOREIGN_KEY_VIOLATION'; column: ReferenceKeysOf<Types, T>; error: DatabaseError }
     >
   | IfKeys<
-      ReferencingTablesOf<T>,
-      { type: 'STILL_REFERENCED'; referencedBy: ReferencingTablesOf<T>; error: DatabaseError }
+      ReferencingTablesOf<Types, T>,
+      {
+        type: 'STILL_REFERENCED';
+        referencedBy: ReferencingTablesOf<Types, T>;
+        error: DatabaseError;
+      }
     >;
 
 /** `never` when `K` is, so that a table without such keys has no such error. */

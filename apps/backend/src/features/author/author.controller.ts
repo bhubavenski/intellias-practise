@@ -1,10 +1,14 @@
 import Router from '@koa/router';
+import {
+  createAuthMiddleware,
+  parseQuery,
+  type AuthState,
+  type InvalidQuery,
+  type ServiceError,
+} from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
-import { parseQuery, type InvalidQuery } from '../../lib/parse-query.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
-import type { ServiceError } from '../../lib/service-error.ts';
-import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import { AUTHOR_NOT_FOUND } from './author.errors.ts';
 import { authorKeySchema } from './author.schemas.ts';
 import type { AuthorService } from './author.service.ts';

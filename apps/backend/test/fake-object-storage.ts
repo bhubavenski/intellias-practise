@@ -1,5 +1,5 @@
+import type { ObjectStorage } from '@library-community/service-lib';
 import { Readable } from 'node:stream';
-import type { ObjectStorage } from '../src/lib/object-storage.ts';
 
 /** Keeps the objects in memory, for the tests that don't check MinIO itself. */
 export function createFakeObjectStorage(): FakeObjectStorage {

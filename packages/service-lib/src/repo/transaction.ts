@@ -1,8 +1,6 @@
-import { err, ok, type Result } from 'neverthrow';
 import type { Kysely, Transaction } from 'kysely';
-
+import { err, ok, type Result } from 'neverthrow';
 import { getCurrentLogger } from '../middleware/global-logger.ts';
-import type { DB } from '../../db/generated/schema.generated.ts';
 
 /** Kysely rolls back only on a thrown error, so an err Result is thrown inside it with this. */
 class Rollback<E> {
@@ -22,9 +20,9 @@ function errorTypeOf(error: unknown): unknown {
  * Rolls back when `work` returns `err` or throws. Repos join the transaction when their factories
  * get `trx`, e.g. `createContentRepo(trx)`.
  */
-export async function transaction<T, E>(
-  db: Kysely<DB>,
-  work: (trx: Transaction<DB>) => Promise<Result<T, E>>
+export async function transaction<Db, T, E>(
+  db: Kysely<Db>,
+  work: (trx: Transaction<Db>) => Promise<Result<T, E>>
 ): Promise<Result<T, E>> {
   try {
     const value = await db.transaction().execute(async (trx) => {

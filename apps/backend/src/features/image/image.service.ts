@@ -1,8 +1,11 @@
+import {
+  getCurrentLogger,
+  type ObjectStorage,
+  type StoredObject,
+} from '@library-community/service-lib';
 import { randomUUID } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
 import { err, ok, type Result } from 'neverthrow';
-import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
-import type { ObjectStorage, StoredObject } from '../../lib/object-storage.ts';
 import {
   IMAGE_NOT_FOUND,
   INVALID_IMAGE,

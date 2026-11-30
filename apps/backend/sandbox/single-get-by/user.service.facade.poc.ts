@@ -11,9 +11,9 @@
  *   `ReturnType` to see what a call returns. The editor shows the result on hover, though.
  */
 
+import type { ServiceError } from '@library-community/service-lib';
 import type { Result } from 'neverthrow';
 import { expectTypeOf } from 'vitest';
-import type { ServiceError } from '../../src/lib/service-error.ts';
 import {
   getUserByAge,
   getUserByEmail,

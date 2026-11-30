@@ -1,20 +1,18 @@
-import Router, { type RouterMiddleware } from '@koa/router';
+import Router from '@koa/router';
+import {
+  addToLogContext,
+  createRateLimit,
+  getCurrentLogger,
+  parseBody,
+  type InvalidBody,
+  type RateLimit,
+  type ServiceError,
+} from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
 import { z } from 'zod';
-import {
-  addToLogContext,
-  getCurrentLogger,
-} from '../../lib/middleware/global-logger.ts';
-import {
-  createRateLimit,
-  type RateLimit,
-} from '../../lib/middleware/rate-limit.ts';
-import { parseBody, type InvalidBody } from '../../lib/parse-body.ts';
-import type { ServiceError } from '../../lib/service-error.ts';
 import { credentialsSchema, registrationSchema } from './auth.schema.ts';
 import type { AuthService } from './auth.service.ts';
-import { verifyToken, type TokenPayload } from './tokens.ts';
 
 const REFRESH_TOKEN_COOKIE = 'refreshToken';
 
@@ -75,11 +73,6 @@ function sendAuthError(ctx: Context, error: AuthError) {
   }
 }
 
-function sendUnauthorized(ctx: Context, code: string, message: string) {
-  ctx.status = 401;
-  ctx.body = { code, message };
-}
-
 function setRefreshTokenCookie(
   ctx: Context,
   refreshToken: { token: string; expiresAt: Date }
@@ -92,46 +85,6 @@ function setRefreshTokenCookie(
 
 export function clearRefreshTokenCookie(ctx: Context): void {
   ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
-}
-
-/** Reads `Authorization: Bearer <access token>`, sets `ctx.state.auth` and calls `next()`; answers 401 otherwise. */
-export function createAuthMiddleware(
-  jwtSecret: string
-): RouterMiddleware<AuthState> {
-  return async (ctx, next) => {
-    const [scheme, token] = ctx.get('Authorization').split(' ');
-
-    if (scheme?.toLowerCase() !== 'bearer' || !token) {
-      return sendUnauthorized(
-        ctx,
-        'MISSING_ACCESS_TOKEN',
-        'Missing or malformed Authorization header'
-      );
-    }
-
-    const verified = verifyToken(token, 'access', jwtSecret);
-    if (verified.isErr()) {
-      if (verified.error.type === 'TOKEN_EXPIRED') {
-        return sendUnauthorized(
-          ctx,
-          'ACCESS_TOKEN_EXPIRED',
-          'Access token expired'
-        );
-      }
-      return sendUnauthorized(
-        ctx,
-        'INVALID_ACCESS_TOKEN',
-        'Invalid access token'
-      );
-    }
-
-    ctx.state.auth = {
-      userId: Number(verified.value.sub),
-      token: verified.value,
-    };
-    addToLogContext({ userId: ctx.state.auth.userId });
-    await next();
-  };
 }
 
 export function createAuthRouter(authService: AuthService, rateLimit: RateLimit): Router {
@@ -246,7 +199,5 @@ function logSigninFailure(error: AuthError) {
     context: { ...logContext, reason: error.type },
   });
 }
-
-export type AuthState = { auth: { userId: number; token: TokenPayload } };
 
 type AuthError = InvalidBody | ServiceError<AuthService>;

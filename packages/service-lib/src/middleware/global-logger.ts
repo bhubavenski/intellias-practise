@@ -14,14 +14,14 @@ const HEALTH_CHECK_PATH = '/health';
 const HEALTH_CHECK_SUMMARY_MS = 60_000;
 
 /**
- * Gives each request a logger with its own `requestId`, and logs the request when it comes in and
- * when it's answered. It goes before the global exception handler, so that the answer it logs is
- * the one the client gets, also after an error.
+ * Gives each request a logger with its own `requestId` and the `service` that answers it, and logs
+ * the request when it comes in and when it's answered. It goes before the global exception
+ * handler, so that the answer it logs is the one the client gets, also after an error.
  *
  * The requests to `/health` come every few seconds, so their answers are counted instead, and
  * logged as one entry a minute (see {@link createAnswerSummary}).
  */
-export function createGlobalLogger(): Koa.Middleware {
+export function createGlobalLogger(service: string): Koa.Middleware {
   const healthChecks = createAnswerSummary(HEALTH_CHECK_PATH, HEALTH_CHECK_SUMMARY_MS);
 
   return async (ctx, next) => {
@@ -32,7 +32,7 @@ export function createGlobalLogger(): Koa.Middleware {
     return asyncLocalStorage.run(
       {
         logger: logger.child({
-          service: 'backend',
+          service,
           context,
         }),
         logContext: context,
@@ -50,8 +50,6 @@ export function createGlobalLogger(): Koa.Middleware {
     );
   };
 }
-
-export const globalLogger = createGlobalLogger();
 
 async function logRequest(ctx: Koa.Context, next: Koa.Next) {
   const { logger, logContext } = getCurrentLogger();
@@ -150,7 +148,7 @@ function levelOfStatus(status: number): string {
   return 'info';
 }
 
-/** Every error body of packages/openapi/openapi.yaml has a `code`. */
+/** Every error body of the services' API contracts has a `code`. */
 function errorCodeOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null || !('code' in body)) return undefined;
   return typeof body.code === 'string' ? body.code : undefined;

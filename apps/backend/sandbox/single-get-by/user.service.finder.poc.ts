@@ -11,9 +11,9 @@
  * - finder.ts is code to own: its types are involved, and a bug there reaches every finder.
  * - `.build()` ends the chain, so that the finder is a plain function, simple to fake in a test.
  */
+import type { ServiceError } from '@library-community/service-lib';
 import type { Result } from 'neverthrow';
 import { expectTypeOf } from 'vitest';
-import type { ServiceError } from '../../src/lib/service-error.ts';
 import { defineFinder, type SomeOf } from './finder.ts';
 import {
   getUserByEmail,

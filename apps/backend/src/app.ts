@@ -1,10 +1,10 @@
+import { logger } from '@library-community/service-lib';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { findPendingMigrations } from './db/pending-migrations.ts';
-import { logger } from './lib/logger.ts';
 import { objectStorage } from './storage.ts';
 
 logger.info('[app] starting');

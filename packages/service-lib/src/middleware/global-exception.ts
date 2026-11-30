@@ -33,8 +33,9 @@ function clientErrorBody(error: ClientError) {
 }
 
 /**
- * Answers every error that a route throws with the error body of packages/openapi/openapi.yaml: a client
- * error with its status, and anything else with a 500, which only the log explains.
+ * Answers every error that a route throws with the error body of the services' API contracts,
+ * `{ code, message }`: a client error with its status, and anything else with a 500, which only
+ * the log explains.
  */
 export const globalExceptionHandler: Middleware = async (ctx, next) => {
   try {

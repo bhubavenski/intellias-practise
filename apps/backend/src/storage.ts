@@ -1,5 +1,5 @@
+import { createS3ObjectStorage } from '@library-community/service-lib';
 import { CONFIG } from './config.ts';
-import { createS3ObjectStorage } from './lib/object-storage.ts';
 
 /** The bucket of the uploaded files, such as the posts' covers. */
 export const objectStorage = createS3ObjectStorage({

@@ -22,6 +22,9 @@ services:
       - ../../apps/backend:/repo/apps/backend
       # Keeps the image's node_modules, built for Linux, from being hidden by the host's
       - /repo/apps/backend/node_modules
+      # The shared package, which the backend runs from its .ts files: a change restarts the app too
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -54,6 +57,8 @@ services:
     volumes:
       - ../../apps/backend:/repo/apps/backend
       - /repo/apps/backend/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
     depends_on:
       db:
         condition: service_healthy
@@ -111,6 +116,8 @@ services:
     volumes:
       - ../../apps/backend:/repo/apps/backend
       - /repo/apps/backend/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
     depends_on:
       db-test:
         condition: service_healthy

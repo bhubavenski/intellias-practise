@@ -1,10 +1,10 @@
+import { logger } from '@library-community/service-lib';
 import type Koa from 'koa';
 import { err, ok } from 'neverthrow';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
-import { logger } from '../../../lib/logger.ts';
 import { createAccessToken } from '../../auth/tokens.ts';
 import type { ProfileImageSlot, SocialLinks } from '../profile.schemas.ts';
 import type { ProfileService } from '../profile.service.ts';

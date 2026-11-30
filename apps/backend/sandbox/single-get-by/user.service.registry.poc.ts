@@ -22,9 +22,9 @@
  * - The body casts, as the facade's does: the compiler doesn't check that the entry it finds at
  *   runtime is the one the types picked. A test has to.
  */
+import type { ServiceError } from '@library-community/service-lib';
 import type { Result } from 'neverthrow';
 import { expectTypeOf } from 'vitest';
-import type { ServiceError } from '../../src/lib/service-error.ts';
 import {
   getUserByEmail,
   getUserByNameAndAge,

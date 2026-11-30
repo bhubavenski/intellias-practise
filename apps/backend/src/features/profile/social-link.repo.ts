@@ -1,6 +1,7 @@
+import { transaction } from '@library-community/service-lib';
 import type { Kysely, Selectable, Transaction } from 'kysely';
 import type { DB, UserSocialLink } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, transaction, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { USER_NOT_FOUND } from '../user/user.errors.ts';
 import type { SocialLinks, SocialPlatform } from './profile.schemas.ts';
 

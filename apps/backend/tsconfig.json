@@ -12,6 +12,9 @@
     // For nodejs:
     "lib": ["esnext"],
     "types": ["node", "jsonwebtoken"],
+    // Reads @library-community/service-lib from its .ts files, as the development containers run
+    // it; tsconfig.build.json leaves this out, so that the build reads the package's compiled files
+    "customConditions": ["development"],
 
     // Other Outputs
     "sourceMap": true,

@@ -3,12 +3,12 @@
  * `pnpm run db:seed:demo`.
  */
 
+import { logger } from '@library-community/service-lib';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { CONFIG } from '../../config.ts';
-import { logger } from '../../lib/logger.ts';
 import type { DB } from '../generated/schema.generated.ts';
 
 const [directory] = process.argv.slice(2);

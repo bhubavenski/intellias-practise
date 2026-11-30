@@ -1,6 +1,7 @@
+import { transaction } from '@library-community/service-lib';
 import type { Kysely, Transaction } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, transaction, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import type { Author } from '../author/index.ts';
 import { USER_NOT_FOUND } from '../user/user.errors.ts';
 import { UNKNOWN_AUTHOR } from './profile.errors.ts';

@@ -11,9 +11,9 @@
  * - Overloads can't be written on an object literal's method, so `getUserBy` is a function
  *   declared next to the object.
  */
+import type { ServiceError } from '@library-community/service-lib';
 import type { Result } from 'neverthrow';
 import { expectTypeOf } from 'vitest';
-import type { ServiceError } from '../../src/lib/service-error.ts';
 import {
   getUserByAge,
   getUserByEmail,

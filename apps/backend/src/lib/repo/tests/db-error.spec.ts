@@ -1,10 +1,21 @@
+import {
+  logger,
+  normalizeDbError,
+  toDbTableError,
+  type NormalizedDbError,
+} from '@library-community/service-lib';
 import { DatabaseError } from 'pg';
 import { describe, expect, test, vi } from 'vitest';
-import { logger } from '../../logger.ts';
-import { normalizeDbError, toDbTableError } from '../db-error.ts';
+import { constraints, type BackendRepoTypes } from '../../../db/constraints.ts';
+import type { TableName } from '../../../db/database.ts';
 
 function pgError(code: string, constraint?: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code, constraint });
+}
+
+/** The error as a repo on `table` sees it, with the backend's constraint catalog. */
+function toBackendTableError<Table extends TableName>(dbError: NormalizedDbError, table: Table) {
+  return toDbTableError<BackendRepoTypes, Table>(dbError, table, constraints);
 }
 
 describe('normalizeDbError', () => {
@@ -51,14 +62,14 @@ describe('toDbTableError', () => {
     const error = pgError('23503', 'user_follow_xref_followed_fkey');
 
     expect(
-      toDbTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'user_follow_xref')
+      toBackendTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'user_follow_xref')
     ).toEqual({ type: 'FOREIGN_KEY_VIOLATION', column: 'followedId', error });
   });
 
   test('joins the columns of a unique key on more than one column', () => {
     const error = pgError('23505', 'content_author_idempotency_key_key');
 
-    expect(toDbTableError({ type: 'DUPLICATE_KEY', error }, 'content')).toEqual({
+    expect(toBackendTableError({ type: 'DUPLICATE_KEY', error }, 'content')).toEqual({
       type: 'DUPLICATE_KEY',
       column: 'authorId_idempotencyKey',
       error,
@@ -68,7 +79,7 @@ describe('toDbTableError', () => {
   test('gives STILL_REFERENCED, with the referencing table, for a foreign key that points to the table', () => {
     const error = pgError('23503', 'post_cover_image_fkey');
 
-    expect(toDbTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'image')).toEqual({
+    expect(toBackendTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'image')).toEqual({
       type: 'STILL_REFERENCED',
       referencedBy: 'post',
       error,
@@ -78,7 +89,7 @@ describe('toDbTableError', () => {
   test("names the column of a table's foreign key to itself", () => {
     const error = pgError('23503', 'comment_parent_fkey');
 
-    expect(toDbTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'comment')).toEqual({
+    expect(toBackendTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'comment')).toEqual({
       type: 'FOREIGN_KEY_VIOLATION',
       column: 'parentCommentId',
       error,
@@ -88,24 +99,38 @@ describe('toDbTableError', () => {
   test("gives undefined for a key of another table that doesn't point to the table", () => {
     const error = pgError('23503', 'comment_content_fkey');
 
-    expect(toDbTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'user')).toBeUndefined();
+    expect(toBackendTableError({ type: 'FOREIGN_KEY_VIOLATION', error }, 'user')).toBeUndefined();
   });
 
   test('gives undefined, and warns, for a constraint missing from the catalog', () => {
     const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
     const error = pgError('23505', 'user_nickname_key');
 
-    expect(toDbTableError({ type: 'DUPLICATE_KEY', error }, 'user')).toBeUndefined();
+    expect(toBackendTableError({ type: 'DUPLICATE_KEY', error }, 'user')).toBeUndefined();
     expect(loggerWarn).toHaveBeenCalledWith(
       'A constraint is missing from the catalog: run `pnpm run db:types`',
       expect.anything()
     );
   });
 
+  test('gives undefined, and warns, for a key violation that names no constraint', () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    const error = pgError('23505');
+
+    expect(toBackendTableError({ type: 'DUPLICATE_KEY', error }, 'user')).toBeUndefined();
+  });
+
+  test('gives undefined, and warns, for a constraint named after a method of every object', () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    const error = pgError('23505', 'toString');
+
+    expect(toBackendTableError({ type: 'DUPLICATE_KEY', error }, 'user')).toBeUndefined();
+  });
+
   test('passes on an error that is not a key violation', () => {
     const error = pgError('40P01');
 
-    expect(toDbTableError({ type: 'DEADLOCK', error }, 'user')).toEqual({
+    expect(toBackendTableError({ type: 'DEADLOCK', error }, 'user')).toEqual({
       type: 'DEADLOCK',
       error,
     });

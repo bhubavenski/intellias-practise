@@ -1,12 +1,12 @@
+import { TOKEN_INVALID, verifyToken } from '@library-community/service-lib';
 import bcrypt from 'bcrypt';
 import { err, ok, safeTry } from 'neverthrow';
 import type { UserService } from '../user/index.ts';
 import { WRONG_PASSWORD } from '../user/user.errors.ts';
 import type { CreateUser } from '../user/user.schemas.ts';
-import { TOKEN_INVALID } from './auth.errors.ts';
 import type { Credentials } from './auth.schema.ts';
 import type { createRefreshTokenRepo } from './refresh-token.repo.ts';
-import { createAccessToken, createRefreshToken, verifyToken } from './tokens.ts';
+import { createAccessToken, createRefreshToken } from './tokens.ts';
 
 export function createAuthService(
   userService: UserService,

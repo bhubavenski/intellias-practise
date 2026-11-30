@@ -7,7 +7,6 @@ import {
   addToLogContext,
   createGlobalLogger,
   getCurrentLogger,
-  globalLogger,
 } from '../global-logger.ts';
 
 let written: MockInstance<typeof logger.write>;
@@ -27,13 +26,13 @@ function entryOf(message: string): Entry | undefined {
 
 function appWith(route: Middleware) {
   const app = new Koa();
-  app.use(globalLogger);
+  app.use(createGlobalLogger('backend'));
   app.use(globalExceptionHandler);
   app.use(route);
   return app.callback();
 }
 
-describe('globalLogger', () => {
+describe('createGlobalLogger', () => {
   test('logs the incoming request and its answer, at info for a success', async () => {
     await request(appWith((ctx) => (ctx.body = { ok: true }))).get('/posts?page=2');
 
@@ -45,6 +44,13 @@ describe('globalLogger', () => {
       level: 'info',
       context: { status: 200, durationMs: expect.any(Number) },
     });
+  });
+
+  test("names the service in every entry of the request's", async () => {
+    await request(appWith((ctx) => (ctx.body = { ok: true }))).get('/posts');
+
+    expect(entryOf('Incoming GET request to /posts')).toMatchObject({ service: 'backend' });
+    expect(entryOf('Answered GET /posts with 200')).toMatchObject({ service: 'backend' });
   });
 
   test("logs a client error's answer at warn, with the code of its body", async () => {
@@ -104,7 +110,7 @@ describe('globalLogger', () => {
   });
 });
 
-describe('globalLogger on /health', () => {
+describe('createGlobalLogger on /health', () => {
   const probeIntervalMs = 10_000;
 
   beforeEach(() => {
@@ -119,7 +125,7 @@ describe('globalLogger on /health', () => {
   /** An app answering `statuses`, with a logger of its own that counts no other test's answers. */
   function healthApp(statuses: number[]) {
     const app = new Koa();
-    app.use(createGlobalLogger());
+    app.use(createGlobalLogger('backend'));
     app.use((ctx) => {
       ctx.status = statuses.shift() ?? 204;
     });

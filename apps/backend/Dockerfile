@@ -19,16 +19,21 @@ RUN pnpm install --frozen-lockfile
 # a new image
 FROM dependencies AS development
 COPY --from=pruned /repo/out/full/ ./
+# Node, knex, the seed scripts and Vitest import @library-community/service-lib from its .ts files,
+# so a change in the package needs no build
+ENV NODE_OPTIONS=--conditions=development
 WORKDIR /repo/apps/backend
 EXPOSE 3000
 CMD ["pnpm", "run", "dev"]
 
+# The backend and the packages it imports, in the order they depend on each other
 FROM development AS build
-RUN pnpm run build
+RUN pnpm --filter "@library-community/backend..." run build
 
 # The backend's files and only the packages it needs to run, with no links into the workspace
 FROM dependencies AS production-dependencies
 COPY --from=pruned /repo/out/full/ ./
+RUN pnpm --filter @library-community/service-lib run build
 RUN pnpm --filter @library-community/backend deploy --prod /prod/backend
 
 # The TypeScript sources stay next to dist/: the knex CLI runs the migrations and the seed runner the

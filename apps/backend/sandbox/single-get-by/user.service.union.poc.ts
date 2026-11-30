@@ -9,9 +9,9 @@
  * - A new lookup needs a new branch, and nothing reminds you to add it: the last branch takes
  *   what's left.
  */
+import type { ServiceError } from '@library-community/service-lib';
 import type { Result } from 'neverthrow';
 import { expectTypeOf } from 'vitest';
-import type { ServiceError } from '../../src/lib/service-error.ts';
 import {
   getUserByAge,
   getUserByEmail,

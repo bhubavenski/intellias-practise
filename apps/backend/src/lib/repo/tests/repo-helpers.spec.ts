@@ -1,8 +1,8 @@
+import { logger } from '@library-community/service-lib';
 import { performance } from 'node:perf_hooks';
 import { DatabaseError } from 'pg';
 import { describe, expect, expectTypeOf, test, vi } from 'vitest';
-import { logger } from '../../logger.ts';
-import { createRepoHelpers } from '../repo-helpers.ts';
+import { createRepoHelpers } from '../index.ts';
 
 function pgError(code: string, constraint?: string): DatabaseError {
   return Object.assign(new DatabaseError('test error', 0, 'error'), { code, constraint });

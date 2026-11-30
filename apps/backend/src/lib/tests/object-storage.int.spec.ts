@@ -1,8 +1,8 @@
+import { createS3ObjectStorage } from '@library-community/service-lib';
 import { randomUUID } from 'node:crypto';
 import { text } from 'node:stream/consumers';
 import { beforeAll, expect, test } from 'vitest';
 import { CONFIG } from '../../config.ts';
-import { createS3ObjectStorage } from '../object-storage.ts';
 
 const objectStorage = createS3ObjectStorage({
   endpoint: CONFIG.STORAGE_ENDPOINT,

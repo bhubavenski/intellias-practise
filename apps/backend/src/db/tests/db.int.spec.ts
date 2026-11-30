@@ -1,8 +1,8 @@
+import { logger } from '@library-community/service-lib';
 import { sql } from 'kysely';
 import { expect, test, vi } from 'vitest';
 import { createTestKnex } from '../../../test/knex.ts';
 import { CONFIG } from '../../config.ts';
-import { logger } from '../../lib/logger.ts';
 import { db } from '../db.ts';
 
 async function terminateOtherConnections() {

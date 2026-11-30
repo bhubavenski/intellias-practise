@@ -1,7 +1,8 @@
+import { transaction } from '@library-community/service-lib';
 import type { Kysely } from 'kysely';
 import { err, ok, type Result } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, transaction, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import { EMAIL_TAKEN, NAME_TAKEN, type EmailTaken, type NameTaken } from './user.errors.ts';
 import type {

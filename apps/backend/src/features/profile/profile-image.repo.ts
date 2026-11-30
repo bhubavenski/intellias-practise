@@ -1,6 +1,7 @@
+import { transaction } from '@library-community/service-lib';
 import type { Kysely, Transaction } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, transaction, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
 import { imageFromJoin } from '../image/index.ts';
 import type { ProfileImages, ProfileImageSlot } from './profile.schemas.ts';

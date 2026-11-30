@@ -1,3 +1,4 @@
+import { transaction } from '@library-community/service-lib';
 import { expressionBuilder, sql, type Kysely, type Transaction } from 'kysely';
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
@@ -5,7 +6,6 @@ import {
   createRepoHelpers,
   escapeLike,
   filterCondition,
-  transaction,
   type DbErrorHandlers,
 } from '../../lib/repo/index.ts';
 import { createContentTagRepo } from './content-tag.repo.ts';

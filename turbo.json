@@ -4,6 +4,8 @@
   // whose inputs (by default the package's files in git) haven't changed.
   "tasks": {
     "build": {
+      // A package that a service imports is built first: the service's build reads its types
+      "dependsOn": ["^build"],
       "outputs": ["dist/**", "build/**"]
     },
     "typecheck": {},

@@ -1,3 +1,4 @@
+import { verifyToken } from '@library-community/service-lib';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { err, ok } from 'neverthrow';
@@ -5,7 +6,7 @@ import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import type { UserService } from '../../user/index.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { createAuthService, type AuthService, type RefreshTokenStore } from '../auth.service.ts';
-import { createAccessToken, createRefreshToken, verifyToken } from '../tokens.ts';
+import { createAccessToken, createRefreshToken } from '../tokens.ts';
 
 const credentials = { name: 'ivan', password: 'secret-1' };
 const registration = { ...credentials, email: 'Ivan.Petrov@Example.com' };

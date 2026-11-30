@@ -3,9 +3,9 @@
  * subject's works with the most editions. Run with `pnpm run db:fetch-authors`.
  */
 
+import { logger } from '@library-community/service-lib';
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logger } from '../../lib/logger.ts';
 import {
   collectAuthors,
   subjectPageSchema,

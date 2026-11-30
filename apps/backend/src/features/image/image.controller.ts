@@ -1,11 +1,14 @@
 import multer from '@koa/multer';
 import Router from '@koa/router';
+import {
+  createAuthMiddleware,
+  getCurrentLogger,
+  type AuthState,
+  type ServiceError,
+} from '@library-community/service-lib';
 import type { Context } from 'koa';
 import multerCore from 'multer';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
-import type { ServiceError } from '../../lib/service-error.ts';
-import { createAuthMiddleware, type AuthState } from '../auth/index.ts';
 import {
   IMAGE_NOT_FOUND,
   IMAGE_TOO_LARGE,

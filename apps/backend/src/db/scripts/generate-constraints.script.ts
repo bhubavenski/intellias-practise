@@ -1,9 +1,9 @@
 /** Writes generated/constraints.generated.ts from the database. Run with `pnpm run db:types`. */
 
+import { logger } from '@library-community/service-lib';
 import fs from 'node:fs';
 import { Client } from 'pg';
 import { CONFIG } from '../../config.ts';
-import { logger } from '../../lib/logger.ts';
 import {
   CONSTRAINT_CATALOG_QUERY,
   renderConstraintCatalog,

@@ -3,9 +3,9 @@
  * programming books. Run with `pnpm run db:fetch-books`.
  */
 
+import { logger } from '@library-community/service-lib';
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { logger } from '../../lib/logger.ts';
 import { EXCLUDED_BOOKS } from './excluded-open-library-books.ts';
 import {
   collectBooks,

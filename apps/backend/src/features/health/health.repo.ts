@@ -1,7 +1,7 @@
+import { getCurrentLogger } from '@library-community/service-lib';
 import { sql, type Kysely } from 'kysely';
 import { ResultAsync, type Result } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { getCurrentLogger } from '../../lib/middleware/global-logger.ts';
 import { DATABASE_UNREACHABLE, type DatabaseUnreachable } from './health.errors.ts';
 
 export function createHealthRepo(db: Kysely<DB>) {

@@ -208,9 +208,6 @@ importers:
 
   apps/backend:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: ^3.1152.0
-        version: 3.1169.0
       '@koa/bodyparser':
         specifier: ^6.1.0
         version: 6.1.0(koa@3.3.0)
@@ -223,6 +220,9 @@ importers:
       '@koa/router':
         specifier: ^15.7.0
         version: 15.7.1(koa@3.3.0)(supports-color@5.5.0)
+      '@library-community/service-lib':
+        specifier: workspace:*
+        version: link:../../packages/service-lib
       bcrypt:
         specifier: ^6.0.0
         version: 6.0.0
@@ -238,9 +238,6 @@ importers:
       koa:
         specifier: ^3.2.1
         version: 3.3.0
-      koa-ratelimit:
-        specifier: ^6.0.0
-        version: 6.0.0
       kysely:
         specifier: ^0.29.6
         version: 0.29.9
@@ -253,18 +250,9 @@ importers:
       pg:
         specifier: ^8.23.0
         version: 8.23.1
-      serialize-error:
-        specifier: ^13.0.1
-        version: 13.1.0
       sharp:
         specifier: ^0.35.5
         version: 0.35.5(@types/node@24.19.2)
-      winston:
-        specifier: ^3.19.0
-        version: 3.19.0
-      winston-daily-rotate-file:
-        specifier: ^5.0.0
-        version: 5.0.0(winston@3.19.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -281,9 +269,6 @@ importers:
       '@types/koa':
         specifier: ^3.0.3
         version: 3.0.3
-      '@types/koa-ratelimit':
-        specifier: ^6.0.0
-        version: 6.0.0(supports-color@5.5.0)
       '@types/koa__cors':
         specifier: ^5.0.1
         version: 5.0.1
@@ -563,6 +548,82 @@ importers:
       '@redocly/cli':
         specifier: ^2.78.0
         version: 2.78.0
+
+  packages/service-lib:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: ^3.1152.0
+        version: 3.1169.0
+      '@koa/router':
+        specifier: ^15.7.0
+        version: 15.7.1(koa@3.3.0)(supports-color@8.1.1)
+      jsonwebtoken:
+        specifier: ^9.0.3
+        version: 9.0.3
+      koa:
+        specifier: ^3.2.1
+        version: 3.3.0
+      koa-ratelimit:
+        specifier: ^6.0.0
+        version: 6.0.0
+      kysely:
+        specifier: ^0.29.6
+        version: 0.29.9
+      neverthrow:
+        specifier: 'catalog:'
+        version: 8.2.0
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.1
+      serialize-error:
+        specifier: ^13.0.1
+        version: 13.1.0
+      winston:
+        specifier: ^3.19.0
+        version: 3.19.0
+      winston-daily-rotate-file:
+        specifier: ^5.0.0
+        version: 5.0.0(winston@3.19.0)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@koa/bodyparser':
+        specifier: ^6.1.0
+        version: 6.1.0(koa@3.3.0)
+      '@library-community/declaration-order':
+        specifier: workspace:*
+        version: link:../declaration-order
+      '@types/jsonwebtoken':
+        specifier: ^9.0.10
+        version: 9.0.10
+      '@types/koa':
+        specifier: ^3.0.3
+        version: 3.0.3
+      '@types/koa-ratelimit':
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@8.1.1)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      '@types/supertest':
+        specifier: ^7.2.1
+        version: 7.2.1
+      madge:
+        specifier: ^8.0.0
+        version: 8.0.0(supports-color@8.1.1)(typescript@6.0.3)
+      supertest:
+        specifier: ^7.3.0
+        version: 7.3.2(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.2)(jsdom@30.1.3(@noble/hashes@1.8.0))(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
 packages:
 
@@ -12808,6 +12869,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@koa/router@15.7.1(koa@3.3.0)(supports-color@8.1.1)':
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      http-errors: 2.0.1
+      koa: 3.3.0
+      koa-compose: 4.1.0
+      path-to-regexp: 8.4.2
+    transitivePeerDependencies:
+      - supports-color
+
   '@leichtgewicht/ip-codec@2.0.5': {}
 
   '@lukeed/ms@2.0.2': {}
@@ -14708,11 +14779,11 @@ snapshots:
     dependencies:
       '@types/koa': 3.0.3
 
-  '@types/koa-ratelimit@6.0.0(supports-color@5.5.0)':
+  '@types/koa-ratelimit@6.0.0(supports-color@8.1.1)':
     dependencies:
       '@types/koa': 3.0.3
       '@types/node': 24.19.2
-      ioredis: 5.11.1(supports-color@5.5.0)
+      ioredis: 5.11.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -14878,6 +14949,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@typescript-eslint/project-service@8.72.2(supports-color@8.1.1)(typescript@5.9.3)':
+    dependencies:
+      '@typescript-eslint/tsconfig-utils': 8.72.2(typescript@5.9.3)
+      '@typescript-eslint/types': 8.72.2
+      debug: 4.4.3(supports-color@8.1.1)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
   '@typescript-eslint/tsconfig-utils@8.72.2(typescript@5.9.3)':
     dependencies:
       typescript: 5.9.3
@@ -14891,6 +14971,21 @@ snapshots:
       '@typescript-eslint/types': 8.72.2
       '@typescript-eslint/visitor-keys': 8.72.2
       debug: 4.4.3(supports-color@5.5.0)
+      minimatch: 10.2.6
+      semver: 7.8.6
+      tinyglobby: 0.2.17
+      ts-api-utils: 2.5.0(typescript@5.9.3)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@typescript-eslint/typescript-estree@8.72.2(supports-color@8.1.1)(typescript@5.9.3)':
+    dependencies:
+      '@typescript-eslint/project-service': 8.72.2(supports-color@8.1.1)(typescript@5.9.3)
+      '@typescript-eslint/tsconfig-utils': 8.72.2(typescript@5.9.3)
+      '@typescript-eslint/types': 8.72.2
+      '@typescript-eslint/visitor-keys': 8.72.2
+      debug: 4.4.3(supports-color@8.1.1)
       minimatch: 10.2.6
       semver: 7.8.6
       tinyglobby: 0.2.17
@@ -16241,6 +16336,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  dependency-tree@11.5.0(supports-color@8.1.1):
+    dependencies:
+      '@discoveryjs/json-ext': 1.1.0
+      commander: 12.1.0
+      filing-cabinet: 5.5.1
+      precinct: 12.3.2(supports-color@8.1.1)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
   dequal@2.0.3: {}
 
   destr@2.0.5: {}
@@ -16298,6 +16403,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  detective-typescript@14.1.2(supports-color@8.1.1)(typescript@5.9.3):
+    dependencies:
+      '@typescript-eslint/typescript-estree': 8.72.2(supports-color@8.1.1)(typescript@5.9.3)
+      ast-module-types: 6.0.2
+      node-source-walk: 7.0.2
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
   detective-vue2@2.3.0(supports-color@5.5.0)(typescript@5.9.3):
     dependencies:
       '@dependents/detective-less': 5.0.3
@@ -16307,6 +16421,19 @@ snapshots:
       detective-scss: 5.0.2
       detective-stylus: 5.0.1
       detective-typescript: 14.1.2(supports-color@5.5.0)(typescript@5.9.3)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  detective-vue2@2.3.0(supports-color@8.1.1)(typescript@5.9.3):
+    dependencies:
+      '@dependents/detective-less': 5.0.3
+      '@vue/compiler-sfc': 3.5.45
+      detective-es6: 5.0.2
+      detective-sass: 6.0.2
+      detective-scss: 5.0.2
+      detective-stylus: 5.0.1
+      detective-typescript: 14.1.2(supports-color@8.1.1)(typescript@5.9.3)
       typescript: 5.9.3
     transitivePeerDependencies:
       - supports-color
@@ -17280,11 +17407,11 @@ snapshots:
     dependencies:
       loose-envify: 1.4.0
 
-  ioredis@5.11.1(supports-color@5.5.0):
+  ioredis@5.11.1(supports-color@8.1.1):
     dependencies:
       '@ioredis/commands': 1.10.0
       cluster-key-slot: 1.1.1
-      debug: 4.4.3(supports-color@5.5.0)
+      debug: 4.4.3(supports-color@8.1.1)
       denque: 2.1.0
       redis-errors: 1.2.0
       redis-parser: 3.0.0
@@ -17776,6 +17903,25 @@ snapshots:
       commondir: 1.0.1
       debug: 4.4.3(supports-color@5.5.0)
       dependency-tree: 11.5.0(supports-color@5.5.0)
+      ora: 5.4.1
+      pluralize: 8.0.0
+      pretty-ms: 7.0.1
+      rc: 1.2.8
+      stream-to-array: 2.3.0
+      ts-graphviz: 2.1.6
+      walkdir: 0.4.1
+    optionalDependencies:
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
+  madge@8.0.0(supports-color@8.1.1)(typescript@6.0.3):
+    dependencies:
+      chalk: 4.1.2
+      commander: 7.2.0
+      commondir: 1.0.1
+      debug: 4.4.3(supports-color@8.1.1)
+      dependency-tree: 11.5.0(supports-color@8.1.1)
       ora: 5.4.1
       pluralize: 8.0.0
       pretty-ms: 7.0.1
@@ -19337,6 +19483,26 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  precinct@12.3.2(supports-color@8.1.1):
+    dependencies:
+      '@dependents/detective-less': 5.0.3
+      commander: 12.1.0
+      detective-amd: 6.1.0
+      detective-cjs: 6.1.1
+      detective-es6: 5.0.2
+      detective-postcss: 8.0.4(postcss@8.5.33)
+      detective-sass: 6.0.2
+      detective-scss: 5.0.2
+      detective-stylus: 5.0.1
+      detective-typescript: 14.1.2(supports-color@8.1.1)(typescript@5.9.3)
+      detective-vue2: 2.3.0(supports-color@8.1.1)(typescript@5.9.3)
+      module-definition: 6.0.2
+      node-source-walk: 7.0.2
+      postcss: 8.5.33
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
   pretty-error@4.0.0:
     dependencies:
       lodash: 4.18.1
@@ -20464,11 +20630,33 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  superagent@10.4.2(supports-color@8.1.1):
+    dependencies:
+      component-emitter: 1.3.1
+      cookiejar: 2.1.4
+      debug: 4.4.3(supports-color@8.1.1)
+      fast-safe-stringify: 2.1.1
+      form-data: 4.0.6
+      formidable: 3.5.4
+      methods: 1.1.2
+      mime: 2.6.0
+      qs: 6.17.1
+    transitivePeerDependencies:
+      - supports-color
+
   supertest@7.3.2(supports-color@5.5.0):
     dependencies:
       cookie-signature: 1.2.2
       methods: 1.1.2
       superagent: 10.4.2(supports-color@5.5.0)
+    transitivePeerDependencies:
+      - supports-color
+
+  supertest@7.3.2(supports-color@8.1.1):
+    dependencies:
+      cookie-signature: 1.2.2
+      methods: 1.1.2
+      superagent: 10.4.2(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
