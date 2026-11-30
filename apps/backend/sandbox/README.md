@@ -34,7 +34,7 @@ The service declares the generic lookup and only the mixes that are special, one
 - A query built while the app runs, for example from a search form, gets the union of every lookup's result, because which lookup it reaches is known only then.
 - A specific lookup receives exactly its own filters, all of them required: in the lookup for `['email']`, `email` is a `string`, and reading `name` doesn't compile.
 - Two lookups for the same keys, in any order, don't compile, and the error names the keys.
-- [`ServiceError<Service>`](../src/lib/service-error.ts) still collects every error the method can return, because the result type for an unknown query is the union of all results.
+- [`ServiceError<Service>`](../../../packages/service-lib/src/service-error.ts) still collects every error the method can return, because the result type for an unknown query is the union of all results.
 - A built finder is a plain function that never changes, so a test fakes it like any other method.
 
 ## How we got there

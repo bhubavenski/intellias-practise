@@ -2,7 +2,7 @@
 
 This page is for you if you write backend code that reads from or writes to the database. It explains what problem the repository layer solves, how it works and how to write a new repository. The tables and their constraints are described in [Schema and conventions](./Schema.mdx).
 
-The layer is in `apps/backend/src/lib/repo/`, and every module has its own repositories in `*.repo.ts` files, for example `apps/backend/src/features/user/user.repo.ts`.
+The core of the layer is in the services' shared package, `packages/service-lib/src/repo/`. The backend binds it to its own database and constraint catalog in `apps/backend/src/lib/repo/index.ts`, and every module has its own repositories in `*.repo.ts` files, for example `apps/backend/src/features/user/user.repo.ts`.
 
 ## What problem it solves
 
@@ -99,7 +99,7 @@ That's why the services work only with returned errors: everything that's return
 
 ### Unexpected errors
 
-Unexpected errors aren't part of the application's rules: the connection to the database is lost, the query took too long, two transactions blocked each other, or the query has a bug. No service can do anything better with them than answer 500, so the repository throws them. The global error handler, `apps/backend/src/lib/middleware/global-exception.ts`, catches them, writes them to the log and answers the client with 500 `INTERNAL_ERROR`. This way that answer is written in one place for every route.
+Unexpected errors aren't part of the application's rules: the connection to the database is lost, the query took too long, two transactions blocked each other, or the query has a bug. No service can do anything better with them than answer 500, so the repository throws them. The global error handler, `packages/service-lib/src/middleware/global-exception.ts`, catches them, writes them to the log and answers the client with 500 `INTERNAL_ERROR`. This way that answer is written in one place for every route.
 
 The message of the thrown error names only the method and the kind of error, for example `user.create failed [TIMEOUT_ERROR]`. The driver's original error stays in the `cause` field and only reaches the log.
 
@@ -352,8 +352,8 @@ Any database error can become expected if there's a case where the caller can re
 
 The change touches up to three places. For a violated `CHECK`, the steps are these:
 
-1. In `apps/backend/src/lib/repo/db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the handlers as it is, so the repositories' methods can already handle it.
-2. If the handler needs to know the column, as with `DUPLICATE_KEY`, the catalog has to list `CHECK` constraints too. Extend its query in `apps/backend/src/db/constraint-catalog.ts`, the `Constraint` type in `constraints.ts` and `toDbTableError` in `db-error.ts`. A serialization failure and a query that took too long have no column, so they skip this step.
+1. In `packages/service-lib/src/repo/db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the handlers as it is, so the repositories' methods can already handle it.
+2. If the handler needs to know the column, as with `DUPLICATE_KEY`, the catalog has to list `CHECK` constraints too. Extend its query in `apps/backend/src/db/constraint-catalog.ts`, the `Constraint` type in `packages/service-lib/src/repo/constraint.ts` and `toDbTableError` in `db-error.ts`. A serialization failure and a query that took too long have no column, so they skip this step.
 3. In the module, add the error to `<module>.errors.ts`, for example `INVALID_RATING`, and return it from a handler for the new type in the method's `map<Operation>Errors()`.
 
 ## Logs

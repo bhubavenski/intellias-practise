@@ -9,6 +9,7 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 | `apps/backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [apps/backend/Readme.md](apps/backend/Readme.md). |
 | `apps/frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
 | `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
+| `packages/service-lib/` | The code that every backend service needs: the logger and the request logging, the error handler, the repo layer, the check of the access token, the object storage and reading the secrets. In development the services run it from its `.ts` files, and the production images run its compiled files. |
 | `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
 | `deployments/docker/` | Docker Compose for the whole system: backend, frontend, PostgreSQL and MinIO. |
 

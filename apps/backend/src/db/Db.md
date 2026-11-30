@@ -16,14 +16,14 @@
 | File | Generated | What it does |
 |---|---|---|
 | [db.ts](./db.ts) | no | `db`: the Kysely instance, typed with `DB`. It connects on the first query, not on import, and logs every query at the debug level. |
-| [database.ts](./database.ts) | no | `TableName` and `ColumnName<T>`, read from `DB`. |
+| [database.ts](./database.ts) | no | `TableName`, read from `DB`. |
 | [generated/](./generated/) | yes | Everything the generators write; each file ends in `.generated`. Don't edit them. |
 | [generated/schema.generated.ts](./generated/schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
 | [generated/constraints.generated.ts](./generated/constraints.generated.ts) | by [generate-constraints.script.ts](./scripts/generate-constraints.script.ts) | Every unique and foreign key, by name. |
 | [generated/open-library-authors.generated.json](./generated/open-library-authors.generated.json), [generated/open-library-books.generated.json](./generated/open-library-books.generated.json) | by [fetch-open-library-authors.script.ts](./scripts/fetch-open-library-authors.script.ts) and [fetch-open-library-books.script.ts](./scripts/fetch-open-library-books.script.ts) | The authors and the books that the seeds load. |
 | [scripts/](./scripts/) | no | The generators and what they need: the three `*.script.ts` files, the code that picks authors and books out of Open Library's answers, and the list of books to leave out. |
 | [constraint-catalog.ts](./constraint-catalog.ts) | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
-| [constraints.ts](./constraints.ts) | no | The typed API over the catalog: `constraints`, `findConstraint`, `UniqueKeysOf`, `ReferenceKeysOf`, `ReferencingTablesOf`. |
+| [constraints.ts](./constraints.ts) | no | `constraints`: the catalog, checked against `DB`. `BackendRepoTypes`: the database and the catalog, which type the repo layer. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
 | [seeds/](./seeds/) | no | The data that the app needs in the tables, one seed per table. The authors and the books come from the generated JSON files. |
 | [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since the seed runner runs every file of a seeds directory. |
@@ -80,11 +80,13 @@ Generating the catalog, instead of keeping a hand-written map, keeps it in step 
 
 ### What reads it
 
-| Export of [constraints.ts](./constraints.ts) | Used by | For |
+The repo layer gets the catalog from [lib/repo/index.ts](../lib/repo/index.ts), which passes `constraints` to `createRepoLayer` of the shared package. The package reads it as follows:
+
+| What reads it | In | For |
 |---|---|---|
-| `findConstraint(name)` | `toDbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the constraint a driver error names |
-| `UniqueKeysOf<T>`, `ReferenceKeysOf<T>` | `DbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the `column` that a repo's error handlers can get, as a type: `UniqueKeysOf<'user'>` is `'email' \| 'name'` |
-| `ReferencingTablesOf<T>` | `DbTableError` in [db-error.ts](../lib/repo/db-error.ts) | the tables whose foreign keys point to `T`, which `STILL_REFERENCED` names: `ReferencingTablesOf<'image'>` is `'post' \| 'user'` |
+| `toDbTableError` | [db-error.ts](../../../../packages/service-lib/src/repo/db-error.ts) | the constraint a driver error names |
+| `UniqueKeysOf<Types, T>`, `ReferenceKeysOf<Types, T>` | [constraint.ts](../../../../packages/service-lib/src/repo/constraint.ts) | the `column` that a repo's error handlers can get, as a type: `UniqueKeysOf<BackendRepoTypes, 'user'>` is `'email' \| 'name'` |
+| `ReferencingTablesOf<Types, T>` | [constraint.ts](../../../../packages/service-lib/src/repo/constraint.ts) | the tables whose foreign keys point to `T`, which `STILL_REFERENCED` names: `ReferencingTablesOf<BackendRepoTypes, 'image'>` is `'post' \| 'user'` |
 
 A key is the constraint's column, or for a composite constraint its columns joined with `_` (`'orgId_handle'`).
 

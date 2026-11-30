@@ -2,7 +2,7 @@
 
 [← Readme](../../../Readme.md)
 
-How features read and write their tables, and what happens when a query fails: the failure either becomes an error a service can act on, or it's thrown and answered[^1] with a 500. Either way, no database detail reaches the domain. It lives in `src/lib/repo/` and builds on `src/db/` ([Db.md](../../db/Db.md)).
+How features read and write their tables, and what happens when a query fails: the failure either becomes an error a service can act on, or it's thrown and answered[^1] with a 500. Either way, no database detail reaches the domain. Its core, the helper `run`, the transactions and the mapping of database errors, is in the shared package `@library-community/service-lib` ([packages/service-lib/src/repo/](../../../../../packages/service-lib/src/repo/)), which every service uses. `src/lib/repo/index.ts` binds it to the backend's database and constraint catalog, from `src/db/` ([Db.md](../../db/Db.md)).
 
 TODO:
 [^1]: Answer to what/who?
@@ -35,7 +35,7 @@ TODO:
 
 That spreads database details through the business logic, and a renamed constraint breaks a service without the compiler noticing.
 
-The repo layer keeps all of that in one place. A feature's repo is made by a factory, such as `createUserRepo(db)`, runs its queries through `run`, the helper that `createRepoHelpers(table)` gives it, and returns a `Result` whose error is one of the module's own errors: a taken name comes back as `NAME_TAKEN`. Postgres codes and constraint names never leave `src/lib/repo/`.
+The repo layer keeps all of that in one place. A feature's repo is made by a factory, such as `createUserRepo(db)`, runs its queries through `run`, the helper that `createRepoHelpers(table)` gives it, and returns a `Result` whose error is one of the module's own errors: a taken name comes back as `NAME_TAKEN`. Postgres codes and constraint names never leave the repo layer.
 
 TODO:
 
@@ -56,7 +56,7 @@ Everything that is returned is part of the bussiness logic and rules, thats why 
 | ---------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | What                   | Something the caller can react to: a taken name, a reference to a missing row | Connection loss, timeouts, deadlocks, bugs                                        |
 | How it leaves the repo | `Result.err` with one of the module's errors, e.g. `NAME_TAKEN`               | A thrown `Error`, with the driver error as its `cause`                            |
-| Who handles it         | The service or controller, case by case                                       | [global-exception.ts](../middleware/global-exception.ts): logs it and answers 500 |
+| Who handles it         | The service or controller, case by case                                       | [global-exception.ts](../../../../../packages/service-lib/src/middleware/global-exception.ts): logs it and answers 500 |
 
 **Why a `Result` for the expected ones** ([neverthrow](https://github.com/supermacro/neverthrow)): the errors become part of the return type. `userRepo.create` returns `Result<User, NameTaken | EmailTaken>`, and the controller doesn't compile until it accepts every error it can get. A thrown error has no type, so nothing would remind the caller to handle it.
 
@@ -72,7 +72,7 @@ Neither kind lets database details into the domain. An expected error is transla
 
 ### What counts as expected
 
-Every failure is first classified by `normalizeDbError` in [db-error.ts](./db-error.ts). Each repo method then decides, with its [error handlers](#error-handlers), which of these types it returns. The criterion: an error is expected when it's caused by the data, and the caller can react to it in a meaningful way.
+Every failure is first classified by `normalizeDbError` in [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts). Each repo method then decides, with its [error handlers](#error-handlers), which of these types it returns. The criterion: an error is expected when it's caused by the data, and the caller can react to it in a meaningful way.
 
 | `NormalizedDbError`     | From                                                                       | Today                            | Why                                                                                                                            |
 | ----------------------- | -------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -94,8 +94,8 @@ A failed query passes through five stages. Each one drops a database detail that
 | Stage               | Built in                                                                   | Knows                                                                                                    | Example                                                                                       |
 | ------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Driver error        | `pg`                                                                       | the SQLSTATE code and, depending on the error, the constraint's name and row values in `detail`          | `{ code: '23505', constraint: 'user_name_key', detail: 'Key (name)=(ivan) already exists.' }` |
-| `NormalizedDbError` | `normalizeDbError` in [db-error.ts](./db-error.ts)                         | what kind of failure it is, for any table                                                                | `{ type: 'DUPLICATE_KEY', error }`                                                            |
-| `DbTableError`      | `toDbTableError` in [db-error.ts](./db-error.ts), with the constraint catalog | what the failure is about for the repo's table: the column of a violated key, or the table that still references the row | `{ type: 'DUPLICATE_KEY', column: 'name', error }`                                            |
+| `NormalizedDbError` | `normalizeDbError` in [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts)                         | what kind of failure it is, for any table                                                                | `{ type: 'DUPLICATE_KEY', error }`                                                            |
+| `DbTableError`      | `toDbTableError` in [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts), with the constraint catalog | what the failure is about for the repo's table: the column of a violated key, or the table that still references the row | `{ type: 'DUPLICATE_KEY', column: 'name', error }`                                            |
 | The module's error  | the repo method's error handler, e.g. `mapCreateErrors()` in [user.repo.ts](../../features/user/user.repo.ts) | what the failure means for the module                                                                    | `{ type: 'NAME_TAKEN' }`                                                                      |
 | HTTP response       | the feature's controller                                                   | the status and the error body of the spec                                                                | `409 { code: 'USER_TAKEN', message: 'User with this name or email already exists' }`          |
 
@@ -201,7 +201,7 @@ A service gets the module's errors from the repo, and passes them on or reacts t
 
 The `switch` over `column` in `mapCreateErrors()` is exhaustive, so a new unique key of `user` stops it from compiling until it has a case.
 
-The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../service-error.ts)). If the user repo started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
+The controller's `AuthError` is `InvalidBody` plus every error `AuthService` returns ([service-error.ts](../../../../../packages/service-lib/src/service-error.ts)). If the user repo started returning another kind of error, it would reach `AuthError` by itself, and the exhaustive switch in `sendAuthError` would stop compiling until it handles it.
 
 ## Transactions
 
@@ -232,23 +232,31 @@ Any failure can become an expected error, not only a constraint violation. For e
 
 It takes up to three steps, shown here for the CHECK violation:
 
-1. [db-error.ts](./db-error.ts): map the code to a new `NormalizedDbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the error handlers as it is, so a repo method can already handle it.
-2. To give the handler the constraint's column, as `DUPLICATE_KEY` does, the catalog has to list CHECK constraints too: add `'c'` to the query and to the `kind` mapping in [constraint-catalog.ts](../../db/constraint-catalog.ts), the new kind to `Constraint` in [constraints.ts](../../db/constraints.ts), and the type with its `column` to `toDbTableError` and `DbTableError` in [db-error.ts](./db-error.ts). A serialization failure or a timeout has nothing to name, so they skip this step.
+1. [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts): map the code to a new `NormalizedDbError` type, e.g. `case '23514': return { type: 'CHECK_VIOLATION', error: pgError };`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the error handlers as it is, so a repo method can already handle it.
+2. To give the handler the constraint's column, as `DUPLICATE_KEY` does, the catalog has to list CHECK constraints too: add `'c'` to the query and to the `kind` mapping in [constraint-catalog.ts](../../db/constraint-catalog.ts), the new kind to `Constraint` in [constraint.ts](../../../../../packages/service-lib/src/repo/constraint.ts), and the type with its `column` to `toDbTableError` and `DbTableError` in [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts). A serialization failure or a timeout has nothing to name, so they skip this step.
 3. The module: add its error to `<module>.errors.ts`, e.g. `INVALID_RATING`, and return it from a handler of the new type in the repo method's `map<Operation>Errors()`.
 
 ## Files
 
-| File                                               | Exported from `index.ts` | What it does                                                                                                                                                        |
-| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [index.ts](./index.ts)                             | –                        | The public API. Features import from here only.                                                                                                                     |
-| [repo-helpers.ts](./repo-helpers.ts)               | yes                      | `createRepoHelpers(table)`: the helper `run`, that a repo runs its queries with. `DbErrorHandlers`: the type of a repo method's error handlers.                    |
-| [transaction.ts](./transaction.ts)                 | yes                      | `transaction(db, work)`: runs several repo calls in one transaction.                                                                                                |
-| [filter-condition.ts](./filter-condition.ts)       | yes                      | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters).                                |
-| [db-error.ts](./db-error.ts)                       | no                       | `normalizeDbError`: maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...). `toDbTableError`: names the column or the referencing table of a violated key for the repo's table, from the constraint catalog. |
+The backend's part of the layer is in `src/lib/repo/`:
 
-From `src/db/` ([Db.md](../../db/Db.md)) it uses `database.ts` (`TableName`, `ColumnName`), `constraints.ts` (the constraint catalog) and the generated table types. The Kysely instance in `db.ts` reaches the repos through their factories: [create-app.ts](../../create-app.ts) makes every repo on it.
+| File | What it does |
+| --- | --- |
+| [index.ts](./index.ts) | The backend's repo layer: `createRepoHelpers(table)` and `DbErrorHandlers`, bound to the backend's database and constraint catalog, and `filterCondition()`. Features import these from here only. |
+| [filter-condition.ts](./filter-condition.ts) | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters). |
 
-An arrow means "imports". Features only reach the repo layer through `index.ts`.
+The rest is in the shared package, in `packages/service-lib/src/repo/`:
+
+| File | What it does |
+| --- | --- |
+| [repo-helpers.ts](../../../../../packages/service-lib/src/repo/repo-helpers.ts) | `createRepoLayer(catalog, options)`: makes `createRepoHelpers(table)`, which gives a repo the helper `run`, for a service's database and constraint catalog. `DbErrorHandlers`: the type of a repo method's error handlers. |
+| [transaction.ts](../../../../../packages/service-lib/src/repo/transaction.ts) | `transaction(db, work)`: runs several repo calls in one transaction. It takes the database's type from `db`, so features import it from the package. |
+| [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts) | `normalizeDbError`: maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...). `toDbTableError`: names the column or the referencing table of a violated key for the repo's table, from the constraint catalog. |
+| [constraint.ts](../../../../../packages/service-lib/src/repo/constraint.ts) | The types of a constraint catalog: `Constraint`, `RepoTypes`, and the key types `UniqueKeysOf`, `ReferenceKeysOf` and `ReferencingTablesOf`. |
+
+From `src/db/` ([Db.md](../../db/Db.md)) it uses `database.ts` (`TableName`), `constraints.ts` (the constraint catalog and `BackendRepoTypes`) and the generated table types. The Kysely instance in `db.ts` reaches the repos through their factories: [create-app.ts](../../create-app.ts) makes every repo on it.
+
+An arrow means "imports". Features reach the repo layer through `index.ts`, except for `transaction()`.
 
 ```mermaid
 flowchart TD
@@ -260,10 +268,13 @@ flowchart TD
     end
 
     subgraph repo["src/lib/repo/"]
-        IDX["index.ts<br/>public API"]
-        HELPERS["repo-helpers.ts<br/>createRepoHelpers()"]
-        TRX["transaction.ts<br/>transaction()"]
+        IDX["index.ts<br/>createRepoHelpers, DbErrorHandlers"]
         FILTER["filter-condition.ts<br/>filterCondition()"]
+    end
+
+    subgraph lib["packages/service-lib/src/repo/"]
+        HELPERS["repo-helpers.ts<br/>createRepoLayer()"]
+        TRX["transaction.ts<br/>transaction()"]
         DBERR["db-error.ts<br/>pg code → NormalizedDbError → DbTableError"]
     end
 
@@ -276,13 +287,13 @@ flowchart TD
     APP --> KY
     APP -->|createXRepo| REPO
     SVC -->|repo types| REPO
-    REPO -->|createRepoHelpers, DbErrorHandlers, filterCondition, transaction| IDX
+    REPO -->|createRepoHelpers, DbErrorHandlers, filterCondition| IDX
+    REPO -->|transaction| TRX
     REPO -->|DB type| TYPES
-    IDX --> HELPERS
-    IDX --> TRX
+    IDX -->|createRepoLayer| HELPERS
+    IDX -->|constraints, BackendRepoTypes| CONS
     IDX --> FILTER
     HELPERS --> DBERR
-    DBERR -->|findConstraint, key types| CONS
     KY --> TYPES
     CONS --> TYPES
 ```
@@ -310,4 +321,4 @@ Thrown errors aren't logged here: the global exception handler logs them, with t
 ## See also
 
 - [Db.md](../../db/Db.md): the Kysely instance, the generated types, the constraint catalog and the migrations
-- [global-exception.ts](../middleware/global-exception.ts): what happens to the thrown errors
+- [global-exception.ts](../../../../../packages/service-lib/src/middleware/global-exception.ts): what happens to the thrown errors
