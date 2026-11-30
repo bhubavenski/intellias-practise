@@ -8,5 +8,8 @@ nodes:
   - containerPort: 31111
     hostPort: 31111
     listenAddress: "127.0.0.1"
+  - containerPort: 31112
+    hostPort: 31112
+    listenAddress: "127.0.0.1"
 # - role: worker
 # - role: worker
