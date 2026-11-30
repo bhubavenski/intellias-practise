@@ -41,18 +41,21 @@ Compose starts a service only when the services it depends on are ready. In the 
 flowchart LR
   db[(db<br/>PostgreSQL)] -- ready --> migrate
   storage[(storage<br/>MinIO)] -- ready --> backend
+  redis[(redis<br/>Redis)] -- ready --> backend
   storage -. ready, with demo data .-> migrate
   migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
-  backend -- started --> frontend[frontend<br/>the app]
+  backend -- started --> gateway[gateway<br/>nginx]
+  gateway -- started --> frontend[frontend<br/>the app]
 ```
 
 Each arrow has its reason:
 
-- The database and the storage have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to them at startup and stops when there is none, so it waits for the check to pass.
+- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to them at startup and stops when there is none, so it waits for the check to pass. Redis keeps the counts of the protection against too many sign-in attempts.
 - The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for the storage too, because the demo data uploads the posts' covers to it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
-- The app waits only for the API to be started, not ready: it calls the API only when the browser loads a page.
+- The gateway (nginx) waits only for the API to be started: it looks up the API's address on every request, so it works also when the API starts after it or restarts.
+- The app waits only for the gateway to be started, not ready: it calls the API only when the browser loads a page.
 
-In production there is no `migrate` service, and the API depends on the database and the storage directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
+In production there is no `migrate` service, and the API depends on the database, the storage and Redis directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
 
 ## Network and ports
 
@@ -60,7 +63,7 @@ Compose connects the services in a shared network, where each service is found b
 
 Only the ports you use are open to your machine:
 
-- **3000** (the API) and **5173** (the app) are open in every mode, because your browser connects to them.
+- **3000** (the gateway, the API's one address) and **5173** (the app) are open in every mode, because your browser connects to them. The API itself opens no port to your machine: the browser reaches it only through the gateway, which writes the client's address into `X-Forwarded-For` in place of any that the client sent itself. So a client can't get around the protection against too many sign-in attempts with a made-up address.
 - The database, the storage and Node's debugger are open only in the development mode, so that you can look at them with your own tools. In production they are reachable only inside the Compose network.
 - The database is on port **5433**. So it doesn't clash with a PostgreSQL that may already run on your machine on the standard port 5432.
 - The debugger (**9227**) accepts connections only from your machine, because it can run any code in the API's process.
@@ -148,8 +151,8 @@ MinIO's license is AGPL-3.0. It doesn't bind Library Community, because the API 
 
 The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
 
-- `docker compose run --rm backend-test` runs the API's tests against the test database and storage.
-- `docker compose run --rm e2e` runs the browser tests. They run in the API's network, so the app they start and the API are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
+- `docker compose run --rm backend-test` runs the API's tests against the test database, storage and Redis.
+- `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 
 ## When each mode is useful
 

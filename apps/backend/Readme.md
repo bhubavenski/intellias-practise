@@ -92,8 +92,9 @@ The test database is the `db-test` service, with its data kept in memory, so it 
 1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the app with an error that names it.
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
 3. It creates the images' bucket in MinIO when it doesn't exist yet. A MinIO that can't be reached stops it too.
-4. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
-5. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database connections and exits.
+4. It connects to Redis, which keeps the rate limits' counts. A Redis that can't be reached stops it too.
+5. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
+6. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database and Redis connections and exits.
 
 ## Architecture guide
 

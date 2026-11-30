@@ -35,7 +35,7 @@ A `.txt` file holds only the value, with no other lines, and a `.pem` file holds
 
 ## Environment variables
 
-The API is set up with variables in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT` and `STORAGE_ENDPOINT`.
+The API is set up with variables in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT`, `STORAGE_ENDPOINT` and `REDIS_URL`.
 
 The other variables have default values:
 
@@ -90,8 +90,7 @@ The production configuration assumes that the app is at `http://localhost:5173` 
 
 :::warning Known limitations
 - The cookie is not yet marked as `Secure`, and the configuration doesn't include HTTPS. Put the system behind a reverse proxy with HTTPS.
-- The protection against too many sign-in attempts counts the address the connection comes from. Behind a reverse proxy all requests look as if they come from the proxy's address.
-- The counters of this protection are kept in the process's memory, so a restart resets them. With several instances of the API, each counts on its own.
+- The protection against too many sign-in attempts refuses sign-in and sign-up with a 500 error while Redis, which keeps its counts, doesn't answer. So the protection isn't switched off while Redis is gone.
 :::
 
 ## Managing the system

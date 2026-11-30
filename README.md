@@ -11,16 +11,19 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 | `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `packages/service-lib/` | The code that every backend service needs: the logger and the request logging, the error handler, the repo layer, the check of the access token, the object storage and reading the secrets. In development the services run it from its `.ts` files, and the production images run its compiled files. |
 | `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
-| `deployments/docker/` | Docker Compose for the whole system: backend, frontend, PostgreSQL and MinIO. |
+| `deployments/docker/` | Docker Compose for the whole system: the gateway, backend, frontend, PostgreSQL, MinIO and Redis. |
+| `deployments/gateway/` | The gateway's nginx template, which Compose and Kubernetes share. |
+| `deployments/kube/` | The Kubernetes manifests and the kind cluster's config: see [Kubernetes](#kubernetes). |
 
 1. [Requirements](#requirements)
 2. [Running the project](#running-the-project)
 
 ## Requirements
 
-The project needs two things on your machine:
+The project needs the following on your machine:
 
 - Docker with Compose v2. The app, its tests and its commands run in containers, so neither Node.js nor PostgreSQL is needed on the host.
+- For [Kubernetes](#kubernetes) only, kind and kubectl.
 - Node.js 24 and pnpm 12, for your editor and for [the checks](#checks): the editor's type checking and autocomplete read `node_modules`, so run `pnpm install` in the repo root on the host as well. It installs the packages of every folder. The containers keep their own `node_modules`, built for Linux, and never use these.
 
 ## Running the project
@@ -107,6 +110,32 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 
 With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production images. To start the demo by default, add `:deployments/docker/compose.demo.yaml` to `COMPOSE_FILE` in `.env`.
 
+### Kubernetes
+
+The demo in production runs in a kind cluster, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
+
+1. Create the cluster, which maps the two ports to the host:
+   ```sh
+   kind create cluster --config deployments/kube/kind-config.yaml
+   ```
+2. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
+   ```sh
+   docker build -f apps/backend/Dockerfile --target production -t library-community-backend:prod .
+   docker build -f apps/frontend/Dockerfile --target production --build-arg VITE_API_URL=http://localhost:31111 -t library-community-frontend:kube .
+   docker build -t library-community-storage:dev deployments/docker/minio
+   kind load docker-image library-community-backend:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
+   ```
+3. Create the backend's secrets from the same files as Compose, with the command in [the backend's readme](apps/backend/Readme.md#secrets), and the gateway's template:
+   ```sh
+   kubectl create configmap gateway-template --from-file=default.conf.template=deployments/gateway/default.conf.template
+   ```
+4. Apply the manifests:
+   ```sh
+   kubectl apply -f deployments/kube/config.prod.yaml
+   ```
+
+The Pods run only the migrations, so the database starts without the seeds: sign up to try the app. The Pods aren't Deployments, so a new image needs its Pod deleted and the manifests applied again, e.g. `kubectl delete pod backend`.
+
 ### The API contract
 
 The API is designed first, in [packages/openapi/openapi.yaml](packages/openapi/openapi.yaml). A change to an endpoint starts there, then:
@@ -119,7 +148,7 @@ The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/cli
 
 ### How the frontend reaches the API
 
-The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](deployments/docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](deployments/docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
+The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, where the gateway listens, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](deployments/docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](deployments/docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
 
 - Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
 - When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](deployments/docker/compose.yaml).

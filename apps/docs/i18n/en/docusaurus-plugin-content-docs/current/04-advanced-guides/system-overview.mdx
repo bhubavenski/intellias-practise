@@ -13,9 +13,9 @@ The focus is on the overall structure of the app, not on how single features beh
 
 ## Architecture in short
 
-The app is made of a frontend with React Router, a backend API, a PostgreSQL database and MinIO object storage. The services run in separate containers managed by Docker Compose.
+The app is made of a frontend with React Router, a gateway with nginx, a backend API, a PostgreSQL database, MinIO object storage and Redis. The services run in separate containers managed by Docker Compose or Kubernetes.
 
-The frontend communicates with the backend over HTTP. The API contract is defined in an OpenAPI specification, which the backend implements and from which the frontend's HTTP client is generated.
+The frontend communicates with the backend over HTTP through the gateway, which is the API's one address and sends each request to the service that answers its path. The API contract is defined in an OpenAPI specification, which the backend implements and from which the frontend's HTTP client is generated.
 
 The backend handles the business logic, uses PostgreSQL to store structured data and MinIO to store the uploaded images. The backend doesn't call Open Library while it runs: the authors and the books are downloaded from it ahead of time with scripts and loaded into PostgreSQL through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
 
@@ -27,13 +27,17 @@ flowchart LR
         style App fill:#ffffff,stroke:#9ca3af,color:#1f2937
         direction LR
         Frontend["Frontend<br/>React Router + Vite"]
+        Gateway["Gateway<br/>nginx"]
         Backend["Backend API<br/>Koa + Koa-router"]
         DB[("PostgreSQL")]
         MinIO[("MinIO<br/>Image storage")]
+        Redis[("Redis<br/>Sign-in attempt counts")]
 
-        Frontend <-->|"HTTP / generated OpenAPI client"| Backend
+        Frontend <-->|"HTTP / generated OpenAPI client"| Gateway
+        Gateway <--> Backend
         Backend <--> DB
         Backend <--> MinIO
+        Backend <--> Redis
         Scripts["Download scripts<br/>db:fetch-authors, db:fetch-books"]
         Files["Data files"]
 
@@ -56,6 +60,10 @@ The frontend is built with React Router and Vite. It provides the user interface
 
 It communicates with the backend API through an HTTP client generated from the OpenAPI specification. This helps keep the client's requests and expected responses in line with the API contract.
 
+### Gateway
+
+The gateway is nginx and is the API's one address, `http://localhost:3000`. It sends each request to the service that answers its path, and keeps out the paths under `/internal/`, which only the services call on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
+
 ### Backend API
 
 The backend is built with **Koa** and **Koa Router** and provides the app's HTTP API.
@@ -76,6 +84,10 @@ MinIO provides object storage for the uploaded images, for example post covers a
 
 The backend validates and processes the uploaded images, saves them in MinIO and uses the records in the database to decide which stored images can be served through the API.
 
+### Redis
+
+Redis keeps the counts of the protection against too many sign-in and sign-up attempts. So every copy of the backend shares the same counts, and a restart doesn't reset them.
+
 ### Open Library
 
 Open Library is the external catalog that the app's authors and books come from. The backend doesn't call it while it runs. The scripts `db:fetch-authors` and `db:fetch-books` download the data ahead of time and save it into files, from which the seeds fill the `author` and `book` tables. Only the book covers are loaded by the browser straight from `covers.openlibrary.org`.
@@ -85,7 +97,7 @@ Open Library is the external catalog that the app's authors and books come from.
 The main flow of a request is:
 
 1. The user works with the frontend in the browser.
-2. The frontend sends an HTTP request to the backend through the generated API client.
+2. The frontend sends an HTTP request to the gateway through the generated API client, and the gateway passes it on to the backend.
 3. The backend handles the request through the matching route and the app's logic.
 4. When needed, the backend reads or writes data in PostgreSQL or stores and fetches images through MinIO.
 5. The backend returns an HTTP response, which the frontend uses to update the interface.
@@ -163,13 +175,15 @@ See the Authentication documentation for the token lifecycle, the request flow a
 The app's services are defined with Docker Compose:
 
 - `frontend`: the React Router app.
+- `gateway`: nginx, the API's one address.
 - `backend`: the HTTP API.
 - `db`: PostgreSQL.
 - `storage`: MinIO.
+- `redis`: Redis, with the counts of the sign-in attempts.
 
 The main Compose file defines the shared services and settings. `compose.dev.yaml` and `compose.prod.yaml` add the configuration specific to each environment.
 
-PostgreSQL and MinIO use persistent Docker volumes to store their data. The backend starts only after both services pass their readiness checks.
+PostgreSQL and MinIO use persistent Docker volumes to store their data. The backend starts only after PostgreSQL, MinIO and Redis pass their readiness checks.
 
 :::info
 Preparing the database differs by environment:
