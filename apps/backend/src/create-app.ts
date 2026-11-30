@@ -78,6 +78,7 @@ import {
   type UserService,
 } from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
+import { redis } from './redis.ts';
 import { objectStorage } from './storage.ts';
 
 const userService = createUserService(createUserRepo(db));
@@ -131,6 +132,8 @@ const defaultDeps: Deps = {
 const defaultAuthRateLimit: RateLimit = {
   max: CONFIG.AUTH_RATE_LIMIT_MAX,
   windowMs: CONFIG.AUTH_RATE_LIMIT_WINDOW_MS,
+  redis,
+  keyPrefix: 'rate-limit',
 };
 
 const allowedOrigins = [CONFIG.CORS_ORIGIN];
@@ -144,6 +147,10 @@ export function createApp(
 ): Koa {
   const dependencies: Deps = { ...defaultDeps, ...overrides };
   const app = new Koa();
+  // The gateway puts the client's address in X-Forwarded-For, in place of any the client sent, so
+  // the address is the last one in it
+  app.proxy = true;
+  app.maxIpsCount = 1;
 
   app.use(
     cors({

@@ -24,6 +24,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",
     "@koa/router": "^15.7.0",
+    "ioredis": "catalog:",
     "jsonwebtoken": "^9.0.3",
     "koa": "^3.2.1",
     "koa-ratelimit": "^6.0.0",

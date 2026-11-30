@@ -97,6 +97,26 @@ describe('createGlobalLogger', () => {
     expect(requestIdsOf('/b')).not.toContain(idOfA);
   });
 
+  test("takes the requestId from the gateway's X-Request-Id", async () => {
+    const gatewayRequestId = '5f2b1c9e8d7a6b5c4d3e2f1a0b9c8d7e';
+
+    await request(appWith((ctx) => (ctx.body = {})))
+      .get('/posts')
+      .set('X-Request-Id', gatewayRequestId);
+
+    expect(entryOf('Incoming GET request to /posts')?.context.requestId).toBe(gatewayRequestId);
+    expect(entryOf('Answered GET /posts with 200')?.context.requestId).toBe(gatewayRequestId);
+  });
+
+  test('gives a new requestId when X-Request-Id is not an id, so that a client cannot write into the log', async () => {
+    await request(appWith((ctx) => (ctx.body = {})))
+      .get('/posts')
+      .set('X-Request-Id', 'admin logged in from 10.0.0.1');
+
+    const requestId = entryOf('Incoming GET request to /posts')?.context.requestId;
+    expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   test('adds the fields of addToLogContext to the logs that come after it in the request', async () => {
     const route: Middleware = (ctx) => {
       addToLogContext({ userId: 7 });

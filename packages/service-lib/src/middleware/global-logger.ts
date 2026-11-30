@@ -13,10 +13,16 @@ const HEALTH_CHECK_PATH = '/health';
 
 const HEALTH_CHECK_SUMMARY_MS = 60_000;
 
+/** The gateway's request id, 32 hex characters, or a service's UUID; anything else is replaced. */
+const REQUEST_ID_PATTERN = /^[0-9a-f-]{32,36}$/i;
+
 /**
- * Gives each request a logger with its own `requestId` and the `service` that answers it, and logs
- * the request when it comes in and when it's answered. It goes before the global exception
- * handler, so that the answer it logs is the one the client gets, also after an error.
+ * Gives each request a logger with its `requestId` and the `service` that answers it, and logs
+ * the request when it comes in and when it's answered. The `requestId` is the one in the
+ * `X-Request-Id` header, which the gateway sets and a service passes on when it calls another, so
+ * one request has one id in every service's log; a request without one gets a new id. It goes
+ * before the global exception handler, so that the answer it logs is the one the client gets, also
+ * after an error.
  *
  * The requests to `/health` come every few seconds, so their answers are counted instead, and
  * logged as one entry a minute (see {@link createAnswerSummary}).
@@ -26,7 +32,7 @@ export function createGlobalLogger(service: string): Koa.Middleware {
 
   return async (ctx, next) => {
     const context: LogContext = {
-      requestId: randomUUID(),
+      requestId: requestIdOf(ctx),
     };
 
     return asyncLocalStorage.run(
@@ -49,6 +55,11 @@ export function createGlobalLogger(service: string): Koa.Middleware {
       }
     );
   };
+}
+
+function requestIdOf(ctx: Koa.Context): string {
+  const sent = ctx.get('X-Request-Id');
+  return REQUEST_ID_PATTERN.test(sent) ? sent : randomUUID();
 }
 
 async function logRequest(ctx: Koa.Context, next: Koa.Next) {

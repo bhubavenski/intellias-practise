@@ -106,6 +106,7 @@ services:
       - DB_USERNAME=postgres
       - APP_PORT=3000
       - STORAGE_ENDPOINT=http://storage-test:9000
+      - REDIS_URL=redis://redis-test:6379
     # The tests' secrets, under the names the backend reads
     secrets:
       - source: test_db_password
@@ -125,6 +126,8 @@ services:
       db-test:
         condition: service_healthy
       storage-test:
+        condition: service_healthy
+      redis-test:
         condition: service_healthy
 
   db-test:
@@ -160,7 +163,16 @@ services:
       timeout: 5s
       retries: 15
 
-  # The end-to-end tests: `docker compose run --rm e2e`. They run in the backend's network, so that
+  redis-test:
+    image: redis:8-alpine
+    profiles: [test]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # The end-to-end tests: `docker compose run --rm e2e`. They run in the gateway's network, so that
   # the frontend they start and the API are both on localhost, one site for the refresh token's
   # SameSite=Strict cookie, as in a browser on the host.
   e2e:
@@ -169,7 +181,7 @@ services:
       dockerfile: apps/frontend/Dockerfile
       target: e2e
     profiles: [test]
-    network_mode: service:backend
+    network_mode: service:gateway
     volumes:
       - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules

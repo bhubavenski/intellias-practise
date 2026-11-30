@@ -89,8 +89,16 @@ export function clearRefreshTokenCookie(ctx: Context): void {
 
 export function createAuthRouter(authService: AuthService, rateLimit: RateLimit): Router {
   const router = new Router();
+  const registerRateLimit = createRateLimit({
+    ...rateLimit,
+    keyPrefix: `${rateLimit.keyPrefix}:register`,
+  });
+  const signinRateLimit = createRateLimit({
+    ...rateLimit,
+    keyPrefix: `${rateLimit.keyPrefix}:signin`,
+  });
 
-  router.post('/register', createRateLimit(rateLimit), async (ctx) => {
+  router.post('/register', registerRateLimit, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, registrationSchema);
       return await authService.register(body);
@@ -114,7 +122,7 @@ export function createAuthRouter(authService: AuthService, rateLimit: RateLimit)
     );
   });
 
-  router.post('/signin', createRateLimit(rateLimit), async (ctx) => {
+  router.post('/signin', signinRateLimit, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, credentialsSchema);
       addToLogContext({ userName: body.name });

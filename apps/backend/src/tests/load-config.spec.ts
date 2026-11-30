@@ -48,6 +48,7 @@ describe('loadConfig', () => {
       SLOW_QUERY_MS: 500,
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
+      REDIS_URL: 'redis://localhost:6379',
       STORAGE_ENDPOINT: 'http://localhost:9000',
       STORAGE_ACCESS_KEY: 'library-community',
       STORAGE_SECRET_KEY: 'storage-s3cret',

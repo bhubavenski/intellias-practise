@@ -8,11 +8,13 @@ import {
 } from '@library-community/service-lib';
 import Koa from 'koa';
 import { err, ok } from 'neverthrow';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { makeJwtKeys } from '../../../../test/jwt-keys.ts';
 import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
+import { redis } from '../../../redis.ts';
 import type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from '../../user/index.ts';
 import type { AuthService } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken } from '../tokens.ts';
@@ -347,12 +349,19 @@ describe('POST /signout', () => {
 });
 
 describe('rate limit', () => {
-  const authRateLimit: RateLimit = { max: 2, windowMs: 60_000 };
+  let authRateLimit: RateLimit;
   let limitedApp: Koa;
 
   beforeEach(() => {
     authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
     authService.signin.mockImplementation(async () => ok(tokens));
+    // A prefix of its own, so that the test starts from no counts in the shared Redis
+    authRateLimit = {
+      max: 2,
+      windowMs: 60_000,
+      redis,
+      keyPrefix: `rate-limit-test:${randomUUID()}`,
+    };
     limitedApp = createApp({ authService }, authRateLimit);
   });
 
@@ -382,22 +391,20 @@ describe('rate limit', () => {
     });
 
     test('lets the client in again once its window has passed', async () => {
-      // koa-ratelimit's memory store times the window with process.hrtime, not with Date.
-      vi.useFakeTimers({ toFake: ['hrtime'] });
+      // A real window of a second: the Redis store reads the time from process.hrtime when it
+      // loads, which fake timers can't move forward.
+      const oneSecond = 1_000;
+      limitedApp = createApp({ authService }, { ...authRateLimit, windowMs: oneSecond });
       await postUpToTheLimit(path);
       const overTheLimit = await post(path);
-      vi.advanceTimersByTime(authRateLimit.windowMs + 1);
+      await new Promise((resolve) => setTimeout(resolve, oneSecond + 100));
       const inTheNextWindow = await post(path);
-      vi.useRealTimers();
 
       expect(overTheLimit.status).toBe(429);
       expect(inTheNextWindow.status).toBe(status);
     });
 
     test('keeps letting other client addresses in while one is over the limit', async () => {
-      // With `proxy` on, Koa takes the client's address from X-Forwarded-For, so the test can send
-      // from a second address.
-      limitedApp.proxy = true;
       await postUpToTheLimit(path);
 
       const sameClient = await post(path);
@@ -406,6 +413,20 @@ describe('rate limit', () => {
       expect(sameClient.status).toBe(429);
       expect(otherClient.status).toBe(status);
     });
+  });
+
+  test('counts a client by the last address in X-Forwarded-For, which the gateway sets', async () => {
+    const gatewaySetAddress = '203.0.113.7';
+    for (let sent = 0; sent < authRateLimit.max; sent++) {
+      await post('/signin').set('X-Forwarded-For', gatewaySetAddress);
+    }
+
+    const withAnAddressOfItsOwn = await post('/signin').set(
+      'X-Forwarded-For',
+      `198.51.100.1, ${gatewaySetAddress}`
+    );
+
+    expect(withAnAddressOfItsOwn.status).toBe(429);
   });
 
   test('counts POST /register and POST /signin on their own', async () => {

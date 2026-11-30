@@ -6,6 +6,7 @@ packages:
 catalog:
   '@types/node': ^24.4.0
   '@types/react': ^19.3.0
+  ioredis: ^5.11.1
   neverthrow: ^8.2.0
   react: ^19.2.8
   react-dom: ^19.2.8

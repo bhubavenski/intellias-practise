@@ -1,10 +1,16 @@
 # Production: the images hold the compiled code and only the dependencies it needs to run.
 services:
+  gateway:
+    restart: unless-stopped
+
   backend:
     # Tagged apart from the development image, so that neither build replaces the other
     image: library-community-backend:prod
     build:
       target: production
+    restart: unless-stopped
+
+  redis:
     restart: unless-stopped
 
   db:

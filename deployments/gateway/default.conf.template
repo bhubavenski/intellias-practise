@@ -1,0 +1,32 @@
+# The API's one address: the gateway sends each request to the service that answers its path. nginx's
+# image fills in the ${...} from the environment when it starts: BACKEND_HOST is the backend's host
+# name, and NGINX_LOCAL_RESOLVERS the DNS server of the container, which
+# NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it read.
+server {
+  listen 3000;
+
+  # Resolves the services' names on every request, so that a recreated container, which gets
+  # another address, is still found
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+  set $backend http://${BACKEND_HOST}:3000;
+
+  # An image may weigh 5 MB, and nginx refuses a body over 1 MB by default; the rest is the
+  # multipart wrapping
+  client_max_body_size 6m;
+
+  proxy_set_header Host $host;
+  # The client's address, in place of any that the client sent, so that the services' rate limits
+  # count the real client
+  proxy_set_header X-Forwarded-For $remote_addr;
+  # One id for the request in every service's log
+  proxy_set_header X-Request-Id $request_id;
+
+  # The paths that only the services call, from inside their network
+  location /internal/ {
+    return 404;
+  }
+
+  location / {
+    proxy_pass $backend;
+  }
+}

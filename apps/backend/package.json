@@ -29,6 +29,7 @@
     "@library-community/service-lib": "workspace:*",
     "bcrypt": "^6.0.0",
     "file-type": "^22.2.0",
+    "ioredis": "catalog:",
     "jsonwebtoken": "^9.0.3",
     "knex": "^3.3.0",
     "koa": "^3.2.1",

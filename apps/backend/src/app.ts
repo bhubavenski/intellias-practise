@@ -5,6 +5,7 @@ import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { findPendingMigrations } from './db/pending-migrations.ts';
+import { redis } from './redis.ts';
 import { objectStorage } from './storage.ts';
 
 logger.info('[app] starting');
@@ -12,6 +13,7 @@ logger.info('[app] starting');
 await setupDbConnection();
 await checkPendingMigrations();
 await setupObjectStorage();
+await setupRedisConnection();
 setupServer();
 
 /** Checks the connection at startup; the pool alone would only connect on the first request. */
@@ -45,6 +47,17 @@ async function setupObjectStorage() {
   }
 }
 
+/** Fails at startup when Redis, which keeps the rate limits' counts, can't be reached. */
+async function setupRedisConnection() {
+  try {
+    await redis.connect();
+    logger.info('[redis] connected');
+  } catch (error) {
+    logger.error('[redis] connection failed', { url: CONFIG.REDIS_URL, error });
+    throw error;
+  }
+}
+
 function setupServer() {
   const app = createApp();
 
@@ -70,6 +83,8 @@ function setupServer() {
       try {
         await db.destroy();
         logger.info('[db] connections closed');
+        await redis.quit();
+        logger.info('[redis] connection closed');
       } finally {
         process.exit(0);
       }
