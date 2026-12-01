@@ -108,7 +108,7 @@ The frontend has no direct access to PostgreSQL. The backend is the one that acc
 
 The OpenAPI specification defines the API contract, including the endpoints, the schemas of the requests and responses, and the error codes.
 
-The backend implements this contract, and the frontend's HTTP client is generated from the same specification. Changes to the API must go into the specification first, so that the implementation and the generated client stay in line.
+Each service has its own contract: `apps/backend/openapi.yaml` for the backend and `apps/media-service/openapi.yaml` for the images. The shared parts, such as the `Unauthorized` response, are in `packages/openapi/shared.yaml`. The command `pnpm --filter @library-community/openapi run bundle` joins the services' contracts into `packages/openapi/openapi.yaml`, and the frontend's HTTP client is generated from the joined file. Changes to the API must go into the service's contract first, so that the implementation and the generated client stay in line.
 
 See the OpenAPI specification for the full API contract.
 

@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The posts on the users' walls and in their feeds: a title, a summary under it, a body, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The posts on the users' walls and in their feeds: a title, a summary under it, a body, a cover, the book it's about, tags and a visibility. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [The content model](#the-content-model)
 2. [Who may do what](#who-may-do-what)

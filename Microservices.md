@@ -141,7 +141,7 @@
 - Core пази своя договор в `apps/backend/openapi.yaml`, преместен от `packages/openapi/`.
 - `media-service` пази публичните пътища `/images` в `apps/media-service/openapi.yaml`, а вътрешните в `apps/media-service/openapi.internal.yaml`.
 - Общите схеми (тялото на грешка `{ code, message }`, `Image` и схемата за сигурност) отиват в `packages/openapi/shared.yaml`, а файловете на услугите ги реферират с `$ref`.
-- Скриптът `bundle` в `packages/openapi` слива публичните файлове с `redocly join` в `packages/openapi/dist/openapi.yaml`, а `lint` проверява всички файлове. Генераторът на SDK във frontend-а и Swagger страницата четат слетия файл, а вътрешните файлове не влизат в него.
+- Скриптът `bundle` в `packages/openapi` слива с `redocly join` файла `packages/openapi/api.yaml`, който държи общото описание на API-то, с публичните файлове на услугите в `packages/openapi/openapi.yaml`, на същия път като досега, а `lint` проверява всички файлове. Генераторът на SDK във frontend-а и Swagger страницата четат слетия файл, а вътрешните файлове не влизат в него.
 
 **Проверка:**
 - Копираните тестове минават в `media-service-test`.

@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The shared catalog of tags that users' interests pick from. Its route is in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The shared catalog of tags that users' interests pick from. Its route is in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 Names that are equal once trimmed, lowercased and with their runs of whitespace collapsed are one tag: the database computes that form in the `normalizedName` column, which is unique. A tag keeps its name as it was first written.
 

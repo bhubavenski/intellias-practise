@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), turns the names of the interests into tags through the `TagService` of the [tag module](../tag/Tag.md), and keeps the authors a user follows from the catalog of the [author module](../author/Author.md), and the users they follow. Its tables are deleted with the user, through their foreign keys.
+What a user shows the other signed-in users about themselves, and how they change it. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml). It reads the user through the `UserService` of the [user module](../user/User.md), turns the names of the interests into tags through the `TagService` of the [tag module](../tag/Tag.md), and keeps the authors a user follows from the catalog of the [author module](../author/Author.md), and the users they follow. Its tables are deleted with the user, through their foreign keys.
 
 1. [The avatar and the cover](#the-avatar-and-the-cover)
 2. [Following users](#following-users)

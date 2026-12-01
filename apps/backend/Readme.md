@@ -103,4 +103,4 @@ The code is documented in markdown files next to it. This readme is the entry po
 - [Features](./src/features/Features.md): the modules the code is organized into
 - [Repo layer](./src/lib/repo/Repo.md): how features read and write the database
 - [Database](./src/db/Db.md): the database, its generated types and the migrations
-- [packages/openapi/openapi.yaml](../../packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it, so a change to an endpoint starts there. Check it with `pnpm --filter @library-community/openapi run lint`.
+- [openapi.yaml](./openapi.yaml): the backend's contract, in OpenAPI 3.1. `pnpm --filter @library-community/openapi run bundle` joins it with media-service's into the contract that the frontend's SDK is generated from, so a change to an endpoint starts here. Check it with `pnpm --filter @library-community/openapi run lint`.

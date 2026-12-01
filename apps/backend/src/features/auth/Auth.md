@@ -14,7 +14,7 @@ Registering, signing in and out, and refreshing the access token. Auth validates
 
 ## The API
 
-The endpoints, what they take and what they answer, with every error code, are in the contract: [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml). The backend implements it and the frontend's SDK is generated from it, so an endpoint changes there first.
+The endpoints, what they take and what they answer, with every error code, are in the contract: [apps/backend/openapi.yaml](../../../openapi.yaml). The backend implements it and the frontend's SDK is generated from it, so an endpoint changes there first.
 
 ## How a request flows
 

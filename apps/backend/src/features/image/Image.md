@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The images that users upload, such as a post's cover or a user's avatar. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The images that users upload, such as a post's cover or a user's avatar. Its routes are in media-service's contract, [apps/media-service/openapi.yaml](../../../../media-service/openapi.yaml), since media-service serves them, and other modules use it through [index.ts](./index.ts).
 
 1. [Uploading](#uploading)
 2. [Limitations](#limitations)

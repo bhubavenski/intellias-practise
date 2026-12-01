@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The catalog of programming books that the library lists and posts are about, and the readers' reviews of them. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The catalog of programming books that the library lists and posts are about, and the readers' reviews of them. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 A book is a work of Open Library, by its key, such as `OL17618370W`, with an area, such as `frontend`, and tags, such as React, from the shared tags. Only the catalog's books exist for the app: a post can be about one of them only, and the app never asks Open Library for a book, since it couldn't tell whether a new one is about programming at all.
 
@@ -36,7 +36,7 @@ The best rated books come first by default. A book's place doesn't come from its
 
 ## Reviews
 
-A user has one review of a book: an overall score from 1 to 5, scores on five other scales when they choose to (`ReviewScores` in the [contract](../../../../../packages/openapi/openapi.yaml) says what each one measures), and a text that may be empty. Saving again replaces it. A book's page gets the average and the number of scores on each scale, and the signed-in user's own review.
+A user has one review of a book: an overall score from 1 to 5, scores on five other scales when they choose to (`ReviewScores` in the [contract](../../../openapi.yaml) says what each one measures), and a text that may be empty. Saving again replaces it. A book's page gets the average and the number of scores on each scale, and the signed-in user's own review.
 
 The averages are counted from `book_review` on every request; nothing keeps them in the `book` table.
 

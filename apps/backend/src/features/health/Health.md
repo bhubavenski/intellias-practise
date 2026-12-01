@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-Tells whether the API can serve requests, by running `select 1` on the database. Its route is in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml).
+Tells whether the API can serve requests, by running `select 1` on the database. Its route is in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml).
 
 ## Limitations
 

@@ -8,7 +8,8 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 |---|---|
 | `apps/backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [apps/backend/Readme.md](apps/backend/Readme.md). |
 | `apps/frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
-| `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1. The backend implements it, and the frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
+| `apps/media-service/` | The service that uploads, processes and serves the images, with a database of its own. See [apps/media-service/Readme.md](apps/media-service/Readme.md). |
+| `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1, joined from the services' contracts. The frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `packages/service-lib/` | The code that every backend service needs: the logger and the request logging, the error handler, the repo layer, the check of the access token, the object storage and reading the secrets. In development the services run it from its `.ts` files, and the production images run its compiled files. |
 | `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
 | `deployments/docker/` | Docker Compose for the whole system: the gateway, backend, frontend, PostgreSQL, MinIO and Redis. |
@@ -63,6 +64,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 | Command | What it runs |
 |---|---|
 | `docker compose run --rm backend-test` | The backend's unit and integration tests, against a test database and a MinIO of their own (see [Tests](apps/backend/Readme.md#tests)). |
+| `docker compose run --rm media-service-test` | media-service's unit and integration tests, against a database of their own in the same test database server (see [Tests](apps/media-service/Readme.md#tests)). |
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 
@@ -70,7 +72,7 @@ The tests' secrets are committed in [deployments/docker/test-secrets/](deploymen
 
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
-- They start the development backend and run in its network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
+- They start the development backend and run in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
 - They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises it with `AUTH_RATE_LIMIT_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
 - After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
@@ -121,9 +123,10 @@ The demo in production runs in a kind cluster, from the manifests in [deployment
 2. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
    ```sh
    docker build -f apps/backend/Dockerfile --target production -t library-community-backend:prod .
+   docker build -f apps/media-service/Dockerfile --target production -t library-community-media-service:prod .
    docker build -f apps/frontend/Dockerfile --target production --build-arg VITE_API_URL=http://localhost:31111 -t library-community-frontend:kube .
    docker build -t library-community-storage:dev deployments/docker/minio
-   kind load docker-image library-community-backend:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
+   kind load docker-image library-community-backend:prod library-community-media-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
    ```
 3. Create the backend's secrets from the same files as Compose, with the command in [the backend's readme](apps/backend/Readme.md#secrets), and the gateway's template:
    ```sh
@@ -138,11 +141,12 @@ The Pods run only the migrations, so the database starts without the seeds: sign
 
 ### The API contract
 
-The API is designed first, in [packages/openapi/openapi.yaml](packages/openapi/openapi.yaml). A change to an endpoint starts there, then:
+The API is designed first, in the contract of the service that answers the endpoint: [apps/backend/openapi.yaml](apps/backend/openapi.yaml) or [apps/media-service/openapi.yaml](apps/media-service/openapi.yaml). The components that both use, such as the `Unauthorized` response, are in [packages/openapi/shared.yaml](packages/openapi/shared.yaml). A change to an endpoint starts there, then:
 
-1. **Backend:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` when the body, query or headers fail validation, as the spec gives it.
-2. **Frontend:** regenerate the SDK with `docker compose exec frontend pnpm run api:generate`. It writes [apps/frontend/app/api/generated/](apps/frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output, so that the editor and the dev server have it without generating it first. Never edit it by hand.
-3. Check the spec with `pnpm --filter @library-community/openapi run lint`.
+1. **Contract:** join the contracts with `pnpm --filter @library-community/openapi run bundle`. It writes [packages/openapi/openapi.yaml](packages/openapi/openapi.yaml), with the API's description from [packages/openapi/api.yaml](packages/openapi/api.yaml), and that file is what the frontend and the docs site read. Commit it with the change.
+2. **Service:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` when the body, query or headers fail validation, as the spec gives it.
+3. **Frontend:** regenerate the SDK with `docker compose exec frontend pnpm run api:generate`. It writes [apps/frontend/app/api/generated/](apps/frontend/app/api/generated/) with [@hey-api/openapi-ts](https://heyapi.dev), pinned to an exact version, since its 0.x releases break between minor versions. Commit the output, so that the editor and the dev server have it without generating it first. Never edit it by hand.
+4. Check the contracts with `pnpm --filter @library-community/openapi run lint`.
 
 The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/client.ts): `send` turns a call into a neverthrow `ResultAsync`, and `toResult` gives its data, or its error body typed as the spec gives it for the operation. A call can also fail without an error body: no connection, an answer that isn't JSON, or a status the spec doesn't describe ([app/api/errors.ts](apps/frontend/app/api/errors.ts)).
 

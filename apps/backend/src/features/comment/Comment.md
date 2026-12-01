@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The comments under the posts, the replies to them, and their likes. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The comments under the posts, the replies to them, and their likes. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 1. [Comments and replies](#comments-and-replies)
 2. [Who sees them](#who-sees-them)

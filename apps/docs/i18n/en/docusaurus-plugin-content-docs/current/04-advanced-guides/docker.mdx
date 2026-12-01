@@ -46,12 +46,16 @@ flowchart LR
   migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
   backend -- started --> gateway[gateway<br/>nginx]
   gateway -- started --> frontend[frontend<br/>the app]
+  db -- ready --> mediaMigrate[media-migrate<br/>database and migrations]
+  mediaMigrate -- finished successfully --> media[media-service<br/>the images]
+  storage -- ready --> media
 ```
 
 Each arrow has its reason:
 
 - The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to them at startup and stops when there is none, so it waits for the check to pass. Redis keeps the counts of the protection against too many sign-in attempts.
 - The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for the storage too, because the demo data uploads the posts' covers to it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
+- The `media-migrate` service creates `media-service`'s database, `media`, when it's missing, runs its migrations, and stops. PostgreSQL creates only the API's database by itself, so `media-service`'s database needs this step. `media-service` starts only when `media-migrate` finished successfully.
 - The gateway (nginx) waits only for the API to be started: it looks up the API's address on every request, so it works also when the API starts after it or restarts.
 - The app waits only for the gateway to be started, not ready: it calls the API only when the browser loads a page.
 
@@ -66,7 +70,7 @@ Only the ports you use are open to your machine:
 - **3000** (the gateway, the API's one address) and **5173** (the app) are open in every mode, because your browser connects to them. The API itself opens no port to your machine: the browser reaches it only through the gateway, which writes the client's address into `X-Forwarded-For` in place of any that the client sent itself. So a client can't get around the protection against too many sign-in attempts with a made-up address.
 - The database, the storage and Node's debugger are open only in the development mode, so that you can look at them with your own tools. In production they are reachable only inside the Compose network.
 - The database is on port **5433**. So it doesn't clash with a PostgreSQL that may already run on your machine on the standard port 5432.
-- The debugger (**9227**) accepts connections only from your machine, because it can run any code in the API's process.
+- The debuggers of the API (**9227**) and of `media-service` (**9228**) accept connections only from your machine, because a debugger can run any code in its service's process.
 
 ## How the images are built
 
@@ -94,6 +98,7 @@ The stages that containers start from are these:
 |---|---|---|
 | API | `development` | Every package and the code. Runs `pnpm run dev`, which compiles and restarts the API on every change, with a debugger on port 9227. `migrate` and the API's tests start from it too. |
 | API | `production` | The compiled code in `dist/`, the packages to run, the TypeScript source and pnpm. The source stays because the commands for migrations and data read their files from it, and the API looks there for the pending migrations. pnpm runs these commands, which you run by hand in production. |
+| `media-service` | `development` and `production` | The same as for the API, with a debugger on port 9228. `media-migrate` and `media-service`'s tests start from the `development` stage. |
 | App | `development` | Vite's development server, which updates the page on every change. |
 | App | `production` | Only the built app and the packages to run it. Runs `react-router-serve`. |
 | App | `e2e` | The Playwright image with its browsers, and the app's code. The version in its tag must match the version of `@playwright/test`, because each Playwright version works only with its own browsers. |
@@ -115,7 +120,7 @@ In the development mode the container doesn't run the image's copy of the code. 
 - The app also sees `packages/openapi/openapi.yaml`, read-only, because `pnpm run api:generate` generates the API client from this contract.
 - The API also sees `packages/service-lib/`, the services' shared package. It runs the package from its `.ts` files, so a change in the package restarts the API too.
 
-The exception is the `node_modules` folders. The packages in the image are installed for Linux, while the ones on your machine may be for macOS or Windows and not work in the container. pnpm keeps the packages themselves in `/repo/node_modules`, which isn't connected to your machine, and links to them from each folder's `node_modules`. So `compose.dev.yaml` keeps the `node_modules` of `/repo/apps/backend`, `/repo/apps/frontend` and `/repo/packages/service-lib` in volumes of their own, which hide the folders from your machine. The volumes stay after a restart and after a new image:
+The exception is the `node_modules` folders. The packages in the image are installed for Linux, while the ones on your machine may be for macOS or Windows and not work in the container. pnpm keeps the packages themselves in `/repo/node_modules`, which isn't connected to your machine, and links to them from each folder's `node_modules`. So `compose.dev.yaml` keeps the `node_modules` of `/repo/apps/backend`, `/repo/apps/media-service`, `/repo/apps/frontend` and `/repo/packages/service-lib` in volumes of their own, which hide the folders from your machine. The volumes stay after a restart and after a new image:
 
 - Add a package on your machine, e.g. `pnpm --filter @library-community/backend add <package>`. The command updates `package.json` and `pnpm-lock.yaml` in the repo. The container's `pnpm-lock.yaml` isn't connected to the repo, so a package added there is lost with the next image.
 - After you add a package, or after a `git pull` that changed the packages, start with `docker compose up --build -V`. The `-V` flag replaces the volumes with the new image's packages.
@@ -152,6 +157,7 @@ MinIO's license is AGPL-3.0. It doesn't bind Library Community, because the API 
 The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
 
 - `docker compose run --rm backend-test` runs the API's tests against the test database, storage and Redis.
+- `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, and the test storage.
 - `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 
 ## When each mode is useful

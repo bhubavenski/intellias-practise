@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-Users and their credentials, and the signed-in user's own account. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml). Other modules use it through the `UserService` from [index.ts](./index.ts).
+Users and their credentials, and the signed-in user's own account. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml). Other modules use it through the `UserService` from [index.ts](./index.ts).
 
 1. [The password hash](#the-password-hash)
 2. [The email](#the-email)

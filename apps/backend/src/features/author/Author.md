@@ -2,7 +2,7 @@
 
 [← Features](../Features.md)
 
-The shared catalog of authors that users follow, which comes from Open Library. Its routes are in the contract, [packages/openapi/openapi.yaml](../../../../../packages/openapi/openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The shared catalog of authors that users follow, which comes from Open Library. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
 
 An author keeps their key at Open Library, which is unique, and the title of their work with the most editions, so that the search can tell apart authors with the same name. Users pick authors from the catalog, and can't add any.
 
