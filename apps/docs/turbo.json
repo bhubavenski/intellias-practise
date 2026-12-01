@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
+      "dependsOn": ["@library-community/openapi#bundle"],
       // The API page shows the spec, and the code reference is generated from the backend's and the
       // frontend's code
       "inputs": [

@@ -747,13 +747,21 @@ export const saveBookReview = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
+ * Check that the API can serve requests
+ *
+ * Runs `select 1` on the database. It needs no token. MinIO isn't checked here: the API
+ * checks it only when it starts.
+ *
+ */
+export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, CheckHealthErrors, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, CheckHealthErrors, ThrowOnError>({ url: '/health', ...options });
+
+/**
  * Upload an image
  *
  * Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
  * `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
  * upright and without the metadata of the file, such as a photo's location. Its `id` is what a
- * post's cover, an avatar and a profile cover take. A valid token whose user no longer exists gets 401
- * `INVALID_ACCESS_TOKEN`.
+ * post's cover, an avatar and a profile cover take.
  *
  */
 export const uploadImage = <ThrowOnError extends boolean = false>(options: Options<UploadImageData, ThrowOnError>): RequestResult<UploadImageResponses, UploadImageErrors, ThrowOnError> => (options.client ?? client).post<UploadImageResponses, UploadImageErrors, ThrowOnError>({
@@ -775,12 +783,3 @@ export const uploadImage = <ThrowOnError extends boolean = false>(options: Optio
  *
  */
 export const getImage = <ThrowOnError extends boolean = false>(options: Options<GetImageData, ThrowOnError>): RequestResult<GetImageResponses, GetImageErrors, ThrowOnError> => (options.client ?? client).get<GetImageResponses, GetImageErrors, ThrowOnError>({ url: '/images/{id}', ...options });
-
-/**
- * Check that the API can serve requests
- *
- * Runs `select 1` on the database. It needs no token. MinIO isn't checked here: the API
- * checks it only when it starts.
- *
- */
-export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, CheckHealthErrors, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, CheckHealthErrors, ThrowOnError>({ url: '/health', ...options });

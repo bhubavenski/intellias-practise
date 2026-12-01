@@ -348,21 +348,6 @@ export type AuthorNotFoundError = {
     message: string;
 };
 
-export type MissingAccessTokenError = {
-    code: 'MISSING_ACCESS_TOKEN';
-    message: string;
-};
-
-export type AccessTokenExpiredError = {
-    code: 'ACCESS_TOKEN_EXPIRED';
-    message: string;
-};
-
-export type InvalidAccessTokenError = {
-    code: 'INVALID_ACCESS_TOKEN';
-    message: string;
-};
-
 /**
  * Who sees a post: `public`, every signed-in user; `followers`, its author and the users who
  * follow them; `private`, only its author.
@@ -697,31 +682,6 @@ export type Image = {
     height: number;
 };
 
-export type MissingImageError = {
-    code: 'MISSING_IMAGE';
-    message: string;
-};
-
-export type InvalidImageError = {
-    code: 'INVALID_IMAGE';
-    message: string;
-};
-
-export type ImageTooLargeError = {
-    code: 'IMAGE_TOO_LARGE';
-    message: string;
-};
-
-export type UnsupportedImageTypeError = {
-    code: 'UNSUPPORTED_IMAGE_TYPE';
-    message: string;
-};
-
-export type ImageNotFoundError = {
-    code: 'IMAGE_NOT_FOUND';
-    message: string;
-};
-
 export type PostNotFoundError = {
     code: 'POST_NOT_FOUND';
     message: string;
@@ -787,13 +747,53 @@ export type TooManyRequestsError = {
     message: string;
 };
 
+export type DatabaseUnreachableError = {
+    code: 'DATABASE_UNREACHABLE';
+    message: string;
+};
+
 export type InternalError = {
     code: 'INTERNAL_ERROR';
     message: string;
 };
 
-export type DatabaseUnreachableError = {
-    code: 'DATABASE_UNREACHABLE';
+export type MissingAccessTokenError = {
+    code: 'MISSING_ACCESS_TOKEN';
+    message: string;
+};
+
+export type AccessTokenExpiredError = {
+    code: 'ACCESS_TOKEN_EXPIRED';
+    message: string;
+};
+
+export type InvalidAccessTokenError = {
+    code: 'INVALID_ACCESS_TOKEN';
+    message: string;
+};
+
+export type MissingImageError = {
+    code: 'MISSING_IMAGE';
+    message: string;
+};
+
+export type InvalidImageError = {
+    code: 'INVALID_IMAGE';
+    message: string;
+};
+
+export type ImageTooLargeError = {
+    code: 'IMAGE_TOO_LARGE';
+    message: string;
+};
+
+export type UnsupportedImageTypeError = {
+    code: 'UNSUPPORTED_IMAGE_TYPE';
+    message: string;
+};
+
+export type ImageNotFoundError = {
+    code: 'IMAGE_NOT_FOUND';
     message: string;
 };
 
@@ -3392,6 +3392,33 @@ export type SaveBookReviewResponses = {
 
 export type SaveBookReviewResponse = SaveBookReviewResponses[keyof SaveBookReviewResponses];
 
+export type CheckHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/health';
+};
+
+export type CheckHealthErrors = {
+    /**
+     * `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
+     * password. The details are only logged.
+     *
+     */
+    503: DatabaseUnreachableError;
+};
+
+export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
+
+export type CheckHealthResponses = {
+    /**
+     * The database answered.
+     */
+    204: void;
+};
+
+export type CheckHealthResponse = CheckHealthResponses[keyof CheckHealthResponses];
+
 export type UploadImageData = {
     body: {
         image: Blob | File;
@@ -3473,30 +3500,3 @@ export type GetImageResponses = {
 };
 
 export type GetImageResponse = GetImageResponses[keyof GetImageResponses];
-
-export type CheckHealthData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/health';
-};
-
-export type CheckHealthErrors = {
-    /**
-     * `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
-     * password. The details are only logged.
-     *
-     */
-    503: DatabaseUnreachableError;
-};
-
-export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
-
-export type CheckHealthResponses = {
-    /**
-     * The database answered.
-     */
-    204: void;
-};
-
-export type CheckHealthResponse = CheckHealthResponses[keyof CheckHealthResponses];

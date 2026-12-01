@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Library Community API
+  version: 0.1.0
+  description: |
+    The Main API of Library Community. Each service has its own contract, `apps/backend/openapi.yaml`
+    and `apps/media-service/openapi.yaml`, and `pnpm run bundle` in `packages/openapi/` joins them
+    with this file into `packages/openapi/openapi.yaml`, which the frontend's SDK is generated from
+    (`pnpm run api:generate` in `apps/frontend/`). Change an endpoint in its service's contract first.
+
+    [Auth.md](../../apps/backend/src/features/auth/Auth.md) explains how authentication works.
+
+    **Tokens.** A signed-in client gets two JSON Web Tokens:
+
+    - The **access token**, valid for 15 minutes, in the response body. Routes that need a signed-in
+      user take it in `Authorization: Bearer <token>` (`bearerAuth`).
+    - The **refresh token**, valid for 7 days, in the `refreshToken` cookie: `httpOnly`, out of reach
+      of JavaScript, and `SameSite=Strict`. Only `POST /refresh` and `POST /signout` read it
+      (`refreshTokenCookie`).
+
+    **Calling it from a browser.** The API accepts requests with cookies only from the frontend's
+    origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's,
+    `DOCS_ORIGIN`, when it's set. Send them with `credentials: 'include'`, so that the browser
+    stores and sends the cookie.
+
+    **Errors.** Every error body has the same shape: a `code` to branch on, and a `message` for
+    people, which may change. A request whose body, query or headers fail validation also lists the
+    `issues`. An error this file doesn't describe, e.g. a body that's too large, gets a `code` named
+    after its HTTP status, e.g. `PAYLOAD_TOO_LARGE`.
+servers:
+  - url: http://localhost:3000
+    description: Local development, in Docker Compose, through the gateway
+paths: {}

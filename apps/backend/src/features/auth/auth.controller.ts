@@ -25,7 +25,7 @@ const REFRESH_TOKEN_COOKIE_OPTIONS = {
 /** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
 const noBodySchema = z.object({});
 
-/** Answers with the error body packages/openapi/openapi.yaml gives each error. */
+/** Answers with the error body that the contract, apps/backend/openapi.yaml, gives each error. */
 function sendAuthError(ctx: Context, error: AuthError) {
   switch (error.type) {
     case 'INVALID_BODY':

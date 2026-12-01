@@ -3,6 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "api:generate": {
+      "dependsOn": ["@library-community/openapi#bundle"],
       "inputs": ["$TURBO_ROOT$/packages/openapi/openapi.yaml", "openapi-ts.config.ts"],
       "outputs": ["app/api/generated/**"]
     },
