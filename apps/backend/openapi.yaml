@@ -1526,8 +1526,10 @@ paths:
           in: query
           required: false
           description: How recent the posts are, counted back from now.
+          # In allOf, because some editors' OpenAPI 3.1 schemas reject a default next to $ref.
           schema:
-            $ref: '#/components/schemas/FeedPeriod'
+            allOf:
+              - $ref: '#/components/schemas/FeedPeriod'
             default: all
         - name: before
           in: query
@@ -1600,8 +1602,10 @@ paths:
           in: query
           required: false
           description: How recent the posts are, counted back from `rankedAt`.
+          # In allOf, because some editors' OpenAPI 3.1 schemas reject a default next to $ref.
           schema:
-            $ref: '#/components/schemas/FeedPeriod'
+            allOf:
+              - $ref: '#/components/schemas/FeedPeriod'
             default: week
         - name: rankedAt
           in: query
@@ -3058,8 +3062,10 @@ components:
             minLength: 1
             maxLength: 50
             examples: ['software craftsmanship']
+        # In allOf, because some editors' OpenAPI 3.1 schemas reject a default next to $ref.
         visibility:
-          $ref: '#/components/schemas/Visibility'
+          allOf:
+            - $ref: '#/components/schemas/Visibility'
           default: public
 
     PostChanges:
