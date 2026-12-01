@@ -13,6 +13,7 @@ export {
   type TokenType,
 } from './auth/tokens.ts';
 export { LOG_LEVELS, logConfigSchema, logFormat, logger } from './logger.ts';
+export { corsConfigSchema, createCors, type CorsConfig } from './middleware/cors.ts';
 export { globalExceptionHandler } from './middleware/global-exception.ts';
 export {
   addToLogContext,

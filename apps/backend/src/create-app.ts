@@ -1,6 +1,6 @@
 import bodyParser from '@koa/bodyparser';
-import cors from '@koa/cors';
 import {
+  createCors,
   createGlobalLogger,
   globalExceptionHandler,
   type RateLimit,
@@ -136,11 +136,6 @@ const defaultAuthRateLimit: RateLimit = {
   keyPrefix: 'rate-limit',
 };
 
-const allowedOrigins = [CONFIG.CORS_ORIGIN];
-if (CONFIG.DOCS_ORIGIN) {
-  allowedOrigins.push(CONFIG.DOCS_ORIGIN);
-}
-
 export function createApp(
   overrides: Partial<Deps> = {},
   authRateLimit: RateLimit = defaultAuthRateLimit
@@ -152,13 +147,7 @@ export function createApp(
   app.proxy = true;
   app.maxIpsCount = 1;
 
-  app.use(
-    cors({
-      origin: allowKnownOrigin,
-      credentials: true,
-      exposeHeaders: ['Retry-After', 'Idempotent-Replayed'],
-    })
-  );
+  app.use(createCors(CONFIG, ['Retry-After', 'Idempotent-Replayed']));
 
   app.use(createGlobalLogger('backend'));
 
@@ -195,12 +184,6 @@ export function createApp(
   app.use(createHealthRouter(dependencies.healthService).routes());
 
   return app;
-}
-
-/** An origin the API doesn't know gets no CORS headers, so the browser blocks its requests. */
-function allowKnownOrigin(ctx: Koa.Context): string {
-  const requestOrigin = ctx.get('Origin');
-  return allowedOrigins.includes(requestOrigin) ? requestOrigin : '';
 }
 
 export type Deps = {

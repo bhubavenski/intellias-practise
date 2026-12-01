@@ -1,4 +1,5 @@
 import {
+  corsConfigSchema,
   DOCKER_CONTAINER_SECRETS_DIR,
   logConfigSchema,
   readSecret,
@@ -15,14 +16,7 @@ const ConfigSchema = z.object({
   JWT_PUBLIC_KEY: z.string(),
 
   APP_PORT: z.coerce.number().int().min(1).max(65535),
-  CORS_ORIGIN: z
-    .url({ protocol: /^https?$/ })
-    .transform((url) => new URL(url).origin)
-    .default('http://localhost:5173'),
-  DOCS_ORIGIN: z
-    .url({ protocol: /^https?$/ })
-    .transform((url) => new URL(url).origin)
-    .optional(),
+  ...corsConfigSchema.shape,
 
   ...logConfigSchema.shape,
   SLOW_QUERY_MS: z.coerce.number().int().min(0).default(500),
