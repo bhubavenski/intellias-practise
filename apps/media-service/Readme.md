@@ -19,7 +19,7 @@ The service answers two kinds of routes:
 
 ## Configuration
 
-The service reads its configuration from environment variables, and its secrets from files, and checks both at startup ([load-config.ts](./src/load-config.ts)). The `environment:` of the `media-service` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, with the same meaning and defaults as the backend's (see [the backend's readme](../backend/Readme.md#configuration)). `DB_NAME` is `media`, the service's own database.
+The service reads its configuration from environment variables, and its secrets from files, and checks both at startup ([load-config.ts](./src/load-config.ts)). The `environment:` of the `media-service` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. The ones that the backend has too mean the same there (see [the backend's readme](../backend/Readme.md#configuration)). `DB_NAME` is `media`, the service's own database.
 
 The service reads three secrets from `/run/secrets`:
 
@@ -42,12 +42,13 @@ The scripts run in the service's container: `docker compose exec media-service p
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `pnpm run db:update` | `db:migrate`, then `db:types`. |
+| `pnpm run db:import-backend-images` | Copies into the `media` database the images that the backend stored before media-service took the uploads over, so that media-service serves them too. Run it once in an environment created before then, with `BACKEND_DB_NAME` naming the backend's database: `docker compose run --rm -e BACKEND_DB_NAME=postgres media-migrate pnpm run db:import-backend-images`. Running it again changes nothing. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
 
 ## Tests
 
-The tests run with Vitest, in a unit and an integration project, as the backend's do. They run in the `media-service-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), which creates the database `media_test` in the test database server first:
+The tests run with Vitest, in a unit and an integration project, as the backend's do. They run in the `media-service-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the tests' MinIO, and create the database `media_test` in the test database server first:
 
 ```sh
 docker compose run --rm media-service-test

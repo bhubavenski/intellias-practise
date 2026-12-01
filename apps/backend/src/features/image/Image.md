@@ -2,31 +2,38 @@
 
 [← Features](../Features.md)
 
-The images that users upload, such as a post's cover or a user's avatar. Its routes are in media-service's contract, [apps/media-service/openapi.yaml](../../../../media-service/openapi.yaml), since media-service serves them, and other modules use it through [index.ts](./index.ts).
+The images that posts and profiles show, such as a post's cover or a user's avatar. media-service keeps the images themselves, uploads and serves them (see [its Image.md](../../../../media-service/src/features/image/Image.md)). This module checks an image with media-service before a post or a profile shows it, keeps the backend's copy of it, and deletes it when nothing shows it anymore. Other modules use it through [index.ts](./index.ts).
 
-1. [Uploading](#uploading)
-2. [Limitations](#limitations)
+1. [The copy](#the-copy)
+2. [Showing an image](#showing-an-image)
+3. [Deleting an image](#deleting-an-image)
+4. [Limitations](#limitations)
 
-## Uploading
+## The copy
+
+The `image` table keeps, for each image that a post or a profile shows, its id, the user who uploaded it and its size in pixels. The queries of posts, comments, users and profiles join it to answer an image with its size, without calling media-service.
+
+The post's and the profile's repos create the copy's row in the transaction that makes the image a cover or an avatar. A row that exists is kept, e.g. for an avatar that becomes the profile cover too.
+
+## Showing an image
+
+A new cover, avatar or profile cover is checked with media-service's internal route first, through the client of [image-client](../image-client/image-client.ts):
 
 ```mermaid
 flowchart LR
-  file(["POST /images"]) --> size{"up to 5 MB?"}
-  size -->|no| large([413 IMAGE_TOO_LARGE])
-  size -->|yes| type{"JPEG, PNG or WebP by its bytes?"}
-  type -->|no| unsupported([415 UNSUPPORTED_IMAGE_TYPE])
-  type -->|yes| decode{"sharp decodes it?"}
-  decode -->|no| invalid([400 INVALID_IMAGE])
-  decode -->|yes| store["WebP, upright, at most 2048 px, no metadata"] --> minio[(MinIO)] --> row[(image row)] --> created([201])
+  pick(["an image id for a cover or an avatar"]) --> check{"GET /internal/images/{id}?ownerId= in media-service"}
+  check -->|"200: the user's image"| write["the copy and the change, in one transaction"] --> done([200 or 201])
+  check -->|"404: another user's, or none"| unknown([422 UNKNOWN_IMAGE])
+  check -->|"no answer in time, or a 5xx"| unavailable([503 IMAGE_SERVICE_UNAVAILABLE])
 ```
 
-The type comes from the file's first bytes, with file-type, since the name and the `Content-Type` are whatever the client says. Re-encoding the file with sharp drops its metadata, such as a photo's location, and turns it by its EXIF orientation, so that it shows upright without it.
+The client waits `MEDIA_SERVICE_TIMEOUT_MS` for an answer, 3 seconds by default, and sends the request's `X-Request-Id` along, so that both services log the call under one id. Its types are generated from media-service's internal contract, [apps/media-service/openapi.internal.yaml](../../../../media-service/openapi.internal.yaml), with `pnpm run api:generate`.
 
-The file goes to MinIO under `<id>.webp` before the row is inserted, and is deleted again when the insert fails. `GET /images/{id}` serves only an image that has a row.
+## Deleting an image
+
+The image that an edit replaces or removes, and the cover of a deleted post, are deleted once the change has committed. `deleteImage()` deletes the copy's row first: the foreign keys keep it while another post or the profile still shows the image, and then nothing else is deleted. Otherwise it asks media-service to delete the image with `DELETE /internal/images/{id}`.
 
 ## Limitations
 
-- An uploaded image that nothing shows stays. A cleanup of the old ones will come if the storage grows.
-- A deleted user's rows go with them, so their files are no longer served, but the files stay in MinIO until such a cleanup.
-- `GET /images/{id}` needs no token, so the cover of a private post, or of one for followers, shows to whoever has its URL. The id is a random UUID, which can't be guessed; that's acceptable until such a post's cover needs more.
-- Uploads have no rate limit of their own.
+- A deleted user's copies go with them, but media-service keeps their images, since nothing tells it about the deletion. The `user.deleted` event, the next planned change, will let media-service delete them.
+- An image that media-service can't delete at the moment stays in it, without a copy, and the failure is only logged. Nothing shows such an image, so it waits for the cleanup of the images that nothing shows, which media-service's limitations describe.

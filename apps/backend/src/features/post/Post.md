@@ -42,7 +42,7 @@ The rule is one SQL condition, `readableBy` in [post.repo.ts](./post.repo.ts), w
 
 A like is a row of `content_like_xref`: a second like of the same post changes nothing, and so does taking back a like that isn't there. A post counts its likes and its comments, with the replies, and tells the viewer whether they like it. The [comment module](../comment/Comment.md) asks `checkPostReadable` before it shows or writes a post's comments.
 
-A cover is one of the author's own images, which no other post has: the unique key on `post.coverImageId` answers a second post with 409 `IMAGE_IN_USE`. A cover that an edit replaces or removes, and the cover of a deleted post, are deleted from the [image module](../image/Image.md), unless something else still shows them, e.g. as an avatar.
+A cover is one of the author's own images, which no other post has: the unique key on `post.coverImageId` answers a second post with 409 `IMAGE_IN_USE`. A cover that an edit replaces or removes, and the cover of a deleted post, are deleted through the [image module](../image/Image.md), unless something else still shows them, e.g. as an avatar. That module checks a new cover with media-service, which keeps the images, before the post is written (see [Showing an image](../image/Image.md#showing-an-image)).
 
 A post may be about a book of the [catalog](../book/Book.md): its draft takes the work key of a book from `GET /books`. The book belongs to `content`, since notes and forum topics will be about books too.
 
@@ -101,6 +101,6 @@ Both feeds take the same filters. The text is searched in `post.searchText`, the
 
 - The trending feed counts the place of every post of the period on each request. A table of the places, refreshed every few minutes, will come if that gets slow.
 - A post that gets likes, comments or reposts between two pages of the trending feed can move to a page already read, or one not read yet, and show twice or not at all, so a client leaves out a post it already shows. The table of places above would keep them still between its refreshes.
-- Deleting a cover happens after the post's transaction, since MinIO isn't part of it: a failure there leaves an image that no post shows.
+- Deleting a cover in media-service happens after the post's transaction, since media-service isn't part of it: a failure there leaves an image that no post shows.
 - An edit replaces the whole post, so two edits at once, e.g. from two tabs, keep the one that runs last.
 - A deleted post's key goes with it, so a repeat of its request publishes it again. A client sends a repeat only until it gets an answer, so that would take an answer lost, then the post deleted from elsewhere before the repeat; that's acceptable.

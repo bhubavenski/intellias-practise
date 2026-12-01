@@ -31,12 +31,10 @@ erDiagram
     text url
   }
   image {
-    uuid id PK "made by the app"
+    uuid id PK "comes from media-service"
     int ownerId FK
     int width
     int height
-    int sizeBytes
-    timestamptz createdAt
   }
   tag {
     int id PK
@@ -177,7 +175,7 @@ Every reader is a row in `user`. Around it are the tables that hold data of that
 
 - **`refresh_token` holds the refresh tokens that keep the reader signed in.** The key is the token's `jti`, by which the app finds and revokes the token.
 - **`user_social_link` holds one link for each social network.** The primary key is the pair of `userId` and `platform`, so a reader has at most one link for each network.
-- **`image` holds the data of every uploaded image, while the file itself is in MinIO.** The app makes the `id` and stores the file under it before the row exists. That's why the key is a `uuid` and not a number from the database.
+- **`image` holds a copy of the images that a post or a profile shows.** `media-service` keeps the images themselves, with the file and its size in bytes, in its own database. The `id` comes from `media-service`, so the key is a `uuid` and not a number from the database. The copy's row is created in the transaction in which the post or the profile starts showing the image.
 
 The profile's avatar and cover are the `avatarImageId` and `coverImageId` columns of `user`.
 

@@ -152,9 +152,9 @@
 ## Стъпка 5 — core минава към `media-service`
 
 Core получава нов модул `src/features/image-client/`:
-- `createImageClient(baseUrl)` има методите `getOwnImageBy(id, ownerId)` и `deleteImage(id)`. Клиентът се генерира от `apps/media-service/openapi.internal.yaml` с `@hey-api/openapi-ts` чрез скрипта `api:generate` на backend-а.
-- Методите връщат `ResultAsync`. Мрежова грешка, отговор след повече от `3` секунди (`AbortSignal.timeout(3000)`) и отговор `5xx` стават грешката `IMAGE_SERVICE_UNAVAILABLE` от файла `image-client.errors.ts`, а контролерите на `post` и `profile` я превръщат в `503`.
-- Клиентът праща `X-Request-Id` нататък.
+- `createImageClient(settings)` има методите `getOwnImageBy(id, ownerId)` и `deleteImage(id)`. Типовете на клиента се генерират от `apps/media-service/openapi.internal.yaml` с `@hey-api/openapi-ts` чрез скрипта `api:generate` на backend-а. Двете заявки са с `fetch` на Node, защото генерираният fetch клиент не минава по-строгите проверки на типовете в backend-а (`exactOptionalPropertyTypes`) и иска типа `BodyInit` на браузъра.
+- Методите връщат `ResultAsync`. Мрежова грешка, отговор след повече от `MEDIA_SERVICE_TIMEOUT_MS` (по подразбиране `3` секунди) и отговор `5xx` стават грешката `IMAGE_SERVICE_UNAVAILABLE` от файла `image-client.errors.ts`, а контролерите на `post` и `profile` я превръщат в `503`.
+- Клиентът праща `X-Request-Id` нататък. Пакетът `service-lib` дава id-то на текущата заявка с новата функция `getCurrentRequestId()`.
 
 Таблицата `image` в core става копие на картинките, които core показва:
 - Копието пази само `id`, `ownerId`, `width` и `height`.
@@ -162,16 +162,15 @@ Core получава нов модул `src/features/image-client/`:
 - `deleteImage(id)` първо трие записа в копието. Ако repo-то върне `IMAGE_STILL_SHOWN`, функцията спира, а иначе вика `DELETE /internal/images/{id}`.
 
 Останалата част на core се променя така:
-- `createPostService(...)` и `createProfileService(...)` получават клиента на мястото на `imageService`.
-- Модулът `src/features/image/` в core губи услугата, контролера, качването и тестовете им. Остават repo-то на копието и `imageFromJoin(...)`, които седемте repo файла ползват.
+- Модулът `src/features/image/` в core губи контролера, качването и тестовете им. Остават repo-то на копието, `imageFromJoin(...)`, които седемте repo файла ползват, и услугата `createImageService(...)`. Услугата вече ползва клиента: `getOwnImageBy(...)` препраща към `media-service`, а `deleteImage(...)` трие копието и после изображението в `media-service`. Така `createPostService(...)` и `createProfileService(...)` запазват зависимостта си `imageService`.
 - От `create-app.ts` отпада `createImageRouter(...)`, а от `app.ts` отпада `setupObjectStorage()`.
 - От `ConfigSchema` отпадат настройките `STORAGE_*`, а от Compose и Kubernetes отпада secret-ът `storage_secret_key` за backend-а.
 - Seed файлът `02-posts.ts` качва кориците през `media-service` и създава записи в копието, а `migrate` чака `media-service` да е готова.
 
-Преминаването става в следния ред, за да не изчезне картинка:
-1. Скрипт копира записите от таблицата `image` на core в базата `media`.
-2. Gateway-ят започва да праща `/images` към `media-service`, в Compose и в ConfigMap-а за Kubernetes.
-3. Миграция в core маха колоните `sizeBytes` и `createdAt` от копието.
+Преминаването не губи картинки:
+- Скриптът `db:import-backend-images` на `media-service` копира записите от таблицата `image` на core в базата `media`. Размерът в байтове идва от файла в MinIO, така че скриптът работи и след миграцията, която маха колоната `sizeBytes`. Пуска се веднъж, ръчно, в среда, създадена преди стъпката.
+- Gateway-ят праща `/images` към `media-service`, в Compose и в ConfigMap-а за Kubernetes.
+- Миграция в core маха колоните `sizeBytes` и `createdAt` от копието.
 
 **Проверка:**
 - Тестовете на `post` и `profile` минават, с нови тестове за `503` при `IMAGE_SERVICE_UNAVAILABLE` и за записа в копието, когато картинка стане аватар или корица.

@@ -28,7 +28,7 @@ The shared catalog of authors that users follow, from Open Library: finding auth
 
 ### [Image](./image/Image.md)
 
-The images that users upload, such as a post's cover or a user's avatar: checking and storing them in MinIO, and serving them.
+The images that posts and profiles show, such as a post's cover or a user's avatar: checking them with media-service, which keeps them, keeping the backend's copy of their sizes, and deleting them.
 
 ### [Post](./post/Post.md)
 

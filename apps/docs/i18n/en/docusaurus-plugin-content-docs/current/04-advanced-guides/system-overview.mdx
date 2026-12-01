@@ -13,11 +13,11 @@ The focus is on the overall structure of the app, not on how single features beh
 
 ## Architecture in short
 
-The app is made of a frontend with React Router, a gateway with nginx, a backend API, a PostgreSQL database, MinIO object storage and Redis. The services run in separate containers managed by Docker Compose or Kubernetes.
+The app is made of a frontend with React Router, a gateway with nginx, two backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, and `media-service`, which uploads, processes and serves the images. The services run in separate containers managed by Docker Compose or Kubernetes.
 
-The frontend communicates with the backend over HTTP through the gateway, which is the API's one address and sends each request to the service that answers its path. The API contract is defined in an OpenAPI specification, which the backend implements and from which the frontend's HTTP client is generated.
+The frontend communicates with the backend services over HTTP through the gateway, which is the API's one address and sends each request to the service that answers its path. The API contract is defined in OpenAPI specifications, which the services implement and from which the frontend's HTTP client is generated.
 
-The backend handles the business logic, uses PostgreSQL to store structured data and MinIO to store the uploaded images. The backend doesn't call Open Library while it runs: the authors and the books are downloaded from it ahead of time with scripts and loaded into PostgreSQL through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
+The API uses PostgreSQL to store structured data. `media-service` keeps the uploaded images: the files are in MinIO, and their records are in its own database, `media`. The API doesn't call Open Library while it runs: the authors and the books are downloaded from it ahead of time with scripts and loaded into PostgreSQL through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
 
 ```mermaid
 flowchart LR
@@ -29,14 +29,18 @@ flowchart LR
         Frontend["Frontend<br/>React Router + Vite"]
         Gateway["Gateway<br/>nginx"]
         Backend["Backend API<br/>Koa + Koa-router"]
-        DB[("PostgreSQL")]
+        Media["media-service<br/>Koa"]
+        DB[("PostgreSQL<br/>both services' databases")]
         MinIO[("MinIO<br/>Image storage")]
         Redis[("Redis<br/>Sign-in attempt counts")]
 
         Frontend <-->|"HTTP / generated OpenAPI client"| Gateway
-        Gateway <--> Backend
+        Gateway <-->|"every path but /images"| Backend
+        Gateway <-->|"/images"| Media
+        Backend -->|"/internal/images"| Media
         Backend <--> DB
-        Backend <--> MinIO
+        Media <--> DB
+        Media <--> MinIO
         Backend <--> Redis
         Scripts["Download scripts<br/>db:fetch-authors, db:fetch-books"]
         Files["Data files"]
@@ -70,7 +74,11 @@ The backend is built with **Koa** and **Koa Router** and provides the app's HTTP
 
 Koa handles the HTTP requests through middleware, and Koa Router organizes the routes and sends the requests to the matching handler functions.
 
-The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The backend also coordinates the work with MinIO.
+The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The images that posts and profiles show, the API checks and deletes through `media-service`'s internal routes.
+
+### media-service
+
+`media-service` is the second backend service, also built with Koa. It takes the uploaded images on `POST /images`, processes them and serves them on `GET /images/{imageId}`. It has its own database, `media`, in the same PostgreSQL server, and its own OpenAPI contract. Only the API calls the paths under `/internal/images`: they check whether an image is a given reader's, and delete an image that is no longer shown.
 
 ### PostgreSQL
 
@@ -80,9 +88,7 @@ The backend accesses the database through repositories, which wrap the queries t
 
 ### MinIO
 
-MinIO provides object storage for the uploaded images, for example post covers and user avatars.
-
-The backend validates and processes the uploaded images, saves them in MinIO and uses the records in the database to decide which stored images can be served through the API.
+MinIO provides object storage for the uploaded images, for example post covers and user avatars. Only `media-service` works with it.
 
 ### Redis
 
@@ -97,12 +103,12 @@ Open Library is the external catalog that the app's authors and books come from.
 The main flow of a request is:
 
 1. The user works with the frontend in the browser.
-2. The frontend sends an HTTP request to the gateway through the generated API client, and the gateway passes it on to the backend.
-3. The backend handles the request through the matching route and the app's logic.
-4. When needed, the backend reads or writes data in PostgreSQL or stores and fetches images through MinIO.
-5. The backend returns an HTTP response, which the frontend uses to update the interface.
+2. The frontend sends an HTTP request to the gateway through the generated API client. The gateway passes the requests for `/images` on to `media-service`, and all the others to the API.
+3. The service handles the request through the matching route and the app's logic.
+4. When needed, the service reads or writes data in its own database in PostgreSQL. `media-service` stores and fetches the images' files through MinIO.
+5. The service returns an HTTP response, which the frontend uses to update the interface.
 
-The frontend has no direct access to PostgreSQL. The backend is the one that accesses the database.
+The frontend has no direct access to PostgreSQL. Each database is accessed only by the service that it belongs to.
 
 ### API contract
 
@@ -133,7 +139,7 @@ The main modules are:
 - **Profile (`profile`)**: information about users that others can see, avatars, covers and following.
 - **Tags (`tag`)**: a shared catalog of tags.
 - **Authors (`author`)**: searching for authors in the catalog loaded from Open Library.
-- **Images (`image`)**: validating, processing, storing and serving images.
+- **Images (`image`)**: the copy of the images that posts and profiles show, and checking and deleting them in `media-service` through the client of the `image-client` module.
 - **Posts (`post`)**: creating, reading, editing and deleting posts, visibility rules and post feeds.
 - **Books (`book`)**: the catalog of programming books, reviews and recommendations by interests.
 - **Comments (`comment`)**: comments, replies and likes.
@@ -150,13 +156,35 @@ See Feature modules for the descriptions of the modules and the links to their d
 
 ## Image storage
 
-The image files and their records in the database are stored separately:
+The two services store the images this way:
 
-- MinIO stores the processed image files.
-- PostgreSQL stores their matching records.
-- The backend coordinates the upload and serves the images through the API.
+- `media-service` checks the uploaded images, converts them to WebP and saves the files in MinIO and their records in the `media` database. It serves an image only if it has a record of it.
+- The API keeps in its `image` table a copy of the images that a post or a profile shows: the id, the reader who uploaded it, and its size in pixels. The queries that read posts and profiles take the size from the copy, without asking `media-service`.
 
-Uploaded images are validated and converted to WebP before they are stored. The images endpoint serves an image only if a matching record exists in the database.
+When a reader picks an image as a post's cover, as their avatar or as their profile cover, the API first asks `media-service` whether the image is theirs. The copy is created in the same transaction in which the post or the profile starts showing the image:
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant G as Gateway
+    participant M as media-service
+    participant A as API
+    participant D as PostgreSQL (the API's database)
+
+    B->>G: POST /images with the file
+    G->>M: POST /images
+    M-->>B: 201 { image: { id, width, height } }
+    B->>G: POST /posts with coverImageId
+    G->>A: POST /posts
+    A->>M: GET /internal/images/{id}?ownerId=
+    M-->>A: 200 { image: { id, ownerId, width, height } }
+    A->>D: in one transaction: the copy and the post
+    A-->>B: 201 with the post
+```
+
+If `media-service` doesn't answer within 3 seconds (the `MEDIA_SERVICE_TIMEOUT_MS` setting), the post or the profile isn't saved and the API answers 503 `IMAGE_SERVICE_UNAVAILABLE`. When an image stops being shown, the API deletes the copy and then asks `media-service` to delete the image.
+
+The images uploaded before `media-service` took the uploads over are recorded only in the API's database. In an environment created before this change, `media-service`'s `db:import-backend-images` command copies them once into the `media` database.
 
 See the documentation of the Images feature module for the upload flow, the validation rules and the known limitations.
 
@@ -177,13 +205,14 @@ The app's services are defined with Docker Compose:
 - `frontend`: the React Router app.
 - `gateway`: nginx, the API's one address.
 - `backend`: the HTTP API.
+- `media-service`: uploads, processes and serves the images.
 - `db`: PostgreSQL.
 - `storage`: MinIO.
 - `redis`: Redis, with the counts of the sign-in attempts.
 
 The main Compose file defines the shared services and settings. `compose.dev.yaml` and `compose.prod.yaml` add the configuration specific to each environment.
 
-PostgreSQL and MinIO use persistent Docker volumes to store their data. The backend starts only after PostgreSQL, MinIO and Redis pass their readiness checks.
+PostgreSQL and MinIO use persistent Docker volumes to store their data. The API starts only after PostgreSQL and Redis pass their readiness checks, and `media-service` after PostgreSQL and MinIO.
 
 :::info
 Preparing the database differs by environment:

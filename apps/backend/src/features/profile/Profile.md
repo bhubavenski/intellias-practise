@@ -14,16 +14,17 @@ What a user shows the other signed-in users about themselves, and how they chang
 ```mermaid
 flowchart LR
   upload(["POST /images"]) --> id["image id"] --> put(["PUT /me/avatar or /me/cover"])
-  put --> own{"one of the user's images?"}
+  put --> own{"one of the user's images, says media-service?"}
   own -->|no| unknown([422 UNKNOWN_IMAGE])
-  own -->|yes| row["its id stored in the user's row"] --> old{"replaced an image?"}
+  own -->|"no answer in time"| unavailable([503 IMAGE_SERVICE_UNAVAILABLE])
+  own -->|yes| row["the copy, and its id in the user's row"] --> old{"replaced an image?"}
   old -->|no| done([200])
   old -->|yes| shown{"still shown elsewhere?"}
   shown -->|yes| done
-  shown -->|no| deleted["deleted from MinIO, with its row"] --> done
+  shown -->|no| deleted["the copy deleted, then the image in media-service"] --> done
 ```
 
-The avatar and the cover are images of the [image module](../image/Image.md), which checks, resizes and stores the file, and serves it. The user's row keeps their ids, in `user.avatarImageId` and `user.coverImageId`, which only this module writes. The [user module](../user/User.md) reads the avatar too, for `GET /me`. `null` removes one. An image can be both, or also a post's cover: the foreign keys keep an image that something still shows, and deleting it is skipped.
+The avatar and the cover are images that media-service keeps, and the [image module](../image/Image.md) checks them there and keeps the backend's copy of them. The user's row keeps their ids, in `user.avatarImageId` and `user.coverImageId`, which only this module writes. The [user module](../user/User.md) reads the avatar too, for `GET /me`. `null` removes one. An image can be both, or also a post's cover: the foreign keys keep an image that something still shows, and deleting it is skipped.
 
 ## Following users
 
@@ -52,4 +53,4 @@ The signed-in user is left out of both.
 - When two `PUT`s replace the same section at once, e.g. from two tabs, the one that runs last stays. That's acceptable while only the profile's owner writes it.
 - The API stores an avatar in the shape it was uploaded in, and doesn't make it square: the profile page has the user crop it to a square before the upload. A small version, made on upload, will come if a page needs to load many avatars at once.
 - The search counts the followers of every user that matches, to order them, and the posts and their likes of every user it returns. That's fast for a community of thousands; with many more users, the counts will be kept in the `user` table.
-- Deleting a replaced image happens after the user's transaction, since MinIO isn't part of it: a failure there leaves an image that nothing shows, as for a post's cover.
+- Deleting a replaced image in media-service happens after the user's transaction, since media-service isn't part of it: a failure there leaves an image that nothing shows, as for a post's cover.

@@ -24,7 +24,6 @@ Secrets are never environment variables. The backend reads each one from its fil
 - `db_password` is the database password, which PostgreSQL gets too.
 - `jwt_private_key` is the RSA private key, in PEM, that signs the access and refresh tokens. Only the backend gets it.
 - `jwt_public_key` is its public key, which checks the tokens. Every service that checks a token gets it.
-- `storage_secret_key` is MinIO's password, which the backend uses as its S3 secret key.
 
 Each file holds only its value; surrounding whitespace is trimmed. The app stops at startup when a file is missing or empty, or when the path is a directory, and the error names the file and the folder it looked in.
 
@@ -39,7 +38,7 @@ The files get into `/run/secrets` in one of two ways:
     --from-file=jwt_public_key=deployments/docker/secrets/jwt-public-key.pem \
     --from-file=storage_secret_key=deployments/docker/secrets/storage-secret-key.txt
   ```
-  Kubernetes stores the values in base64 but writes them decoded into the files, so the backend reads them as they are. The backend's image is Alpine, where `/var/run` links to `/run`, so the service account token that Kubernetes mounts at `/var/run/secrets/kubernetes.io/serviceaccount` would land inside the same folder. The backend doesn't call the Kubernetes API, so its Pod sets `automountServiceAccountToken: false`.
+  The same `Secret` holds `storage_secret_key`, MinIO's password, for the Pods of MinIO and media-service; the backend's Pod mounts only its three keys. Kubernetes stores the values in base64 but writes them decoded into the files, so the backend reads them as they are. The backend's image is Alpine, where `/var/run` links to `/run`, so the service account token that Kubernetes mounts at `/var/run/secrets/kubernetes.io/serviceaccount` would land inside the same folder. The backend doesn't call the Kubernetes API, so its Pod sets `automountServiceAccountToken: false`.
 
 ## Scripts
 
@@ -78,7 +77,7 @@ The tests run with Vitest, in two projects:
 
 Each part of the code keeps its tests in a `tests/` folder next to it.
 
-The tests run in the `backend-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the test database and the tests' MinIO, which Compose starts first:
+The tests run in the `backend-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the test database and the tests' Redis, which Compose starts first:
 
 ```sh
 docker compose run --rm backend-test
@@ -91,10 +90,9 @@ The test database is the `db-test` service, with its data kept in memory, so it 
 
 1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the app with an error that names it.
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
-3. It creates the images' bucket in MinIO when it doesn't exist yet. A MinIO that can't be reached stops it too.
-4. It connects to Redis, which keeps the rate limits' counts. A Redis that can't be reached stops it too.
-5. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
-6. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database and Redis connections and exits.
+3. It connects to Redis, which keeps the rate limits' counts. A Redis that can't be reached stops it too.
+4. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
+5. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the database and Redis connections and exits.
 
 ## Architecture guide
 

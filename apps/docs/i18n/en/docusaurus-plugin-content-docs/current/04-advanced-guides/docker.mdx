@@ -23,7 +23,7 @@ The setup is split into seven files:
 
 | File | What it describes |
 |---|---|
-| `deployments/docker/compose.yaml` | The services shared by every mode: the app, the API, the database and the storage. |
+| `deployments/docker/compose.yaml` | The services shared by every mode: the app, the API, `media-service`, the database and the storage. |
 | `deployments/docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
 | `deployments/docker/compose.prod.yaml` | What production adds. |
 | `deployments/docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
@@ -40,30 +40,30 @@ Compose starts a service only when the services it depends on are ready. In the 
 ```mermaid
 flowchart LR
   db[(db<br/>PostgreSQL)] -- ready --> migrate
-  storage[(storage<br/>MinIO)] -- ready --> backend
+  storage[(storage<br/>MinIO)] -- ready --> media
   redis[(redis<br/>Redis)] -- ready --> backend
-  storage -. ready, with demo data .-> migrate
+  media -. ready, with demo data .-> migrate
   migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
   backend -- started --> gateway[gateway<br/>nginx]
   gateway -- started --> frontend[frontend<br/>the app]
   db -- ready --> mediaMigrate[media-migrate<br/>database and migrations]
   mediaMigrate -- finished successfully --> media[media-service<br/>the images]
-  storage -- ready --> media
+  media -- started --> gateway
 ```
 
 Each arrow has its reason:
 
-- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to them at startup and stops when there is none, so it waits for the check to pass. Redis keeps the counts of the protection against too many sign-in attempts.
-- The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for the storage too, because the demo data uploads the posts' covers to it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
+- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to the database and Redis at startup and stops when there is none, so it waits for the check to pass. `media-service` does the same with the database and the storage. Redis keeps the counts of the protection against too many sign-in attempts.
+- The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for `media-service` to be ready too, because the demo data uploads the posts' covers through it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
 - The `media-migrate` service creates `media-service`'s database, `media`, when it's missing, runs its migrations, and stops. PostgreSQL creates only the API's database by itself, so `media-service`'s database needs this step. `media-service` starts only when `media-migrate` finished successfully.
-- The gateway (nginx) waits only for the API to be started: it looks up the API's address on every request, so it works also when the API starts after it or restarts.
+- The gateway (nginx) waits only for the API and `media-service` to be started: it looks up their addresses on every request, so it works also when either of them starts after it or restarts.
 - The app waits only for the gateway to be started, not ready: it calls the API only when the browser loads a page.
 
-In production there is no `migrate` service, and the API depends on the database, the storage and Redis directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
+In production there is no `migrate` service, and the API depends on the database and Redis directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
 
 ## Network and ports
 
-Compose connects the services in a shared network, where each service is found by its name. That's why the API reaches the database at `db:5432` and the storage at `http://storage:9000`. The address `localhost` in a container points to the container itself, not to your machine.
+Compose connects the services in a shared network, where each service is found by its name. That's why the API reaches the database at `db:5432` and `media-service` at `http://media-service:3000`. The address `localhost` in a container points to the container itself, not to your machine.
 
 Only the ports you use are open to your machine:
 
@@ -150,13 +150,13 @@ The test database and storage keep their data in memory, not in a volume. So the
 
 MinIO stopped publishing images and its code repository is archived, so `deployments/docker/minio/Dockerfile` compiles its last release with Go. The first build takes about a minute, and later ones take the result from the cache.
 
-MinIO's license is AGPL-3.0. It doesn't bind Library Community, because the API talks to MinIO only over S3's HTTP API.
+MinIO's license is AGPL-3.0. It doesn't bind Library Community, because `media-service` talks to MinIO only over S3's HTTP API.
 
 ## Tests
 
 The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
 
-- `docker compose run --rm backend-test` runs the API's tests against the test database, storage and Redis.
+- `docker compose run --rm backend-test` runs the API's tests against the test database and Redis.
 - `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, and the test storage.
 - `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 

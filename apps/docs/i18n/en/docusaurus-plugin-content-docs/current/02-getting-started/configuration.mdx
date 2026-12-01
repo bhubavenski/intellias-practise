@@ -29,13 +29,13 @@ Passwords and keys are never environment variables. The system reads them from f
 | `db-password.txt` | The database password. PostgreSQL gets the same password. |
 | `jwt-private-key.pem` | The RSA private key with which the API signs the sign-in tokens. Only the API gets it. |
 | `jwt-public-key.pem` | The RSA public key with which every service checks the sign-in tokens, without being able to issue new ones. |
-| `storage-secret-key.txt` | The password of the image storage (MinIO). The app also uses it as the key to the storage. |
+| `storage-secret-key.txt` | The password of the image storage (MinIO). `media-service` also uses it as the key to the storage. |
 
 A `.txt` file holds only the value, with no other lines, and a `.pem` file holds the key as `openssl` writes it. Spaces at the start and the end are removed. The app stops at startup if the file is missing, is empty or the path is a folder. The message names the secret with the problem.
 
 ## Environment variables
 
-The API is set up with variables in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT`, `STORAGE_ENDPOINT` and `REDIS_URL`.
+The API is set up with variables in the `environment` section of the `backend` service in `deployments/docker/compose.yaml`. These are already set and usually don't change: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `APP_PORT` and `REDIS_URL`.
 
 The other variables have default values:
 
@@ -47,6 +47,13 @@ The other variables have default values:
 | `SLOW_QUERY_MS` | `500` | Queries slower than this many milliseconds are logged as a warning. |
 | `AUTH_RATE_LIMIT_MAX` | `10` | How many sign-in requests and how many sign-up requests one address may send within the window. Sign-ins and sign-ups are counted apart: the address can send up to that many sign-in requests and up to that many sign-up requests. Requests over the limit get a 429 response. |
 | `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | The length of the window in milliseconds (15 minutes). It starts with the address's first sign-in request, and, separately, with its first sign-up request. |
+| `MEDIA_SERVICE_URL` | `http://media-service:3000` | The address at which the API reaches `media-service`, to check and delete the images that posts and profiles show. |
+| `MEDIA_SERVICE_TIMEOUT_MS` | `3000` | How many milliseconds the API waits for `media-service`'s answer. After that, a request that shows a new image gets a 503 answer. |
+
+`media-service` is set up in the `environment` section of the `media-service` service. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
+
+| Variable | Default | What it does |
+|---|---|---|
 | `STORAGE_ACCESS_KEY` | `library-community` | The user of the image storage. |
 | `STORAGE_BUCKET` | `images` | The bucket for the images. It is created at startup if it is missing. |
 
