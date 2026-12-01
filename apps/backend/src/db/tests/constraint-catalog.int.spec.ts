@@ -1,12 +1,12 @@
-import fs from 'node:fs';
-import { afterAll, expect, test } from 'vitest';
-import { createTestKnex } from '../../../test/knex.ts';
-import { CONFIG } from '../../config.ts';
 import {
   CONSTRAINT_CATALOG_QUERY,
   renderConstraintCatalog,
   type ConstraintRow,
-} from '../constraint-catalog.ts';
+} from '@library-community/service-lib';
+import fs from 'node:fs';
+import { afterAll, expect, test } from 'vitest';
+import { createTestKnex } from '../../../test/knex.ts';
+import { CONFIG } from '../../config.ts';
 
 const knex = createTestKnex(CONFIG);
 

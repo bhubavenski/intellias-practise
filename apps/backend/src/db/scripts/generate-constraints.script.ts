@@ -1,14 +1,14 @@
 /** Writes generated/constraints.generated.ts from the database. Run with `pnpm run db:types`. */
 
-import { logger } from '@library-community/service-lib';
+import {
+  CONSTRAINT_CATALOG_QUERY,
+  logger,
+  renderConstraintCatalog,
+  type ConstraintRow,
+} from '@library-community/service-lib';
 import fs from 'node:fs';
 import { Client } from 'pg';
 import { CONFIG } from '../../config.ts';
-import {
-  CONSTRAINT_CATALOG_QUERY,
-  renderConstraintCatalog,
-  type ConstraintRow,
-} from '../constraint-catalog.ts';
 
 const OUT_FILE = new URL('../generated/constraints.generated.ts', import.meta.url);
 

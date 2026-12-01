@@ -30,6 +30,11 @@ export { parseBody, type InvalidBody } from './parse-body.ts';
 export { parseHeaders, type InvalidHeaders } from './parse-headers.ts';
 export { parseQuery, type InvalidQuery } from './parse-query.ts';
 export { DOCKER_CONTAINER_SECRETS_DIR, readSecret } from './read-secret.ts';
+export {
+  CONSTRAINT_CATALOG_QUERY,
+  renderConstraintCatalog,
+  type ConstraintRow,
+} from './repo/constraint-catalog.ts';
 export type {
   Constraint,
   ReferenceKeysOf,
