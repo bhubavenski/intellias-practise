@@ -170,6 +170,70 @@ spec:
   ports:
     - port: 9000
 ---
+# Качва, обработва и сервира картинките. Има своя база, `media`, в същия PostgreSQL сървър.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: media-service
+  labels:
+    app: media-service
+spec:
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    # Създава базата, ако я няма, и изпълнява миграциите ѝ
+    - name: migrate
+      image: library-community-media-service:prod
+      imagePullPolicy: Never
+      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+      env: &media-env
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'media' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
+        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
+      volumeMounts: &media-secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: media-service
+      image: library-community-media-service:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *media-env
+      volumeMounts: *media-secrets-mount
+  volumes:
+    # Само публичният ключ на токените: услугата проверява токените на backend-а, но не може да
+    # издава нови
+    - name: secrets
+      secret:
+        secretName: backend-secrets
+        items:
+          - { key: db_password, path: db_password }
+          - { key: jwt_public_key, path: jwt_public_key }
+          - { key: storage_secret_key, path: storage_secret_key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: media-service
+spec:
+  selector:
+    app: media-service
+  ports:
+    - port: 3000
+---
 # Пази броячите на rate limit-а
 apiVersion: v1
 kind: Pod
