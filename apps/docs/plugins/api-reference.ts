@@ -3,7 +3,7 @@ import path from 'node:path';
 import type {LoadContext, Plugin} from '@docusaurus/types';
 import yaml from 'js-yaml';
 
-/** The API page, at /api: Swagger UI over packages/openapi/openapi.yaml. */
+/** The API page, at /open-api: Swagger UI over packages/openapi/openapi.yaml. */
 export default function apiReferencePlugin(context: LoadContext): Plugin<OpenApiSpec> {
   const specPath = path.join(context.siteDir, '../../packages/openapi/openapi.yaml');
 
