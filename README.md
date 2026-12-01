@@ -89,6 +89,14 @@ It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json]
 
 `pnpm run lint:fix` puts the declarations of every package in order.
 
+### CI
+
+GitHub Actions checks every commit that is pushed, on every branch, with [ci.yaml](.github/workflows/ci.yaml). Its four jobs run side by side:
+
+- `check` runs `pnpm check`, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
+- `backend-test` and `media-service-test` run each service's tests with the commands of [Tests](#tests).
+- `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
+
 ### Production
 
 Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
