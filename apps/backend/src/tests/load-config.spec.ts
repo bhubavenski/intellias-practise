@@ -11,7 +11,6 @@ beforeEach(() => {
   fs.writeFileSync(path.join(secretsDir, 'db_password'), '  s3cret\n');
   fs.writeFileSync(path.join(secretsDir, 'jwt_private_key'), 'private-key-pem\n');
   fs.writeFileSync(path.join(secretsDir, 'jwt_public_key'), 'public-key-pem\n');
-  fs.writeFileSync(path.join(secretsDir, 'storage_secret_key'), 'storage-s3cret\n');
 });
 
 afterEach(() => {
@@ -51,24 +50,6 @@ describe('loadConfig', () => {
       REDIS_URL: 'redis://localhost:6379',
       MEDIA_SERVICE_URL: 'http://media-service:3000',
       MEDIA_SERVICE_TIMEOUT_MS: 3000,
-      STORAGE_ENDPOINT: 'http://localhost:9000',
-      STORAGE_ACCESS_KEY: 'library-community',
-      STORAGE_SECRET_KEY: 'storage-s3cret',
-      STORAGE_BUCKET: 'images',
-    });
-  });
-
-  test('takes the storage settings when they are set', () => {
-    const config = loadConfigWith({
-      STORAGE_ENDPOINT: 'http://storage:9000',
-      STORAGE_ACCESS_KEY: 'backend',
-      STORAGE_BUCKET: 'covers',
-    });
-
-    expect(config).toMatchObject({
-      STORAGE_ENDPOINT: 'http://storage:9000',
-      STORAGE_ACCESS_KEY: 'backend',
-      STORAGE_BUCKET: 'covers',
     });
   });
 
@@ -125,16 +106,8 @@ describe('loadConfig', () => {
     ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
     ['MEDIA_SERVICE_URL', 'media-service:3000'],
     ['MEDIA_SERVICE_TIMEOUT_MS', '0'],
-    ['STORAGE_ENDPOINT', 'storage:9000'],
-    ['STORAGE_BUCKET', 'ab'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfigWith({ [name]: value })).toThrow();
-  });
-
-  test('throws when the storage secret key is missing', () => {
-    fs.rmSync(path.join(secretsDir, 'storage_secret_key'));
-
-    expect(() => loadConfigWith()).toThrow(/Missing secret "storage_secret_key"/);
   });
 
   test('throws when the password secret is missing, naming the file and where it looked', () => {

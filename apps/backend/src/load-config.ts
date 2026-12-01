@@ -28,11 +28,6 @@ const ConfigSchema = z.object({
 
   MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://media-service:3000'),
   MEDIA_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
-
-  STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).default('http://localhost:9000'),
-  STORAGE_ACCESS_KEY: z.string().min(1).default('library-community'),
-  STORAGE_SECRET_KEY: z.string(),
-  STORAGE_BUCKET: z.string().min(3).default('images'),
 });
 
 /** The secrets come from their files in `secretsDir`, never from the variables themselves. */
@@ -45,7 +40,6 @@ export function loadConfig(
     DB_PASSWORD: readSecret('db_password', secretsDir),
     JWT_PRIVATE_KEY: readSecret('jwt_private_key', secretsDir),
     JWT_PUBLIC_KEY: readSecret('jwt_public_key', secretsDir),
-    STORAGE_SECRET_KEY: readSecret('storage_secret_key', secretsDir),
   });
 }
 

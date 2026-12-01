@@ -40,34 +40,29 @@ services:
     #   checks and deletes the images that posts and profiles show.
     # - MEDIA_SERVICE_TIMEOUT_MS, 3000: how long the backend waits for media-service's answer; after
     #   it, a request that shows a new image gets 503 IMAGE_SERVICE_UNAVAILABLE.
-    # - STORAGE_ACCESS_KEY, library-community: MinIO's user, its MINIO_ROOT_USER.
-    # - STORAGE_BUCKET, images: the images' bucket, created at startup when it doesn't exist.
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_NAME=postgres
       - DB_USERNAME=postgres
       - APP_PORT=3000
-      - STORAGE_ENDPOINT=http://storage:9000
       - REDIS_URL=redis://redis:6379
     # The backend reads each secret from its file in /run/secrets, never from a variable
     secrets:
       - db_password
       - jwt_private_key
       - jwt_public_key
-      - storage_secret_key
     depends_on:
       db:
-        condition: service_healthy
-      storage:
         condition: service_healthy
       redis:
         condition: service_healthy
 
   # Uploads, processes and serves the images, with a database of its own, `media`, in the same
   # PostgreSQL server (see apps/media-service/Readme.md). Its optional variables are the backend's
-  # CORS_ORIGIN, DOCS_ORIGIN, LOG_LEVEL, LOG_FORMAT, SLOW_QUERY_MS, STORAGE_ACCESS_KEY and
-  # STORAGE_BUCKET, with the same defaults.
+  # CORS_ORIGIN, DOCS_ORIGIN, LOG_LEVEL, LOG_FORMAT and SLOW_QUERY_MS, with the same defaults, and:
+  # - STORAGE_ACCESS_KEY, library-community: MinIO's user, its MINIO_ROOT_USER.
+  # - STORAGE_BUCKET, images: the images' bucket, created at startup when it doesn't exist.
   media-service:
     build:
       context: ../..

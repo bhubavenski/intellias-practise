@@ -6,13 +6,11 @@ import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { findPendingMigrations } from './db/pending-migrations.ts';
 import { redis } from './redis.ts';
-import { objectStorage } from './storage.ts';
 
 logger.info('[app] starting');
 
 await setupDbConnection();
 await checkPendingMigrations();
-await setupObjectStorage();
 await setupRedisConnection();
 setupServer();
 
@@ -34,17 +32,6 @@ async function checkPendingMigrations() {
 
   logger.error('[db] migrations are pending: run pnpm run db:migrate', { pending });
   process.exit(1);
-}
-
-/** Creates the bucket on the first start, and fails at startup when the storage can't be reached. */
-async function setupObjectStorage() {
-  try {
-    await objectStorage.ensureBucket();
-    logger.info('[storage] bucket ready', { bucket: CONFIG.STORAGE_BUCKET });
-  } catch (error) {
-    logger.error('[storage] connection failed', { endpoint: CONFIG.STORAGE_ENDPOINT, error });
-    throw error;
-  }
 }
 
 /** Fails at startup when Redis, which keeps the rate limits' counts, can't be reached. */

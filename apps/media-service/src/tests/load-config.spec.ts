@@ -57,6 +57,27 @@ describe('loadConfig', () => {
     expect(loadConfigWith()).not.toHaveProperty('JWT_PRIVATE_KEY');
   });
 
+  test('takes the storage settings when they are set', () => {
+    const config = loadConfigWith({
+      STORAGE_ENDPOINT: 'http://storage:9000',
+      STORAGE_ACCESS_KEY: 'media-service',
+      STORAGE_BUCKET: 'covers',
+    });
+
+    expect(config).toMatchObject({
+      STORAGE_ENDPOINT: 'http://storage:9000',
+      STORAGE_ACCESS_KEY: 'media-service',
+      STORAGE_BUCKET: 'covers',
+    });
+  });
+
+  test.each([
+    ['STORAGE_ENDPOINT', 'storage:9000'],
+    ['STORAGE_BUCKET', 'ab'],
+  ])('throws for %s=%s', (name, value) => {
+    expect(() => loadConfigWith({ [name]: value })).toThrow();
+  });
+
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
     const config = loadConfigWith({ DB_PASSWORD: 'from-env' });
 
