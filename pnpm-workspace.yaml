@@ -6,6 +6,7 @@ packages:
 catalog:
   '@types/node': ^24.4.0
   '@types/react': ^19.3.0
+  bullmq: ^6.7.10
   ioredis: ^5.11.1
   neverthrow: ^8.2.0
   react: ^19.2.8
@@ -22,6 +23,9 @@ allowBuilds:
   tree-sitter: true
   tree-sitter-json: true
   '@tree-sitter-grammars/tree-sitter-yaml': true
+  # Only speeds up msgpackr, which bullmq uses; its JavaScript fallback is enough for the queue's
+  # few jobs
+  msgpackr-extract: false
   # They only print ads and send usage statistics
   core-js: false
   core-js-pure: false

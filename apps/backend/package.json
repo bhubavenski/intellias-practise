@@ -27,6 +27,7 @@
     "@koa/router": "^15.7.0",
     "@library-community/service-lib": "workspace:*",
     "bcrypt": "^6.0.0",
+    "bullmq": "catalog:",
     "ioredis": "catalog:",
     "jsonwebtoken": "^9.0.3",
     "knex": "^3.3.0",

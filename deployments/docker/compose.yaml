@@ -95,9 +95,14 @@ services:
       retries: 10
       start_period: 30s
 
-  # Keeps the rate limits' counts
+  # Keeps the rate limits' counts and the queue of the events that the services send each other. It
+  # writes every change to its append-only file, in the redis-data volume, so that a queued event
+  # outlives a restart
   redis:
     image: redis:8-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
@@ -152,6 +157,7 @@ volumes:
   # Survives `docker compose down`; only `docker compose down -v` deletes it
   db-data:
   storage-data:
+  redis-data:
 
 secrets:
   db_password:
