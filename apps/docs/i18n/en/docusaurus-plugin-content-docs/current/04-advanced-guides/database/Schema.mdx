@@ -135,6 +135,13 @@ erDiagram
     timestamptz createdAt
   }
 
+  outbox_event {
+    int id PK
+    text type "e.g. user.deleted"
+    jsonb payload
+    timestamptz createdAt
+    timestamptz sentAt "null until it is sent"
+  }
   user ||--o{ refresh_token : "signs in with"
   user ||--o{ user_social_link : "has"
   user ||--o{ image : "uploads"
@@ -167,7 +174,7 @@ erDiagram
 
 ## The tables
 
-The tables fall into four areas: the readers, their interests, the books and the content that readers publish.
+The tables fall into five areas: the readers, their interests, the books, the content that readers publish, and the events that the API sends to the other services.
 
 ### Readers
 
@@ -210,6 +217,10 @@ The following tables point to `content`:
 - **`content_tag_xref` holds the post's tags in the order the author arranged them.**
 - **`comment` holds the comments.** A reply to a comment has a `parentCommentId`, and deleting a comment deletes its replies too.
 - **`content_like_xref` and `comment_like_xref` hold the likes of content and of comments.**
+
+### Events to the other services
+
+The `outbox_event` table holds the events that the API sends to the other services, for example `user.deleted` when a reader deletes their account. The event is written in the transaction of the change it tells about, and the API's loop sends it to the queue in Redis and fills in `sentAt`. The partial index `outbox_event_unsent_idx` covers only the unsent events, which the loop looks for. The table has no foreign keys, because the event has to stay after the record it tells about is deleted.
 
 ## Conventions
 

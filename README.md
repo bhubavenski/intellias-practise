@@ -64,7 +64,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 | Command | What it runs |
 |---|---|
 | `docker compose run --rm backend-test` | The backend's unit and integration tests, against a test database and a Redis of their own (see [Tests](apps/backend/Readme.md#tests)). |
-| `docker compose run --rm media-service-test` | media-service's unit and integration tests, against a database of their own in the same test database server and a MinIO of their own (see [Tests](apps/media-service/Readme.md#tests)). |
+| `docker compose run --rm media-service-test` | media-service's unit and integration tests, against a database of their own in the same test database server, and a MinIO and a Redis of their own (see [Tests](apps/media-service/Readme.md#tests)). |
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 

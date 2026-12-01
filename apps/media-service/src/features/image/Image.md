@@ -6,7 +6,8 @@ The images that users upload, such as a post's cover or a user's avatar. The pub
 
 1. [Uploading](#uploading)
 2. [Checking and deleting](#checking-and-deleting)
-3. [Limitations](#limitations)
+3. [A deleted user's images](#a-deleted-users-images)
+4. [Limitations](#limitations)
 
 ## Uploading
 
@@ -32,10 +33,15 @@ The backend shows the images, so it asks this service about them through the int
 - Before an image becomes a post's cover, an avatar or a profile cover, `GET /internal/images/{imageId}?ownerId=` checks that the user uploaded it. Another user's image gets the same 404 as one that doesn't exist, so that the answer doesn't tell whose an image is.
 - When an image stops being shown, `DELETE /internal/images/{imageId}` deletes its row and its file. The service doesn't know which posts or profiles show an image, so the backend checks that nothing shows it first.
 
+## A deleted user's images
+
+When a user deletes their account, the backend sends the `user.deleted` event through the events queue in Redis (see the backend's [Outbox.md](../../../../backend/src/features/outbox/Outbox.md)). The worker of [image.worker.ts](./image.worker.ts) reads it and deletes the files of all the user's images, then their rows, also of the images that nothing showed.
+
+The files go first: when a file can't be deleted, e.g. while MinIO is down, the job fails with the rows still there, and BullMQ's next try finds the images again. The same event coming twice deletes nothing more. The worker starts with the service, also while Redis is down, and reads the events that waited once Redis is back.
+
 ## Limitations
 
-- The `ownerId` of an image isn't checked against the users, who are in the backend's database. An upload with the access token of a user who was just deleted is stored, since the token stays valid for up to 15 minutes; such an image is never shown, because the backend no longer has the user.
-- The images of a deleted user stay, rows and files, until the backend tells this service that the user is gone. The `user.deleted` event, which step 6 of [the plan](../../../../../Microservices.md) adds, handles it.
+- The `ownerId` of an image isn't checked against the users, who are in the backend's database. An upload with the access token of a user who was just deleted is stored, since the token stays valid for up to 15 minutes, and the `user.deleted` event, which came before it, doesn't delete it. Such an image is never shown, because the backend no longer has the user, and it stays like any image that nothing shows.
 - An uploaded image that nothing shows stays. A cleanup of the old ones will come if the storage grows.
 - `GET /images/{imageId}` needs no token, so the cover of a private post, or of one for followers, shows to whoever has its URL. The id is a random UUID, which can't be guessed; that's acceptable until such a post's cover needs more.
 - Uploads have no rate limit of their own.

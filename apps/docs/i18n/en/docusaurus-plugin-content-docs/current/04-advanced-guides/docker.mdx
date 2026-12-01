@@ -42,6 +42,7 @@ flowchart LR
   db[(db<br/>PostgreSQL)] -- ready --> migrate
   storage[(storage<br/>MinIO)] -- ready --> media
   redis[(redis<br/>Redis)] -- ready --> backend
+  redis -- ready --> media
   media -. ready, with demo data .-> migrate
   migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
   backend -- started --> gateway[gateway<br/>nginx]
@@ -53,7 +54,7 @@ flowchart LR
 
 Each arrow has its reason:
 
-- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to the database and Redis at startup and stops when there is none, so it waits for the check to pass. `media-service` does the same with the database and the storage. Redis keeps the counts of the protection against too many sign-in attempts.
+- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to the database and Redis at startup and stops when there is none, so it waits for the check to pass. `media-service` does the same with the database and the storage, and waits for Redis so that it reads the events queue from the start. Redis keeps the counts of the protection against too many sign-in attempts and the queue of the events between the services.
 - The `migrate` service runs the migrations, loads the starting data, and stops. With `compose.demo.yaml` it also loads the demo data and waits for `media-service` to be ready too, because the demo data uploads the posts' covers through it. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
 - The `media-migrate` service creates `media-service`'s database, `media`, when it's missing, runs its migrations, and stops. PostgreSQL creates only the API's database by itself, so `media-service`'s database needs this step. `media-service` starts only when `media-migrate` finished successfully.
 - The gateway (nginx) waits only for the API and `media-service` to be started: it looks up their addresses on every request, so it works also when either of them starts after it or restarts.
@@ -138,7 +139,7 @@ The test services use secrets of their own from `deployments/docker/test-secrets
 
 ## Data
 
-The database and the images are kept in the two volumes `db-data` and `storage-data`, which stay after `docker compose down` and are deleted only by `docker compose down -v`.
+The database, the images and the events queue are kept in the three volumes `db-data`, `storage-data` and `redis-data`, which stay after `docker compose down` and are deleted only by `docker compose down -v`.
 
 The development and the production modes use the same volumes, because both run as the `library-community` project. `compose.demo.yaml` gives the project another name, `library-community-demo`, so the demo mode has volumes of its own and doesn't change the other modes' data.
 
@@ -157,7 +158,7 @@ MinIO's license is AGPL-3.0. It doesn't bind Library Community, because `media-s
 The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
 
 - `docker compose run --rm backend-test` runs the API's tests against the test database and Redis.
-- `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, and the test storage.
+- `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, the test storage and the test Redis.
 - `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 
 ## When each mode is useful

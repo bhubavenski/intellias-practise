@@ -32,7 +32,7 @@ flowchart LR
         Media["media-service<br/>Koa"]
         DB[("PostgreSQL<br/>both services' databases")]
         MinIO[("MinIO<br/>Image storage")]
-        Redis[("Redis<br/>Sign-in attempt counts")]
+        Redis[("Redis<br/>Sign-in attempt counts<br/>and the events queue")]
 
         Frontend <-->|"HTTP / generated OpenAPI client"| Gateway
         Gateway <-->|"every path but /images"| Backend
@@ -42,6 +42,7 @@ flowchart LR
         Media <--> DB
         Media <--> MinIO
         Backend <--> Redis
+        Redis -->|"events"| Media
         Scripts["Download scripts<br/>db:fetch-authors, db:fetch-books"]
         Files["Data files"]
 
@@ -94,6 +95,8 @@ MinIO provides object storage for the uploaded images, for example post covers a
 
 Redis keeps the counts of the protection against too many sign-in and sign-up attempts. So every copy of the backend shares the same counts, and a restart doesn't reset them.
 
+Redis also keeps the queue of the events that the API sends to `media-service`. Every change also goes to a file in Redis's volume, so that an event waiting in the queue outlives a restart.
+
 ### Open Library
 
 Open Library is the external catalog that the app's authors and books come from. The backend doesn't call it while it runs. The scripts `db:fetch-authors` and `db:fetch-books` download the data ahead of time and save it into files, from which the seeds fill the `author` and `book` tables. Only the book covers are loaded by the browser straight from `covers.openlibrary.org`.
@@ -117,6 +120,19 @@ The OpenAPI specification defines the API contract, including the endpoints, the
 Each service has its own contract: `apps/backend/openapi.yaml` for the backend and `apps/media-service/openapi.yaml` for the images. The shared parts, such as the `Unauthorized` response, are in `packages/openapi/shared.yaml`. The command `pnpm --filter @library-community/openapi run bundle` joins the services' contracts into `packages/openapi/openapi.yaml`, and the frontend's HTTP client is generated from the joined file. Changes to the API must go into the service's contract first, so that the implementation and the generated client stay in line.
 
 See the OpenAPI specification for the full API contract.
+
+### Events between the services
+
+Some changes in the API concern `media-service` too. When a reader deletes their account, `media-service` has to delete their images, but it can't see the API's database. So the API sends it an event:
+
+```mermaid
+flowchart LR
+  delete["API: deletes the reader and writes<br/>the user.deleted event, in one transaction"] --> outbox[("the outbox_event table")]
+  outbox --> relay["the API's loop,<br/>every second"] --> queue[("Redis: the events queue")]
+  queue --> worker["media-service: deletes the files<br/>and the records of the images"]
+```
+
+The event is written in one transaction with the change, so `media-service` hears of every deletion that happened, and only of those. The API's loop sends the unsent events to the BullMQ queue. If Redis doesn't answer, nothing is lost: the loop sends them on its next try, and `media-service` reads them once Redis is reachable again.
 
 ## Backend architecture
 
@@ -143,6 +159,7 @@ The main modules are:
 - **Posts (`post`)**: creating, reading, editing and deleting posts, visibility rules and post feeds.
 - **Books (`book`)**: the catalog of programming books, reviews and recommendations by interests.
 - **Comments (`comment`)**: comments, replies and likes.
+- **Events (`outbox`)**: the events that the API sends to the other services, for example `user.deleted`.
 
 The modules expose their public interfaces through their `index.ts` files. The other modules use these interfaces instead of depending directly on another module's inner implementation.
 
@@ -208,11 +225,11 @@ The app's services are defined with Docker Compose:
 - `media-service`: uploads, processes and serves the images.
 - `db`: PostgreSQL.
 - `storage`: MinIO.
-- `redis`: Redis, with the counts of the sign-in attempts.
+- `redis`: Redis, with the counts of the sign-in attempts and the events queue.
 
 The main Compose file defines the shared services and settings. `compose.dev.yaml` and `compose.prod.yaml` add the configuration specific to each environment.
 
-PostgreSQL and MinIO use persistent Docker volumes to store their data. The API starts only after PostgreSQL and Redis pass their readiness checks, and `media-service` after PostgreSQL and MinIO.
+PostgreSQL, MinIO and Redis use persistent Docker volumes to store their data. The API starts only after PostgreSQL and Redis pass their readiness checks, and `media-service` after PostgreSQL, MinIO and Redis.
 
 :::info
 Preparing the database differs by environment:

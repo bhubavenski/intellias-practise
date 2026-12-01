@@ -28,12 +28,14 @@ flowchart LR
   body -->|yes| password{"password matches the user's hash?"}
   password -->|no| wrong([403 WRONG_PASSWORD])
   password -->|"no such user"| gone([401 INVALID_ACCESS_TOKEN])
-  password -->|yes| deleted["in one transaction: the user's content deleted, then the user with their refresh tokens"] --> cleared([204, refreshToken cookie cleared])
+  password -->|yes| deleted["in one transaction: the user's content deleted, then the user with their refresh tokens, and the user.deleted event written"] --> cleared([204, refreshToken cookie cleared])
 ```
 
 The user's posts and reposts, their rows in `content`, are deleted first, in the same transaction as the user. Deleting the user alone would delete their images before their posts, and a post's cover can't be deleted while the post shows it (`post_cover_image_fkey` is `ON DELETE RESTRICT`). Everything else the user made, such as comments, likes and book reviews, goes with the user through `ON DELETE CASCADE`.
 
 The refresh tokens go with the user through the foreign key of `refresh_token` (`ON DELETE CASCADE`), so the user is signed out on every device.
+
+The same transaction writes the `user.deleted` event to the [outbox](../outbox/Outbox.md). media-service gets it within seconds and deletes the user's images, also the ones that nothing showed.
 
 ## Limitations
 

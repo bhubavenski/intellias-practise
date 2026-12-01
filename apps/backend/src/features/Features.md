@@ -46,6 +46,10 @@ The comments under the posts and the replies to them, one level deep, and their 
 
 Whether the API can serve requests: the database answers a query.
 
+### [Outbox](./outbox/Outbox.md)
+
+The events that the backend sends to the other services, such as `user.deleted`: writing each in the transaction of its change, and relaying them to the events queue in Redis.
+
 ## Inside a module
 
 ```mermaid

@@ -33,7 +33,8 @@ The client waits `MEDIA_SERVICE_TIMEOUT_MS` for an answer, 3 seconds by default,
 
 The image that an edit replaces or removes, and the cover of a deleted post, are deleted once the change has committed. `deleteImage()` deletes the copy's row first: the foreign keys keep it while another post or the profile still shows the image, and then nothing else is deleted. Otherwise it asks media-service to delete the image with `DELETE /internal/images/{id}`.
 
+A deleted user's copies go with the user, through the foreign key, and media-service deletes their images when the `user.deleted` event of the [outbox](../outbox/Outbox.md) reaches it.
+
 ## Limitations
 
-- A deleted user's copies go with them, but media-service keeps their images, since nothing tells it about the deletion. The `user.deleted` event, the next planned change, will let media-service delete them.
 - An image that media-service can't delete at the moment stays in it, without a copy, and the failure is only logged. Nothing shows such an image, so it waits for the cleanup of the images that nothing shows, which media-service's limitations describe.

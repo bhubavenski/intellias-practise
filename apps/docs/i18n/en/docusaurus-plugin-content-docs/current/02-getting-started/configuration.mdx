@@ -50,7 +50,7 @@ The other variables have default values:
 | `MEDIA_SERVICE_URL` | `http://media-service:3000` | The address at which the API reaches `media-service`, to check and delete the images that posts and profiles show. |
 | `MEDIA_SERVICE_TIMEOUT_MS` | `3000` | How many milliseconds the API waits for `media-service`'s answer. After that, a request that shows a new image gets a 503 answer. |
 
-`media-service` is set up in the `environment` section of the `media-service` service. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
+`media-service` is set up in the `environment` section of the `media-service` service, where the addresses of the database, the storage and Redis (`REDIS_URL`) are already set. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
 
 | Variable | Default | What it does |
 |---|---|---|
