@@ -19,6 +19,7 @@ export {
   addToLogContext,
   createGlobalLogger,
   getCurrentLogger,
+  getCurrentRequestId,
 } from './middleware/global-logger.ts';
 export { createRateLimit, type RateLimit } from './middleware/rate-limit.ts';
 export {

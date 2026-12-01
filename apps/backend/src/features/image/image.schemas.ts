@@ -17,5 +17,8 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export type Image = { id: string; width: number; height: number };
 
+/** An image with the id of the user who uploaded it. */
+export type OwnedImage = Image & { ownerId: number };
+
 /** An image's row, with what only the backend needs. */
-export type StoredImage = Image & { ownerId: number; sizeBytes: number };
+export type StoredImage = OwnedImage & { sizeBytes: number };

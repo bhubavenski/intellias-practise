@@ -31,9 +31,8 @@ export function createGlobalLogger(service: string): Koa.Middleware {
   const healthChecks = createAnswerSummary(HEALTH_CHECK_PATH, HEALTH_CHECK_SUMMARY_MS);
 
   return async (ctx, next) => {
-    const context: LogContext = {
-      requestId: requestIdOf(ctx),
-    };
+    const requestId = requestIdOf(ctx);
+    const context: LogContext = { requestId };
 
     return asyncLocalStorage.run(
       {
@@ -42,6 +41,7 @@ export function createGlobalLogger(service: string): Koa.Middleware {
           context,
         }),
         logContext: context,
+        requestId,
       },
 
       async () => {
@@ -144,6 +144,14 @@ export function getCurrentLogger(): Storage {
 }
 
 /**
+ * The id of the request being handled, which a service sends on in `X-Request-Id` when it calls
+ * another; outside a request, `undefined`.
+ */
+export function getCurrentRequestId(): string | undefined {
+  return getCurrentLogger().requestId;
+}
+
+/**
  * Adds fields to the context of the request's later logs, e.g. the signed-in user's id. Outside a
  * request it does nothing.
  */
@@ -170,4 +178,5 @@ type LogContext = Record<string, unknown>;
 type Storage = {
   logger: winston.Logger;
   logContext: LogContext;
+  requestId?: string;
 };

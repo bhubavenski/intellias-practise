@@ -7,6 +7,7 @@ import {
   addToLogContext,
   createGlobalLogger,
   getCurrentLogger,
+  getCurrentRequestId,
 } from '../global-logger.ts';
 
 let written: MockInstance<typeof logger.write>;
@@ -192,6 +193,25 @@ describe('createGlobalLogger on /health', () => {
 describe('getCurrentLogger', () => {
   test("returns the app's logger and no context outside a request", () => {
     expect(getCurrentLogger()).toEqual({ logger, logContext: {} });
+  });
+});
+
+describe('getCurrentRequestId', () => {
+  test("returns the id of the request being handled, the gateway's when it sent one", async () => {
+    const gatewayRequestId = '5f2b1c9e8d7a6b5c4d3e2f1a0b9c8d7e';
+    let seenRequestId: string | undefined;
+    const route: Middleware = (ctx) => {
+      seenRequestId = getCurrentRequestId();
+      ctx.body = {};
+    };
+
+    await request(appWith(route)).get('/posts').set('X-Request-Id', gatewayRequestId);
+
+    expect(seenRequestId).toBe(gatewayRequestId);
+  });
+
+  test('returns undefined outside a request', () => {
+    expect(getCurrentRequestId()).toBeUndefined();
   });
 });
 

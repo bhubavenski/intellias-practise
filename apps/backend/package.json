@@ -8,6 +8,7 @@
     "check:cycles": "madge --circular --extensions ts src",
     "lint": "declaration-order",
     "lint:fix": "declaration-order --fix",
+    "api:generate": "openapi-ts",
     "db:migrate": "knex migrate:latest",
     "db:rollback": "knex migrate:rollback",
     "db:types": "kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node src/db/scripts/generate-constraints.script.ts",
@@ -40,6 +41,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@library-community/declaration-order": "workspace:*",
     "@types/bcrypt": "^6.0.0",
     "@types/jsonwebtoken": "^9.0.10",
