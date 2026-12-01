@@ -12,6 +12,18 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Author {
@@ -97,6 +109,14 @@ export interface Image {
   width: number;
 }
 
+export interface OutboxEvent {
+  createdAt: Generated<Timestamp>;
+  id: Generated<number>;
+  payload: Json;
+  sentAt: Timestamp | null;
+  type: string;
+}
+
 export interface Post {
   body: string;
   contentId: number;
@@ -167,6 +187,7 @@ export interface DB {
   content_like_xref: ContentLikeXref;
   content_tag_xref: ContentTagXref;
   image: Image;
+  outbox_event: OutboxEvent;
   post: Post;
   refresh_token: RefreshToken;
   tag: Tag;

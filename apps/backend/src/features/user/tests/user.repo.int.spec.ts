@@ -196,6 +196,22 @@ describe('delete', () => {
     expect(result.isOk() && result.value).toBe(false);
   });
 
+  test('writes an unsent user.deleted event for the deleted user', async () => {
+    const { id } = (await userRepo.create(user))._unsafeUnwrap();
+
+    await userRepo.delete(id);
+
+    expect(
+      await db.selectFrom('outbox_event').select(['type', 'payload', 'sentAt']).execute()
+    ).toEqual([{ type: 'user.deleted', payload: { userId: id }, sentAt: null }]);
+  });
+
+  test('writes no event for an unknown id', async () => {
+    await userRepo.delete(1);
+
+    expect(await db.selectFrom('outbox_event').select('id').execute()).toEqual([]);
+  });
+
   test("deletes the user's refresh tokens with them, and keeps the other users' tokens", async () => {
     const { id } = (await userRepo.create(user))._unsafeUnwrap();
     const { id: anotherId } = (await userRepo.create(anotherUser))._unsafeUnwrap();

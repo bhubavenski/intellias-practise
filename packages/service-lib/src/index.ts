@@ -12,6 +12,12 @@ export {
   type TokenPayload,
   type TokenType,
 } from './auth/tokens.ts';
+export {
+  EVENTS_QUEUE,
+  type EventPayloads,
+  type EventType,
+  type ServiceEvent,
+} from './events.ts';
 export { LOG_LEVELS, logConfigSchema, logFormat, logger } from './logger.ts';
 export { corsConfigSchema, createCors, type CorsConfig } from './middleware/cors.ts';
 export { globalExceptionHandler } from './middleware/global-exception.ts';

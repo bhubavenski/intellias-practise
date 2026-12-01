@@ -1,9 +1,10 @@
 import { transaction } from '@library-community/service-lib';
 import type { Kysely } from 'kysely';
-import { err, ok, type Result } from 'neverthrow';
+import { err, ok, safeTry, type Result } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
+import { createOutboxRepo } from '../outbox/outbox.repo.ts';
 import { EMAIL_TAKEN, NAME_TAKEN, type EmailTaken, type NameTaken } from './user.errors.ts';
 import type {
   Account,
@@ -113,21 +114,28 @@ export function createUserRepo(db: Kysely<DB>) {
      * `false` when there's no user with this id. The user's content goes first, in the same
      * transaction: deleting the user would delete their images before their posts, and a post's
      * cover can't be deleted while the post shows it. The refresh tokens go with the user, by the
-     * foreign key.
+     * foreign key. The `user.deleted` event is written in the same transaction, so that the other
+     * services hear of every deletion, and only of the ones that committed.
      */
     delete(userId: number) {
-      return transaction(db, (trx) =>
-        run(
-          async () => {
-            await trx.deleteFrom('content').where('authorId', '=', userId).execute();
-            const deleted = await trx
-              .deleteFrom('user')
-              .where('id', '=', userId)
-              .executeTakeFirst();
-            return deleted.numDeletedRows > 0n;
-          },
-          { debugLabel: 'delete', errorHandlers: {} }
-        )
+      return transaction(db, async (trx) =>
+        safeTry(async function* () {
+          const isDeleted = yield* await run(
+            async () => {
+              await trx.deleteFrom('content').where('authorId', '=', userId).execute();
+              const deleted = await trx
+                .deleteFrom('user')
+                .where('id', '=', userId)
+                .executeTakeFirst();
+              return deleted.numDeletedRows > 0n;
+            },
+            { debugLabel: 'delete', errorHandlers: {} }
+          );
+          if (isDeleted) {
+            yield* await createOutboxRepo(trx).add({ type: 'user.deleted', payload: { userId } });
+          }
+          return ok(isDeleted);
+        })
       );
     },
   };
