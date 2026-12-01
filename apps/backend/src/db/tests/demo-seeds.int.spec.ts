@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../test/app-with-fakes.ts';
+import { insertImageRow } from '../../../test/images-db.ts';
 import {
   createFakeObjectStorage,
   type FakeObjectStorage,
@@ -196,6 +197,28 @@ describe('the demo seeds', () => {
 
       expect(await countAllRows()).toEqual(firstRun);
       expect(storage.objects.size).toBe(COVER_COUNT);
+    });
+
+    test('runs again after a demo reader put an image of their own on their avatar and cover', async () => {
+      await runDemoSeeds();
+      const ivan = await findUserByName('ivan');
+      const image = await insertImageRow(ivan!.id);
+      await db
+        .updateTable('user')
+        .set({ avatarImageId: image.id, coverImageId: image.id })
+        .where('id', '=', ivan!.id)
+        .execute();
+
+      await runDemoSeeds();
+
+      const ivanAfter = await db
+        .selectFrom('user')
+        .select(['avatarImageId', 'coverImageId'])
+        .where('id', '=', ivan!.id)
+        .executeTakeFirstOrThrow();
+      expect(ivanAfter).toEqual({ avatarImageId: null, coverImageId: null });
+      const imageAfter = await db.selectFrom('image').select('id').where('id', '=', image.id);
+      expect(await imageAfter.executeTakeFirst()).toBeUndefined();
     });
 
     test("keeps a reader's account and the users who aren't demo readers when run again", async () => {

@@ -4,7 +4,10 @@ import { findDemoReaderIds, idOf } from '../demo-data/lookups.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
 import type { DB } from '../generated/schema.generated.ts';
 
-/** The readers with their profiles: bio, links, interests, followed authors and readers. */
+/**
+ * The readers with their profiles: bio, links, interests, followed authors and readers, and no
+ * avatar or cover, so that the posts seed can delete the images that a reader uploaded.
+ */
 export async function seed(db: Kysely<DB>): Promise<void> {
   const password = await hashPassword(DEMO_PASSWORD);
 
@@ -26,6 +29,8 @@ export async function seed(db: Kysely<DB>): Promise<void> {
           emailIsPublic: eb.ref('excluded.emailIsPublic'),
           bio: eb.ref('excluded.bio'),
           password: eb.ref('excluded.password'),
+          avatarImageId: null,
+          coverImageId: null,
         }))
       )
       .execute();
