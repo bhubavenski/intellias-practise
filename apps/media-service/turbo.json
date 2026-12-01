@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The config the tests load reads the secrets from /run/secrets, which only the
+    // media-service-test container has, so the tests run there
+    "test:unit": {
+      "extends": false
+    }
+  }
+}

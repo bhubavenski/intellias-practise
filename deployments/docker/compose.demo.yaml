@@ -41,6 +41,36 @@ services:
       storage:
         condition: service_healthy
 
+  media-service:
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+
+  # Creates media-service's database when the server doesn't have it and runs its migrations, then
+  # exits, on every start. As with `migrate`, without a target it keeps compose.dev.yaml's
+  # `development`, and builds `production` under compose.prod.yaml.
+  media-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=media
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_public_key
+      - storage_secret_key
+    depends_on:
+      db:
+        condition: service_healthy
+
   frontend:
     environment:
       # Read by the frontend's server when it starts, so the same image runs with it or without it.

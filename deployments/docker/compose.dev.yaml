@@ -64,6 +64,55 @@ services:
       db:
         condition: service_healthy
 
+  media-service:
+    image: library-community-media-service:dev
+    build:
+      target: development
+    ports:
+      # Node's debugger, reachable only from this machine
+      - '127.0.0.1:9228:9228'
+    environment:
+      - LOG_FORMAT=pretty
+      - DOCS_ORIGIN=http://localhost:3001
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+
+  # Creates media-service's database when the server doesn't have it, runs its pending migrations
+  # and exits, before media-service starts
+  media-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+      target: development
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=media
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_public_key
+      - storage_secret_key
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
   db:
     ports:
       - '5433:5432'
@@ -128,6 +177,45 @@ services:
       storage-test:
         condition: service_healthy
       redis-test:
+        condition: service_healthy
+
+  # media-service's tests: `docker compose run --rm media-service-test`. They create the database
+  # media_test in db-test first.
+  media-service-test:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+      target: development
+    profiles: [test]
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm test"
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_NAME=media_test
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage-test:9000
+    secrets:
+      - source: test_db_password
+        target: db_password
+      - source: test_jwt_public_key
+        target: jwt_public_key
+      # The tests sign their access tokens with it, as the backend would
+      - source: test_jwt_private_key
+        target: jwt_private_key
+      - source: test_storage_secret_key
+        target: storage_secret_key
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db-test:
+        condition: service_healthy
+      storage-test:
         condition: service_healthy
 
   db-test:

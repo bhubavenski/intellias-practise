@@ -1,0 +1,8 @@
+{
+  // The compiled backend that the production image runs. Without the development condition, it
+  // imports @library-community/service-lib from the package's compiled files.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": []
+  }
+}

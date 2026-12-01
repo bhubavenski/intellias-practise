@@ -18,7 +18,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/backend/openapi.yaml",
-        "$TURBO_ROOT$/apps/media-service/openapi.yaml"
+        "$TURBO_ROOT$/apps/media-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/media-service/openapi.internal.yaml"
       ]
     }
   }

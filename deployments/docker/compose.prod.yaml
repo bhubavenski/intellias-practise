@@ -10,6 +10,12 @@ services:
       target: production
     restart: unless-stopped
 
+  media-service:
+    image: library-community-media-service:prod
+    build:
+      target: production
+    restart: unless-stopped
+
   redis:
     restart: unless-stopped
 

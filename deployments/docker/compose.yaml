@@ -58,6 +58,32 @@ services:
       redis:
         condition: service_healthy
 
+  # Uploads, processes and serves the images, with a database of its own, `media`, in the same
+  # PostgreSQL server (see apps/media-service/Readme.md). Its optional variables are the backend's
+  # CORS_ORIGIN, DOCS_ORIGIN, LOG_LEVEL, LOG_FORMAT, SLOW_QUERY_MS, STORAGE_ACCESS_KEY and
+  # STORAGE_BUCKET, with the same defaults.
+  media-service:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=media
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    # The tokens' public key only: the service checks the backend's tokens and can't issue them
+    secrets:
+      - db_password
+      - jwt_public_key
+      - storage_secret_key
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+
   # Keeps the rate limits' counts
   redis:
     image: redis:8-alpine
