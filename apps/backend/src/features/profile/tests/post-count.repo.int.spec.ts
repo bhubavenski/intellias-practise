@@ -25,7 +25,7 @@ async function publishPost(
     title: 'Finished Clean Code',
     summary: null,
     body: 'The chapter on names changed how I review code.',
-    coverImageId: null,
+    cover: null,
     bookId: null,
     tagIds: [],
   };

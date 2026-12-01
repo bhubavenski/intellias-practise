@@ -1,9 +1,11 @@
 import { transaction } from '@library-community/service-lib';
 import type { Kysely, Transaction } from 'kysely';
+import { safeTry } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
-import { imageFromJoin } from '../image/index.ts';
+import { createImageRepo } from '../image/image.repo.ts';
+import { imageFromJoin, type OwnedImage } from '../image/index.ts';
 import type { ProfileImages, ProfileImageSlot } from './profile.schemas.ts';
 
 const COLUMN_OF = {
@@ -45,12 +47,18 @@ export function createProfileImageRepo(db: Kysely<DB>) {
     },
 
     /**
-     * Returns the id of the image it replaced, or `undefined` when there's no user with this id.
-     * The user's row stays locked until the change commits, so that a replacement running at the
-     * same time gets this one's image as the one it replaced.
+     * Creates the copy of the image and puts it in the slot, in one transaction. Returns the id of
+     * the image it replaced, or `undefined` when there's no user with this id. The user's row stays
+     * locked until the change commits, so that a replacement running at the same time gets this
+     * one's image as the one it replaced.
      */
-    replaceForUser(userId: number, slot: ProfileImageSlot, imageId: string | null) {
-      return transaction(db, (trx) => lockAndReplace(trx, userId, COLUMN_OF[slot], imageId));
+    replaceForUser(userId: number, slot: ProfileImageSlot, image: OwnedImage | null) {
+      return transaction(db, async (trx) =>
+        safeTry(async function* () {
+          if (image !== null) yield* await createImageRepo(trx).create(image);
+          return await lockAndReplace(trx, userId, COLUMN_OF[slot], image?.id ?? null);
+        })
+      );
     },
   };
 

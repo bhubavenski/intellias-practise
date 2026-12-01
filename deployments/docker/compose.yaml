@@ -12,10 +12,12 @@ services:
     environment:
       NGINX_ENTRYPOINT_LOCAL_RESOLVERS: 'true'
       BACKEND_HOST: backend
+      MEDIA_SERVICE_HOST: media-service
     volumes:
       - ../gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       - backend
+      - media-service
 
   backend:
     build:
@@ -34,6 +36,10 @@ services:
     #   IP address may send to POST /register, and as many to POST /signin, in a window of that many
     #   milliseconds that starts with its first request; the requests over it get 429. The counts
     #   are kept in Redis, so that they outlive a restart.
+    # - MEDIA_SERVICE_URL, http://media-service:3000: where the backend reaches media-service, which
+    #   checks and deletes the images that posts and profiles show.
+    # - MEDIA_SERVICE_TIMEOUT_MS, 3000: how long the backend waits for media-service's answer; after
+    #   it, a request that shows a new image gets 503 IMAGE_SERVICE_UNAVAILABLE.
     # - STORAGE_ACCESS_KEY, library-community: MinIO's user, its MINIO_ROOT_USER.
     # - STORAGE_BUCKET, images: the images' bucket, created at startup when it doesn't exist.
     environment:
@@ -83,6 +89,16 @@ services:
         condition: service_healthy
       storage:
         condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   # Keeps the rate limits' counts
   redis:

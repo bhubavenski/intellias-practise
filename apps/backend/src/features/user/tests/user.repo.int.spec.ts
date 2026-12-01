@@ -225,7 +225,7 @@ describe('delete', () => {
         title: 'Finished Clean Code',
         summary: null,
         body: '',
-        coverImageId: cover.id,
+        cover,
         bookId: null,
         tagIds: [],
       })

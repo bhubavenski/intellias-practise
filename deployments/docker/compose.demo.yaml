@@ -37,8 +37,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      # The demo data stores the posts' covers in it
-      storage:
+      # The demo data uploads the posts' covers to it
+      media-service:
         condition: service_healthy
 
   media-service:

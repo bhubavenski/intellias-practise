@@ -49,6 +49,8 @@ describe('loadConfig', () => {
       AUTH_RATE_LIMIT_MAX: 10,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
       REDIS_URL: 'redis://localhost:6379',
+      MEDIA_SERVICE_URL: 'http://media-service:3000',
+      MEDIA_SERVICE_TIMEOUT_MS: 3000,
       STORAGE_ENDPOINT: 'http://localhost:9000',
       STORAGE_ACCESS_KEY: 'library-community',
       STORAGE_SECRET_KEY: 'storage-s3cret',
@@ -121,6 +123,8 @@ describe('loadConfig', () => {
     ['AUTH_RATE_LIMIT_MAX', '2.5'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
+    ['MEDIA_SERVICE_URL', 'media-service:3000'],
+    ['MEDIA_SERVICE_TIMEOUT_MS', '0'],
     ['STORAGE_ENDPOINT', 'storage:9000'],
     ['STORAGE_BUCKET', 'ab'],
   ])('throws for %s=%s', (name, value) => {

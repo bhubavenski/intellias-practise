@@ -40,12 +40,8 @@ import {
   createHealthService,
   type HealthService,
 } from './features/health/index.ts';
-import { createImageRouter } from './features/image/image.controller.ts';
-import {
-  createImageRepo,
-  createImageService,
-  type ImageService,
-} from './features/image/index.ts';
+import { createImageClient } from './features/image-client/index.ts';
+import { createImageRepo, createImageService } from './features/image/index.ts';
 import { createPostRouter } from './features/post/post.controller.ts';
 import {
   createContentLikeRepo,
@@ -79,11 +75,16 @@ import {
 } from './features/user/index.ts';
 import { createUserRouter } from './features/user/user.controller.ts';
 import { redis } from './redis.ts';
-import { objectStorage } from './storage.ts';
 
 const userService = createUserService(createUserRepo(db));
 const tagService = createTagService(createTagRepo(db));
-const imageService = createImageService({ imageRepo: createImageRepo(db), objectStorage });
+const imageService = createImageService({
+  imageRepo: createImageRepo(db),
+  imageClient: createImageClient({
+    baseUrl: CONFIG.MEDIA_SERVICE_URL,
+    timeoutMs: CONFIG.MEDIA_SERVICE_TIMEOUT_MS,
+  }),
+});
 const bookService = createBookService({
   bookRepo: createBookRepo(db),
   bookReviewRepo: createBookReviewRepo(db),
@@ -118,7 +119,6 @@ const defaultDeps: Deps = {
   }),
   tagService,
   authorService: createAuthorService(createAuthorRepo(db)),
-  imageService,
   postService,
   bookService,
   commentService: createCommentService({
@@ -171,10 +171,6 @@ export function createApp(
     createAuthorRouter(dependencies.authorService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
 
-  app.use(
-    createImageRouter(dependencies.imageService, CONFIG.JWT_PUBLIC_KEY).routes()
-  );
-
   app.use(createPostRouter(dependencies.postService, CONFIG.JWT_PUBLIC_KEY).routes());
 
   app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_PUBLIC_KEY).routes());
@@ -192,7 +188,6 @@ export type Deps = {
   profileService: ProfileService;
   tagService: TagService;
   authorService: AuthorService;
-  imageService: ImageService;
   postService: PostService;
   bookService: BookService;
   commentService: CommentService;

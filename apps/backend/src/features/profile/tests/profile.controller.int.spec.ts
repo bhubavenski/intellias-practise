@@ -2,13 +2,14 @@ import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
 import { insertAuthors } from '../../../../test/authors.ts';
-import { makeImageFile } from '../../../../test/images.ts';
+import { createFakeImageClient } from '../../../../test/fake-image-client.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
 import type { Image } from '../../image/index.ts';
 import type { User } from '../../user/index.ts';
 
-const app = createAppWithFakes();
+const imageClient = createFakeImageClient();
+const app = createAppWithFakes(imageClient);
 
 async function signUp(name: string): Promise<SignedUp> {
   const registration = makeRegistration(name);
@@ -22,12 +23,9 @@ function getProfileAs(viewer: SignedUp, userId: number) {
     .set('Authorization', `Bearer ${viewer.accessToken}`);
 }
 
-async function uploadImageAs(uploader: SignedUp, width: number, height: number): Promise<Image> {
-  const response = await request(app)
-    .post('/images')
-    .set('Authorization', `Bearer ${uploader.accessToken}`)
-    .attach('image', await makeImageFile(width, height), 'photo.jpg');
-  return response.body.image;
+/** An image of the uploader's that media-service keeps, as `POST /images` answers it. */
+function uploadImageAs(uploader: SignedUp, width: number, height: number): Image {
+  return imageClient.addUploadedImage(uploader.user.id, width, height);
 }
 
 let ivan: SignedUp;
@@ -289,8 +287,8 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
   }
 
   test('stores an uploaded avatar and cover, and the profile shows them to another user', async () => {
-    const portrait = await uploadImageAs(ivan, 800, 800);
-    const shelfPhoto = await uploadImageAs(ivan, 1800, 600);
+    const portrait = uploadImageAs(ivan, 800, 800);
+    const shelfPhoto = uploadImageAs(ivan, 1800, 600);
     const maria = await signUp('maria');
 
     const avatarPut = await putProfileImageAs(ivan, 'avatar', portrait.id);
@@ -303,19 +301,19 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
     expect(profile.body.profile).toMatchObject({ avatar: portrait, cover: shelfPhoto });
   });
 
-  test('deletes the replaced avatar, so that GET /images/:id no longer serves it', async () => {
-    const oldPortrait = await uploadImageAs(ivan, 800, 800);
-    const newPortrait = await uploadImageAs(ivan, 600, 600);
+  test('deletes the replaced avatar in media-service', async () => {
+    const oldPortrait = uploadImageAs(ivan, 800, 800);
+    const newPortrait = uploadImageAs(ivan, 600, 600);
     await putProfileImageAs(ivan, 'avatar', oldPortrait.id);
 
     await putProfileImageAs(ivan, 'avatar', newPortrait.id);
 
-    expect((await request(app).get(`/images/${oldPortrait.id}`)).status).toBe(404);
-    expect((await request(app).get(`/images/${newPortrait.id}`)).status).toBe(200);
+    expect(imageClient.images.has(oldPortrait.id)).toBe(false);
+    expect(imageClient.images.has(newPortrait.id)).toBe(true);
   });
 
   test("keeps a replaced avatar that is also the user's cover", async () => {
-    const portrait = await uploadImageAs(ivan, 800, 800);
+    const portrait = uploadImageAs(ivan, 800, 800);
     await putProfileImageAs(ivan, 'avatar', portrait.id);
     await putProfileImageAs(ivan, 'cover', portrait.id);
 
@@ -323,14 +321,14 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
 
     const profile = await getProfileAs(ivan, ivan.user.id);
     expect(profile.body.profile).toMatchObject({ avatar: null, cover: portrait });
-    expect((await request(app).get(`/images/${portrait.id}`)).status).toBe(200);
+    expect(imageClient.images.has(portrait.id)).toBe(true);
   });
 
   test("answers 422 UNKNOWN_IMAGE for another user's image, and keeps the avatar", async () => {
-    const portrait = await uploadImageAs(ivan, 800, 800);
+    const portrait = uploadImageAs(ivan, 800, 800);
     await putProfileImageAs(ivan, 'avatar', portrait.id);
     const maria = await signUp('maria');
-    const mariasPhoto = await uploadImageAs(maria, 800, 800);
+    const mariasPhoto = uploadImageAs(maria, 800, 800);
 
     const put = await putProfileImageAs(ivan, 'avatar', mariasPhoto.id);
 
@@ -340,9 +338,9 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
     expect(profile.body.profile.avatar).toEqual(portrait);
   });
 
-  test('DELETE /me deletes a user who has an avatar and a cover', async () => {
-    const portrait = await uploadImageAs(ivan, 800, 800);
-    const shelfPhoto = await uploadImageAs(ivan, 1800, 600);
+  test("DELETE /me deletes a user who has an avatar and a cover, with the backend's copies of them", async () => {
+    const portrait = uploadImageAs(ivan, 800, 800);
+    const shelfPhoto = uploadImageAs(ivan, 1800, 600);
     await putProfileImageAs(ivan, 'avatar', portrait.id);
     await putProfileImageAs(ivan, 'cover', shelfPhoto.id);
 
@@ -352,7 +350,7 @@ describe('PUT /me/avatar and PUT /me/cover, then GET /users/:id/profile', () => 
       .send({ password: 'secret-1' });
 
     expect(deleted.status).toBe(204);
-    expect((await request(app).get(`/images/${portrait.id}`)).status).toBe(404);
+    expect(await db.selectFrom('image').select('id').execute()).toEqual([]);
   });
 });
 

@@ -577,6 +577,8 @@ paths:
                 $ref: '#/components/schemas/UnknownImageError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ImageServiceUnavailable'
 
   /me/cover:
     put:
@@ -621,6 +623,8 @@ paths:
                 $ref: '#/components/schemas/UnknownImageError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ImageServiceUnavailable'
 
   /me/bio:
     put:
@@ -1015,6 +1019,8 @@ paths:
                   - $ref: '#/components/schemas/NotRepostableError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ImageServiceUnavailable'
 
   /posts/{id}:
     parameters:
@@ -1099,6 +1105,8 @@ paths:
                   - $ref: '#/components/schemas/UnknownBookError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ImageServiceUnavailable'
     delete:
       tags: [posts]
       operationId: deletePost
@@ -2487,6 +2495,14 @@ components:
             $ref: '#/components/schemas/TooManyRequestsError'
     InternalError:
       $ref: '../../packages/openapi/shared.yaml#/components/responses/InternalError'
+    ImageServiceUnavailable:
+      description: |
+        `IMAGE_SERVICE_UNAVAILABLE`: the service that keeps the images didn't answer in time, so
+        the image couldn't be checked, and nothing was changed. The request may be sent again.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ImageServiceUnavailableError'
 
   schemas:
     Credentials:
@@ -3591,6 +3607,16 @@ components:
         message:
           type: string
           examples: ['The cover is not one of your images']
+
+    ImageServiceUnavailableError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: IMAGE_SERVICE_UNAVAILABLE
+        message:
+          type: string
+          examples: ['The images cannot be checked right now. Try again later.']
 
     ImageInUseError:
       type: object

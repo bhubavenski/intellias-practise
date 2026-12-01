@@ -23,6 +23,7 @@ const TOO_LARGE = 'Choose an image of up to 5 MB.';
 const UNSUPPORTED = 'Choose a JPEG, PNG or WebP image.';
 const UNREADABLE = "The image can't be read. Choose another one.";
 const SESSION_ENDED = 'Your session has ended. Log out and log in again to change the picture.';
+const IMAGES_UNAVAILABLE = "The picture can't be saved right now. Try again in a minute.";
 
 /**
  * Changes the user's avatar or cover: a picked file is cropped in a dialog while `pickedImageUrl`
@@ -116,6 +117,8 @@ function changeErrorMessage(error: ChangeError): string {
     case 'REFRESH_TOKEN_EXPIRED':
     case 'INVALID_REFRESH_TOKEN':
       return SESSION_ENDED;
+    case 'IMAGE_SERVICE_UNAVAILABLE':
+      return IMAGES_UNAVAILABLE;
     case 'MISSING_IMAGE':
     case 'UNKNOWN_IMAGE':
     case 'INVALID_BODY':

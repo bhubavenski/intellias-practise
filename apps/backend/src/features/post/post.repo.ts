@@ -11,6 +11,7 @@ import {
 import { createContentTagRepo } from './content-tag.repo.ts';
 import { createContentRepo, type ContentChanges } from './content.repo.ts';
 import { UNKNOWN_IMAGE } from '../image/image.errors.ts';
+import { createImageRepo } from '../image/image.repo.ts';
 import { IMAGE_IN_USE, NOT_REPOSTABLE } from './post.errors.ts';
 import { toBook } from '../book/index.ts';
 import type { Post, PostFields, PostMatch, WallCounts } from './post.schemas.ts';
@@ -30,13 +31,18 @@ export function createPostRepo(db: Kysely<DB>) {
   const contentTagRepo = createContentTagRepo(db);
 
   return {
-    /** The content's row, the post's row and the tags, in one transaction. Answers the new id. */
+    /**
+     * The content's row, the copy of the cover, the post's row and the tags, in one transaction.
+     * Answers the new id.
+     */
     create(post: PostToCreate) {
       return transaction(db, async (trx) => {
         const contentRepoInTransaction = createContentRepo(trx);
         const contentTagRepoInTransaction = createContentTagRepo(trx);
+        const imageRepoInTransaction = createImageRepo(trx);
 
         return safeTry(async function* () {
+          if (post.cover !== null) yield* await imageRepoInTransaction.create(post.cover);
           const postId = yield* await contentRepoInTransaction.create({
             authorId: post.authorId,
             kind: 'post',
@@ -49,7 +55,7 @@ export function createPostRepo(db: Kysely<DB>) {
             title: post.title,
             summary: post.summary,
             body: post.body,
-            coverImageId: post.coverImageId,
+            coverImageId: post.cover?.id ?? null,
             repostOfId: post.repostOfId ?? null,
           });
           yield* await contentTagRepoInTransaction.replaceForContent(postId, post.tagIds);
@@ -60,7 +66,7 @@ export function createPostRepo(db: Kysely<DB>) {
 
     /**
      * Changes only the fields that `changes` has, in one transaction, and sets `updatedAt`. Tags
-     * that `changes` has replace all of the post's tags.
+     * that `changes` has replace all of the post's tags, and a new cover gets its copy.
      */
     update(postId: number, changes: Partial<PostFields>) {
       const contentChanges: ContentChanges = {};
@@ -71,14 +77,17 @@ export function createPostRepo(db: Kysely<DB>) {
       if (changes.title !== undefined) postRowChanges.title = changes.title;
       if (changes.summary !== undefined) postRowChanges.summary = changes.summary;
       if (changes.body !== undefined) postRowChanges.body = changes.body;
-      if (changes.coverImageId !== undefined) postRowChanges.coverImageId = changes.coverImageId;
+      if (changes.cover !== undefined) postRowChanges.coverImageId = changes.cover?.id ?? null;
       const isPostRowChanged = Object.keys(postRowChanges).length > 0;
+      const newCover = changes.cover ?? null;
 
       return transaction(db, async (trx) => {
         const contentRepoInTransaction = createContentRepo(trx);
         const contentTagRepoInTransaction = createContentTagRepo(trx);
+        const imageRepoInTransaction = createImageRepo(trx);
 
         return safeTry(async function* () {
+          if (newCover !== null) yield* await imageRepoInTransaction.create(newCover);
           yield* await contentRepoInTransaction.change(postId, contentChanges);
           if (isPostRowChanged) yield* await changePost(trx, postId, postRowChanges);
           if (changes.tagIds !== undefined) {

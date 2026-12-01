@@ -1,5 +1,6 @@
 import { err, ok } from 'neverthrow';
 import { afterEach, beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { IMAGE_SERVICE_UNAVAILABLE } from '../../image-client/image-client.errors.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { IDEMPOTENCY_KEY_TAKEN, IMAGE_IN_USE } from '../post.errors.ts';
 import type { PostForPermissionCheck } from '../post.repo.ts';
@@ -94,7 +95,9 @@ beforeEach(() => {
     userService: { getUserBy: vi.fn(async () => ok({ id: ivanId, name: 'ivan' })) },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law])) },
     imageService: {
-      getOwnImageBy: vi.fn(async () => ok({ id: coverId, width: 1600, height: 900 })),
+      getOwnImageBy: vi.fn(async (imageId: string, ownerId: number) =>
+        ok({ id: imageId, ownerId, width: 1600, height: 900 })
+      ),
       deleteImage: vi.fn(async () => {}),
     },
     bookService: { getBookIdBy: vi.fn(async () => ok(5)) },
@@ -122,7 +125,7 @@ describe('createPost', () => {
       title: 'Finished Clean Code',
       summary: null,
       body: '',
-      coverImageId: null,
+      cover: null,
       bookId: null,
       tagIds: [law.id],
       repostOfId: null,
@@ -166,7 +169,7 @@ describe('createPost', () => {
     );
   });
 
-  test('takes as the cover an image of the author’s', async () => {
+  test('stores as the cover the image of the author’s that media-service answers', async () => {
     const result = await postService.createPost(
       ivanId,
       idempotencyKey,
@@ -175,6 +178,9 @@ describe('createPost', () => {
 
     expect(result.isOk()).toBe(true);
     expect(deps.imageService.getOwnImageBy).toHaveBeenCalledWith(coverId, ivanId);
+    expect(deps.postRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({ cover: { id: coverId, ownerId: ivanId, width: 1600, height: 900 } })
+    );
   });
 
   test("returns UNKNOWN_IMAGE for a cover that isn't the author's image, without storing", async () => {
@@ -187,6 +193,19 @@ describe('createPost', () => {
     );
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+    expect(deps.postRepo.create).not.toHaveBeenCalled();
+  });
+
+  test("returns IMAGE_SERVICE_UNAVAILABLE when media-service can't check the cover, without storing", async () => {
+    deps.imageService.getOwnImageBy.mockImplementation(async () => err(IMAGE_SERVICE_UNAVAILABLE));
+
+    const result = await postService.createPost(
+      ivanId,
+      idempotencyKey,
+      makeNewPost({ coverImageId: coverId })
+    );
+
+    expect(result._unsafeUnwrapErr()).toEqual(IMAGE_SERVICE_UNAVAILABLE);
     expect(deps.postRepo.create).not.toHaveBeenCalled();
   });
 
@@ -416,6 +435,9 @@ describe('changePost', () => {
     await postService.changePost(101, ivanId, { coverImageId: newCoverId });
 
     expect(deps.imageService.getOwnImageBy).toHaveBeenCalledExactlyOnceWith(newCoverId, ivanId);
+    expect(deps.postRepo.update).toHaveBeenCalledExactlyOnceWith(101, {
+      cover: { id: newCoverId, ownerId: ivanId, width: 1600, height: 900 },
+    });
     expect(deps.imageService.deleteImage).toHaveBeenCalledExactlyOnceWith(coverId);
     expect(deps.postRepo.update.mock.invocationCallOrder[0]).toBeLessThan(
       deps.imageService.deleteImage.mock.invocationCallOrder[0]!
@@ -429,6 +451,7 @@ describe('changePost', () => {
 
     await postService.changePost(101, ivanId, { coverImageId: null });
 
+    expect(deps.postRepo.update).toHaveBeenCalledExactlyOnceWith(101, { cover: null });
     expect(deps.imageService.deleteImage).toHaveBeenCalledExactlyOnceWith(coverId);
   });
 
@@ -461,6 +484,19 @@ describe('changePost', () => {
     const result = await postService.changePost(101, ivanId, { coverImageId: newCoverId });
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_IN_USE' });
+    expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
+  });
+
+  test("returns IMAGE_SERVICE_UNAVAILABLE when media-service can't check the new cover, and keeps the old one", async () => {
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () =>
+      ok(makePostForPermissionCheck({ coverImageId: coverId }))
+    );
+    deps.imageService.getOwnImageBy.mockImplementation(async () => err(IMAGE_SERVICE_UNAVAILABLE));
+
+    const result = await postService.changePost(101, ivanId, { coverImageId: newCoverId });
+
+    expect(result._unsafeUnwrapErr()).toEqual(IMAGE_SERVICE_UNAVAILABLE);
+    expect(deps.postRepo.update).not.toHaveBeenCalled();
     expect(deps.imageService.deleteImage).not.toHaveBeenCalled();
   });
 });

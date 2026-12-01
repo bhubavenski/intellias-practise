@@ -508,6 +508,26 @@ describe('NewPostPage', () => {
       await screen.findByText("This book isn't in the catalog. Choose another one.");
     });
 
+    test('notifies that the cover cannot be checked now, and keeps the draft, for IMAGE_SERVICE_UNAVAILABLE', async () => {
+      vi.mocked(publishPost).mockReturnValue(
+        errAsync({
+          code: 'IMAGE_SERVICE_UNAVAILABLE',
+          message: 'The images cannot be checked right now. Try again later.',
+        })
+      );
+      renderNewPostPage();
+      await writeTitleAndBody('Finished Clean Code', 'On names');
+
+      await userEvent.click(publishButton());
+
+      await waitFor(() =>
+        expect(notify.error).toHaveBeenCalledWith(
+          "The cover can't be checked right now. Try again in a minute; what you wrote stays here."
+        )
+      );
+      expect(localStorage.getItem(`post-draft:${SIGNED_IN_USER.id}`)).not.toBeNull();
+    });
+
     test('shows the issues of INVALID_BODY under their fields', async () => {
       vi.mocked(publishPost).mockReturnValue(
         errAsync({

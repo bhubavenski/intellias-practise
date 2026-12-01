@@ -3,7 +3,7 @@ import { repeatedParam } from '../../lib/repeated-param.ts';
 import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
 import { searchQuerySchema } from '../../lib/search-query.ts';
 import { bookAreaSchema, bookKeySchema, type Book, type BookArea } from '../book/index.ts';
-import { imageIdSchema, type Image } from '../image/index.ts';
+import { imageIdSchema, type Image, type OwnedImage } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
 import type { UserWithAvatar } from '../user/index.ts';
 import { VISIBILITIES, type Visibility } from './visibility.ts';
@@ -121,13 +121,16 @@ export type PostDraft = z.output<typeof postDraftSchema>;
 
 export type PostChanges = z.output<typeof postChangesSchema>;
 
-/** A draft's fields as a post stores them: its book by id, and its tags by their ids. */
+/**
+ * A draft's fields as a post stores them: its book by id, its tags by their ids, and its cover with
+ * what the backend's copy of the image keeps.
+ */
 export type PostFields = {
   visibility: Visibility;
   title: string | null;
   summary: string | null;
   body: string;
-  coverImageId: string | null;
+  cover: OwnedImage | null;
   bookId: number | null;
   tagIds: number[];
 };

@@ -1,6 +1,6 @@
 # The API's one address: the gateway sends each request to the service that answers its path. nginx's
-# image fills in the ${...} from the environment when it starts: BACKEND_HOST is the backend's host
-# name, and NGINX_LOCAL_RESOLVERS the DNS server of the container, which
+# image fills in the ${...} from the environment when it starts: BACKEND_HOST and MEDIA_SERVICE_HOST
+# are the services' host names, and NGINX_LOCAL_RESOLVERS the DNS server of the container, which
 # NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it read.
 server {
   listen 3000;
@@ -9,6 +9,7 @@ server {
   # another address, is still found
   resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
   set $backend http://${BACKEND_HOST}:3000;
+  set $media_service http://${MEDIA_SERVICE_HOST}:3000;
 
   # An image may weigh 5 MB, and nginx refuses a body over 1 MB by default; the rest is the
   # multipart wrapping
@@ -24,6 +25,15 @@ server {
   # The paths that only the services call, from inside their network
   location /internal/ {
     return 404;
+  }
+
+  # The images: POST /images uploads one, GET /images/{id} serves it
+  location = /images {
+    proxy_pass $media_service;
+  }
+
+  location /images/ {
+    proxy_pass $media_service;
   }
 
   location / {

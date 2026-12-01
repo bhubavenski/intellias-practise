@@ -166,6 +166,7 @@ function repostErrorMessage(error: CreatePostError | RefreshError | CallError): 
     case 'INVALID_JSON':
     case 'IMAGE_IN_USE':
     case 'UNKNOWN_IMAGE':
+    case 'IMAGE_SERVICE_UNAVAILABLE':
     case 'UNKNOWN_BOOK':
     case 'INTERNAL_ERROR':
       return SOMETHING_WENT_WRONG;

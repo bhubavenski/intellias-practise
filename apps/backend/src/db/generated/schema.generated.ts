@@ -91,11 +91,9 @@ export interface ContentTagXref {
 }
 
 export interface Image {
-  createdAt: Generated<Timestamp>;
   height: number;
   id: string;
   ownerId: number;
-  sizeBytes: number;
   width: number;
 }
 

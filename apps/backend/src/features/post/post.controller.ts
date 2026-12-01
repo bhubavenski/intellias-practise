@@ -86,6 +86,13 @@ function sendPostError(ctx: Context, error: PostError) {
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_BOOK', message: 'The catalog has no such book' };
       return;
+    case 'IMAGE_SERVICE_UNAVAILABLE':
+      ctx.status = 503;
+      ctx.body = {
+        code: 'IMAGE_SERVICE_UNAVAILABLE',
+        message: 'The images cannot be checked right now. Try again later.',
+      };
+      return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled post error', { cause: unhandled });

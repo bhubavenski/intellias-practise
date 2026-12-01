@@ -1,102 +1,45 @@
-import {
-  getCurrentLogger,
-  type ObjectStorage,
-  type StoredObject,
-} from '@library-community/service-lib';
-import { randomUUID } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
-import { err, ok, type Result } from 'neverthrow';
-import {
-  IMAGE_NOT_FOUND,
-  INVALID_IMAGE,
-  UNKNOWN_IMAGE,
-  UNSUPPORTED_IMAGE_TYPE,
-  type ImageNotFound,
-  type InvalidImage,
-  type OwnerNotFound,
-  type UnknownImage,
-  type UnsupportedImageType,
-} from './image.errors.ts';
+import { getCurrentLogger } from '@library-community/service-lib';
+import type { Result } from 'neverthrow';
+import type { ImageClient, ImageServiceUnavailable } from '../image-client/index.ts';
+import type { UnknownImage } from './image.errors.ts';
 import type { createImageRepo } from './image.repo.ts';
-import type { Image, StoredImage } from './image.schemas.ts';
-import { isAcceptedType, objectKeyOf, STORED_TYPE, toStoredImage } from './image.utils.ts';
+import type { OwnedImage } from './image.schemas.ts';
 
-export function createImageService({ imageRepo, objectStorage }: ImageDeps) {
+export function createImageService(deps: ImageDeps) {
   return {
-    /**
-     * Stores the file as a WebP, upright and without its metadata. The type is told by the file's
-     * first bytes, not by what the client says it is.
-     */
-    async uploadImage(
-      ownerId: number,
-      file: Buffer
-    ): Promise<Result<Image, UnsupportedImageType | InvalidImage | OwnerNotFound>> {
-      const detected = await fileTypeFromBuffer(file);
-      if (detected === undefined || !isAcceptedType(detected.mime)) {
-        return err(UNSUPPORTED_IMAGE_TYPE);
-      }
-
-      const processed = await toStoredImage(file);
-      if (processed === undefined) return err(INVALID_IMAGE);
-
-      const image: StoredImage = {
-        id: randomUUID(),
-        ownerId,
-        width: processed.width,
-        height: processed.height,
-        sizeBytes: processed.data.length,
-      };
-      await objectStorage.put(objectKeyOf(image.id), processed.data, STORED_TYPE);
-
-      const created = await imageRepo.create(image);
-      if (created.isErr()) {
-        await objectStorage.delete(objectKeyOf(image.id));
-        return err(created.error);
-      }
-
-      return ok({ id: image.id, width: image.width, height: image.height });
-    },
-
-    /** UNKNOWN_IMAGE also for another user's image, so that its owner isn't revealed. */
-    async getOwnImageBy(id: string, ownerId: number): Promise<Result<Image, UnknownImage>> {
-      const found = await imageRepo.findById(id);
-      const image = found.unwrapOr(undefined);
-      if (image?.ownerId !== ownerId) return err(UNKNOWN_IMAGE);
-
-      return ok({ id: image.id, width: image.width, height: image.height });
+    /** Forwards to imageClient.getOwnImageBy. */
+    async getOwnImageBy(
+      imageId: string,
+      ownerId: number
+    ): Promise<Result<OwnedImage, UnknownImage | ImageServiceUnavailable>> {
+      return deps.imageClient.getOwnImageBy(imageId, ownerId);
     },
 
     /**
-     * Deletes the row, then the file. An image that is still shown, e.g. as a post's cover or a
-     * user's avatar, is kept, and the attempt logged.
+     * Deletes the backend's copy of the image, then the image in media-service. An image that is
+     * still shown, e.g. as a post's cover or a user's avatar, is kept, and the attempt logged. An
+     * image that media-service can't delete now stays in it.
      */
-    async deleteImage(id: string): Promise<void> {
-      const deleted = await imageRepo.delete(id);
+    async deleteImage(imageId: string): Promise<void> {
+      const deleted = await deps.imageRepo.delete(imageId);
       if (deleted.isErr()) {
         const { logger, logContext } = getCurrentLogger();
         logger.warn('An image that is still shown was not deleted', {
           source: { file: 'image.service.ts' },
-          context: { ...logContext, imageId: id },
+          context: { ...logContext, imageId },
         });
         return;
       }
 
-      await objectStorage.delete(objectKeyOf(id));
-    },
-
-    /** Only an image that has a row: a file whose row went with its owner isn't served. */
-    async getImageFileBy(id: string): Promise<Result<StoredObject, ImageNotFound>> {
-      const found = await imageRepo.findById(id);
-      if (found.unwrapOr(undefined) === undefined) return err(IMAGE_NOT_FOUND);
-
-      const file = await objectStorage.get(objectKeyOf(id));
-      return file ? ok(file) : err(IMAGE_NOT_FOUND);
+      // The client logs the failure.
+      await deps.imageClient.deleteImage(imageId);
     },
   };
 }
 
-export type ImageRepo = Pick<ReturnType<typeof createImageRepo>, 'create' | 'findById' | 'delete'>;
-
-export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
+export type ImageDeps = {
+  imageRepo: Pick<ReturnType<typeof createImageRepo>, 'delete'>;
+  imageClient: Pick<ImageClient, 'getOwnImageBy' | 'deleteImage'>;
+};
 
 export type ImageService = ReturnType<typeof createImageService>;

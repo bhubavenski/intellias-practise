@@ -110,6 +110,13 @@ function sendOwnProfileError(ctx: Context, error: OwnProfileError) {
       ctx.status = 422;
       ctx.body = { code: 'UNKNOWN_IMAGE', message: 'The image is not one of your images' };
       return;
+    case 'IMAGE_SERVICE_UNAVAILABLE':
+      ctx.status = 503;
+      ctx.body = {
+        code: 'IMAGE_SERVICE_UNAVAILABLE',
+        message: 'The images cannot be checked right now. Try again later.',
+      };
+      return;
     default: {
       const unhandled: never = error;
       throw new Error('Unhandled profile error', { cause: unhandled });

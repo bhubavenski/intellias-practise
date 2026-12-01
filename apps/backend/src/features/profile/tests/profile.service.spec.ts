@@ -1,5 +1,6 @@
 import { err, ok } from 'neverthrow';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
+import { IMAGE_SERVICE_UNAVAILABLE } from '../../image-client/image-client.errors.ts';
 import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
 import type { Account } from '../../user/index.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
@@ -30,6 +31,8 @@ const links: SocialLinks = {
 };
 const bio = 'I read about software design, and review the books that changed how I write code.';
 const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 800, height: 800 };
+/** The portrait as media-service answers it, with its owner. */
+const ownedPortrait = { ...portrait, ownerId: 1 };
 const shelfPhoto = { id: '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e', width: 2048, height: 683 };
 
 function makeListedUser(id: number, name: string): UserListItem {
@@ -56,7 +59,7 @@ beforeEach(() => {
     },
     tagService: { findOrCreateTags: vi.fn(async () => ok([law, ethics])) },
     imageService: {
-      getOwnImageBy: vi.fn(async () => ok(portrait)),
+      getOwnImageBy: vi.fn(async () => ok(ownedPortrait)),
       deleteImage: vi.fn(async () => {}),
     },
     profileImageRepo: {
@@ -282,13 +285,13 @@ describe('replaceBio', () => {
 
 describe('replaceProfileImage', () => {
   test.each<ProfileImageSlot>(['avatar', 'cover'])(
-    "makes one of the user's images their %s, and returns it",
+    "makes one of the user's images their %s, and returns it without its owner",
     async (slot) => {
       const result = await profileService.replaceProfileImage(1, slot, portrait.id);
 
       expect(result._unsafeUnwrap()).toEqual(portrait);
       expect(deps.imageService.getOwnImageBy).toHaveBeenCalledWith(portrait.id, 1);
-      expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, slot, portrait.id);
+      expect(deps.profileImageRepo.replaceForUser).toHaveBeenCalledWith(1, slot, ownedPortrait);
     }
   );
 
@@ -326,6 +329,15 @@ describe('replaceProfileImage', () => {
     const result = await profileService.replaceProfileImage(1, 'avatar', shelfPhoto.id);
 
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+    expect(deps.profileImageRepo.replaceForUser).not.toHaveBeenCalled();
+  });
+
+  test("returns IMAGE_SERVICE_UNAVAILABLE when media-service can't check the image, without writing", async () => {
+    deps.imageService.getOwnImageBy.mockImplementation(async () => err(IMAGE_SERVICE_UNAVAILABLE));
+
+    const result = await profileService.replaceProfileImage(1, 'avatar', portrait.id);
+
+    expect(result._unsafeUnwrapErr()).toEqual(IMAGE_SERVICE_UNAVAILABLE);
     expect(deps.profileImageRepo.replaceForUser).not.toHaveBeenCalled();
   });
 

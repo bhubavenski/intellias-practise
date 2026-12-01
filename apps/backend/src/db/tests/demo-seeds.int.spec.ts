@@ -1,14 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import { sql } from 'kysely';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../test/app-with-fakes.ts';
 import { insertImageRow } from '../../../test/images-db.ts';
-import {
-  createFakeObjectStorage,
-  type FakeObjectStorage,
-} from '../../../test/fake-object-storage.ts';
 import { db } from '../db.ts';
+import type { CoverStore } from '../demo-data/cover-store.ts';
 import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
@@ -22,12 +20,29 @@ import { upsertAuthors } from '../seeds/authors.ts';
 import { seed as seedBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
 
-let storage: FakeObjectStorage;
+let coverStore: FakeCoverStore;
 
 const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
+/** media-service's covers in memory: the ids of the ones it keeps. */
+function createFakeCoverStore(): FakeCoverStore {
+  const imageIds = new Set<string>();
+
+  return {
+    imageIds,
+    async upload() {
+      const image = { id: randomUUID(), width: 1600, height: 900 };
+      imageIds.add(image.id);
+      return image;
+    },
+    async delete(imageId) {
+      imageIds.delete(imageId);
+    },
+  };
+}
+
 beforeEach(() => {
-  storage = createFakeObjectStorage();
+  coverStore = createFakeCoverStore();
 });
 
 /** The authors that the demo readers follow, from the authors seed's file, without the rest. */
@@ -58,7 +73,7 @@ function findUserByName(name: string) {
 
 async function runDemoSeeds() {
   await seedReaders(db);
-  await seedPosts(db, storage);
+  await seedPosts(db, coverStore);
   await seedCommentsAndLikes(db);
   await seedReviews(db);
 }
@@ -156,7 +171,7 @@ describe('the demo seeds', () => {
         comment: COMMENT_COUNT,
         content_like_xref: DEMO_POST_LIKES.reduce((count, like) => count + like.likedBy.length, 0),
       });
-      expect(storage.objects.size).toBe(COVER_COUNT);
+      expect(coverStore.imageIds.size).toBe(COVER_COUNT);
     });
 
     test('adds the written reviews, and more than 10 reviews without a text by each reader', async () => {
@@ -196,7 +211,7 @@ describe('the demo seeds', () => {
       await runDemoSeeds();
 
       expect(await countAllRows()).toEqual(firstRun);
-      expect(storage.objects.size).toBe(COVER_COUNT);
+      expect(coverStore.imageIds.size).toBe(COVER_COUNT);
     });
 
     test('runs again after a demo reader put an image of their own on their avatar and cover', async () => {
@@ -245,3 +260,5 @@ describe('the demo seeds', () => {
     );
   });
 });
+
+type FakeCoverStore = CoverStore & { imageIds: Set<string> };

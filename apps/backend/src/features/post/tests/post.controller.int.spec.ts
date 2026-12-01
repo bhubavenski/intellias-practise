@@ -3,10 +3,11 @@ import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
-import { makeImageFile } from '../../../../test/images.ts';
+import { createFakeImageClient, type FakeImageClient } from '../../../../test/fake-image-client.ts';
 import { makeRegistration } from '../../../../test/users.ts';
 
 let app: App;
+let imageClient: FakeImageClient;
 let ivan: SignedUp;
 let maria: SignedUp;
 
@@ -19,13 +20,9 @@ function as(user: SignedUp, test: request.Test) {
   return test.set('Authorization', `Bearer ${user.accessToken}`);
 }
 
-async function uploadCover(user: SignedUp): Promise<string> {
-  const response = await as(user, request(app).post('/images')).attach(
-    'image',
-    await makeImageFile(800, 600),
-    'cover.jpg'
-  );
-  return response.body.image.id;
+/** The id of an image of the user's that media-service keeps. */
+function uploadCover(user: SignedUp): string {
+  return imageClient.addUploadedImage(user.id).id;
 }
 
 function publishRequest(user: SignedUp, idempotencyKey: string = randomUUID()) {
@@ -39,14 +36,15 @@ async function publish(user: SignedUp, draft: object) {
 }
 
 beforeEach(async () => {
-  app = createAppWithFakes();
+  imageClient = createFakeImageClient();
+  app = createAppWithFakes(imageClient);
   ivan = await signUp('ivan');
   maria = await signUp('maria');
 });
 
 describe('publishing', () => {
   test('publishes a post with a summary, a body, a cover and tags, which another user reads', async () => {
-    const coverImageId = await uploadCover(ivan);
+    const coverImageId = uploadCover(ivan);
 
     const published = await publish(ivan, {
       title: 'Finished Clean Code',
@@ -71,7 +69,7 @@ describe('publishing', () => {
   });
 
   test("answers 422 UNKNOWN_IMAGE for another user's image as the cover", async () => {
-    const coverImageId = await uploadCover(maria);
+    const coverImageId = uploadCover(maria);
 
     const response = await publishRequest(ivan).send({
       title: 'Notes',
@@ -83,7 +81,7 @@ describe('publishing', () => {
   });
 
   test('answers 409 IMAGE_IN_USE for a cover that another post shows', async () => {
-    const coverImageId = await uploadCover(ivan);
+    const coverImageId = uploadCover(ivan);
     await publish(ivan, { title: 'First', coverImageId });
 
     const response = await publishRequest(ivan).send({
@@ -98,7 +96,7 @@ describe('publishing', () => {
 
 describe('publishing again with the same Idempotency-Key', () => {
   test('answers 201 with the post, not 409 IMAGE_IN_USE, to a repeat with its key and cover, and keeps one post', async () => {
-    const coverImageId = await uploadCover(ivan);
+    const coverImageId = uploadCover(ivan);
     const idempotencyKey = randomUUID();
     const draft = { title: 'Finished Clean Code', coverImageId };
     const first = await publishRequest(ivan, idempotencyKey).send(draft);
@@ -218,9 +216,9 @@ describe('visibility', () => {
 
 describe('editing', () => {
   test('changes the title, summary, body, cover, tags and visibility, and deletes the cover it replaces', async () => {
-    const oldCover = await uploadCover(ivan);
+    const oldCover = uploadCover(ivan);
     const published = await publish(ivan, { title: 'Started Clean Code', coverImageId: oldCover });
-    const newCover = await uploadCover(ivan);
+    const newCover = uploadCover(ivan);
 
     const edited = await as(ivan, request(app).patch(`/posts/${published.id}`)).send({
       title: 'Finished Clean Code',
@@ -242,12 +240,12 @@ describe('editing', () => {
       createdAt: published.createdAt,
     });
     expect(edited.body.post.updatedAt > published.updatedAt).toBe(true);
-    expect((await request(app).get(`/images/${oldCover}`)).status).toBe(404);
-    expect((await request(app).get(`/images/${newCover}`)).status).toBe(200);
+    expect(imageClient.images.has(oldCover)).toBe(false);
+    expect(imageClient.images.has(newCover)).toBe(true);
   });
 
   test('keeps the fields that the edit leaves out, and the cover with them', async () => {
-    const cover = await uploadCover(ivan);
+    const cover = uploadCover(ivan);
     const published = await publish(ivan, {
       title: 'Started Clean Code',
       body: 'Notes on names',
@@ -268,7 +266,7 @@ describe('editing', () => {
       tags: [{ name: 'Refactoring' }],
       visibility: 'followers',
     });
-    expect((await request(app).get(`/images/${cover}`)).status).toBe(200);
+    expect(imageClient.images.has(cover)).toBe(true);
   });
 
   test("answers 403 NOT_POST_AUTHOR to an edit of another user's public post, and keeps it", async () => {
@@ -408,14 +406,14 @@ describe('likes', () => {
 
 describe('deleting', () => {
   test('deletes the post and its cover', async () => {
-    const coverImageId = await uploadCover(ivan);
+    const coverImageId = uploadCover(ivan);
     const published = await publish(ivan, { title: 'Finished Clean Code', coverImageId });
 
     const deleted = await as(ivan, request(app).delete(`/posts/${published.id}`));
 
     expect(deleted.status).toBe(204);
     expect((await as(ivan, request(app).get(`/posts/${published.id}`))).status).toBe(404);
-    expect((await request(app).get(`/images/${coverImageId}`)).status).toBe(404);
+    expect(imageClient.images.has(coverImageId)).toBe(false);
   });
 
   test("answers 403 NOT_POST_AUTHOR to a delete of another user's post, and keeps it", async () => {

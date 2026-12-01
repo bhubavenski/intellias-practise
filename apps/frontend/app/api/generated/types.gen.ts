@@ -697,6 +697,11 @@ export type UnknownImageError = {
     message: string;
 };
 
+export type ImageServiceUnavailableError = {
+    code: 'IMAGE_SERVICE_UNAVAILABLE';
+    message: string;
+};
+
 export type ImageInUseError = {
     code: 'IMAGE_IN_USE';
     message: string;
@@ -1528,6 +1533,12 @@ export type ReplaceAvatarErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * `IMAGE_SERVICE_UNAVAILABLE`: the service that keeps the images didn't answer in time, so
+     * the image couldn't be checked, and nothing was changed. The request may be sent again.
+     *
+     */
+    503: ImageServiceUnavailableError;
 };
 
 export type ReplaceAvatarError = ReplaceAvatarErrors[keyof ReplaceAvatarErrors];
@@ -1575,6 +1586,12 @@ export type ReplaceCoverErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * `IMAGE_SERVICE_UNAVAILABLE`: the service that keeps the images didn't answer in time, so
+     * the image couldn't be checked, and nothing was changed. The request may be sent again.
+     *
+     */
+    503: ImageServiceUnavailableError;
 };
 
 export type ReplaceCoverError = ReplaceCoverErrors[keyof ReplaceCoverErrors];
@@ -1939,6 +1956,12 @@ export type CreatePostErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * `IMAGE_SERVICE_UNAVAILABLE`: the service that keeps the images didn't answer in time, so
+     * the image couldn't be checked, and nothing was changed. The request may be sent again.
+     *
+     */
+    503: ImageServiceUnavailableError;
 };
 
 export type CreatePostError = CreatePostErrors[keyof CreatePostErrors];
@@ -2098,6 +2121,12 @@ export type ChangePostErrors = {
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
     500: InternalError;
+    /**
+     * `IMAGE_SERVICE_UNAVAILABLE`: the service that keeps the images didn't answer in time, so
+     * the image couldn't be checked, and nothing was changed. The request may be sent again.
+     *
+     */
+    503: ImageServiceUnavailableError;
 };
 
 export type ChangePostError = ChangePostErrors[keyof ChangePostErrors];

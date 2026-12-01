@@ -26,6 +26,9 @@ const ConfigSchema = z.object({
 
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
 
+  MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://media-service:3000'),
+  MEDIA_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+
   STORAGE_ENDPOINT: z.url({ protocol: /^https?$/ }).default('http://localhost:9000'),
   STORAGE_ACCESS_KEY: z.string().min(1).default('library-community'),
   STORAGE_SECRET_KEY: z.string(),

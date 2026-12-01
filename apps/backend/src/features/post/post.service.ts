@@ -1,7 +1,8 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toOffsetPage, toPage } from '../../lib/page.ts';
 import type { BookService, UnknownBook } from '../book/index.ts';
-import type { ImageService, UnknownImage } from '../image/index.ts';
+import type { ImageServiceUnavailable } from '../image-client/index.ts';
+import type { ImageService, OwnedImage, UnknownImage } from '../image/index.ts';
 import type { TagService } from '../tag/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { createContentLikeRepo } from './content-like.repo.ts';
@@ -53,18 +54,20 @@ export function createPostService({
       authorId: number,
       idempotencyKey: string,
       draft: NewPost
-    ): Promise<Result<PublishedPost, DraftError | UnknownPost | NotRepostable>> {
+    ): Promise<
+      Result<PublishedPost, DraftError | UnknownPost | NotRepostable | ImageServiceUnavailable>
+    > {
       return safeTry(async function* () {
         const publishedBefore = await findPublishedPost(authorId, idempotencyKey);
         if (publishedBefore) return ok({ post: publishedBefore, isReplayed: true });
 
         const repostOfId =
           draft.repostOfId === null ? null : yield* await findOriginal(draft.repostOfId, authorId);
-        yield* await checkCover(draft.coverImageId, authorId);
+        const cover = yield* await findCover(draft.coverImageId, authorId);
         const bookId = yield* await findBookId(draft.bookKey);
         const tags = yield* await tagService.findOrCreateTags(draft.tags);
 
-        const postFields = fieldsOf(draft, tags, bookId);
+        const postFields = fieldsOf(draft, tags, bookId, cover);
         const created = await postRepo.create({
           authorId,
           ...postFields,
@@ -103,7 +106,12 @@ export function createPostService({
       postId: number,
       editorId: number,
       changes: PostChanges
-    ): Promise<Result<Post, PostNotFound | NotPostAuthor | MissingTitle | DraftError>> {
+    ): Promise<
+      Result<
+        Post,
+        PostNotFound | NotPostAuthor | MissingTitle | DraftError | ImageServiceUnavailable
+      >
+    > {
       return safeTry(async function* () {
         const postBeforeEdit = yield* await findChangeable(postId, editorId);
         if (changes.title === null && !postBeforeEdit.isRepost) return err(MISSING_TITLE);
@@ -289,14 +297,12 @@ export function createPostService({
   }
 
   /** A cover is one of the author's own images. */
-  async function checkCover(
+  async function findCover(
     coverImageId: string | null,
     authorId: number
-  ): Promise<Result<void, UnknownImage>> {
-    if (coverImageId === null) return ok(undefined);
-
-    const image = await imageService.getOwnImageBy(coverImageId, authorId);
-    return image.map(() => undefined);
+  ): Promise<Result<OwnedImage | null, UnknownImage | ImageServiceUnavailable>> {
+    if (coverImageId === null) return ok(null);
+    return imageService.getOwnImageBy(coverImageId, authorId);
   }
 
   /**
@@ -320,11 +326,11 @@ export function createPostService({
     return isRepostable ? ok(originalId) : err(NOT_REPOSTABLE);
   }
 
-  /** The changes as a post stores them: its book by id, and its tags by their ids. */
+  /** The changes as a post stores them: its book by id, its tags by their ids, and its cover. */
   async function findFieldChanges(
     changes: PostChanges,
     editorId: number
-  ): Promise<Result<Partial<PostFields>, DraftError>> {
+  ): Promise<Result<Partial<PostFields>, DraftError | ImageServiceUnavailable>> {
     return safeTry(async function* () {
       const fieldChanges: Partial<PostFields> = {};
       if (changes.visibility !== undefined) fieldChanges.visibility = changes.visibility;
@@ -332,8 +338,7 @@ export function createPostService({
       if (changes.summary !== undefined) fieldChanges.summary = changes.summary;
       if (changes.body !== undefined) fieldChanges.body = changes.body;
       if (changes.coverImageId !== undefined) {
-        yield* await checkCover(changes.coverImageId, editorId);
-        fieldChanges.coverImageId = changes.coverImageId;
+        fieldChanges.cover = yield* await findCover(changes.coverImageId, editorId);
       }
       if (changes.bookKey !== undefined) {
         fieldChanges.bookId = yield* await findBookId(changes.bookKey);

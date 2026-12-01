@@ -3,13 +3,28 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { profileImageRepo, userRepo } from '../../../../test/repos.ts';
-import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
+import { db } from '../../../db/db.ts';
+import type { OwnedImage } from '../../image/index.ts';
+import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 
 let userId: number;
 
 beforeEach(async () => {
   userId = (await userRepo.create(makeNewUser('ivan')))._unsafeUnwrap().id;
 });
+
+/** An image that media-service keeps, and that the backend has no copy of yet. */
+function makeUncopiedImage(ownerId: number): OwnedImage {
+  return { id: randomUUID(), ownerId, width: 400, height: 400 };
+}
+
+function findImageRow(imageId: string) {
+  return db
+    .selectFrom('image')
+    .select(['id', 'ownerId', 'width', 'height'])
+    .where('id', '=', imageId)
+    .executeTakeFirst();
+}
 
 describe('findByUser', () => {
   test('returns null for the avatar and the cover of a user without them', async () => {
@@ -21,8 +36,8 @@ describe('findByUser', () => {
   test('returns the avatar and the cover with their sizes', async () => {
     const avatar = await insertImageRow(userId);
     const cover = await insertImageRow(userId);
-    await profileImageRepo.replaceForUser(userId, 'avatar', avatar.id);
-    await profileImageRepo.replaceForUser(userId, 'cover', cover.id);
+    await profileImageRepo.replaceForUser(userId, 'avatar', avatar);
+    await profileImageRepo.replaceForUser(userId, 'cover', cover);
 
     const result = await profileImageRepo.findByUser(userId);
 
@@ -43,7 +58,7 @@ describe('replaceForUser', () => {
   test('returns a null replacedImageId for the first image', async () => {
     const avatar = await insertImageRow(userId);
 
-    const result = await profileImageRepo.replaceForUser(userId, 'avatar', avatar.id);
+    const result = await profileImageRepo.replaceForUser(userId, 'avatar', avatar);
 
     expect(result._unsafeUnwrap()).toEqual({ replacedImageId: null });
   });
@@ -54,10 +69,10 @@ describe('replaceForUser', () => {
       insertImageRow(userId),
       insertImageRow(userId),
     ]);
-    await profileImageRepo.replaceForUser(userId, 'avatar', oldAvatar.id);
-    await profileImageRepo.replaceForUser(userId, 'cover', cover.id);
+    await profileImageRepo.replaceForUser(userId, 'avatar', oldAvatar);
+    await profileImageRepo.replaceForUser(userId, 'cover', cover);
 
-    const result = await profileImageRepo.replaceForUser(userId, 'avatar', newAvatar.id);
+    const result = await profileImageRepo.replaceForUser(userId, 'avatar', newAvatar);
 
     expect(result._unsafeUnwrap()).toEqual({ replacedImageId: oldAvatar.id });
     const images = (await profileImageRepo.findByUser(userId))._unsafeUnwrap();
@@ -67,7 +82,7 @@ describe('replaceForUser', () => {
 
   test('removes the image for a null id', async () => {
     const cover = await insertImageRow(userId);
-    await profileImageRepo.replaceForUser(userId, 'cover', cover.id);
+    await profileImageRepo.replaceForUser(userId, 'cover', cover);
 
     const result = await profileImageRepo.replaceForUser(userId, 'cover', null);
 
@@ -81,13 +96,22 @@ describe('replaceForUser', () => {
     expect(result._unsafeUnwrap()).toBeUndefined();
   });
 
-  test('returns UNKNOWN_IMAGE for an id that no image has, and keeps the avatar', async () => {
-    const avatar = await insertImageRow(userId);
-    await profileImageRepo.replaceForUser(userId, 'avatar', avatar.id);
+  test('creates the copy of an image that the backend has none of, with the avatar', async () => {
+    const avatar = makeUncopiedImage(userId);
 
-    const result = await profileImageRepo.replaceForUser(userId, 'avatar', randomUUID());
+    await profileImageRepo.replaceForUser(userId, 'avatar', avatar);
 
-    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_IMAGE);
-    expect((await profileImageRepo.findByUser(userId))._unsafeUnwrap()?.avatar?.id).toBe(avatar.id);
+    const images = (await profileImageRepo.findByUser(userId))._unsafeUnwrap();
+    expect(images?.avatar).toEqual({ id: avatar.id, width: 400, height: 400 });
+    expect(await findImageRow(avatar.id)).toEqual(avatar);
+  });
+
+  test('returns USER_NOT_FOUND for an image of a user that does not exist, and creates no copy', async () => {
+    const avatar = makeUncopiedImage(userId + 1);
+
+    const result = await profileImageRepo.replaceForUser(userId + 1, 'avatar', avatar);
+
+    expect(result._unsafeUnwrapErr()).toEqual(USER_NOT_FOUND);
+    expect(await findImageRow(avatar.id)).toBeUndefined();
   });
 });

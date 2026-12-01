@@ -160,6 +160,25 @@ describe('ProfileAvatar', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  test('tells the user to try again later when saving the avatar answers IMAGE_SERVICE_UNAVAILABLE', async () => {
+    vi.mocked(saveProfileImage).mockReturnValue(
+      errAsync({
+        code: 'IMAGE_SERVICE_UNAVAILABLE',
+        message: 'The images cannot be checked right now. Try again later.',
+      })
+    );
+    const { onSaved } = renderProfileAvatar();
+
+    await pickAndCropAvatar();
+
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+        "The picture can't be saved right now. Try again in a minute."
+      )
+    );
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
   test("shows that the server can't be reached when the network fails", async () => {
     vi.mocked(uploadImageFile).mockReturnValue(errAsync({ type: 'NETWORK_ERROR' }));
     renderProfileAvatar();

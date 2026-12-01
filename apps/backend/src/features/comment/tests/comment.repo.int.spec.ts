@@ -21,7 +21,7 @@ beforeEach(async () => {
       title: 'Finished Clean Code',
       summary: null,
       body: '',
-      coverImageId: null,
+      cover: null,
       bookId: null,
       tagIds: [],
     })

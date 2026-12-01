@@ -136,6 +136,7 @@ describe('POST /posts', () => {
     { error: 'IMAGE_IN_USE', status: 409, code: 'IMAGE_IN_USE' },
     { error: 'USER_NOT_FOUND', status: 401, code: 'INVALID_ACCESS_TOKEN' },
     { error: 'UNKNOWN_BOOK', status: 422, code: 'UNKNOWN_BOOK' },
+    { error: 'IMAGE_SERVICE_UNAVAILABLE', status: 503, code: 'IMAGE_SERVICE_UNAVAILABLE' },
   ] as const)(
     'answers $status $code when the service returns $error',
     async ({ error, status, code }) => {
@@ -250,6 +251,22 @@ describe('PATCH /posts/:id', () => {
     expect(response.body).toEqual({
       code: 'NOT_POST_AUTHOR',
       message: 'Only the author may change the post',
+    });
+  });
+
+  test("answers 503 IMAGE_SERVICE_UNAVAILABLE when media-service can't check the new cover", async () => {
+    postService.changePost.mockImplementation(async () =>
+      err({ type: 'IMAGE_SERVICE_UNAVAILABLE' })
+    );
+
+    const response = await asIvan(request(app).patch('/posts/101')).send({
+      coverImageId: '7d3c1e2a-1b4f-4c8e-9a6d-5e2f3b4c5d6e',
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({
+      code: 'IMAGE_SERVICE_UNAVAILABLE',
+      message: 'The images cannot be checked right now. Try again later.',
     });
   });
 });

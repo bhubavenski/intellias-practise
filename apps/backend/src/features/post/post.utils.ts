@@ -2,7 +2,7 @@ import { expressionBuilder, sql } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
 import type { BookArea } from '../book/book-area.ts';
 import { toBook, type Book } from '../book/book.schemas.ts';
-import { imageFromJoin } from '../image/image.schemas.ts';
+import { imageFromJoin, type OwnedImage } from '../image/image.schemas.ts';
 import type { Tag } from '../tag/index.ts';
 import type { FeedPeriod, Post, PostDraft, PostFields, PostType } from './post.schemas.ts';
 import type { Visibility } from './visibility.ts';
@@ -36,13 +36,18 @@ export function periodStart(period: FeedPeriod, end: Date): Date | undefined {
   }
 }
 
-export function fieldsOf(draft: PostDraft, tags: Tag[], bookId: number | null): PostFields {
+export function fieldsOf(
+  draft: PostDraft,
+  tags: Tag[],
+  bookId: number | null,
+  cover: OwnedImage | null
+): PostFields {
   return {
     visibility: draft.visibility,
     title: draft.title,
     summary: draft.summary,
     body: draft.body,
-    coverImageId: draft.coverImageId,
+    cover,
     bookId,
     tagIds: tags.map((tag) => tag.id),
   };

@@ -474,6 +474,17 @@ describe.each<ProfileImageSlot>(['avatar', 'cover'])('PUT /me/%s', (slot) => {
     });
   });
 
+  test("answers 503 IMAGE_SERVICE_UNAVAILABLE when media-service can't check the image", async () => {
+    profileService.replaceProfileImage.mockImplementation(async () =>
+      err({ type: 'IMAGE_SERVICE_UNAVAILABLE' })
+    );
+
+    const response = await putProfileImage({ imageId: portrait.id });
+
+    expect(response.status).toBe(503);
+    expect(response.body.code).toBe('IMAGE_SERVICE_UNAVAILABLE');
+  });
+
   test('answers 401 INVALID_ACCESS_TOKEN for a valid access token whose user no longer exists', async () => {
     profileService.replaceProfileImage.mockImplementation(async () =>
       err({ type: 'USER_NOT_FOUND' })

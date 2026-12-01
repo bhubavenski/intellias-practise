@@ -1,8 +1,9 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
 import { toOffsetPage } from '../../lib/page.ts';
 import type { Author } from '../author/index.ts';
+import type { ImageServiceUnavailable } from '../image-client/index.ts';
 import type { UnknownImage } from '../image/image.errors.ts';
-import type { Image, ImageService } from '../image/index.ts';
+import type { Image, ImageService, OwnedImage } from '../image/index.ts';
 import type { Tag, TagService } from '../tag/index.ts';
 import type { User, UserService } from '../user/index.ts';
 import { USER_NOT_FOUND, type UserNotFound } from '../user/user.errors.ts';
@@ -192,13 +193,13 @@ export function createProfileService({
       userId: number,
       slot: ProfileImageSlot,
       imageId: string | null
-    ): Promise<Result<Image | null, UserNotFound | UnknownImage>> {
+    ): Promise<Result<Image | null, UserNotFound | UnknownImage | ImageServiceUnavailable>> {
       return safeTry(async function* () {
         yield* await userService.getUserBy(userId);
-        let image: Image | null = null;
+        let image: OwnedImage | null = null;
         if (imageId !== null) image = yield* await imageService.getOwnImageBy(imageId, userId);
 
-        const replaced = yield* await profileImageRepo.replaceForUser(userId, slot, imageId);
+        const replaced = yield* await profileImageRepo.replaceForUser(userId, slot, image);
         // The user was deleted after the check.
         if (replaced === undefined) return err(USER_NOT_FOUND);
 
@@ -207,7 +208,8 @@ export function createProfileService({
           await imageService.deleteImage(replacedImageId);
         }
 
-        return ok(image);
+        if (image === null) return ok(null);
+        return ok({ id: image.id, width: image.width, height: image.height });
       });
     },
   };

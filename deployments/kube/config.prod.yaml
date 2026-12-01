@@ -280,8 +280,9 @@ spec:
       image: nginx:1.29-alpine
       env:
         - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: 'true' }
-        # Пълното име: resolver-ът на nginx не допълва кратките имена като `backend`
+        # Пълните имена: resolver-ът на nginx не допълва кратките имена като `backend`
         - { name: BACKEND_HOST, value: 'backend.default.svc.cluster.local' }
+        - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
       ports:
         - containerPort: 3000
       volumeMounts:

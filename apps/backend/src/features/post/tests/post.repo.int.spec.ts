@@ -5,8 +5,8 @@ import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { insertImageRow } from '../../../../test/images-db.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import { db } from '../../../db/db.ts';
+import type { OwnedImage } from '../../image/index.ts';
 import type { Tag } from '../../tag/index.ts';
-import { UNKNOWN_IMAGE } from '../../image/image.errors.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import {
   IDEMPOTENCY_KEY_TAKEN,
@@ -40,7 +40,7 @@ function makeFields(overrides: Partial<PostFields> = {}): PostFields {
     title: 'Finished Clean Code',
     summary: 'On names',
     body: 'The chapter on names changed how I review code.',
-    coverImageId: null,
+    cover: null,
     bookId: null,
     tagIds: [],
     ...overrides,
@@ -59,6 +59,19 @@ async function createPost(authorId: number, overrides: Partial<PostFields> = {})
   return (await postRepo.create({ authorId, ...makeFields(overrides) }))._unsafeUnwrap();
 }
 
+/** An image that media-service keeps, and that the backend has no copy of yet. */
+function makeUncopiedImage(ownerId: number): OwnedImage {
+  return { id: randomUUID(), ownerId, width: 1600, height: 900 };
+}
+
+function findImageRow(imageId: string) {
+  return db
+    .selectFrom('image')
+    .select(['id', 'ownerId', 'width', 'height'])
+    .where('id', '=', imageId)
+    .executeTakeFirst();
+}
+
 async function findPosts(...args: Parameters<typeof postRepo.findPosts>) {
   return (await postRepo.findPosts(...args))._unsafeUnwrap();
 }
@@ -75,7 +88,7 @@ describe('create, then findPosts', () => {
   test('stores the post with its author, cover and tags in their order', async () => {
     const cover = await insertImageRow(ivanId);
 
-    const id = await createPost(ivanId, { coverImageId: cover.id, tagIds: [ethics.id, law.id] });
+    const id = await createPost(ivanId, { cover, tagIds: [ethics.id, law.id] });
 
     expect(await findPosts({ viewerId: ivanId, postIds: [id] })).toEqual([
       {
@@ -138,25 +151,37 @@ describe('create, then findPosts', () => {
 
   test('returns IMAGE_IN_USE for another post’s cover, and writes nothing', async () => {
     const cover = await insertImageRow(ivanId);
-    await createPost(ivanId, { coverImageId: cover.id });
+    await createPost(ivanId, { cover });
 
-    const result = await postRepo.create({
-      authorId: ivanId,
-      ...makeFields({ coverImageId: cover.id }),
-    });
+    const result = await postRepo.create({ authorId: ivanId, ...makeFields({ cover }) });
 
     expect(result._unsafeUnwrapErr()).toEqual(IMAGE_IN_USE);
     expect(await countRows('content')).toBe(1);
   });
 
-  test('returns UNKNOWN_IMAGE for a cover that no image has, and writes nothing', async () => {
+  test('creates the copy of a cover that the backend has none of, with the post', async () => {
+    const cover = makeUncopiedImage(ivanId);
+
+    const id = await createPost(ivanId, { cover });
+
+    const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
+    expect(post?.coverImage).toEqual({ id: cover.id, width: 1600, height: 900 });
+    expect(await findImageRow(cover.id)).toEqual(cover);
+  });
+
+  test('creates no copy of the cover when the post is not created', async () => {
+    const cover = makeUncopiedImage(ivanId);
+    const originalId = await createPost(ivanId);
+    await postRepo.delete(originalId);
+
     const result = await postRepo.create({
       authorId: ivanId,
-      ...makeFields({ coverImageId: randomUUID() }),
+      ...makeFields({ cover }),
+      repostOfId: originalId,
     });
 
-    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_IMAGE);
-    expect(await countRows('content')).toBe(0);
+    expect(result._unsafeUnwrapErr()).toEqual(NOT_REPOSTABLE);
+    expect(await findImageRow(cover.id)).toBeUndefined();
   });
 
   test('returns NOT_REPOSTABLE for a repost of a post that is gone, and writes nothing', async () => {
@@ -421,7 +446,7 @@ describe('update', () => {
       title: 'Halfway through',
       summary: null,
       body: '',
-      coverImageId: cover.id,
+      cover,
       bookId: null,
       tagIds: [ethics.id],
     });
@@ -466,12 +491,23 @@ describe('update', () => {
     expect(after!.updatedAt.getTime()).toBeGreaterThan(before!.updatedAt.getTime());
   });
 
+  test('creates the copy of a new cover that the backend has none of, with the change', async () => {
+    const id = await createPost(ivanId);
+    const cover = makeUncopiedImage(ivanId);
+
+    await postRepo.update(id, { cover });
+
+    const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
+    expect(post?.coverImage).toEqual({ id: cover.id, width: 1600, height: 900 });
+    expect(await findImageRow(cover.id)).toEqual(cover);
+  });
+
   test('returns IMAGE_IN_USE for another post’s cover, and keeps the post', async () => {
     const cover = await insertImageRow(ivanId);
-    await createPost(ivanId, { coverImageId: cover.id });
+    await createPost(ivanId, { cover });
     const id = await createPost(ivanId, { title: 'Before' });
 
-    const result = await postRepo.update(id, { title: 'After', coverImageId: cover.id });
+    const result = await postRepo.update(id, { title: 'After', cover });
 
     const [post] = await findPosts({ viewerId: ivanId, postIds: [id] });
     expect(result._unsafeUnwrapErr()).toEqual(IMAGE_IN_USE);
@@ -486,7 +522,7 @@ describe('findPostForPermissionCheck', () => {
     const id = (
       await postRepo.create({
         authorId: ivanId,
-        ...makeFields({ visibility: 'private', coverImageId: cover.id }),
+        ...makeFields({ visibility: 'private', cover }),
         repostOfId: originalId,
       })
     )._unsafeUnwrap();

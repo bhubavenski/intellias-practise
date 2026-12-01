@@ -45,6 +45,10 @@ export function publishFeedback(error: PublishFailure): PublishFeedback {
       return notification(
         'Your session has ended. Log out and log in again to publish; what you wrote stays here.'
       );
+    case 'IMAGE_SERVICE_UNAVAILABLE':
+      return notification(
+        "The cover can't be checked right now. Try again in a minute; what you wrote stays here."
+      );
     case 'MISSING_IMAGE':
     case 'INVALID_HEADERS':
     case 'IMAGE_IN_USE':

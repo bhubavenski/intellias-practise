@@ -1,179 +1,74 @@
-import { err, ok } from 'neverthrow';
-import sharp from 'sharp';
+import { err, errAsync, ok, okAsync } from 'neverthrow';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
-import {
-  createFakeObjectStorage,
-  type FakeObjectStorage,
-} from '../../../../test/fake-object-storage.ts';
-import { makeImageFile, makePhotoWithExif, makeSidewaysPhoto } from '../../../../test/images.ts';
-import { IMAGE_STILL_SHOWN, OWNER_NOT_FOUND } from '../image.errors.ts';
-import type { StoredImage } from '../image.schemas.ts';
-import { createImageService, type ImageRepo, type ImageService } from '../image.service.ts';
+import { IMAGE_SERVICE_UNAVAILABLE } from '../../image-client/image-client.errors.ts';
+import { IMAGE_STILL_SHOWN, UNKNOWN_IMAGE } from '../image.errors.ts';
+import type { OwnedImage } from '../image.schemas.ts';
+import { createImageService, type ImageDeps, type ImageService } from '../image.service.ts';
 
-const ownerId = 7;
+const image: OwnedImage = {
+  id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01',
+  ownerId: 7,
+  width: 1600,
+  height: 900,
+};
 
-let imageRepo: Mocked<ImageRepo>;
-let objectStorage: FakeObjectStorage;
+let deps: {
+  imageRepo: Mocked<ImageDeps['imageRepo']>;
+  imageClient: Mocked<ImageDeps['imageClient']>;
+};
 let imageService: ImageService;
 
 beforeEach(() => {
-  imageRepo = {
-    create: vi.fn(async () => ok(undefined)),
-    findById: vi.fn(),
-    delete: vi.fn(async () => ok(undefined)),
+  deps = {
+    imageRepo: { delete: vi.fn(async () => ok(undefined)) },
+    imageClient: {
+      getOwnImageBy: vi.fn(() => okAsync(image)),
+      deleteImage: vi.fn(() => okAsync(undefined)),
+    },
   };
-  objectStorage = createFakeObjectStorage();
-  imageService = createImageService({ imageRepo, objectStorage });
-});
-
-/** The file stored for the image that the upload answered. */
-async function storedFileOf(id: string) {
-  const stored = objectStorage.objects.get(`${id}.webp`);
-  if (stored === undefined) throw new Error(`Nothing is stored for ${id}`);
-  return { ...stored, metadata: await sharp(stored.body).metadata() };
-}
-
-describe('uploadImage', () => {
-  test.each(['jpeg', 'png', 'webp'] as const)(
-    'stores a %s as a WebP of the same size, and saves its row',
-    async (format) => {
-      const result = await imageService.uploadImage(ownerId, await makeImageFile(400, 300, format));
-
-      const image = result._unsafeUnwrap();
-      const stored = await storedFileOf(image.id);
-      expect(image).toEqual({ id: expect.any(String), width: 400, height: 300 });
-      expect(stored.contentType).toBe('image/webp');
-      expect(stored.metadata).toMatchObject({ format: 'webp', width: 400, height: 300 });
-      expect(imageRepo.create).toHaveBeenCalledExactlyOnceWith<[StoredImage]>({
-        id: image.id,
-        ownerId,
-        width: 400,
-        height: 300,
-        sizeBytes: stored.body.length,
-      });
-    }
-  );
-
-  test('shrinks an image to 2048 pixels on its longer side, keeping its proportions', async () => {
-    const result = await imageService.uploadImage(ownerId, await makeImageFile(4096, 1024));
-
-    expect(result._unsafeUnwrap()).toMatchObject({ width: 2048, height: 512 });
-  });
-
-  test('turns a photo upright by its EXIF orientation', async () => {
-    const result = await imageService.uploadImage(ownerId, await makeSidewaysPhoto(400, 300));
-
-    expect(result._unsafeUnwrap()).toMatchObject({ width: 300, height: 400 });
-  });
-
-  test("drops the file's EXIF metadata", async () => {
-    const result = await imageService.uploadImage(ownerId, await makePhotoWithExif());
-
-    const stored = await storedFileOf(result._unsafeUnwrap().id);
-    expect(stored.metadata.exif).toBeUndefined();
-  });
-
-  test.each([
-    { file: () => makeImageFile(40, 30, 'gif'), what: 'a GIF' },
-    { file: async () => Buffer.from('%PDF-1.7 not an image'), what: 'a PDF' },
-    { file: async () => Buffer.from('plain text'), what: 'a file of no known type' },
-  ])('returns UNSUPPORTED_IMAGE_TYPE for $what, and stores nothing', async ({ file }) => {
-    const result = await imageService.uploadImage(ownerId, await file());
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNSUPPORTED_IMAGE_TYPE' });
-    expect(objectStorage.objects.size).toBe(0);
-    expect(imageRepo.create).not.toHaveBeenCalled();
-  });
-
-  test('returns INVALID_IMAGE for a JPEG cut short, and stores nothing', async () => {
-    const jpeg = await makeImageFile(400, 300);
-
-    const result = await imageService.uploadImage(ownerId, jpeg.subarray(0, 200));
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'INVALID_IMAGE' });
-    expect(objectStorage.objects.size).toBe(0);
-  });
-
-  test('returns OWNER_NOT_FOUND for a deleted owner, and deletes the stored file', async () => {
-    imageRepo.create.mockImplementation(async () => err(OWNER_NOT_FOUND));
-
-    const result = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'OWNER_NOT_FOUND' });
-    expect(objectStorage.objects.size).toBe(0);
-  });
+  imageService = createImageService(deps);
 });
 
 describe('getOwnImageBy', () => {
-  test("returns the owner's image without its owner and size in bytes", async () => {
-    const row = { id: 'image-id', ownerId, width: 40, height: 30, sizeBytes: 100 };
-    imageRepo.findById.mockImplementation(async () => ok(row));
+  test("answers media-service's image of the owner", async () => {
+    const result = await imageService.getOwnImageBy(image.id, 7);
 
-    const result = await imageService.getOwnImageBy('image-id', ownerId);
-
-    expect(result._unsafeUnwrap()).toEqual({ id: 'image-id', width: 40, height: 30 });
+    expect(result._unsafeUnwrap()).toEqual(image);
+    expect(deps.imageClient.getOwnImageBy).toHaveBeenCalledExactlyOnceWith(image.id, 7);
   });
 
-  test("returns UNKNOWN_IMAGE for another user's image", async () => {
-    const row = { id: 'image-id', ownerId: ownerId + 1, width: 40, height: 30, sizeBytes: 100 };
-    imageRepo.findById.mockImplementation(async () => ok(row));
+  test('returns UNKNOWN_IMAGE when media-service has no such image of the owner', async () => {
+    deps.imageClient.getOwnImageBy.mockImplementation(() => errAsync(UNKNOWN_IMAGE));
 
-    const result = await imageService.getOwnImageBy('image-id', ownerId);
+    const result = await imageService.getOwnImageBy(image.id, 8);
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
-  });
-
-  test('returns UNKNOWN_IMAGE for an id nobody has', async () => {
-    imageRepo.findById.mockImplementation(async () => ok(undefined));
-
-    const result = await imageService.getOwnImageBy('image-id', ownerId);
-
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'UNKNOWN_IMAGE' });
+    expect(result._unsafeUnwrapErr()).toEqual(UNKNOWN_IMAGE);
   });
 });
 
 describe('deleteImage', () => {
-  test('deletes the row and the stored file', async () => {
-    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-    const { id } = uploaded._unsafeUnwrap();
+  test("deletes the backend's copy, then the image in media-service", async () => {
+    await imageService.deleteImage(image.id);
 
-    await imageService.deleteImage(id);
-
-    expect(imageRepo.delete).toHaveBeenCalledExactlyOnceWith(id);
-    expect(objectStorage.objects.size).toBe(0);
-  });
-
-  test('keeps the stored file of an image that is still shown', async () => {
-    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-    imageRepo.delete.mockImplementation(async () => err(IMAGE_STILL_SHOWN));
-
-    await imageService.deleteImage(uploaded._unsafeUnwrap().id);
-
-    expect(objectStorage.objects.size).toBe(1);
-  });
-});
-
-describe('getImageFileBy', () => {
-  test('returns the stored file of an image that has a row', async () => {
-    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-    const { id } = uploaded._unsafeUnwrap();
-    imageRepo.findById.mockImplementation(async () =>
-      ok({ id, ownerId, width: 40, height: 30, sizeBytes: 100 })
+    expect(deps.imageRepo.delete).toHaveBeenCalledExactlyOnceWith(image.id);
+    expect(deps.imageClient.deleteImage).toHaveBeenCalledExactlyOnceWith(image.id);
+    expect(deps.imageRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+      deps.imageClient.deleteImage.mock.invocationCallOrder[0]!
     );
-
-    const result = await imageService.getImageFileBy(id);
-
-    expect(result._unsafeUnwrap()).toMatchObject({ contentType: 'image/webp' });
   });
 
-  test('returns IMAGE_NOT_FOUND for a file whose row is gone, without reading it', async () => {
-    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
-    imageRepo.findById.mockImplementation(async () => ok(undefined));
-    const get = vi.spyOn(objectStorage, 'get');
+  test('keeps an image that is still shown, without asking media-service to delete it', async () => {
+    deps.imageRepo.delete.mockImplementation(async () => err(IMAGE_STILL_SHOWN));
 
-    const result = await imageService.getImageFileBy(uploaded._unsafeUnwrap().id);
+    await imageService.deleteImage(image.id);
 
-    expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_NOT_FOUND' });
-    expect(get).not.toHaveBeenCalled();
+    expect(deps.imageClient.deleteImage).not.toHaveBeenCalled();
+  });
+
+  test('resolves when media-service is unavailable, with the copy deleted', async () => {
+    deps.imageClient.deleteImage.mockImplementation(() => errAsync(IMAGE_SERVICE_UNAVAILABLE));
+
+    await expect(imageService.deleteImage(image.id)).resolves.toBeUndefined();
+    expect(deps.imageRepo.delete).toHaveBeenCalledExactlyOnceWith(image.id);
   });
 });

@@ -1,9 +1,6 @@
-import type { ObjectStorage } from '@library-community/service-lib';
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import type { Kysely } from 'kysely';
-import { objectKeyOf, STORED_TYPE, toStoredImage } from '../../features/image/image.utils.ts';
-import { objectStorage } from '../../storage.ts';
+import { createMediaServiceCoverStore, type CoverStore } from '../demo-data/cover-store.ts';
 import {
   findDemoPosts,
   findDemoReaderIds,
@@ -17,17 +14,16 @@ import type { DB } from '../generated/schema.generated.ts';
 const COVERS_DIRECTORY = new URL('../demo-data/covers/', import.meta.url);
 
 export async function seed(db: Kysely<DB>): Promise<void> {
-  await objectStorage.ensureBucket();
-  await seedPosts(db, objectStorage);
+  await seedPosts(db, createMediaServiceCoverStore());
 }
 
 /**
  * Replaces the demo readers' posts, reposts and covers. Their likes and comments go with them, so
  * the comments seed runs after this one.
  */
-export async function seedPosts(db: Kysely<DB>, storage: ObjectStorage): Promise<void> {
+export async function seedPosts(db: Kysely<DB>, coverStore: CoverStore): Promise<void> {
   const readerIds = await findDemoReaderIds(db);
-  await deleteDemoContent(db, storage, [...readerIds.values()]);
+  await deleteDemoContent(db, coverStore, [...readerIds.values()]);
 
   const bookIds = await findBookIds(db);
   const tagIds = await findTagIds(db);
@@ -35,7 +31,7 @@ export async function seedPosts(db: Kysely<DB>, storage: ObjectStorage): Promise
   for (const post of DEMO_POSTS) {
     const authorId = idOf(readerIds, post.author, 'reader');
     const createdAt = hoursAgo(post.daysAgo * 24);
-    const coverImageId = post.cover ? await storeCover(db, storage, authorId, post.cover) : null;
+    const coverImageId = post.cover ? await uploadCover(db, coverStore, authorId, post.cover) : null;
     const bookId = post.bookKey === null ? null : idOf(bookIds, post.bookKey, 'book');
 
     const contentId = await insertContent(db, {
@@ -92,13 +88,16 @@ export async function seedPosts(db: Kysely<DB>, storage: ObjectStorage): Promise
   }
 }
 
-/** The posts first, so that no post still shows a cover when the covers are deleted. */
-async function deleteDemoContent(db: Kysely<DB>, storage: ObjectStorage, userIds: number[]) {
+/**
+ * The posts first, so that no post still shows a cover when the covers are deleted. The images that
+ * a reader uploaded but nothing showed are only in media-service, and stay.
+ */
+async function deleteDemoContent(db: Kysely<DB>, coverStore: CoverStore, userIds: number[]) {
   await db.deleteFrom('content').where('authorId', 'in', userIds).execute();
 
   const images = await db.selectFrom('image').select('id').where('ownerId', 'in', userIds).execute();
   await db.deleteFrom('image').where('ownerId', 'in', userIds).execute();
-  for (const { id } of images) await storage.delete(objectKeyOf(id));
+  for (const image of images) await coverStore.delete(image.id);
 }
 
 async function insertContent(db: Kysely<DB>, content: NewContent): Promise<number> {
@@ -110,27 +109,16 @@ async function insertContent(db: Kysely<DB>, content: NewContent): Promise<numbe
   return row.id;
 }
 
-/**
- * Stores the photo as the upload stores an image: re-encoded as a WebP under its id, with its row.
- * The image repo isn't used, since the seeds run as TypeScript without compiling it.
- */
-async function storeCover(db: Kysely<DB>, storage: ObjectStorage, ownerId: number, cover: string) {
-  const id = randomUUID();
-  const image = await toStoredImage(await fs.readFile(new URL(cover, COVERS_DIRECTORY)));
-  if (image === undefined) throw new Error(`Could not decode the cover "${cover}"`);
+/** Uploads the photo as its author would, and creates the backend's copy that the post points to. */
+async function uploadCover(db: Kysely<DB>, coverStore: CoverStore, ownerId: number, cover: string) {
+  const file = await fs.readFile(new URL(cover, COVERS_DIRECTORY));
+  const image = await coverStore.upload(ownerId, file, cover);
 
-  await storage.put(objectKeyOf(id), image.data, STORED_TYPE);
   await db
     .insertInto('image')
-    .values({
-      id,
-      ownerId,
-      width: image.width,
-      height: image.height,
-      sizeBytes: image.data.length,
-    })
+    .values({ id: image.id, ownerId, width: image.width, height: image.height })
     .execute();
-  return id;
+  return image.id;
 }
 
 async function findBookIds(db: Kysely<DB>): Promise<Map<string, number>> {
