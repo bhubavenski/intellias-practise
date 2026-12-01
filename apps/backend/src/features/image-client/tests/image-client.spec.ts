@@ -16,6 +16,15 @@ let answerNextRequest: (req: IncomingMessage, res: ServerResponse) => void;
 let receivedRequests: IncomingMessage[];
 let imageClient: ImageClient;
 
+/** A port that a server just let go of, so that nothing listens on it. */
+async function findClosedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 function answerJson(status: number, body: object) {
   answerNextRequest = (_req, res) => {
     res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
@@ -79,7 +88,7 @@ describe('getOwnImageBy', () => {
 
   test('returns IMAGE_SERVICE_UNAVAILABLE when nothing listens at the address', async () => {
     const unreachableClient = createImageClient({
-      baseUrl: 'http://127.0.0.1:9',
+      baseUrl: `http://127.0.0.1:${await findClosedPort()}`,
       timeoutMs: TIMEOUT_MS,
     });
 
