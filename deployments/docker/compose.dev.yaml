@@ -190,6 +190,7 @@ services:
       - DB_USERNAME=postgres
       - APP_PORT=3000
       - STORAGE_ENDPOINT=http://storage-test:9000
+      - REDIS_URL=redis://redis-test:6379
     secrets:
       - source: test_db_password
         target: db_password
@@ -209,6 +210,8 @@ services:
       db-test:
         condition: service_healthy
       storage-test:
+        condition: service_healthy
+      redis-test:
         condition: service_healthy
 
   db-test:

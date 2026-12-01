@@ -199,6 +199,8 @@ spec:
         - { name: DB_USERNAME, value: 'postgres' }
         - { name: APP_PORT, value: '3000' }
         - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
+        # Опашката на събитията, от която услугата научава кои читатели backend-ът е изтрил
+        - { name: REDIS_URL, value: 'redis://redis:6379' }
         - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
       volumeMounts: &media-secrets-mount
         - { name: secrets, mountPath: /run/secrets, readOnly: true }

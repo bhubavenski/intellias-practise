@@ -27,3 +27,26 @@ test('deletes an image', async () => {
 
   expect((await imageRepo.findById(image.id))._unsafeUnwrap()).toBeUndefined();
 });
+
+test("finds the ids of an owner's images, and of no other owner's", async () => {
+  const first = makeStoredImage(7);
+  const second = makeStoredImage(7);
+  await imageRepo.create(first);
+  await imageRepo.create(second);
+  await imageRepo.create(makeStoredImage(8));
+
+  const imageIds = (await imageRepo.findIdsByOwner(7))._unsafeUnwrap();
+
+  expect(imageIds.sort()).toEqual([first.id, second.id].sort());
+});
+
+test("deletes an owner's images, and keeps another owner's", async () => {
+  const othersImage = makeStoredImage(8);
+  await imageRepo.create(makeStoredImage(7));
+  await imageRepo.create(othersImage);
+
+  await imageRepo.deleteByOwner(7);
+
+  expect((await imageRepo.findIdsByOwner(7))._unsafeUnwrap()).toEqual([]);
+  expect((await imageRepo.findById(othersImage.id))._unsafeUnwrap()).toEqual(othersImage);
+});

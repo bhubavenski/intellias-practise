@@ -75,6 +75,17 @@ export function createImageService(deps: ImageDeps) {
       await deps.objectStorage.delete(objectKeyOf(imageId));
     },
 
+    /**
+     * Deletes the files of the owner's images, then their rows. An owner without images, e.g. when
+     * the same deletion comes again, changes nothing. When a file's deletion fails, the rows stay,
+     * so that a retry finds the files again.
+     */
+    async deleteImagesOf(ownerId: number): Promise<void> {
+      const imageIds = (await deps.imageRepo.findIdsByOwner(ownerId)).unwrapOr([]);
+      for (const imageId of imageIds) await deps.objectStorage.delete(objectKeyOf(imageId));
+      await deps.imageRepo.deleteByOwner(ownerId);
+    },
+
     /** Only an image that has a row: a file whose row is gone isn't served. */
     async getImageFileBy(imageId: string): Promise<Result<StoredObject, ImageNotFound>> {
       const found = await deps.imageRepo.findById(imageId);
@@ -86,7 +97,10 @@ export function createImageService(deps: ImageDeps) {
   };
 }
 
-export type ImageRepo = Pick<ReturnType<typeof createImageRepo>, 'create' | 'findById' | 'delete'>;
+export type ImageRepo = Pick<
+  ReturnType<typeof createImageRepo>,
+  'create' | 'findById' | 'delete' | 'findIdsByOwner' | 'deleteByOwner'
+>;
 
 export type ImageDeps = { imageRepo: ImageRepo; objectStorage: ObjectStorage };
 

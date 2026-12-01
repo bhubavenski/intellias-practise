@@ -24,6 +24,8 @@ const ConfigSchema = z.object({
   STORAGE_ACCESS_KEY: z.string().min(1).default('library-community'),
   STORAGE_SECRET_KEY: z.string(),
   STORAGE_BUCKET: z.string().min(3).default('images'),
+
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
 });
 
 /**

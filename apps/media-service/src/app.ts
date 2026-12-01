@@ -1,10 +1,14 @@
-import { logger } from '@library-community/service-lib';
+import { EVENTS_QUEUE, logger } from '@library-community/service-lib';
+import { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { findPendingMigrations } from './db/pending-migrations.ts';
+import { createImageRepo } from './features/image/image.repo.ts';
+import { createImageService } from './features/image/image.service.ts';
+import { createImageWorker } from './features/image/image.worker.ts';
 import { objectStorage } from './storage.ts';
 
 logger.info('[app] starting');
@@ -12,6 +16,7 @@ logger.info('[app] starting');
 await setupDbConnection();
 await checkPendingMigrations();
 await setupObjectStorage();
+const imageWorker = startImageWorker();
 setupServer();
 
 /** Checks the connection at startup; the pool alone would only connect on the first request. */
@@ -45,6 +50,20 @@ async function setupObjectStorage() {
   }
 }
 
+/**
+ * Deletes the images of the users that the backend deletes, as the events queue tells. The service
+ * starts also while Redis is down: the worker connects when Redis comes back, and reads the events
+ * that waited.
+ */
+function startImageWorker() {
+  // A worker waits on Redis without a time limit, which BullMQ needs this option for.
+  const connection = new Redis(CONFIG.REDIS_URL, { maxRetriesPerRequest: null });
+  const imageService = createImageService({ imageRepo: createImageRepo(db), objectStorage });
+  const worker = createImageWorker(imageService, { connection });
+  logger.info('[events] worker started', { queue: EVENTS_QUEUE });
+  return { worker, connection };
+}
+
 function setupServer() {
   const app = createApp();
 
@@ -68,6 +87,9 @@ function setupServer() {
     server.close(async () => {
       logger.info('[http] server closed, port released');
       try {
+        await imageWorker.worker.close();
+        await imageWorker.connection.quit();
+        logger.info('[events] worker closed');
         await db.destroy();
         logger.info('[db] connections closed');
       } finally {

@@ -48,6 +48,7 @@ describe('loadConfig', () => {
       STORAGE_ACCESS_KEY: 'library-community',
       STORAGE_SECRET_KEY: 'storage-s3cret',
       STORAGE_BUCKET: 'images',
+      REDIS_URL: 'redis://localhost:6379',
     });
   });
 
@@ -74,6 +75,7 @@ describe('loadConfig', () => {
   test.each([
     ['STORAGE_ENDPOINT', 'storage:9000'],
     ['STORAGE_BUCKET', 'ab'],
+    ['REDIS_URL', 'localhost:6379'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfigWith({ [name]: value })).toThrow();
   });

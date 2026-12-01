@@ -74,6 +74,8 @@ services:
       - DB_USERNAME=postgres
       - APP_PORT=3000
       - STORAGE_ENDPOINT=http://storage:9000
+      # The events queue, from which it learns of the users that the backend deletes
+      - REDIS_URL=redis://redis:6379
     # The tokens' public key only: the service checks the backend's tokens and can't issue them
     secrets:
       - db_password
@@ -83,6 +85,8 @@ services:
       db:
         condition: service_healthy
       storage:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:

@@ -20,6 +20,8 @@ beforeEach(() => {
     create: vi.fn(async () => ok(undefined)),
     findById: vi.fn(),
     delete: vi.fn(async () => ok(undefined)),
+    findIdsByOwner: vi.fn(async () => ok([])),
+    deleteByOwner: vi.fn(async () => ok(undefined)),
   };
   objectStorage = createFakeObjectStorage();
   imageService = createImageService({ imageRepo, objectStorage });
@@ -144,6 +146,37 @@ describe('deleteImage', () => {
 
   test('fails nothing for an image that does not exist', async () => {
     await expect(imageService.deleteImage('missing-image-id')).resolves.toBeUndefined();
+  });
+});
+
+describe('deleteImagesOf', () => {
+  async function uploadSmallImage() {
+    const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
+    return uploaded._unsafeUnwrap();
+  }
+
+  test("deletes the files of the owner's images, then their rows", async () => {
+    const first = await uploadSmallImage();
+    const second = await uploadSmallImage();
+    imageRepo.findIdsByOwner.mockImplementation(async () => ok([first.id, second.id]));
+    const deleteFile = vi.spyOn(objectStorage, 'delete');
+
+    await imageService.deleteImagesOf(ownerId);
+
+    expect(objectStorage.objects.size).toBe(0);
+    expect(imageRepo.deleteByOwner).toHaveBeenCalledExactlyOnceWith(ownerId);
+    expect(deleteFile.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      imageRepo.deleteByOwner.mock.invocationCallOrder[0]!
+    );
+  });
+
+  test("keeps the rows when a file can't be deleted, so that a retry finds the files", async () => {
+    const imageId = '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01';
+    imageRepo.findIdsByOwner.mockImplementation(async () => ok([imageId]));
+    vi.spyOn(objectStorage, 'delete').mockRejectedValue(new Error('MinIO is down'));
+
+    await expect(imageService.deleteImagesOf(ownerId)).rejects.toThrow('MinIO is down');
+    expect(imageRepo.deleteByOwner).not.toHaveBeenCalled();
   });
 });
 

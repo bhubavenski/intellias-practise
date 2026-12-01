@@ -19,6 +19,7 @@ beforeEach(() => {
     uploadImage: vi.fn(async () => ok(image)),
     getOwnImageBy: vi.fn(),
     deleteImage: vi.fn(),
+    deleteImagesOf: vi.fn(),
     getImageFileBy: vi.fn(async () =>
       ok({ body: Readable.from(Buffer.from('webp bytes')), contentType: 'image/webp', size: 10 })
     ),

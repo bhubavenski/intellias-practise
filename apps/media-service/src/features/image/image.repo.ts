@@ -36,5 +36,28 @@ export function createImageRepo(db: Kysely<DB>) {
         { errorHandlers: {} }
       );
     },
+
+    findIdsByOwner(ownerId: number) {
+      return run(
+        async () => {
+          const rows = await db
+            .selectFrom('image')
+            .select('id')
+            .where('ownerId', '=', ownerId)
+            .execute();
+          return rows.map((row) => row.id);
+        },
+        { errorHandlers: {} }
+      );
+    },
+
+    deleteByOwner(ownerId: number) {
+      return run(
+        async () => {
+          await db.deleteFrom('image').where('ownerId', '=', ownerId).execute();
+        },
+        { errorHandlers: {} }
+      );
+    },
   };
 }
