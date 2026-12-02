@@ -285,7 +285,7 @@ Kubernetes пуска само миграциите, както при друг�
 ## Проверка за всяка стъпка
 
 Всяка стъпка минава следните проверки:
-- `docker compose run --rm backend-test`, от стъпка `4` и `docker compose run --rm media-service-test`, а от стъпка `7` и `docker compose run --rm catalog-service-test`;
+- `docker compose run --rm core-service-test`, от стъпка `4` и `docker compose run --rm media-service-test`, а от стъпка `7` и `docker compose run --rm catalog-service-test`;
 - `pnpm check` от корена на репото;
 - `npm run build` и `node dist/src/app.js` с тестова база, за всяка услуга;
 - `docker compose up --build`, после `docker compose run --rm e2e`;
