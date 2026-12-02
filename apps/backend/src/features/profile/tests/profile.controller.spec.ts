@@ -54,6 +54,7 @@ beforeEach(() => {
   profileService = {
     getProfileBy: vi.fn(async () => ok(profile)),
     getUsersBy: vi.fn(async () => ok({ users: [listedUser], nextOffset: null })),
+    getUsersWithInterestsBy: vi.fn(),
     replaceInterests: vi.fn(async () => ok(interests)),
     replaceFollowedAuthors: vi.fn(async () => ok(followedAuthors)),
     replaceSocialLinks: vi.fn(async (_, replaced) => ok(replaced)),

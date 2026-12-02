@@ -1,0 +1,277 @@
+openapi: 3.1.0
+info:
+  title: Library Community API, the backend's internal routes
+  version: 0.1.0
+  description: |
+    The routes that the other services call on the backend, inside their own network. They take no
+    token: the gateway answers 404 to every path under `/internal/`, so a browser never reaches
+    them. This file isn't joined into the contract that the frontend reads.
+servers:
+  - url: http://backend:3000
+    description: The backend, from the other services in Docker Compose or Kubernetes
+tags:
+  - name: internal-users
+    description: The users as the other services copy them
+  - name: internal-tags
+    description: The tags that the other services' data points to
+  - name: internal-copies
+    description: The backend's copies of the books and the authors of catalog-service
+paths:
+  /internal/users:
+    get:
+      tags: [internal-users]
+      operationId: getUsersWithInterests
+      summary: Get users by id or by name
+      description: |
+        Answers the users whose id or name is given, by name, each with their avatar and the tag
+        ids of their interests, in the order the user chose them. A user that doesn't exist is left
+        out, and neither ids nor names answer no users. catalog-service asks it for the reviewer it
+        copies and for the interests that its recommendations match.
+      security: []
+      parameters:
+        - name: userId
+          in: query
+          description: Repeat it for several users, up to 100.
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              type: integer
+              minimum: 1
+          style: form
+          explode: true
+          examples:
+            twoReaders:
+              value: [7, 8]
+        - name: name
+          in: query
+          description: Repeat it for several users, up to 100.
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              type: string
+              minLength: 1
+          style: form
+          explode: true
+          examples:
+            reader:
+              value: ['ivan']
+      responses:
+        '200':
+          description: The users that exist.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserWithInterests'
+        '400':
+          description: '`INVALID_QUERY`: an id isn''t a positive integer, or there are over 100.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidQueryError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/tags:
+    post:
+      tags: [internal-tags]
+      operationId: findOrCreateTags
+      summary: Find or create tags by name
+      description: |
+        Answers the tag of each name, in the names' order, and creates the tags of the names that
+        match none. Names that are equal once trimmed, lowercased and with their runs of whitespace
+        collapsed are one tag, which is answered once, with its name as it was first written.
+        catalog-service sends the topics of its books.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [names]
+              properties:
+                names:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: string
+                    minLength: 1
+                    maxLength: 50
+                  examples: [['React', 'Machine learning']]
+      responses:
+        '200':
+          description: The tags of the names.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tag'
+        '400':
+          description: '`INVALID_BODY`: there are no names or over 1000, or a name is too long.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidBodyError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/books:
+    put:
+      tags: [internal-copies]
+      operationId: saveBookCopies
+      summary: Save books in the backend's copy
+      description: |
+        Adds the books whose id the copy doesn't have, and updates the others. catalog-service's
+        seed sends its books, with the catalog's ids, which the posts point to.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [books]
+              properties:
+                books:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/CopiedBook'
+      responses:
+        '204':
+          description: The copy has the books.
+        '400':
+          description: '`INVALID_BODY`: a book lacks a field, or there are none or over 1000.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidBodyError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /internal/authors:
+    put:
+      tags: [internal-copies]
+      operationId: saveAuthorCopies
+      summary: Save authors in the backend's copy
+      description: |
+        Adds the authors whose id the copy doesn't have, and updates the others. catalog-service's
+        seed sends its authors, with the catalog's ids, which the users follow.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [authors]
+              properties:
+                authors:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/Author'
+      responses:
+        '204':
+          description: The copy has the authors.
+        '400':
+          description: '`INVALID_BODY`: an author lacks a field, or there are none or over 1000.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidBodyError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  responses:
+    InternalError:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/InternalError'
+
+  schemas:
+    Image:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/Image'
+
+    Tag:
+      $ref: './openapi.yaml#/components/schemas/Tag'
+
+    Author:
+      $ref: './openapi.yaml#/components/schemas/Author'
+
+    BookArea:
+      $ref: './openapi.yaml#/components/schemas/BookArea'
+
+    InvalidBodyError:
+      $ref: './openapi.yaml#/components/schemas/InvalidBodyError'
+
+    InvalidQueryError:
+      $ref: './openapi.yaml#/components/schemas/InvalidQueryError'
+
+    UserWithInterests:
+      type: object
+      required: [id, name, avatar, interestTagIds]
+      properties:
+        id:
+          type: integer
+          examples: [7]
+        name:
+          type: string
+          examples: ['ivan']
+        avatar:
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+        interestTagIds:
+          type: array
+          description: The tags of the user's interests, in the order the user chose them.
+          items:
+            type: integer
+          examples: [[3, 1]]
+
+    CopiedBook:
+      type: object
+      description: A book of catalog-service, with the catalog's id.
+      required: [id, openLibraryKey, title, authorNames, firstPublishYear, coverId, area]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          examples: [12]
+        openLibraryKey:
+          type: string
+          pattern: '^OL[0-9]+W$'
+          examples: ['OL17618370W']
+        title:
+          type: string
+          minLength: 1
+          examples: ['Clean Code']
+        authorNames:
+          type: array
+          items:
+            type: string
+          examples: [['Robert C. Martin']]
+        firstPublishYear:
+          type: [integer, 'null']
+          examples: [2008]
+        coverId:
+          type: [integer, 'null']
+          description: The cover's id at Open Library's cover service.
+          examples: [8065615]
+        area:
+          $ref: '#/components/schemas/BookArea'

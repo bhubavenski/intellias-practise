@@ -6,9 +6,11 @@ import type { Tag } from '../tag/index.ts';
 import { BOOK_AREAS, type BookArea } from './book-area.ts';
 import {
   REVIEW_SCALES,
+  searchTextOf,
   type BookFilters,
   type BookOrder,
   type CatalogBook,
+  type CopiedBook,
   type RatingSummary,
   type ScoreRange,
 } from './book.schemas.ts';
@@ -36,6 +38,30 @@ export function createBookRepo(db: Kysely<DB>) {
   const { run } = createRepoHelpers('book');
 
   return {
+    /** Adds the books whose id is new, and updates the others. */
+    saveCopies(books: CopiedBook[]) {
+      return run(
+        async () => {
+          await db
+            .insertInto('book')
+            .values(books.map((book) => ({ ...book, searchText: searchTextOf(book) })))
+            .onConflict((conflict) =>
+              conflict.column('id').doUpdateSet((eb) => ({
+                openLibraryKey: eb.ref('excluded.openLibraryKey'),
+                title: eb.ref('excluded.title'),
+                authorNames: eb.ref('excluded.authorNames'),
+                firstPublishYear: eb.ref('excluded.firstPublishYear'),
+                coverId: eb.ref('excluded.coverId'),
+                area: eb.ref('excluded.area'),
+                searchText: eb.ref('excluded.searchText'),
+              }))
+            )
+            .execute();
+        },
+        { errorHandlers: {} }
+      );
+    },
+
     findIdByKey(openLibraryKey: string) {
       return run(
         async () => {

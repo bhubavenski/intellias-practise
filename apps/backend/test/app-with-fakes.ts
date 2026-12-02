@@ -26,6 +26,7 @@ import {
   userFollowRepo,
   userRepo,
   userSearchRepo,
+  userWithInterestsRepo,
 } from './repos.ts';
 
 /**
@@ -50,6 +51,7 @@ export function createAppWithFakes(imageClient: ImageClient = createFakeImageCli
     userFollowRepo,
     postCountRepo,
     userSearchRepo,
+    userWithInterestsRepo,
   });
   const postService = createPostService({
     postRepo,

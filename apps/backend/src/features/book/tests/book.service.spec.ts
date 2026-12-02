@@ -56,6 +56,7 @@ beforeEach(() => {
       findRatingSummary: vi.fn(async () => ok(ratingSummary)),
       recommend: vi.fn(async () => ok([listedCleanCode])),
       findTagsAmongInterests: vi.fn(async () => ok(new Map([[3, [testing]]]))),
+      saveCopies: vi.fn(async () => ok(undefined)),
     },
     bookReviewRepo: {
       save: vi.fn(async () => ok(9)),

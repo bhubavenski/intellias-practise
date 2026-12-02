@@ -16,6 +16,7 @@ beforeEach(() => {
   authorRepo = {
     search: vi.fn(async () => ok([evans])),
     findByKey: vi.fn(async () => ok(evans)),
+    saveCopies: vi.fn(async () => ok(undefined)),
   };
   authorService = createAuthorService(authorRepo);
 });

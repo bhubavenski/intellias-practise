@@ -90,6 +90,7 @@ beforeEach(() => {
     },
     postCountRepo: { findByUser: vi.fn(async () => ok({ postCount: 8, likeCount: 140 })) },
     userSearchRepo: { search: vi.fn(async () => ok([])) },
+    userWithInterestsRepo: { findBy: vi.fn(async () => ok([])) },
   };
   profileService = createProfileService(deps);
 });

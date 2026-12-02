@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { authorKeySchema, type Author } from '../author/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';
-import type { User } from '../user/index.ts';
+import type { User, UserWithAvatar } from '../user/index.ts';
 
 const LINK_MAX_LENGTH = 300;
 
@@ -90,6 +90,14 @@ export const userSearchQuerySchema = z
     return { search, offset, limit };
   });
 
+/** The query string of `GET /internal/users`: the users' ids, their names, or both. */
+export const userLookupQuerySchema = z
+  .object({
+    userId: repeatedParam(rowIdParamSchema).pipe(z.array(z.number()).max(100)),
+    name: repeatedParam(z.string().min(1)).pipe(z.array(z.string()).max(100)),
+  })
+  .transform(({ userId, name }) => ({ userIds: userId, names: name }));
+
 export const followingQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -141,6 +149,11 @@ export type UserSearch = {
 export type UserSearchPage = z.output<typeof userSearchQuerySchema>;
 
 export type FollowingPage = z.output<typeof followingQuerySchema>;
+
+export type UserLookup = z.output<typeof userLookupQuerySchema>;
+
+/** A user as the other services copy them: the name, the avatar and the interests' tag ids. */
+export type UserWithInterests = UserWithAvatar & { interestTagIds: number[] };
 
 export type FollowedUser = Pick<Profile, 'user' | 'avatar'>;
 

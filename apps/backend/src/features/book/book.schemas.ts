@@ -1,4 +1,9 @@
-import { repeatedParam, rowIdParamSchema, searchQuerySchema } from '@library-community/service-lib';
+import {
+  repeatedParam,
+  rowIdParamSchema,
+  rowIdSchema,
+  searchQuerySchema,
+} from '@library-community/service-lib';
 import { z } from 'zod';
 import type { Tag } from '../tag/index.ts';
 import type { UserWithAvatar } from '../user/index.ts';
@@ -62,6 +67,24 @@ export const bookListQuerySchema = bookFiltersSchema
 export const reviewPageQuerySchema = z.object({
   before: rowIdParamSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+/** The books that catalog-service sends for the backend's copy, with the catalog's ids. */
+export const copiedBooksSchema = z.object({
+  books: z
+    .array(
+      z.object({
+        id: rowIdSchema,
+        openLibraryKey: bookKeySchema,
+        title: z.string().min(1),
+        authorNames: z.array(z.string()),
+        firstPublishYear: z.number().int().nullable(),
+        coverId: z.number().int().nullable(),
+        area: bookAreaSchema,
+      })
+    )
+    .min(1)
+    .max(1000),
 });
 
 export const recommendationsQuerySchema = z.object({
@@ -165,6 +188,9 @@ export type BookDetails = Book & {
 };
 
 export type BookRecommendation = { book: BookListItem; matchingTags: Tag[] };
+
+/** A book of the catalog with its id, as the backend's copy stores it. */
+export type CopiedBook = CatalogBook & { id: number };
 
 /** A book as the book table stores it. */
 export type CatalogBook = {

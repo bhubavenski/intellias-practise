@@ -15,12 +15,14 @@ import {
 } from './features/auth/auth.service.ts';
 import { createRefreshTokenRepo } from './features/auth/refresh-token.repo.ts';
 import { createAuthorRouter } from './features/author/author.controller.ts';
+import { createInternalAuthorRouter } from './features/author/internal-author.controller.ts';
 import {
   createAuthorRepo,
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
 import { createBookRouter } from './features/book/book.controller.ts';
+import { createInternalBookRouter } from './features/book/internal-book.controller.ts';
 import {
   createBookRepo,
   createBookReviewRepo,
@@ -51,6 +53,7 @@ import {
 } from './features/post/index.ts';
 import { createBioRepo } from './features/profile/bio.repo.ts';
 import { createFollowedAuthorRepo } from './features/profile/followed-author.repo.ts';
+import { createInternalUserRouter } from './features/profile/internal-user.controller.ts';
 import { createInterestRepo } from './features/profile/interest.repo.ts';
 import { createPostCountRepo } from './features/profile/post-count.repo.ts';
 import { createProfileImageRepo } from './features/profile/profile-image.repo.ts';
@@ -62,11 +65,13 @@ import {
 import { createSocialLinkRepo } from './features/profile/social-link.repo.ts';
 import { createUserFollowRepo } from './features/profile/user-follow.repo.ts';
 import { createUserSearchRepo } from './features/profile/user-search.repo.ts';
+import { createUserWithInterestsRepo } from './features/profile/user-with-interests.repo.ts';
 import {
   createTagRepo,
   createTagService,
   type TagService,
 } from './features/tag/index.ts';
+import { createInternalTagRouter } from './features/tag/internal-tag.controller.ts';
 import { createTagRouter } from './features/tag/tag.controller.ts';
 import {
   createUserRepo,
@@ -116,6 +121,7 @@ const defaultDeps: Deps = {
     userFollowRepo: createUserFollowRepo(db),
     postCountRepo: createPostCountRepo(db),
     userSearchRepo: createUserSearchRepo(db),
+    userWithInterestsRepo: createUserWithInterestsRepo(db),
   }),
   tagService,
   authorService: createAuthorService(createAuthorRepo(db)),
@@ -164,16 +170,20 @@ export function createApp(
   app.use(
     createProfileRouter(dependencies.profileService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
+  app.use(createInternalUserRouter(dependencies.profileService).routes());
 
   app.use(createTagRouter(dependencies.tagService).routes());
+  app.use(createInternalTagRouter(dependencies.tagService).routes());
 
   app.use(
     createAuthorRouter(dependencies.authorService, CONFIG.JWT_PUBLIC_KEY).routes()
   );
+  app.use(createInternalAuthorRouter(dependencies.authorService).routes());
 
   app.use(createPostRouter(dependencies.postService, CONFIG.JWT_PUBLIC_KEY).routes());
 
   app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_PUBLIC_KEY).routes());
+  app.use(createInternalBookRouter(dependencies.bookService).routes());
 
   app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_PUBLIC_KEY).routes());
 

@@ -14,4 +14,9 @@ export const tagNameSchema = z
   .transform(cleanTagName)
   .pipe(z.string().min(1, TAG_NAME_LENGTH).max(50, TAG_NAME_LENGTH));
 
+/** The names of the tags that another service needs, which are found or created. */
+export const tagNamesSchema = z.object({
+  names: z.array(tagNameSchema).min(1).max(1000),
+});
+
 export type Tag = Pick<Selectable<DbTag>, 'id' | 'name'>;

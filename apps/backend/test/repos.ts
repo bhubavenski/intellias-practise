@@ -17,6 +17,7 @@ import { createProfileImageRepo } from '../src/features/profile/profile-image.re
 import { createSocialLinkRepo } from '../src/features/profile/social-link.repo.ts';
 import { createUserFollowRepo } from '../src/features/profile/user-follow.repo.ts';
 import { createUserSearchRepo } from '../src/features/profile/user-search.repo.ts';
+import { createUserWithInterestsRepo } from '../src/features/profile/user-with-interests.repo.ts';
 import { createTagRepo } from '../src/features/tag/tag.repo.ts';
 import { createUserRepo } from '../src/features/user/user.repo.ts';
 
@@ -39,5 +40,6 @@ export const profileImageRepo = createProfileImageRepo(db);
 export const socialLinkRepo = createSocialLinkRepo(db);
 export const userFollowRepo = createUserFollowRepo(db);
 export const userSearchRepo = createUserSearchRepo(db);
+export const userWithInterestsRepo = createUserWithInterestsRepo(db);
 export const tagRepo = createTagRepo(db);
 export const userRepo = createUserRepo(db);

@@ -8,6 +8,26 @@ export function createAuthorRepo(db: Kysely<DB>) {
   const { run } = createRepoHelpers('author');
 
   return {
+    /** Adds the authors whose id is new, and updates the others. */
+    saveCopies(authors: Author[]) {
+      return run(
+        async () => {
+          await db
+            .insertInto('author')
+            .values(authors)
+            .onConflict((conflict) =>
+              conflict.column('id').doUpdateSet((eb) => ({
+                name: eb.ref('excluded.name'),
+                openLibraryKey: eb.ref('excluded.openLibraryKey'),
+                topWork: eb.ref('excluded.topWork'),
+              }))
+            )
+            .execute();
+        },
+        { errorHandlers: {} }
+      );
+    },
+
     /**
      * `query` is trimmed, lowercased and has its runs of whitespace collapsed. An author matches
      * when their name contains the query in any case, or when pg_trgm finds the query close to a

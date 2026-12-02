@@ -26,11 +26,14 @@ import type {
   ProfileImageSlot,
   SocialLinks,
   UserList,
+  UserLookup,
   UserSearchPage,
+  UserWithInterests,
 } from './profile.schemas.ts';
 import type { createSocialLinkRepo } from './social-link.repo.ts';
 import type { createUserFollowRepo } from './user-follow.repo.ts';
 import type { createUserSearchRepo } from './user-search.repo.ts';
+import type { createUserWithInterestsRepo } from './user-with-interests.repo.ts';
 
 export function createProfileService({
   userService,
@@ -44,6 +47,7 @@ export function createProfileService({
   userFollowRepo,
   postCountRepo,
   userSearchRepo,
+  userWithInterestsRepo,
 }: ProfileDeps) {
   return {
     /** The email is shown when the user made it public, or to the user themself. */
@@ -92,6 +96,13 @@ export function createProfileService({
 
         return ok({ users: page.items, nextOffset: page.nextOffset });
       });
+    },
+
+    /** Forwards to userWithInterestsRepo.findBy. */
+    async getUsersWithInterestsBy(
+      lookup: UserLookup
+    ): Promise<Result<UserWithInterests[], never>> {
+      return userWithInterestsRepo.findBy(lookup);
     },
 
     /**
@@ -236,6 +247,7 @@ export type ProfileDeps = {
   >;
   postCountRepo: Pick<ReturnType<typeof createPostCountRepo>, 'findByUser'>;
   userSearchRepo: Pick<ReturnType<typeof createUserSearchRepo>, 'search'>;
+  userWithInterestsRepo: Pick<ReturnType<typeof createUserWithInterestsRepo>, 'findBy'>;
 };
 
 export type ProfileService = ReturnType<typeof createProfileService>;

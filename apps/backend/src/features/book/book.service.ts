@@ -18,6 +18,7 @@ import {
   type BookRecommendation,
   type BookReview,
   type BookReviewDraft,
+  type CopiedBook,
 } from './book.schemas.ts';
 import { toBookListItem } from './book.utils.ts';
 
@@ -67,6 +68,11 @@ export function createBookService({ bookRepo, bookReviewRepo }: BookDeps) {
           myReview: (yield* myReview) ?? null,
         });
       });
+    },
+
+    /** Forwards to bookRepo.saveCopies. */
+    async saveBookCopies(books: CopiedBook[]): Promise<Result<void, never>> {
+      return bookRepo.saveCopies(books);
     },
 
     /** The id of the catalog's book with the key, for a content that's about it. */
@@ -154,6 +160,7 @@ export type BookDeps = {
     | 'findRatingSummary'
     | 'recommend'
     | 'findTagsAmongInterests'
+    | 'saveCopies'
   >;
   bookReviewRepo: Pick<
     ReturnType<typeof createBookReviewRepo>,

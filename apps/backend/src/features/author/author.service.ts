@@ -10,6 +10,11 @@ export function createAuthorService(authorRepo: AuthorRepo) {
       return authorRepo.search(approximateName, limit);
     },
 
+    /** Forwards to authorRepo.saveCopies. */
+    async saveAuthorCopies(authors: Author[]): Promise<Result<void, never>> {
+      return authorRepo.saveCopies(authors);
+    },
+
     async getAuthorBy(openLibraryKey: string): Promise<Result<Author, AuthorNotFound>> {
       const found = await authorRepo.findByKey(openLibraryKey);
       return found.andThen((author) => (author ? ok(author) : err(AUTHOR_NOT_FOUND)));
@@ -17,6 +22,9 @@ export function createAuthorService(authorRepo: AuthorRepo) {
   };
 }
 
-export type AuthorRepo = Pick<ReturnType<typeof createAuthorRepo>, 'search' | 'findByKey'>;
+export type AuthorRepo = Pick<
+  ReturnType<typeof createAuthorRepo>,
+  'search' | 'findByKey' | 'saveCopies'
+>;
 
 export type AuthorService = ReturnType<typeof createAuthorService>;

@@ -23,6 +23,7 @@ beforeEach(() => {
   authorService = {
     getAuthorsBy: vi.fn(async () => ok(authors)),
     getAuthorBy: vi.fn(async () => ok(martin)),
+    saveAuthorCopies: vi.fn(),
   };
   app = createApp({ authorService }).callback();
 });

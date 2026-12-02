@@ -44,6 +44,7 @@ beforeEach(() => {
     countBooks: vi.fn(async () => ok({ areas: [], tags: [] })),
     getBookBy: vi.fn(),
     getBookIdBy: vi.fn(),
+    saveBookCopies: vi.fn(),
     getReviewsBy: vi.fn(async () => ok({ reviews: [review], nextBefore: null })),
     saveReview: vi.fn(async () => ok(review)),
     deleteReview: vi.fn(async () => ok(undefined)),
