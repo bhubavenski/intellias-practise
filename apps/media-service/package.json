@@ -16,7 +16,8 @@
     "db:import-backend-images": "node src/db/scripts/import-backend-images.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
-    "test:int": "vitest run --project integration"
+    "test:int": "vitest run --project integration",
+    "test:coverage": "vitest run --coverage"
   },
   "type": "module",
   "dependencies": {
@@ -44,6 +45,7 @@
     "@types/node": "catalog:",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "catalog:",
     "jsonwebtoken": "^9.0.3",
     "kysely-codegen": "^0.20.0",
     "madge": "^8.0.0",

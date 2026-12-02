@@ -6,6 +6,8 @@ packages:
 catalog:
   '@types/node': ^24.4.0
   '@types/react': ^19.3.0
+  # Counts which lines the tests run. Its version has to be the one of vitest in the lockfile.
+  '@vitest/coverage-v8': 5.1.0
   bullmq: ^6.7.10
   ioredis: ^5.11.1
   neverthrow: ^8.2.0
