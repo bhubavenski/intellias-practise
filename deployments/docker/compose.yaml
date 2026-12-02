@@ -57,6 +57,17 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # catalog-service's seed waits for it, since it sends the backend the books' tags and copies
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   # Uploads, processes and serves the images, with a database of its own, `media`, in the same
   # PostgreSQL server (see apps/media-service/Readme.md). Its optional variables are the backend's
@@ -85,6 +96,47 @@ services:
       db:
         condition: service_healthy
       storage:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Keeps the catalog of books and authors and the readers' reviews of the books, with a database of
+  # its own, `catalog`, in the same PostgreSQL server (see apps/catalog-service/Readme.md). Its
+  # optional variables are the backend's CORS_ORIGIN, DOCS_ORIGIN, LOG_LEVEL, LOG_FORMAT and
+  # SLOW_QUERY_MS, with the same defaults, and:
+  # - BACKEND_URL, http://backend:3000: where it reaches the backend, which it asks for the readers
+  #   who review a book, their interests, and the books' tags.
+  # - BACKEND_TIMEOUT_MS, 3000: how long it waits for the backend's answer; after it, saving a
+  #   review or the recommendations get 503 BACKEND_UNAVAILABLE.
+  catalog-service:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      # Its queue of events, from which it learns of the avatars that change and the users that
+      # the backend deletes
+      - REDIS_URL=redis://redis:6379
+    # The tokens' public key only: the service checks the backend's tokens and can't issue them
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      db:
         condition: service_healthy
       redis:
         condition: service_healthy

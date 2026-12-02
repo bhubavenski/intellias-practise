@@ -69,6 +69,55 @@ services:
       db:
         condition: service_healthy
 
+  catalog-service:
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+
+  # As with `migrate`, without a target it keeps compose.dev.yaml's `development`, and builds
+  # `production` under compose.prod.yaml.
+  catalog-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
+           pnpm run db:import-backend-catalog"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - BACKEND_DB_NAME=postgres
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      db:
+        condition: service_healthy
+
+  catalog-seed:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    command: pnpm run db:seed
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+
   frontend:
     environment:
       # Read by the frontend's server when it starts, so the same image runs with it or without it.

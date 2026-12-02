@@ -16,6 +16,12 @@ services:
       target: production
     restart: unless-stopped
 
+  catalog-service:
+    image: library-community-catalog-service:prod
+    build:
+      target: production
+    restart: unless-stopped
+
   redis:
     restart: unless-stopped
 

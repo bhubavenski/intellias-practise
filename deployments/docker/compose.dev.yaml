@@ -111,6 +111,86 @@ services:
       db:
         condition: service_healthy
 
+  catalog-service:
+    image: library-community-catalog-service:dev
+    build:
+      target: development
+    ports:
+      # Node's debugger, reachable only from this machine
+      - '127.0.0.1:9229:9229'
+    environment:
+      - LOG_FORMAT=pretty
+      - DOCS_ORIGIN=http://localhost:3001
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+
+  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations,
+  # and copies the catalog that the backend's database still holds, from before catalog-service
+  # took it over, then exits
+  catalog-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
+           pnpm run db:import-backend-catalog"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      # The backend's database, on the same server, which the import reads
+      - BACKEND_DB_NAME=postgres
+    secrets:
+      - db_password
+      - jwt_public_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Loads the books and the authors of Open Library into the catalog and exits. It asks the backend
+  # for the books' tags and saves the books and the authors in the backend's copies, so it waits
+  # for the backend.
+  catalog-seed:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    command: pnpm run db:seed
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_public_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+
   db:
     ports:
       - '5433:5432'
@@ -210,6 +290,43 @@ services:
       db-test:
         condition: service_healthy
       storage-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+
+  # catalog-service's tests: `docker compose run --rm catalog-service-test`. They create the
+  # database catalog_test in db-test first.
+  catalog-service-test:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    profiles: [test]
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm test"
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_NAME=catalog_test
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - REDIS_URL=redis://redis-test:6379
+    secrets:
+      - source: test_db_password
+        target: db_password
+      - source: test_jwt_public_key
+        target: jwt_public_key
+      # The tests sign their access tokens with it, as the backend would
+      - source: test_jwt_private_key
+        target: jwt_private_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db-test:
         condition: service_healthy
       redis-test:
         condition: service_healthy

@@ -241,6 +241,70 @@ spec:
     - port: 3000
 ---
 apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-service
+  labels:
+    app: catalog-service
+spec:
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    # Създава базата, ако я няма, и изпълнява миграциите ѝ
+    - name: migrate
+      image: library-community-catalog-service:prod
+      imagePullPolicy: Never
+      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+      env: &catalog-env
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'catalog' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и
+        # кои backend-ът е изтрил
+        - { name: REDIS_URL, value: 'redis://redis:6379' }
+        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
+      volumeMounts: &catalog-secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: catalog-service
+      image: library-community-catalog-service:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *catalog-env
+      volumeMounts: *catalog-secrets-mount
+  volumes:
+    # Само публичният ключ на токените: услугата проверява токените на backend-а, но не може да
+    # издава нови
+    - name: secrets
+      secret:
+        secretName: backend-secrets
+        items:
+          - { key: db_password, path: db_password }
+          - { key: jwt_public_key, path: jwt_public_key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+spec:
+  selector:
+    app: catalog-service
+  ports:
+    - port: 3000
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: redis-data
