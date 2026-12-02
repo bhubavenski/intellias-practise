@@ -2,7 +2,7 @@
 
 Тази страница е за вас, ако пишете миграция или заявка към базата. Тя показва таблиците и връзките между тях и обяснява конвенциите, които спазваме, когато добавяме таблица, колона или ограничение.
 
-Схемата се описва само в миграциите в `apps/backend/src/db/migrations/`, а TypeScript типовете се генерират от мигрираната база в `apps/backend/src/db/generated/schema.generated.ts`. Когато миграция добави, премахне или преименува таблица или колона, обновете и диаграмата в тази страница.
+Страницата описва базата на API-то. Базите `media` на `media-service` и `catalog` на `catalog-service` се описват в миграциите на двете услуги, но спазват същите конвенции. Схемата се описва само в миграциите в `apps/backend/src/db/migrations/`, а TypeScript типовете се генерират от мигрираната база в `apps/backend/src/db/generated/schema.generated.ts`. Когато миграция добави, премахне или преименува таблица или колона, обновете и диаграмата в тази страница.
 
 ## Диаграма
 
@@ -63,32 +63,13 @@ erDiagram
     timestamptz createdAt
   }
   book {
-    int id PK
+    int id PK "идва от catalog-service"
     text openLibraryKey UK
     text title
     text[] authorNames
     int firstPublishYear
     int coverId
     text area
-    text searchText
-  }
-  book_tag_xref {
-    int bookId PK, FK
-    int tagId PK, FK
-  }
-  book_review {
-    int id PK
-    int userId FK
-    int bookId FK
-    smallint overall "от 1 до 5"
-    smallint difficulty
-    smallint depth
-    smallint relevance
-    smallint applicability
-    smallint timeliness
-    text text
-    timestamptz createdAt
-    timestamptz updatedAt
   }
   content {
     int id PK
@@ -152,10 +133,6 @@ erDiagram
   author ||--o{ user_author_xref : ""
   user ||--o{ user_follow_xref : "следва"
   user ||--o{ user_follow_xref : "е следван"
-  book ||--o{ book_tag_xref : "има таг"
-  tag ||--o{ book_tag_xref : ""
-  user ||--o{ book_review : "пише"
-  book ||--o{ book_review : "получава"
   user ||--o{ content : "е автор на"
   book |o--o{ content : "е темата на"
   content ||--o| post : "е"
@@ -191,17 +168,15 @@ erDiagram
 Интересите на читателя са тагове и автори, които той избира в профила си:
 
 - **`tag` е общият списък с тагове.** Колоната `normalizedName` се генерира от `name` без главни букви и излишни интервали и е уникална, затова „Machine Learning“ и „machine learning“ са един таг.
-- **`author` е каталогът с автори от Open Library.** Попълва го seed, а `openLibraryKey` е уникален, затова повторно пускане на seed-а обновява автора, вместо да добави нов.
+- **`author` е копието на авторите на `catalog-service`.** Попълва го seed-ът на `catalog-service` през вътрешния път `PUT /internal/authors`, с id-тата на `catalog-service`, затова таблицата няма своя последователност за `id`.
 - **`user_tag_xref` и `user_author_xref` свързват читателя с таговете и авторите му.** Колоната `position` пази реда, в който читателят ги е подредил.
 - **`user_follow_xref` пази кой кого следва.** Ограничение не позволява читател да следва себе си.
 
 ### Книги
 
-Книгите идват от Open Library чрез seed и не се създават от читателите:
+Каталогът на книгите, таговете им и оценките на читателите са в базата `catalog` на `catalog-service`. API-то пази само копие на книгите:
 
-- **`book` е каталогът с книги.** `area` е областта на книгата, например `frontend` или `databases`. `searchText` съдържа заглавието и авторите с малки букви и по нея търсим. Приложението я записва заедно с реда, защото генерирана колона не може да слепи масива `authorNames`.
-- **`book_tag_xref` свързва книгата с таговете за технологиите и темите ѝ.** По тях библиотеката препоръчва книги според интересите на читателя.
-- **`book_review` пази оценките на читателите.** Всеки читател има най-много една оценка за книга. `overall` е задължителна, а другите пет скали са по избор. Всички са от 1 до 5.
+- **`book` е копието на книгите на `catalog-service`.** Публикацията сочи към книга от копието с `content.bookId`, а стените и потоците филтрират публикациите по книга и по `area`, областта на книгата, например `frontend` или `databases`. Попълва го seed-ът на `catalog-service` през вътрешния път `PUT /internal/books`, с id-тата на `catalog-service`, затова таблицата няма своя последователност за `id`.
 
 ### Съдържание
 

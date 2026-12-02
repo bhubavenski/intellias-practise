@@ -13,11 +13,11 @@ The focus is on the overall structure of the app, not on how single features beh
 
 ## Architecture in short
 
-The app is made of a frontend with React Router, a gateway with nginx, two backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, and `media-service`, which uploads, processes and serves the images. The services run in separate containers managed by Docker Compose or Kubernetes.
+The app is made of a frontend with React Router, a gateway with nginx, three backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, `media-service`, which uploads, processes and serves the images, and `catalog-service`, which keeps the catalog of books and authors and the readers' reviews. The services run in separate containers managed by Docker Compose or Kubernetes.
 
 The frontend communicates with the backend services over HTTP through the gateway, which is the API's one address and sends each request to the service that answers its path. The API contract is defined in OpenAPI specifications, which the services implement and from which the frontend's HTTP client is generated.
 
-The API uses PostgreSQL to store structured data. `media-service` keeps the uploaded images: the files are in MinIO, and their records are in its own database, `media`. The API doesn't call Open Library while it runs: the authors and the books are downloaded from it ahead of time with scripts and loaded into PostgreSQL through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
+The API uses PostgreSQL to store structured data. `media-service` keeps the uploaded images: the files are in MinIO, and their records are in its own database, `media`. `catalog-service` keeps the books, the authors and the reviews in its own database, `catalog`. No service calls Open Library while it runs: the authors and the books are downloaded from it ahead of time with `catalog-service`'s scripts and loaded into its database through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
 
 ```mermaid
 flowchart LR
@@ -30,24 +30,29 @@ flowchart LR
         Gateway["Gateway<br/>nginx"]
         Backend["Backend API<br/>Koa + Koa-router"]
         Media["media-service<br/>Koa"]
-        DB[("PostgreSQL<br/>both services' databases")]
+        Catalog["catalog-service<br/>Koa"]
+        DB[("PostgreSQL<br/>the three services' databases")]
         MinIO[("MinIO<br/>Image storage")]
-        Redis[("Redis<br/>Sign-in attempt counts<br/>and the events queue")]
+        Redis[("Redis<br/>Sign-in attempt counts<br/>and the events queues")]
 
         Frontend <-->|"HTTP / generated OpenAPI client"| Gateway
-        Gateway <-->|"every path but /images"| Backend
+        Gateway <-->|"every other path"| Backend
         Gateway <-->|"/images"| Media
+        Gateway <-->|"/books, /authors"| Catalog
         Backend -->|"/internal/images"| Media
+        Catalog -->|"/internal/users, /internal/tags,<br/>/internal/books, /internal/authors"| Backend
         Backend <--> DB
         Media <--> DB
+        Catalog <--> DB
         Media <--> MinIO
         Backend <--> Redis
         Redis -->|"events"| Media
-        Scripts["Download scripts<br/>db:fetch-authors, db:fetch-books"]
+        Redis -->|"events"| Catalog
+        Scripts["catalog-service's download scripts<br/>db:fetch-authors, db:fetch-books"]
         Files["Data files"]
 
         Scripts --> Files
-        Files -->|"seeds"| DB
+        Files -->|"seeds"| Catalog
     end
 
     OpenLibrary["Open Library<br/>External service"]
@@ -75,11 +80,15 @@ The backend is built with **Koa** and **Koa Router** and provides the app's HTTP
 
 Koa handles the HTTP requests through middleware, and Koa Router organizes the routes and sends the requests to the matching handler functions.
 
-The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The images that posts and profiles show, the API checks and deletes through `media-service`'s internal routes.
+The business logic is organized in feature modules. They handle the app's operations, apply the access rules and use repositories to access PostgreSQL. The images that posts and profiles show, the API checks and deletes through `media-service`'s internal routes. The books that posts are about and the authors that readers follow, the API keeps as copies of `catalog-service`'s data.
 
 ### media-service
 
 `media-service` is the second backend service, also built with Koa. It takes the uploaded images on `POST /images`, processes them and serves them on `GET /images/{imageId}`. It has its own database, `media`, in the same PostgreSQL server, and its own OpenAPI contract. Only the API calls the paths under `/internal/images`: they check whether an image is a given reader's, and delete an image that is no longer shown.
+
+### catalog-service
+
+`catalog-service` is the third backend service, also built with Koa. It answers the paths `/books` and `/authors`: the lists and pages of the books, the reviews, the recommendations and the search of the authors. It has its own database, `catalog`, in the same PostgreSQL server, and its own OpenAPI contract. It calls the API's internal routes, and the API doesn't call it: it learns of the API's changes through events.
 
 ### PostgreSQL
 
@@ -95,18 +104,18 @@ MinIO provides object storage for the uploaded images, for example post covers a
 
 Redis keeps the counts of the protection against too many sign-in and sign-up attempts. So every copy of the backend shares the same counts, and a restart doesn't reset them.
 
-Redis also keeps the queue of the events that the API sends to `media-service`. Every change also goes to a file in Redis's volume, so that an event waiting in the queue outlives a restart.
+Redis also keeps the queues of the events that the API sends to the other services, one queue for each service. Every change also goes to a file in Redis's volume, so that an event waiting in a queue outlives a restart.
 
 ### Open Library
 
-Open Library is the external catalog that the app's authors and books come from. The backend doesn't call it while it runs. The scripts `db:fetch-authors` and `db:fetch-books` download the data ahead of time and save it into files, from which the seeds fill the `author` and `book` tables. Only the book covers are loaded by the browser straight from `covers.openlibrary.org`.
+Open Library is the external catalog that the app's authors and books come from. The services don't call it while they run. `catalog-service`'s scripts `db:fetch-authors` and `db:fetch-books` download the data ahead of time and save it into files, from which `catalog-service`'s seeds fill the `author` and `book` tables in the `catalog` database and their copies in the API. Only the book covers are loaded by the browser straight from `covers.openlibrary.org`.
 
 ## Communication between the components
 
 The main flow of a request is:
 
 1. The user works with the frontend in the browser.
-2. The frontend sends an HTTP request to the gateway through the generated API client. The gateway passes the requests for `/images` on to `media-service`, and all the others to the API.
+2. The frontend sends an HTTP request to the gateway through the generated API client. The gateway passes the requests for `/images` on to `media-service`, the ones for `/books` and `/authors` to `catalog-service`, and all the others to the API.
 3. The service handles the request through the matching route and the app's logic.
 4. When needed, the service reads or writes data in its own database in PostgreSQL. `media-service` stores and fetches the images' files through MinIO.
 5. The service returns an HTTP response, which the frontend uses to update the interface.
@@ -117,22 +126,28 @@ The frontend has no direct access to PostgreSQL. Each database is accessed only 
 
 The OpenAPI specification defines the API contract, including the endpoints, the schemas of the requests and responses, and the error codes.
 
-Each service has its own contract: `apps/backend/openapi.yaml` for the backend and `apps/media-service/openapi.yaml` for the images. The shared parts, such as the `Unauthorized` response, are in `packages/openapi/shared.yaml`. The command `pnpm --filter @library-community/openapi run bundle` joins the services' contracts into `packages/openapi/openapi.yaml`, and the frontend's HTTP client is generated from the joined file. Changes to the API must go into the service's contract first, so that the implementation and the generated client stay in line.
+Each service has its own contract: `apps/backend/openapi.yaml` for the backend, `apps/media-service/openapi.yaml` for the images and `apps/catalog-service/openapi.yaml` for the catalog. The shared parts, such as the `Unauthorized` response and the `Book` schema, are in `packages/openapi/shared.yaml`. The command `pnpm --filter @library-community/openapi run bundle` joins the services' contracts into `packages/openapi/openapi.yaml`, and the frontend's HTTP client is generated from the joined file. Changes to the API must go into the service's contract first, so that the implementation and the generated client stay in line.
 
 See the OpenAPI specification for the full API contract.
 
 ### Events between the services
 
-Some changes in the API concern `media-service` too. When a reader deletes their account, `media-service` has to delete their images, but it can't see the API's database. So the API sends it an event:
+Some changes in the API concern the other services too, which can't see the API's database. So the API sends them events:
+
+- `user.deleted`, when a reader deletes their account. `media-service` deletes their images, and `catalog-service` deletes its copy of the reader with their reviews.
+- `user.changed`, when a reader changes their avatar. `catalog-service` updates its copy of the reader, if it has one, so that their reviews don't point to a deleted picture.
 
 ```mermaid
 flowchart LR
-  delete["API: deletes the reader and writes<br/>the user.deleted event, in one transaction"] --> outbox[("the outbox_event table")]
-  outbox --> relay["the API's loop,<br/>every second"] --> queue[("Redis: the events queue")]
-  queue --> worker["media-service: deletes the files<br/>and the records of the images"]
+  change["API: deletes the reader or changes the avatar,<br/>and writes the event, in one transaction"] --> outbox[("the outbox_event table")]
+  outbox --> relay["the API's loop,<br/>every second"]
+  relay --> mediaQueue[("Redis: the queue<br/>media-service-events")]
+  relay --> catalogQueue[("Redis: the queue<br/>catalog-service-events")]
+  mediaQueue --> mediaWorker["media-service: deletes the files<br/>and the records of the images"]
+  catalogQueue --> catalogWorker["catalog-service: updates or deletes<br/>the copy of the reader"]
 ```
 
-The event is written in one transaction with the change, so `media-service` hears of every deletion that happened, and only of those. The API's loop sends the unsent events to the BullMQ queue. If Redis doesn't answer, nothing is lost: the loop sends them on its next try, and `media-service` reads them once Redis is reachable again.
+The event is written in one transaction with the change, so the services hear of every change that happened, and only of those. BullMQ gives each job to one worker, so each service reads a queue of its own, and the API's loop adds each event to every queue that waits for it. If Redis doesn't answer, nothing is lost: the loop sends them on its next try, and the services read them once Redis is reachable again.
 
 ## Backend architecture
 
@@ -154,10 +169,10 @@ The main modules are:
 - **User (`user`)**: user accounts, sign-in details, email changes and deleting accounts.
 - **Profile (`profile`)**: information about users that others can see, avatars, covers and following.
 - **Tags (`tag`)**: a shared catalog of tags.
-- **Authors (`author`)**: searching for authors in the catalog loaded from Open Library.
+- **Authors (`author`)**: the copy of `catalog-service`'s authors, which readers follow.
 - **Images (`image`)**: the copy of the images that posts and profiles show, and checking and deleting them in `media-service` through the client of the `image-client` module.
 - **Posts (`post`)**: creating, reading, editing and deleting posts, visibility rules and post feeds.
-- **Books (`book`)**: the catalog of programming books, reviews and recommendations by interests.
+- **Books (`book`)**: the copy of `catalog-service`'s books, which posts are about.
 - **Comments (`comment`)**: comments, replies and likes.
 - **Events (`outbox`)**: the events that the API sends to the other services, for example `user.deleted`.
 
@@ -205,6 +220,33 @@ The images uploaded before `media-service` took the uploads over are recorded on
 
 See the documentation of the Images feature module for the upload flow, the validation rules and the known limitations.
 
+## The book catalog
+
+The catalog of books and authors and the readers' reviews are in `catalog-service`. The data of each service that the other one shows is kept as a copy, with the same ids:
+
+- The API keeps a copy of the books and the authors. A post points to a book of the copy, and the walls and the feeds filter the posts by book and by area, without asking `catalog-service`.
+- `catalog-service` keeps a copy of the books' tags and of the readers who wrote a review, with their name and avatar.
+
+The HTTP requests go only from `catalog-service` to the API, and the API sends events the other way. So the two services don't call each other and don't go down together:
+
+```mermaid
+sequenceDiagram
+    participant S as catalog-service's seed
+    participant C as catalog-service
+    participant A as API
+
+    S->>A: POST /internal/tags with the names of the books' topics
+    A-->>S: the tags, found or created, with their ids
+    S->>A: PUT /internal/books and PUT /internal/authors
+    Note over A: the copies get the books and the authors with the same ids
+    C->>A: GET /internal/users, at a reader's first review and for the recommendations
+    A-->>C: the reader's name, avatar and interests
+```
+
+If the API doesn't answer within 3 seconds (the `BACKEND_TIMEOUT_MS` setting), the review of a reader whom `catalog-service` hasn't copied yet and the recommendations answer 503 `BACKEND_UNAVAILABLE`. The lists and the pages of the books don't depend on the API.
+
+The catalog, the reviews and the books' tags that the API kept before `catalog-service` took them over, the `catalog-migrate` service copies into the `catalog` database before the API's migration drops their tables.
+
 ## Authentication
 
 The backend uses signed JSON Web Tokens (JWT) for authentication.
@@ -223,18 +265,19 @@ The app's services are defined with Docker Compose:
 - `gateway`: nginx, the API's one address.
 - `backend`: the HTTP API.
 - `media-service`: uploads, processes and serves the images.
+- `catalog-service`: keeps the catalog of books and authors and the reviews.
 - `db`: PostgreSQL.
 - `storage`: MinIO.
-- `redis`: Redis, with the counts of the sign-in attempts and the events queue.
+- `redis`: Redis, with the counts of the sign-in attempts and the events queues.
 
 The main Compose file defines the shared services and settings. `compose.dev.yaml` and `compose.prod.yaml` add the configuration specific to each environment.
 
-PostgreSQL, MinIO and Redis use persistent Docker volumes to store their data. The API starts only after PostgreSQL and Redis pass their readiness checks, and `media-service` after PostgreSQL, MinIO and Redis.
+PostgreSQL, MinIO and Redis use persistent Docker volumes to store their data. The API starts only after PostgreSQL and Redis pass their readiness checks, `media-service` after PostgreSQL, MinIO and Redis, and `catalog-service` after its seed has loaded the books and the authors.
 
 :::info
 Preparing the database differs by environment:
 
-**Development:** a separate migrate service runs the migrations and the seeds. The backend starts after these operations finish successfully.
+**Development:** separate one-off services run the migrations and the seeds: `catalog-migrate` creates the `catalog` database and copies the catalog that the API's database still holds, `migrate` runs the API's migrations and seeds, and once the API answers, `catalog-seed` loads the books and the authors. Each service starts after its operations finish successfully.
 
 **Production:** the migrations run by hand as a separate step. The seeds don't start on their own.
 :::

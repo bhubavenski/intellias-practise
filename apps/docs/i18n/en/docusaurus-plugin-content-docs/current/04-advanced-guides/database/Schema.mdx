@@ -2,7 +2,7 @@
 
 This page is for you if you write a migration or a query against the database. It shows the tables and how they connect, and explains the conventions we follow when we add a table, a column or a constraint.
 
-The schema is written only in the migrations in `apps/backend/src/db/migrations/`, and the TypeScript types are generated from the migrated database into `apps/backend/src/db/generated/schema.generated.ts`. When a migration adds, removes or renames a table or a column, update the diagram on this page too.
+The page describes the API's database. `media-service`'s database, `media`, and `catalog-service`'s, `catalog`, are described in the two services' migrations, but follow the same conventions. The schema is written only in the migrations in `apps/backend/src/db/migrations/`, and the TypeScript types are generated from the migrated database into `apps/backend/src/db/generated/schema.generated.ts`. When a migration adds, removes or renames a table or a column, update the diagram on this page too.
 
 ## Diagram
 
@@ -63,32 +63,13 @@ erDiagram
     timestamptz createdAt
   }
   book {
-    int id PK
+    int id PK "comes from catalog-service"
     text openLibraryKey UK
     text title
     text[] authorNames
     int firstPublishYear
     int coverId
     text area
-    text searchText
-  }
-  book_tag_xref {
-    int bookId PK, FK
-    int tagId PK, FK
-  }
-  book_review {
-    int id PK
-    int userId FK
-    int bookId FK
-    smallint overall "from 1 to 5"
-    smallint difficulty
-    smallint depth
-    smallint relevance
-    smallint applicability
-    smallint timeliness
-    text text
-    timestamptz createdAt
-    timestamptz updatedAt
   }
   content {
     int id PK
@@ -152,10 +133,6 @@ erDiagram
   author ||--o{ user_author_xref : ""
   user ||--o{ user_follow_xref : "follows"
   user ||--o{ user_follow_xref : "is followed"
-  book ||--o{ book_tag_xref : "has a tag"
-  tag ||--o{ book_tag_xref : ""
-  user ||--o{ book_review : "writes"
-  book ||--o{ book_review : "receives"
   user ||--o{ content : "is the author of"
   book |o--o{ content : "is the subject of"
   content ||--o| post : "is"
@@ -191,17 +168,15 @@ The profile's avatar and cover are the `avatarImageId` and `coverImageId` column
 A reader's interests are the tags and the authors they pick in their profile:
 
 - **`tag` is the shared list of tags.** The `normalizedName` column is generated from `name` without capital letters and extra spaces and is unique, so "Machine Learning" and "machine learning" are one tag.
-- **`author` is the catalog of authors from Open Library.** A seed fills it, and `openLibraryKey` is unique, so running the seed again updates an author instead of adding a new one.
+- **`author` is the copy of `catalog-service`'s authors.** `catalog-service`'s seed fills it through the internal route `PUT /internal/authors`, with `catalog-service`'s ids, so the table has no sequence of its own for `id`.
 - **`user_tag_xref` and `user_author_xref` connect a reader to their tags and authors.** The `position` column keeps the order in which the reader arranged them.
 - **`user_follow_xref` holds who follows whom.** A constraint keeps a reader from following themselves.
 
 ### Books
 
-The books come from Open Library through a seed, and readers don't create them:
+The catalog of books, their tags and the readers' ratings are in `catalog-service`'s database, `catalog`. The API keeps only a copy of the books:
 
-- **`book` is the catalog of books.** `area` is the book's field, for example `frontend` or `databases`. `searchText` holds the title and the authors in lowercase, and the search runs on it. The app writes it together with the row, since a generated column can't join the `authorNames` array.
-- **`book_tag_xref` connects a book to the tags for its technologies and topics.** The library uses them to recommend books that match a reader's interests.
-- **`book_review` holds the readers' ratings.** Each reader has at most one review of a book. `overall` is required and the other five scales are optional. All of them go from 1 to 5.
+- **`book` is the copy of `catalog-service`'s books.** A post points to a book of the copy with `content.bookId`, and the walls and the feeds filter the posts by book and by `area`, the book's field, for example `frontend` or `databases`. `catalog-service`'s seed fills it through the internal route `PUT /internal/books`, with `catalog-service`'s ids, so the table has no sequence of its own for `id`.
 
 ### Content
 

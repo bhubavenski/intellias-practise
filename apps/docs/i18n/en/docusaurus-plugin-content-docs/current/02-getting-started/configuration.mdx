@@ -57,6 +57,13 @@ The other variables have default values:
 | `STORAGE_ACCESS_KEY` | `library-community` | The user of the image storage. |
 | `STORAGE_BUCKET` | `images` | The bucket for the images. It is created at startup if it is missing. |
 
+`catalog-service` is set up in the `environment` section of the `catalog-service` service, where the addresses of the database and Redis (`REDIS_URL`) are already set. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BACKEND_URL` | `http://backend:3000` | The address at which `catalog-service` reaches the API, to ask it for the readers, their interests and the books' tags. |
+| `BACKEND_TIMEOUT_MS` | `3000` | How many milliseconds `catalog-service` waits for the API's answer. After that, saving a review and the recommendations get a 503 answer. |
+
 The app checks the settings at startup. A missing or invalid value stops it with a message that names the value.
 
 In the development mode, `LOG_FORMAT` is `pretty` and `AUTH_RATE_LIMIT_MAX` is raised to `1000000` so that the tests pass.
@@ -75,7 +82,7 @@ The app (frontend) has two settings:
 | Database (PostgreSQL) | `localhost:5433` (`5432` inside Compose) | development only |
 | Storage (MinIO), S3 API | http://localhost:9000 | development only |
 | Storage (MinIO), console | http://localhost:9001 | development only |
-| Node debugging | `localhost:9227`, from this machine only | development only |
+| Node debugging | `localhost:9227` (the API), `9228` (`media-service`) and `9229` (`catalog-service`), from this machine only | development only |
 
 The MinIO console accepts the user `library-community` and the password from `storage-secret-key.txt`.
 

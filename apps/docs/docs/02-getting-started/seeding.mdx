@@ -7,7 +7,7 @@ title: Начални данни
 
 След като миграциите създадат таблиците, базата е празна. Данните, които се зареждат в нея, са два вида:
 
-- **Началните данни** са каталогът с автори и книги и таговете, които потребителите избират, преди да добавят свои. Приложението има нужда от тях във всеки режим.
+- **Началните данни** са каталогът с автори и книги, който пази `catalog-service`, а API-то пази копие от него, и таговете, които потребителите избират, преди да добавят свои. Приложението има нужда от тях във всеки режим.
 - **Демо данните** са примерни читатели с профили, публикации с корици, коментари, харесвания и ревюта на книги. С тях приложението има какво да покаже, още преди някой да се регистрира. Кориците на публикациите са снимки от Unsplash, чийто лиценз позволява да ги показвате и променяте безплатно, без да посочвате автора.
 
 Всеки демо читател влиза с парола `reader123`. Сред имената им са `ivan`, `maria` и `elena`.
@@ -19,18 +19,19 @@ title: Начални данни
 
 ## Режим за разработка
 
-В този режим не е нужно да зареждате данните сами. При всяко стартиране услугата `migrate` изпълнява миграциите, зарежда началните данни и спира. API-то стартира едва след като тя приключи успешно. Демо данните се зареждат само с `compose.demo.yaml` (вижте [Демо](#демо)).
+В този режим не е нужно да зареждате данните сами. При всяко стартиране услугата `migrate` изпълнява миграциите на API-то, зарежда таговете и спира. API-то стартира едва след като тя приключи успешно. После услугата `catalog-seed` зарежда книгите и авторите в `catalog-service` и в копията на API-то и също спира. Демо данните се зареждат само с `compose.demo.yaml` (вижте [Демо](#демо)).
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
-Редът `migrate-1 exited with code 0` в логовете означава, че данните са заредени. След него логовете може да замлъкнат, ако услугите вече работят: системата чака заявки.
+Редът `catalog-seed-1 exited with code 0` в логовете означава, че данните са заредени. След него логовете може да замлъкнат, ако услугите вече работят: системата чака заявки.
 
-За да заредите данните отново, без да спирате системата, пуснете само `migrate`:
+За да заредите данните отново, без да спирате системата, пуснете само `migrate` и `catalog-seed`:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml run --rm migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml run --rm catalog-seed
 ```
 
 ### Начало на чисто
@@ -47,13 +48,13 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 
 ## Демо
 
-Файлът `compose.demo.yaml` се добавя към режима за разработка или към продукционния. С него услугата `migrate` зарежда при всяко стартиране и демо данните, а системата работи със своя база и свое хранилище за изображения:
+Файлът `compose.demo.yaml` се добавя към режима за разработка или към продукционния. С него при всяко стартиране услугата `demo-seed` зарежда и демо данните на API-то, а след нея `catalog-demo-seed` зарежда ревютата на демо читателите. Системата работи със своя база и свое хранилище за изображения:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
-С продукционния режим заменете `compose.dev.yaml` с `compose.prod.yaml`. Тогава не е нужно да пускате миграциите и данните ръчно, защото и там ги зарежда `migrate`.
+С продукционния режим заменете `compose.dev.yaml` с `compose.prod.yaml`. Тогава не е нужно да пускате миграциите и данните ръчно, защото и там ги зареждат същите услуги.
 
 ### Начало на чисто
 
@@ -67,16 +68,21 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 
 ## Продукция
 
-В продукция няма услуга `migrate`, затова миграциите и данните се зареждат с отделни команди, преди системата да стартира:
+В продукция няма услуги за миграциите и данните, затова те се зареждат с отделни команди, преди системата да стартира. Началните данни на каталога и демо данните викат API-то и `media-service`, затова двете услуги стартират преди тях:
 
 ```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d backend media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
-Демо данните не са задължителни. Ако не искате примерни читатели, пропуснете третата команда.
+Демо данните не са задължителни. Ако не искате примерни читатели, пропуснете двете команди с `db:seed:demo`.
 
 :::warning
 Паролата на демо читателите е в кода на проекта. Всеки, който я знае, може да влезе като демо читател и в продукция.
@@ -88,10 +94,11 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 Това изтрива всички регистрирани потребители, публикациите и коментарите им.
 :::
 
-Първо запазете копие на базата:
+Първо запазете копие на базите на API-то и на `catalog-service`:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml exec db pg_dump -U postgres postgres > backup.sql
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml exec db pg_dump -U postgres catalog > catalog-backup.sql
 ```
 
 След това спрете системата и изтрийте тома на базата:
@@ -101,7 +108,7 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 docker volume rm library-community_db-data
 ```
 
-Накрая пуснете четирите команди от началото на раздела.
+Накрая пуснете командите от началото на раздела.
 
 :::note
 Режимите за разработка и продукция ползват един и същ том за базата, когато работят на една машина. Ако го изтриете в единия режим, изтривате данните и на другия. Демо режимът има свой том, затова не се засяга.

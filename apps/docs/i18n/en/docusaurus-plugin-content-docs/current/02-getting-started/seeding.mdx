@@ -7,7 +7,7 @@ title: Starting data
 
 Once the migrations create the tables, the database is empty. The data loaded into it comes in two kinds:
 
-- **The starting data** is the catalog of authors and books and the tags that users choose from before they add their own. The app needs it in every mode.
+- **The starting data** is the catalog of authors and books, which `catalog-service` keeps and the API keeps a copy of, and the tags that users choose from before they add their own. The app needs it in every mode.
 - **The demo data** is sample readers with profiles, posts with covers, comments, likes and book reviews. With it, the app has something to show before anyone signs up. The posts' covers are photos from Unsplash, whose license lets you show and change them for free, without naming the photographer.
 
 Every demo reader signs in with the password `reader123`. Their names include `ivan`, `maria` and `elena`.
@@ -19,18 +19,19 @@ The data commands are safe to run again:
 
 ## Development mode
 
-In this mode you don't need to load the data yourself. At every start, the `migrate` service runs the migrations, loads the starting data, and stops. The API starts only after it has finished successfully. The demo data is loaded only with `compose.demo.yaml` (see [Demo](#demo)).
+In this mode you don't need to load the data yourself. At every start, the `migrate` service runs the API's migrations, loads the tags, and stops. The API starts only after it has finished successfully. Then the `catalog-seed` service loads the books and the authors into `catalog-service` and into the API's copies, and stops too. The demo data is loaded only with `compose.demo.yaml` (see [Demo](#demo)).
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
-The line `migrate-1 exited with code 0` in the logs means the data is loaded. After it, the logs may go quiet if the services were already running: the system is waiting for requests.
+The line `catalog-seed-1 exited with code 0` in the logs means the data is loaded. After it, the logs may go quiet if the services were already running: the system is waiting for requests.
 
-To load the data again without stopping the system, run only `migrate`:
+To load the data again without stopping the system, run only `migrate` and `catalog-seed`:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml run --rm migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml run --rm catalog-seed
 ```
 
 ### Starting over
@@ -47,13 +48,13 @@ The uploaded images stay in the storage. To delete them too, run `down -v` inste
 
 ## Demo
 
-The `compose.demo.yaml` file is added to the development or the production mode. With it, the `migrate` service also loads the demo data on every start, and the system runs with a database and an image storage of its own:
+The `compose.demo.yaml` file is added to the development or the production mode. With it, on every start the `demo-seed` service also loads the API's demo data, and after it `catalog-demo-seed` loads the demo readers' reviews. The system runs with a database and an image storage of its own:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
 ```
 
-With the production mode, replace `compose.dev.yaml` with `compose.prod.yaml`. Then you don't need to run the migrations and the data by hand, because `migrate` loads them there too.
+With the production mode, replace `compose.dev.yaml` with `compose.prod.yaml`. Then you don't need to run the migrations and the data by hand, because the same services load them there too.
 
 ### Starting over
 
@@ -67,16 +68,21 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 
 ## Production
 
-Production has no `migrate` service, so the migrations and the data are loaded with separate commands before the system starts:
+Production has no services for the migrations and the data, so they are loaded with separate commands before the system starts. The catalog's starting data and the demo data call the API and `media-service`, so the two services start before them:
 
 ```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d backend media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
-The demo data is optional. If you don't want sample readers, skip the third command.
+The demo data is optional. If you don't want sample readers, skip the two commands with `db:seed:demo`.
 
 :::warning
 The demo readers' password is in the project's code. Anyone who knows it can sign in as a demo reader in production too.
@@ -88,10 +94,11 @@ The demo readers' password is in the project's code. Anyone who knows it can sig
 This deletes all signed-up users, their posts and their comments.
 :::
 
-First save a copy of the database:
+First save a copy of the databases of the API and of `catalog-service`:
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml exec db pg_dump -U postgres postgres > backup.sql
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml exec db pg_dump -U postgres catalog > catalog-backup.sql
 ```
 
 Then stop the system and delete the database's volume:
@@ -101,7 +108,7 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 docker volume rm library-community_db-data
 ```
 
-Finally, run the four commands from the start of this section.
+Finally, run the commands from the start of this section.
 
 :::note
 The development and the production modes use the same database volume when they run on one machine. Deleting it in one mode deletes the other's data too. The demo mode has a volume of its own, so it isn't affected.

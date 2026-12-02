@@ -66,17 +66,22 @@ This mode is for development: the system runs the code from the `apps/backend/` 
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
 ```
 
-On every start the `migrate` service runs the migrations and loads the starting data before the API starts.
+On every start, separate services run the migrations and load the starting data: `migrate` before the API starts, `media-migrate` and `catalog-migrate` before their services, and `catalog-seed` loads the books and the authors once the API answers.
 
   </TabItem>
   <TabItem value="prod" label="Production">
 
-In this mode the images hold only the compiled code and the dependencies needed to run. The commands come in this order: first the migrations, then the starting data, then the demo data and finally the start. The commands for migrations and data start the database and the image storage if they aren't running yet. If you don't want demo data, skip the third command.
+In this mode the images hold only the compiled code and the dependencies needed to run. The commands come in this order: first the databases and the migrations of `media-service` and `catalog-service`, then the API's migrations and starting data, then the start of the API and `media-service`, since the catalog's starting data and the demo data call them, then the catalog's books and authors, the demo data and finally the start of everything. The commands for migrations and data start the database, the image storage and Redis if they aren't running yet. If you don't want demo data, skip the two commands with `db:seed:demo`.
 
 ```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d backend media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```
 
