@@ -4,7 +4,11 @@
   "tasks": {
     // The types of media-service's internal routes, which the image client calls
     "api:generate": {
-      "inputs": ["$TURBO_ROOT$/apps/media-service/openapi.internal.yaml", "openapi-ts.config.ts"],
+      "inputs": [
+        "$TURBO_ROOT$/apps/media-service/openapi.internal.yaml",
+        "$TURBO_ROOT$/packages/openapi/shared.yaml",
+        "openapi-ts.config.ts"
+      ],
       "outputs": ["src/features/image-client/generated/**"]
     },
     // The types are generated first: the generator empties their folder before writing it
