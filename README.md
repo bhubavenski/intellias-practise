@@ -91,7 +91,7 @@ It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json]
 
 ### CI
 
-GitHub Actions checks every commit that is pushed, on every branch, with [ci.yaml](.github/workflows/ci.yaml). Its four jobs run side by side:
+GitHub Actions checks every commit that reaches `main`, with [ci.yaml](.github/workflows/ci.yaml). The commits of the other branches, such as `main-staging`, are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). The workflow's four jobs run side by side:
 
 - `check` runs `pnpm check`, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `backend-test` and `media-service-test` run each service's tests with the commands of [Tests](#tests).

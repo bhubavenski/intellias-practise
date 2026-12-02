@@ -161,7 +161,7 @@ MinIO е под лиценз AGPL-3.0. Той не обвързва Library Comm
 - `docker compose run --rm media-service-test` пуска тестовете на `media-service` срещу базата `media_test`, която създава в тестовия сървър на PostgreSQL, тестовото хранилище и тестовия Redis.
 - `docker compose run --rm e2e` пуска браузърните тестове. Те работят в мрежата на gateway-я, така че приложението, което стартират, и API-то през gateway-я са на `localhost`. Така браузърът изпраща бисквитката за обновяване на сесията, която е `SameSite=Strict`, както когато отваряте приложението от машината си.
 
-GitHub Actions пуска същите команди при всеки push, в `.github/workflows/ci.yaml`.
+GitHub Actions пуска същите команди при всеки push в клона `main`, от файла `.github/workflows/ci.yaml`.
 
 ## Кога кой режим е полезен
 

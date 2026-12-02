@@ -161,7 +161,7 @@ The test services are in the `test` profile of `compose.dev.yaml`, so `docker co
 - `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, the test storage and the test Redis.
 - `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 
-GitHub Actions runs the same commands on every push, in `.github/workflows/ci.yaml`.
+GitHub Actions runs the same commands on every push to `main`, in `.github/workflows/ci.yaml`.
 
 ## When each mode is useful
 

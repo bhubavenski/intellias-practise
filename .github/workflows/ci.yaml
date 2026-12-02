@@ -1,11 +1,12 @@
-# Checks every pushed commit, on every branch: the checks of `pnpm check`, each service's tests and
-# the end-to-end tests, which run in the same containers as on a developer's machine (see the
-# readme)
+# Checks every commit that reaches main: the checks of `pnpm check`, each service's tests and the
+# end-to-end tests, which run in the same containers as on a developer's machine (see the readme)
 name: CI
 
-on: push
+on:
+  push:
+    branches: [main]
 
-# A newer push to the same branch cancels the run that checks the older one
+# A newer push cancels the run that checks the older one
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
