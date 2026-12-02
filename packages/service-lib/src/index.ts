@@ -13,9 +13,14 @@ export {
   type TokenType,
 } from './auth/tokens.ts';
 export {
-  EVENTS_QUEUE,
+  CATALOG_SERVICE_QUEUE,
+  EVENT_QUEUES,
+  EVENT_QUEUES_BY_TYPE,
+  MEDIA_SERVICE_QUEUE,
   type EventPayloads,
+  type EventQueue,
   type EventType,
+  type QueueEvent,
   type ServiceEvent,
 } from './events.ts';
 export { LOG_LEVELS, logConfigSchema, logFormat, logger } from './logger.ts';

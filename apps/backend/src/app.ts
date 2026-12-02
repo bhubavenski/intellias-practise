@@ -1,4 +1,4 @@
-import { EVENTS_QUEUE, logger } from '@library-community/service-lib';
+import { EVENT_QUEUES, logger, type EventQueue } from '@library-community/service-lib';
 import { Queue } from 'bullmq';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
@@ -52,16 +52,21 @@ async function setupRedisConnection() {
 }
 
 /**
- * Sends the outbox's events to the events queue, through the Redis connection of the rate limits.
- * A failed round is logged, and the next round sends its events.
+ * Sends the outbox's events to the queues of the services that read them, through the Redis
+ * connection of the rate limits. A failed round is logged, and the next round sends its events.
  */
 function startOutboxRelay() {
-  const eventQueue = new Queue(EVENTS_QUEUE, { connection: redis });
-  eventQueue.on('error', (error) => logger.error('[outbox] the events queue failed', { error }));
-  const relay = createOutboxRelay({ outboxRepo: createOutboxRepo(db), eventQueue });
+  const eventQueues = Object.fromEntries(
+    EVENT_QUEUES.map((name) => {
+      const queue = new Queue(name, { connection: redis });
+      queue.on('error', (error) => logger.error('[outbox] a queue failed', { queue: name, error }));
+      return [name, queue];
+    })
+  ) as Record<EventQueue, Queue>;
+  const relay = createOutboxRelay({ outboxRepo: createOutboxRepo(db), eventQueues });
   relay.start(OUTBOX_RELAY_INTERVAL_MS);
   logger.info('[outbox] relay started', { intervalMs: OUTBOX_RELAY_INTERVAL_MS });
-  return { relay, eventQueue };
+  return { relay, eventQueues: Object.values(eventQueues) };
 }
 
 function setupServer() {
@@ -88,7 +93,7 @@ function setupServer() {
       logger.info('[http] server closed, port released');
       try {
         await outbox.relay.stop();
-        await outbox.eventQueue.close();
+        for (const queue of outbox.eventQueues) await queue.close();
         logger.info('[outbox] relay stopped');
         await db.destroy();
         logger.info('[db] connections closed');

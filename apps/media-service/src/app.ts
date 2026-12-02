@@ -1,4 +1,4 @@
-import { EVENTS_QUEUE, logger } from '@library-community/service-lib';
+import { logger, MEDIA_SERVICE_QUEUE } from '@library-community/service-lib';
 import { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
@@ -51,16 +51,16 @@ async function setupObjectStorage() {
 }
 
 /**
- * Deletes the images of the users that the backend deletes, as the events queue tells. The service
- * starts also while Redis is down: the worker connects when Redis comes back, and reads the events
- * that waited.
+ * Deletes the images of the users that the backend deletes, as the service's queue tells. The
+ * service starts also while Redis is down: the worker connects when Redis comes back, and reads the
+ * events that waited.
  */
 function startImageWorker() {
   // A worker waits on Redis without a time limit, which BullMQ needs this option for.
   const connection = new Redis(CONFIG.REDIS_URL, { maxRetriesPerRequest: null });
   const imageService = createImageService({ imageRepo: createImageRepo(db), objectStorage });
   const worker = createImageWorker(imageService, { connection });
-  logger.info('[events] worker started', { queue: EVENTS_QUEUE });
+  logger.info('[events] worker started', { queue: MEDIA_SERVICE_QUEUE });
   return { worker, connection };
 }
 

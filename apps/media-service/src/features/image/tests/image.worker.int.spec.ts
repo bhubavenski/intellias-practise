@@ -1,4 +1,4 @@
-import { EVENTS_QUEUE } from '@library-community/service-lib';
+import { MEDIA_SERVICE_QUEUE } from '@library-community/service-lib';
 import { Queue, type Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
@@ -23,7 +23,7 @@ beforeEach(() => {
   // Under a prefix of the test's own, so that no other test's jobs are in it.
   const prefix = `test-${randomUUID()}`;
   objectStorage = createFakeObjectStorage();
-  eventQueue = new Queue(EVENTS_QUEUE, { connection, prefix });
+  eventQueue = new Queue(MEDIA_SERVICE_QUEUE, { connection, prefix });
   const imageService = createImageService({ imageRepo, objectStorage });
   imageWorker = createImageWorker(imageService, { connection, prefix });
 });

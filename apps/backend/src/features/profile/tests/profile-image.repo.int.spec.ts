@@ -18,6 +18,10 @@ function makeUncopiedImage(ownerId: number): OwnedImage {
   return { id: randomUUID(), ownerId, width: 400, height: 400 };
 }
 
+function findOutboxEvents() {
+  return db.selectFrom('outbox_event').select(['type', 'payload']).orderBy('id').execute();
+}
+
 function findImageRow(imageId: string) {
   return db
     .selectFrom('image')
@@ -104,6 +108,42 @@ describe('replaceForUser', () => {
     const images = (await profileImageRepo.findByUser(userId))._unsafeUnwrap();
     expect(images?.avatar).toEqual({ id: avatar.id, width: 400, height: 400 });
     expect(await findImageRow(avatar.id)).toEqual(avatar);
+  });
+
+  test('writes user.changed with the name and the new avatar, for the copies of other services', async () => {
+    const avatar = await insertImageRow(userId);
+
+    await profileImageRepo.replaceForUser(userId, 'avatar', avatar);
+
+    expect(await findOutboxEvents()).toEqual([
+      {
+        type: 'user.changed',
+        payload: { userId, name: 'ivan', avatar: { id: avatar.id, width: 1600, height: 900 } },
+      },
+    ]);
+  });
+
+  test('writes user.changed with a null avatar when the avatar is removed', async () => {
+    await profileImageRepo.replaceForUser(userId, 'avatar', await insertImageRow(userId));
+
+    await profileImageRepo.replaceForUser(userId, 'avatar', null);
+
+    expect((await findOutboxEvents()).at(-1)).toEqual({
+      type: 'user.changed',
+      payload: { userId, name: 'ivan', avatar: null },
+    });
+  });
+
+  test('writes no event when the cover changes', async () => {
+    await profileImageRepo.replaceForUser(userId, 'cover', await insertImageRow(userId));
+
+    expect(await findOutboxEvents()).toEqual([]);
+  });
+
+  test('writes no event for a user that does not exist', async () => {
+    await profileImageRepo.replaceForUser(userId + 1, 'avatar', null);
+
+    expect(await findOutboxEvents()).toEqual([]);
   });
 
   test('returns USER_NOT_FOUND for an image of a user that does not exist, and creates no copy', async () => {

@@ -1,4 +1,10 @@
-import { EVENTS_QUEUE } from '@library-community/service-lib';
+import {
+  CATALOG_SERVICE_QUEUE,
+  EVENT_QUEUES,
+  MEDIA_SERVICE_QUEUE,
+  type EventQueue,
+  type ServiceEvent,
+} from '@library-community/service-lib';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -7,29 +13,38 @@ import { db } from '../../../db/db.ts';
 import { redis } from '../../../redis.ts';
 import { createOutboxRelay, type OutboxRelay } from '../outbox.relay.ts';
 
-let eventQueue: Queue;
+let eventQueues: Record<EventQueue, Queue>;
 let outboxRelay: OutboxRelay;
 
 beforeEach(() => {
-  // Under a prefix of the test's own, so that no other test's jobs are in it.
-  eventQueue = new Queue(EVENTS_QUEUE, { connection: redis, prefix: `test-${randomUUID()}` });
-  outboxRelay = createOutboxRelay({ outboxRepo, eventQueue });
+  // Under a prefix of the test's own, so that no other test's jobs are in them.
+  const prefix = `test-${randomUUID()}`;
+  eventQueues = Object.fromEntries(
+    EVENT_QUEUES.map((name) => [name, new Queue(name, { connection: redis, prefix })])
+  ) as Record<EventQueue, Queue>;
+  outboxRelay = createOutboxRelay({ outboxRepo, eventQueues });
 });
 
 afterEach(async () => {
   await outboxRelay.stop();
-  await eventQueue.obliterate({ force: true });
-  await eventQueue.close();
+  for (const queue of Object.values(eventQueues)) {
+    await queue.obliterate({ force: true });
+    await queue.close();
+  }
 });
 
-async function addUserDeletedEvent(userId: number): Promise<number> {
-  (await outboxRepo.add({ type: 'user.deleted', payload: { userId } }))._unsafeUnwrap();
-  const event = await db
+function addUserDeletedEvent(userId: number): Promise<number> {
+  return addEvent({ type: 'user.deleted', payload: { userId } });
+}
+
+async function addEvent(event: ServiceEvent): Promise<number> {
+  (await outboxRepo.add(event))._unsafeUnwrap();
+  const row = await db
     .selectFrom('outbox_event')
     .select('id')
     .orderBy('id', 'desc')
     .executeTakeFirstOrThrow();
-  return event.id;
+  return row.id;
 }
 
 function findUnsentEventIds() {
@@ -41,8 +56,8 @@ function findUnsentEventIds() {
     .then((events) => events.map((event) => event.id));
 }
 
-async function findJobs() {
-  const jobs = await eventQueue.getJobs(['waiting']);
+async function findJobs(queue: EventQueue = MEDIA_SERVICE_QUEUE) {
+  const jobs = await eventQueues[queue].getJobs(['waiting']);
   return jobs
     .map((job) => ({ id: job.id, name: job.name, data: job.data }))
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));
@@ -72,11 +87,34 @@ test('sends nothing when every event was sent', async () => {
   expect(await findJobs()).toHaveLength(1);
 });
 
-test('marks nothing sent when the queue fails, so that the next round sends the events', async () => {
+test('puts each event in the queues of the services that read its type only', async () => {
+  const deletedEventId = await addUserDeletedEvent(7);
+  const changedEventId = await addEvent({
+    type: 'user.changed',
+    payload: { userId: 8, name: 'maria', avatar: null },
+  });
+
+  await outboxRelay.relayUnsentEvents();
+
+  expect(await findJobs(MEDIA_SERVICE_QUEUE)).toEqual([
+    { id: `outbox-${deletedEventId}`, name: 'user.deleted', data: { userId: 7 } },
+  ]);
+  expect(await findJobs(CATALOG_SERVICE_QUEUE)).toEqual([
+    { id: `outbox-${deletedEventId}`, name: 'user.deleted', data: { userId: 7 } },
+    {
+      id: `outbox-${changedEventId}`,
+      name: 'user.changed',
+      data: { userId: 8, name: 'maria', avatar: null },
+    },
+  ]);
+});
+
+test('marks nothing sent when a queue fails, so that the next round sends the events', async () => {
   const eventId = await addUserDeletedEvent(7);
+  const failingQueue = { add: vi.fn(async () => Promise.reject(new Error('Redis is down'))) };
   const failingRelay = createOutboxRelay({
     outboxRepo,
-    eventQueue: { add: vi.fn(async () => Promise.reject(new Error('Redis is down'))) },
+    eventQueues: { ...eventQueues, [CATALOG_SERVICE_QUEUE]: failingQueue },
   });
 
   await expect(failingRelay.relayUnsentEvents()).rejects.toThrow('Redis is down');
@@ -88,7 +126,11 @@ test('marks nothing sent when the queue fails, so that the next round sends the 
 
 test('keeps one job for an event that the queue took before its round failed', async () => {
   const eventId = await addUserDeletedEvent(7);
-  await eventQueue.add('user.deleted', { userId: 7 }, { jobId: `outbox-${eventId}` });
+  await eventQueues[MEDIA_SERVICE_QUEUE].add(
+    'user.deleted',
+    { userId: 7 },
+    { jobId: `outbox-${eventId}` }
+  );
 
   await outboxRelay.relayUnsentEvents();
 

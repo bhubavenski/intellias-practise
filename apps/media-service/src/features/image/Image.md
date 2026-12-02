@@ -35,7 +35,7 @@ The backend shows the images, so it asks this service about them through the int
 
 ## A deleted user's images
 
-When a user deletes their account, the backend sends the `user.deleted` event through the events queue in Redis (see the backend's [Outbox.md](../../../../backend/src/features/outbox/Outbox.md)). The worker of [image.worker.ts](./image.worker.ts) reads it and deletes the files of all the user's images, then their rows, also of the images that nothing showed.
+When a user deletes their account, the backend sends the `user.deleted` event through media-service's queue of events in Redis (see the backend's [Outbox.md](../../../../backend/src/features/outbox/Outbox.md)). The worker of [image.worker.ts](./image.worker.ts) reads it and deletes the files of all the user's images, then their rows, also of the images that nothing showed.
 
 The files go first: when a file can't be deleted, e.g. while MinIO is down, the job fails with the rows still there, and BullMQ's next try finds the images again. The same event coming twice deletes nothing more. The worker starts with the service, also while Redis is down, and reads the events that waited once Redis is back.
 

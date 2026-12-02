@@ -64,6 +64,6 @@ The service starts in the following order:
 2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup.
 3. It stops when a migration is pending.
 4. It creates the images' bucket in MinIO when it doesn't exist yet. A MinIO that can't be reached stops it too.
-5. It starts the worker that reads the events queue in Redis and deletes the images of the deleted users ([Image.md](./src/features/image/Image.md#a-deleted-users-images)). A Redis that can't be reached doesn't stop it: the worker connects once Redis is back.
+5. It starts the worker that reads its queue of events in Redis, `media-service-events`, and deletes the images of the deleted users ([Image.md](./src/features/image/Image.md#a-deleted-users-images)). A Redis that can't be reached doesn't stop it: the worker connects once Redis is back.
 6. The service starts listening on `APP_PORT`.
 7. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the worker once its job ends, closes the database connections and exits.
