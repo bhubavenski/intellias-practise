@@ -2,6 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   // Turborepo runs a script in every package that has it, and replays the saved result of a run
   // whose inputs (by default the package's files in git) haven't changed.
+  // The results go to the team's Remote Cache in Vercel too, signed with
+  // TURBO_REMOTE_CACHE_SIGNATURE_KEY, and a result whose signature doesn't match is ignored. Without
+  // the key, a machine uses its local cache only (see the readme's Checks).
+  "remoteCache": { "signature": true },
   "tasks": {
     "build": {
       // A package that a service imports is built first: the service's build reads its types

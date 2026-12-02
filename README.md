@@ -99,7 +99,19 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 VITE_API_URL=http://localhost:3000 pnpm check
 ```
 
-It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a package's files haven't changed since a run, it replays that run's saved result from `.turbo/` instead. The backend's tests aren't part of it: the config they load reads the secrets that only the `backend-test` container has.
+It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a task's inputs (by default its package's files) haven't changed since a run that passed, it replays that run's saved result instead of running it again. The services' tests aren't part of it: the config they load reads the secrets that only their test containers have.
+
+The saved results are kept in two places:
+
+- **The local cache**, in `.turbo/` on each machine.
+- **The team's Remote Cache in Vercel**, which the team's machines share. A task that ran on one machine, in one clone or in one worktree, doesn't run again on another. Turborepo signs every result it uploads with the key in `TURBO_REMOTE_CACHE_SIGNATURE_KEY`, and ignores a downloaded result whose signature doesn't match, so that only the team's machines can put results in the cache.
+
+To use the Remote Cache on a new machine:
+
+1. Sign in to Vercel and link the repo to the team, from the repo's root: `pnpm exec turbo login`, then `pnpm exec turbo link`. The link is kept in `.turbo/config.json`, which git ignores.
+2. Set `TURBO_REMOTE_CACHE_SIGNATURE_KEY` to the team's key, the same on every machine, in your shell's profile: `export TURBO_REMOTE_CACHE_SIGNATURE_KEY=<the key>` in `~/.zshrc`, or `[Environment]::SetEnvironmentVariable('TURBO_REMOTE_CACHE_SIGNATURE_KEY', '<the key>', 'User')` in PowerShell on Windows.
+
+Without the sign-in or the key, the commands work as before, with the local cache only: Turborepo warns `artifact signature error` and uploads nothing. A result changes only when its inputs do, so a task whose inputs a turbo.json leaves out would be replayed after a change it misses; a package's turbo.json lists the files outside the package that its tasks read, e.g. the contracts that `api:generate` reads.
 
 `pnpm run lint:fix` puts the declarations of every package in order.
 
