@@ -70,6 +70,14 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 
 The tests' secrets are committed in [deployments/docker/test-secrets/](deployments/docker/test-secrets/): only the test containers use them, and those keep no data.
 
+An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code and the scripts that are run by hand don't count. Each app measures its coverage with its own command:
+
+| Command | What it measures |
+|---|---|
+| `docker compose run --rm backend-test pnpm run test:coverage` | The backend's code, and service-lib's apart from its object storage: the backend's tests run service-lib's repo helpers and its tokens. |
+| `docker compose run --rm media-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'` | media-service's code and service-lib's object storage, which media-service's tests run. |
+| `docker compose run --rm --no-deps frontend pnpm run test:coverage` | The frontend's code. |
+
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
 - They start the development backend and run in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
