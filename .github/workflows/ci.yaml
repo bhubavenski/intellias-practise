@@ -21,21 +21,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      # The pnpm version of package.json's packageManager
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # The version that package.json pins, installed as the Dockerfiles install it
-      - name: Install pnpm
-        run: npm install --global "$(node --print "require('./package.json').packageManager")"
-      - name: Find pnpm's store
-        id: pnpm-store
-        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
         env:
@@ -53,19 +45,19 @@ jobs:
   backend-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker compose run --rm backend-test
 
   media-service-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker compose run --rm media-service-test
 
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # As the readme creates them. The containers keep no data after the run.
       - name: Create the secrets
         run: |
@@ -88,7 +80,7 @@ jobs:
       - name: Print the services' logs
         if: failure()
         run: docker compose logs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
