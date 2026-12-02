@@ -1,7 +1,10 @@
+import {
+  repeatedParam,
+  rowIdParamSchema,
+  rowIdSchema,
+  searchQuerySchema,
+} from '@library-community/service-lib';
 import { z } from 'zod';
-import { repeatedParam } from '../../lib/repeated-param.ts';
-import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
-import { searchQuerySchema } from '../../lib/search-query.ts';
 import { authorKeySchema, type Author } from '../author/index.ts';
 import { imageIdSchema, type Image } from '../image/index.ts';
 import { tagNameSchema, type Tag } from '../tag/index.ts';

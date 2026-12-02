@@ -1,6 +1,7 @@
+import { filterCondition } from '@library-community/service-lib';
 import { expressionBuilder, sql, type Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, filterCondition, type DbErrorHandlers } from '../../lib/repo/index.ts';
+import { createRepoHelpers, type DbErrorHandlers } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/image.schemas.ts';
 import { POST_NOT_FOUND } from '../post/post.errors.ts';
 import { USER_NOT_FOUND } from '../user/user.errors.ts';

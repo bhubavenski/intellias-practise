@@ -1,5 +1,5 @@
+import { toPage } from '@library-community/service-lib';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import { toPage } from '../../lib/page.ts';
 import type { PostNotFound, PostService } from '../post/index.ts';
 import type { UserNotFound } from '../user/index.ts';
 import type { createCommentLikeRepo } from './comment-like.repo.ts';

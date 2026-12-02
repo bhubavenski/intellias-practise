@@ -1,5 +1,5 @@
+import { toOffsetPage } from '@library-community/service-lib';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import { toOffsetPage } from '../../lib/page.ts';
 import type { Author } from '../author/index.ts';
 import type { ImageServiceUnavailable } from '../image-client/index.ts';
 import type { UnknownImage } from '../image/image.errors.ts';

@@ -1,5 +1,5 @@
+import { toOffsetPage, toPage } from '@library-community/service-lib';
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import { toOffsetPage, toPage } from '../../lib/page.ts';
 import type { BookService, UnknownBook } from '../book/index.ts';
 import type { ImageServiceUnavailable } from '../image-client/index.ts';
 import type { ImageService, OwnedImage, UnknownImage } from '../image/index.ts';

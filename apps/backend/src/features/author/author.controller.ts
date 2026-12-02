@@ -2,13 +2,13 @@ import Router from '@koa/router';
 import {
   createAuthMiddleware,
   parseQuery,
+  searchQuerySchema,
   type AuthState,
   type InvalidQuery,
   type ServiceError,
 } from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
-import { searchQuerySchema } from '../../lib/search-query.ts';
 import { AUTHOR_NOT_FOUND } from './author.errors.ts';
 import { authorKeySchema } from './author.schemas.ts';
 import type { AuthorService } from './author.service.ts';

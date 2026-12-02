@@ -7,10 +7,9 @@ import {
   PostgresQueryCompiler,
 } from 'kysely';
 import { describe, expect, test } from 'vitest';
-import type { DB } from '../../../db/generated/schema.generated.ts';
 import { filterCondition } from '../filter-condition.ts';
 
-const db = new Kysely<DB>({
+const db = new Kysely<PostDb>({
   dialect: {
     createAdapter: () => new PostgresAdapter(),
     createDriver: () => new DummyDriver(),
@@ -20,7 +19,7 @@ const db = new Kysely<DB>({
 });
 
 function compilePostQuery(postTableFilter: PostTableFilter) {
-  const eb = expressionBuilder<DB, 'post'>();
+  const eb = expressionBuilder<PostDb, 'post'>();
   const condition = filterCondition<Omit<PostTableFilter, 'limit'>>(postTableFilter, {
     contentIds: (contentIds) =>
       contentIds.length === 0 ? undefined : eb('post.contentId', 'in', contentIds),
@@ -94,4 +93,9 @@ type PostTableFilter = {
   isRepost?: boolean | undefined;
   repostOfId?: number | null | undefined;
   limit?: number | undefined;
+};
+
+/** The columns of a `post` table that the conditions compare. */
+type PostDb = {
+  post: { contentId: number; isRepost: boolean; repostOfId: number | null };
 };

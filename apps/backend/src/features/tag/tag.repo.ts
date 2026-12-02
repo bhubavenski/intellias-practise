@@ -1,6 +1,7 @@
+import { escapeLike } from '@library-community/service-lib';
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, escapeLike } from '../../lib/repo/index.ts';
+import { createRepoHelpers } from '../../lib/repo/index.ts';
 import type { Tag } from './tag.schemas.ts';
 
 export function createTagRepo(db: Kysely<DB>) {

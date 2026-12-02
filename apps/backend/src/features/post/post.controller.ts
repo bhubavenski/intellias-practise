@@ -5,6 +5,7 @@ import {
   parseBody,
   parseHeaders,
   parseQuery,
+  rowIdParamSchema,
   type AuthState,
   type InvalidBody,
   type InvalidHeaders,
@@ -13,7 +14,6 @@ import {
 } from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
-import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { USER_NOT_FOUND } from '../user/user.errors.ts';
 import { POST_NOT_FOUND } from './post.errors.ts';
 import {

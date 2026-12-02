@@ -1,8 +1,12 @@
 import Router from '@koa/router';
-import { parseQuery, type InvalidQuery, type ServiceError } from '@library-community/service-lib';
+import {
+  parseQuery,
+  searchQuerySchema,
+  type InvalidQuery,
+  type ServiceError,
+} from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
-import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { TagService } from './tag.service.ts';
 
 function sendTagError(ctx: Context, error: TagError) {

@@ -33,10 +33,12 @@ export {
   type ObjectStorage,
   type StoredObject,
 } from './object-storage.ts';
+export { toOffsetPage, toPage } from './page.ts';
 export { parseBody, type InvalidBody } from './parse-body.ts';
 export { parseHeaders, type InvalidHeaders } from './parse-headers.ts';
 export { parseQuery, type InvalidQuery } from './parse-query.ts';
 export { DOCKER_CONTAINER_SECRETS_DIR, readSecret } from './read-secret.ts';
+export { repeatedParam } from './repeated-param.ts';
 export {
   CONSTRAINT_CATALOG_QUERY,
   renderConstraintCatalog,
@@ -56,10 +58,14 @@ export {
   type DbTableError,
   type NormalizedDbError,
 } from './repo/db-error.ts';
+export { escapeLike } from './repo/escape-like.ts';
+export { filterCondition } from './repo/filter-condition.ts';
 export {
   createRepoLayer,
   type DbErrorHandlers,
   type RepoLayerOptions,
 } from './repo/repo-helpers.ts';
 export { transaction } from './repo/transaction.ts';
+export { rowIdParamSchema, rowIdSchema } from './row-id.ts';
+export { searchQuerySchema } from './search-query.ts';
 export type { ServiceError } from './service-error.ts';

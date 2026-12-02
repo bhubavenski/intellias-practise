@@ -4,6 +4,7 @@ import {
   getCurrentLogger,
   parseBody,
   parseQuery,
+  rowIdParamSchema,
   type AuthState,
   type InvalidBody,
   type InvalidQuery,
@@ -11,7 +12,6 @@ import {
 } from '@library-community/service-lib';
 import type { Context, ParameterizedContext } from 'koa';
 import { safeTry } from 'neverthrow';
-import { rowIdParamSchema } from '../../lib/row-id.ts';
 import { USER_NOT_FOUND } from '../user/user.errors.ts';
 import { UNKNOWN_USER } from './profile.errors.ts';
 import {

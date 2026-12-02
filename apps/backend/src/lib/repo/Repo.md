@@ -141,7 +141,7 @@ The user repo, [user.repo.ts](../../features/user/user.repo.ts), is a complete o
 
 ## Optional filters
 
-A query often takes filters that the caller may leave out, such as only the posts of one author or only the comments after a given one. Build their conditions with `filterCondition(filter, conditionFns)` from [filter-condition.ts](./filter-condition.ts), and pass the result to `.where(...)`. A query that reassigns itself in a chain of `if`s hides what it selects, and a filter field that one of the `if`s forgets filters nothing, without an error.
+A query often takes filters that the caller may leave out, such as only the posts of one author or only the comments after a given one. Build their conditions with `filterCondition(filter, conditionFns)` from [filter-condition.ts](../../../../../packages/service-lib/src/repo/filter-condition.ts) in the shared package, and pass the result to `.where(...)`. A query that reassigns itself in a chain of `if`s hides what it selects, and a filter field that one of the `if`s forgets filters nothing, without an error.
 
 `conditionFns` holds one function for each field of the filter, which makes the field's SQL condition from its value. `filterCondition` treats the fields as follows:
 
@@ -242,8 +242,7 @@ The backend's part of the layer is in `src/lib/repo/`:
 
 | File | What it does |
 | --- | --- |
-| [index.ts](./index.ts) | The backend's repo layer: `createRepoHelpers(table)` and `DbErrorHandlers`, bound to the backend's database and constraint catalog, and `filterCondition()`. Features import these from here only. |
-| [filter-condition.ts](./filter-condition.ts) | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters). |
+| [index.ts](./index.ts) | The backend's repo layer: `createRepoHelpers(table)` and `DbErrorHandlers`, bound to the backend's database and constraint catalog. Features import these from here only. |
 
 The rest is in the shared package, in `packages/service-lib/src/repo/`:
 
@@ -253,10 +252,12 @@ The rest is in the shared package, in `packages/service-lib/src/repo/`:
 | [transaction.ts](../../../../../packages/service-lib/src/repo/transaction.ts) | `transaction(db, work)`: runs several repo calls in one transaction. It takes the database's type from `db`, so features import it from the package. |
 | [db-error.ts](../../../../../packages/service-lib/src/repo/db-error.ts) | `normalizeDbError`: maps Postgres error codes to `NormalizedDbError` types (`DUPLICATE_KEY`, ...). `toDbTableError`: names the column or the referencing table of a violated key for the repo's table, from the constraint catalog. |
 | [constraint.ts](../../../../../packages/service-lib/src/repo/constraint.ts) | The types of a constraint catalog: `Constraint`, `RepoTypes`, and the key types `UniqueKeysOf`, `ReferenceKeysOf` and `ReferencingTablesOf`. |
+| [filter-condition.ts](../../../../../packages/service-lib/src/repo/filter-condition.ts) | `filterCondition()`: joins with `and` the conditions of the filter fields that are given. See [Optional filters](#optional-filters). |
+| [escape-like.ts](../../../../../packages/service-lib/src/repo/escape-like.ts) | `escapeLike()`: escapes LIKE's wildcards, so that a search matches them as themselves. |
 
 From `src/db/` ([Db.md](../../db/Db.md)) it uses `database.ts` (`TableName`), `constraints.ts` (the constraint catalog and `BackendRepoTypes`) and the generated table types. The Kysely instance in `db.ts` reaches the repos through their factories: [create-app.ts](../../create-app.ts) makes every repo on it.
 
-An arrow means "imports". Features reach the repo layer through `index.ts`, except for `transaction()`.
+An arrow means "imports". Features reach the repo layer through `index.ts`, except for `transaction()` and `filterCondition()`, which they import from the package.
 
 ```mermaid
 flowchart TD
@@ -269,12 +270,12 @@ flowchart TD
 
     subgraph repo["src/lib/repo/"]
         IDX["index.ts<br/>createRepoHelpers, DbErrorHandlers"]
-        FILTER["filter-condition.ts<br/>filterCondition()"]
     end
 
     subgraph lib["packages/service-lib/src/repo/"]
         HELPERS["repo-helpers.ts<br/>createRepoLayer()"]
         TRX["transaction.ts<br/>transaction()"]
+        FILTER["filter-condition.ts<br/>filterCondition()"]
         DBERR["db-error.ts<br/>pg code → NormalizedDbError → DbTableError"]
     end
 
@@ -287,12 +288,12 @@ flowchart TD
     APP --> KY
     APP -->|createXRepo| REPO
     SVC -->|repo types| REPO
-    REPO -->|createRepoHelpers, DbErrorHandlers, filterCondition| IDX
+    REPO -->|createRepoHelpers, DbErrorHandlers| IDX
     REPO -->|transaction| TRX
+    REPO -->|filterCondition| FILTER
     REPO -->|DB type| TYPES
     IDX -->|createRepoLayer| HELPERS
     IDX -->|constraints, BackendRepoTypes| CONS
-    IDX --> FILTER
     HELPERS --> DBERR
     KY --> TYPES
     CONS --> TYPES

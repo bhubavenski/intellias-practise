@@ -1,6 +1,7 @@
+import { escapeLike, filterCondition } from '@library-community/service-lib';
 import { expressionBuilder, sql, type Kysely, type RawBuilder } from 'kysely';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, escapeLike, filterCondition } from '../../lib/repo/index.ts';
+import { createRepoHelpers } from '../../lib/repo/index.ts';
 import type { Tag } from '../tag/index.ts';
 import { BOOK_AREAS, type BookArea } from './book-area.ts';
 import {

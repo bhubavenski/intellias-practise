@@ -1,7 +1,5 @@
+import { repeatedParam, rowIdParamSchema, searchQuerySchema } from '@library-community/service-lib';
 import { z } from 'zod';
-import { repeatedParam } from '../../lib/repeated-param.ts';
-import { rowIdParamSchema } from '../../lib/row-id.ts';
-import { searchQuerySchema } from '../../lib/search-query.ts';
 import type { Tag } from '../tag/index.ts';
 import type { UserWithAvatar } from '../user/index.ts';
 import { BOOK_AREAS, type BookArea } from './book-area.ts';

@@ -1,5 +1,5 @@
+import { rowIdParamSchema, rowIdSchema } from '@library-community/service-lib';
 import { z } from 'zod';
-import { rowIdParamSchema, rowIdSchema } from '../../lib/row-id.ts';
 import type { UserWithAvatar } from '../user/index.ts';
 
 const TEXT_LENGTH = 'Write 1 to 2000 characters.';

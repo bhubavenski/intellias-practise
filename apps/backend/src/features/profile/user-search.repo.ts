@@ -1,7 +1,8 @@
+import { escapeLike } from '@library-community/service-lib';
 import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { ok, type Result } from 'neverthrow';
 import type { DB } from '../../db/generated/schema.generated.ts';
-import { createRepoHelpers, escapeLike } from '../../lib/repo/index.ts';
+import { createRepoHelpers } from '../../lib/repo/index.ts';
 import { imageFromJoin } from '../image/index.ts';
 import { LIKE_COUNT, POST_COUNT } from './post-count.repo.ts';
 import type { UserListItem, UserSearch } from './profile.schemas.ts';
