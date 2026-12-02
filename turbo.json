@@ -16,6 +16,24 @@
     "lint": {},
     "check:cycles": {},
     "test:unit": {},
-    "api:generate": {}
+    "api:generate": {},
+    // A service's tests in their container of compose.dev.yaml, against the tests' database, MinIO
+    // and Redis. They run again only when the service, service-lib or the containers' setup change.
+    // `--build` builds the image again first, since a change of the packages or the Dockerfile leaves
+    // the old image stale.
+    "test:container": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/service-lib/src/**",
+        "$TURBO_ROOT$/packages/service-lib/package.json",
+        "$TURBO_ROOT$/deployments/docker/compose.yaml",
+        "$TURBO_ROOT$/deployments/docker/compose.dev.yaml",
+        "$TURBO_ROOT$/deployments/docker/test-secrets/**"
+      ],
+      "outputs": [],
+      // What docker compose needs to find the Docker engine and the Compose files
+      "passThroughEnv": ["HOME", "USER", "TMPDIR", "COMPOSE_*", "DOCKER_*"]
+    }
   }
 }

@@ -66,6 +66,7 @@ The scripts run in the service's container: `docker compose exec catalog-service
 | `pnpm run db:import-backend-catalog` | Copies into the `catalog` database the catalog that the backend kept before catalog-service took it over, with `BACKEND_DB_NAME` naming the backend's database. `catalog-migrate` runs it on every start; it copies nothing once the backend's migrations have dropped its reviews, and nothing twice. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
+| `pnpm run test:container` | Runs on the host, not in a container: builds the `catalog-service-test` image and runs the tests in it, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
 
 ## Seeds
 

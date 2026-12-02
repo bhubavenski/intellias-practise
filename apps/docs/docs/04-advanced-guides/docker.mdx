@@ -168,6 +168,7 @@ MinIO е под лиценз AGPL-3.0. Той не обвързва Library Comm
 - `docker compose run --rm backend-test` пуска тестовете на API-то срещу тестовите база и Redis.
 - `docker compose run --rm media-service-test` пуска тестовете на `media-service` срещу базата `media_test`, която създава в тестовия сървър на PostgreSQL, тестовото хранилище и тестовия Redis.
 - `docker compose run --rm catalog-service-test` пуска тестовете на `catalog-service` срещу базата `catalog_test`, която създава в тестовия сървър на PostgreSQL, и тестовия Redis.
+- `pnpm test:containers`, пусната на машината ви, пуска тестовете на трите услуги един след друг през Turborepo. Тестовете на услуга се пускат само ако услугата, `packages/service-lib/` или настройките на тестовите контейнери са се променили след последното успешно пускане, а иначе Turborepo показва записания му резултат. Turborepo пази резултатите и в общия кеш на екипа във Vercel, така че тест, пуснат на една машина, не се пуска отново на друга.
 - `docker compose run --rm e2e` пуска браузърните тестове. Те работят в мрежата на gateway-я, така че приложението, което стартират, и API-то през gateway-я са на `localhost`. Така браузърът изпраща бисквитката за обновяване на сесията, която е `SameSite=Strict`, както когато отваряте приложението от машината си.
 
 GitHub Actions пуска същите команди при всеки push в клона `main`, от файла `.github/workflows/ci.yaml`.

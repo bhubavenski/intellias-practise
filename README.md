@@ -75,6 +75,8 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 
 The tests' secrets are committed in [deployments/docker/test-secrets/](deployments/docker/test-secrets/): only the test containers use them, and those keep no data.
 
+`pnpm test:containers`, on the host, runs the three services' tests one after another, through Turborepo (see [Checks](#checks)). It runs a service's tests only when the service, `packages/service-lib/` or the test containers' setup (the Compose files and the test secrets) changed since a run that passed, and replays that run's output otherwise. It builds a service's image again before its tests, so that a changed package or Dockerfile is in it. `pnpm test:containers --force` runs them all.
+
 An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code and the scripts that are run by hand don't count. Each app measures its coverage with its own command:
 
 | Command | What it measures |
@@ -99,7 +101,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 VITE_API_URL=http://localhost:3000 pnpm check
 ```
 
-It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a task's inputs (by default its package's files) haven't changed since a run that passed, it replays that run's saved result instead of running it again. The services' tests aren't part of it: the config they load reads the secrets that only their test containers have.
+It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a task's inputs (by default its package's files) haven't changed since a run that passed, it replays that run's saved result instead of running it again. The services' tests aren't part of it: the config they load reads the secrets that only their test containers have, so `pnpm test:containers` runs them.
 
 The saved results are kept in two places:
 
