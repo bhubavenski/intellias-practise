@@ -2,7 +2,7 @@
 
 [← media-service](../../../Readme.md)
 
-Tells whether media-service can serve requests, by running `select 1` on its database. Kubernetes asks it before it sends the Pod any request. The gateway sends `GET /health` to the backend, not here, so the route is in no contract.
+Tells whether media-service can serve requests, by running `select 1` on its database. Kubernetes asks it before it sends the Pod any request. The gateway sends `GET /health` to core-service, not here, so the route is in no contract.
 
 ## Limitations
 

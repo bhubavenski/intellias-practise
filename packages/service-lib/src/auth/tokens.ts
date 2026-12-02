@@ -11,7 +11,7 @@ import {
 export const TOKEN_ISSUER = 'my-app';
 
 /**
- * Checks a token that the backend signed with RS256 against its public key in PEM, so that a
+ * Checks a token that core-service signed with RS256 against its public key in PEM, so that a
  * service can check a token without being able to issue one. A token of the other type is
  * `TOKEN_INVALID`, so a refresh token can't be used as an access token.
  */

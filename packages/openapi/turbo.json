@@ -8,7 +8,7 @@
         "api.yaml",
         "shared.yaml",
         "finish-bundle.ts",
-        "$TURBO_ROOT$/apps/backend/openapi.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.yaml",
         "$TURBO_ROOT$/apps/media-service/openapi.yaml",
         "$TURBO_ROOT$/apps/catalog-service/openapi.yaml"
       ],
@@ -18,8 +18,8 @@
       "dependsOn": ["bundle"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/apps/backend/openapi.yaml",
-        "$TURBO_ROOT$/apps/backend/openapi.internal.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.internal.yaml",
         "$TURBO_ROOT$/apps/media-service/openapi.yaml",
         "$TURBO_ROOT$/apps/media-service/openapi.internal.yaml",
         "$TURBO_ROOT$/apps/catalog-service/openapi.yaml"

@@ -27,7 +27,7 @@ The setup is split into seven files:
 | `deployments/docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
 | `deployments/docker/compose.prod.yaml` | What production adds. |
 | `deployments/docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
-| `apps/backend/Dockerfile` | How the API's image is built, for development and for production. |
+| `apps/core-service/Dockerfile` | How the API's image is built, for development and for production. |
 | `apps/frontend/Dockerfile` | How the app's image is built, for development, for production and for the browser tests. |
 | `deployments/docker/minio/Dockerfile` | How MinIO is compiled from source. |
 
@@ -42,13 +42,13 @@ flowchart LR
   db[(db<br/>PostgreSQL)] -- ready --> catalogMigrate[catalog-migrate<br/>database, migrations and copy]
   catalogMigrate -- finished successfully --> migrate
   storage[(storage<br/>MinIO)] -- ready --> media
-  redis[(redis<br/>Redis)] -- ready --> backend
+  redis[(redis<br/>Redis)] -- ready --> core
   redis -- ready --> media
   redis -- ready --> catalog
-  migrate[migrate<br/>migrations and data] -- finished successfully --> backend[backend<br/>API]
-  backend -- ready --> catalogSeed[catalog-seed<br/>books and authors]
+  migrate[migrate<br/>migrations and data] -- finished successfully --> core[core-service<br/>API]
+  core -- ready --> catalogSeed[catalog-seed<br/>books and authors]
   catalogSeed -- finished successfully --> catalog[catalog-service<br/>the catalog]
-  backend -- started --> gateway[gateway<br/>nginx]
+  core -- started --> gateway[gateway<br/>nginx]
   gateway -- started --> frontend[frontend<br/>the app]
   db -- ready --> mediaMigrate[media-migrate<br/>database and migrations]
   mediaMigrate -- finished successfully --> media[media-service<br/>the images]
@@ -114,7 +114,7 @@ The stages that containers start from are these:
 
 In the development mode the API restarts through nodemon, not through the watch mode of TypeScript or of Node. In a Linux container TypeScript misses the changes, and Node stops watching a file once an editor replaces it with a new one.
 
-`compose.dev.yaml` and `compose.prod.yaml` give the images different names: `library-community-backend:dev` and `library-community-backend:prod`, and the same for the app. Without them, Compose gives the image the same name in both modes. Then the production build replaces the development image, and the next `docker compose up` without `--build` runs the production one.
+`compose.dev.yaml` and `compose.prod.yaml` give the images different names: `library-community-core-service:dev` and `library-community-core-service:prod`, and the same for the app. Without them, Compose gives the image the same name in both modes. Then the production build replaces the development image, and the next `docker compose up` without `--build` runs the production one.
 
 `compose.demo.yaml` uses the images of the mode it's added to. The filled-in forms are turned on with the `PREFILL_FORMS` variable, which the app's server reads when it starts, not when the image is built. That's why the same app image runs with the demo file and without it. Only `migrate` gets an image of its own in production, because production has no such service. The demo file sets no stage, so Docker builds the last stage of the API's Dockerfile, `production`.
 
@@ -122,22 +122,22 @@ The `.dockerignore` in the repo root keeps `node_modules`, the built code, the l
 
 ## The code from your machine in the development mode
 
-In the development mode the container doesn't run the image's copy of the code. `compose.dev.yaml` connects the `apps/backend/` and `apps/frontend/` folders to `/repo/apps/backend` and `/repo/apps/frontend` in the containers, so the container sees the files on your machine:
+In the development mode the container doesn't run the image's copy of the code. `compose.dev.yaml` connects the `apps/core-service/` and `apps/frontend/` folders to `/repo/apps/core-service` and `/repo/apps/frontend` in the containers, so the container sees the files on your machine:
 
 - When you save a file, the API compiles and restarts, and Vite updates the page in the browser. No new image is needed.
 - Commands that write files, such as `pnpm run db:types` or `pnpm run api:generate`, write them straight into the repo.
 - The app also sees `packages/openapi/openapi.yaml`, read-only, because `pnpm run api:generate` generates the API client from this contract.
 - The API also sees `packages/service-lib/`, the services' shared package. It runs the package from its `.ts` files, so a change in the package restarts the API too.
 
-The exception is the `node_modules` folders. The packages in the image are installed for Linux, while the ones on your machine may be for macOS or Windows and not work in the container. pnpm keeps the packages themselves in `/repo/node_modules`, which isn't connected to your machine, and links to them from each folder's `node_modules`. So `compose.dev.yaml` keeps the `node_modules` of `/repo/apps/backend`, `/repo/apps/media-service`, `/repo/apps/catalog-service`, `/repo/apps/frontend` and `/repo/packages/service-lib` in volumes of their own, which hide the folders from your machine. The volumes stay after a restart and after a new image:
+The exception is the `node_modules` folders. The packages in the image are installed for Linux, while the ones on your machine may be for macOS or Windows and not work in the container. pnpm keeps the packages themselves in `/repo/node_modules`, which isn't connected to your machine, and links to them from each folder's `node_modules`. So `compose.dev.yaml` keeps the `node_modules` of `/repo/apps/core-service`, `/repo/apps/media-service`, `/repo/apps/catalog-service`, `/repo/apps/frontend` and `/repo/packages/service-lib` in volumes of their own, which hide the folders from your machine. The volumes stay after a restart and after a new image:
 
-- Add a package on your machine, e.g. `pnpm --filter @library-community/backend add <package>`. The command updates `package.json` and `pnpm-lock.yaml` in the repo. The container's `pnpm-lock.yaml` isn't connected to the repo, so a package added there is lost with the next image.
+- Add a package on your machine, e.g. `pnpm --filter @library-community/core-service add <package>`. The command updates `package.json` and `pnpm-lock.yaml` in the repo. The container's `pnpm-lock.yaml` isn't connected to the repo, so a package added there is lost with the next image.
 - After you add a package, or after a `git pull` that changed the packages, start with `docker compose up --build -V`. The `-V` flag replaces the volumes with the new image's packages.
 
 You run the API's commands in two ways:
 
-- `docker compose exec backend …` runs the command in the running container.
-- `docker compose run --rm backend …` starts a new container only for the command and deletes it afterwards. Use it when the API isn't running. In the development mode `run` starts `migrate` first. If `migrate` is what fails, e.g. because of a migration you want to roll back, add `--no-deps`: `docker compose run --rm --no-deps backend pnpm run db:rollback`.
+- `docker compose exec core-service …` runs the command in the running container.
+- `docker compose run --rm core-service …` starts a new container only for the command and deletes it afterwards. Use it when the API isn't running. In the development mode `run` starts `migrate` first. If `migrate` is what fails, e.g. because of a migration you want to roll back, add `--no-deps`: `docker compose run --rm --no-deps core-service pnpm run db:rollback`.
 
 ## Secrets
 
@@ -165,7 +165,7 @@ MinIO's license is AGPL-3.0. It doesn't bind Library Community, because `media-s
 
 The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
 
-- `docker compose run --rm backend-test` runs the API's tests against the test database and Redis.
+- `docker compose run --rm core-service-test` runs the API's tests against the test database and Redis.
 - `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, the test storage and the test Redis.
 - `docker compose run --rm catalog-service-test` runs `catalog-service`'s tests against the database `catalog_test`, which it creates in the test PostgreSQL server, and the test Redis.
 - `pnpm test:containers`, run on your machine, runs the three services' tests one after another through Turborepo. A service's tests run only when the service, `packages/service-lib/` or the test containers' setup changed since the last run that passed; otherwise Turborepo shows that run's saved output. Turborepo also keeps the results in the team's shared cache in Vercel, so a test run on one machine doesn't run again on another.

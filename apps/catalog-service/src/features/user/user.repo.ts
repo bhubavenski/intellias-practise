@@ -3,7 +3,7 @@ import type { DB } from '../../db/generated/schema.generated.ts';
 import { createRepoHelpers } from '../../lib/repo/index.ts';
 import type { UserWithAvatar } from './user.schemas.ts';
 
-/** The copy of the backend's users who reviewed a book. */
+/** The copy of core-service's users who reviewed a book. */
 export function createUserRepo(db: Kysely<DB>) {
   const { run } = createRepoHelpers('user');
 

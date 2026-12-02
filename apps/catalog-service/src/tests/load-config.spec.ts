@@ -44,27 +44,27 @@ describe('loadConfig', () => {
       LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,
       REDIS_URL: 'redis://localhost:6379',
-      BACKEND_URL: 'http://backend:3000',
-      BACKEND_TIMEOUT_MS: 3000,
+      CORE_SERVICE_URL: 'http://core-service:3000',
+      CORE_SERVICE_TIMEOUT_MS: 3000,
     });
   });
 
-  test("needs no jwt_private_key secret, since the service only checks the backend's tokens", () => {
+  test("needs no jwt_private_key secret, since the service only checks core-service's tokens", () => {
     expect(loadConfigWith()).not.toHaveProperty('JWT_PRIVATE_KEY');
   });
 
-  test('takes where the backend is and how long to wait for it when they are set', () => {
+  test('takes where core-service is and how long to wait for it when they are set', () => {
     const config = loadConfigWith({
-      BACKEND_URL: 'http://localhost:3010',
-      BACKEND_TIMEOUT_MS: '500',
+      CORE_SERVICE_URL: 'http://localhost:3010',
+      CORE_SERVICE_TIMEOUT_MS: '500',
     });
 
-    expect(config).toMatchObject({ BACKEND_URL: 'http://localhost:3010', BACKEND_TIMEOUT_MS: 500 });
+    expect(config).toMatchObject({ CORE_SERVICE_URL: 'http://localhost:3010', CORE_SERVICE_TIMEOUT_MS: 500 });
   });
 
   test.each([
-    ['BACKEND_URL', 'backend:3000'],
-    ['BACKEND_TIMEOUT_MS', '0'],
+    ['CORE_SERVICE_URL', 'core-service:3000'],
+    ['CORE_SERVICE_TIMEOUT_MS', '0'],
     ['REDIS_URL', 'localhost:6379'],
   ])('throws for %s=%s', (name, value) => {
     expect(() => loadConfigWith({ [name]: value })).toThrow();

@@ -19,11 +19,11 @@ These tools have different roles: Knex manages the changes to the schema, Kysely
 
 ## Data access
 
-The backend uses a Repository layer to access PostgreSQL.
+core-service uses a Repository layer to access PostgreSQL.
 
 A Repository wraps the operations that read and write data and provides an interface that the rest of the app uses without needing to know the details of the actual SQL queries.
 
-The typical flow in the backend is:
+The typical flow in core-service is:
 
 `Controller → Service → Repository → PostgreSQL`
 
@@ -39,9 +39,9 @@ You can find more information in scripts/constraints.script
 
 ## Checking the state of the database
 
-The backend has a Safety System that runs checks while the app is running, both in development and in production.
+core-service has a Safety System that runs checks while the app is running, both in development and in production.
 
-Among the checks are whether the database connection is reachable and whether there are pending migrations. The goal is to find out whether the environment is in the state the backend needs to work.
+Among the checks are whether the database connection is reachable and whether there are pending migrations. The goal is to find out whether the environment is in the state core-service needs to work.
 
 These checks don't replace running the migrations.
 

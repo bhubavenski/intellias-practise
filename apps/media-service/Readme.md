@@ -1,6 +1,6 @@
 # media-service
 
-The service that uploads, processes and serves the images of Library Community, such as a post's cover or a user's avatar, in Koa and TypeScript. It has its own database, `media`, in the same PostgreSQL server as the backend, and stores the files in MinIO. To set up and run the whole project, see the [README in the repo root](../../README.md).
+The service that uploads, processes and serves the images of Library Community, such as a post's cover or a user's avatar, in Koa and TypeScript. It has its own database, `media`, in the same PostgreSQL server as `core-service`, and stores the files in MinIO. To set up and run the whole project, see the [README in the repo root](../../README.md).
 
 1. [Routes](#routes)
 2. [Configuration](#configuration)
@@ -12,19 +12,19 @@ The service that uploads, processes and serves the images of Library Community, 
 
 The service answers two kinds of routes:
 
-- The public ones, uploading an image and serving it, are in [openapi.yaml](./openapi.yaml), which `pnpm run bundle` in `packages/openapi/` joins into the contract that the frontend reads. An upload needs an access token that the backend issued.
+- The public ones, uploading an image and serving it, are in [openapi.yaml](./openapi.yaml), which `pnpm run bundle` in `packages/openapi/` joins into the contract that the frontend reads. An upload needs an access token that `core-service` issued.
 - The internal ones, which the other services call to check whose an image is and to delete one, are in [openapi.internal.yaml](./openapi.internal.yaml). They take no token, because the gateway answers 404 to every path under `/internal/`, so only the services' own network reaches them.
 
 [Image.md](./src/features/image/Image.md) explains how an upload is processed.
 
 ## Configuration
 
-The service reads its configuration from environment variables, and its secrets from files, and checks both at startup ([load-config.ts](./src/load-config.ts)). The `environment:` of the `media-service` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. The ones that the backend has too mean the same there (see [the backend's readme](../backend/Readme.md#configuration)). `DB_NAME` is `media`, the service's own database.
+The service reads its configuration from environment variables, and its secrets from files, and checks both at startup ([load-config.ts](./src/load-config.ts)). The `environment:` of the `media-service` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. The ones that `core-service` has too mean the same there (see [`core-service`'s readme](../core-service/Readme.md#configuration)). `DB_NAME` is `media`, the service's own database.
 
 The service reads three secrets from `/run/secrets`:
 
-- `db_password` is the database password, the same as the backend's.
-- `jwt_public_key` is the public key that checks the backend's access tokens. The service doesn't get the private key, so it can't issue a token.
+- `db_password` is the database password, the same as `core-service`'s.
+- `jwt_public_key` is the public key that checks `core-service`'s access tokens. The service doesn't get the private key, so it can't issue a token.
 - `storage_secret_key` is MinIO's password.
 
 ## Scripts
@@ -37,19 +37,19 @@ The scripts run in the service's container: `docker compose exec media-service p
 | `pnpm run build` | Deletes `dist/` and compiles. |
 | `pnpm run check:cycles` | Fails when modules import each other in a circle. |
 | `pnpm run lint` | Fails when a file's declarations are out of order. |
-| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only the backend's database by itself, so the `media-migrate` service runs this before the migrations. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only `core-service`'s database by itself, so the `media-migrate` service runs this before the migrations. |
 | `pnpm run db:migrate` | Runs the pending migrations. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `pnpm run db:update` | `db:migrate`, then `db:types`. |
-| `pnpm run db:import-backend-images` | Copies into the `media` database the images that the backend stored before media-service took the uploads over, so that media-service serves them too. Run it once in an environment created before then, with `BACKEND_DB_NAME` naming the backend's database: `docker compose run --rm -e BACKEND_DB_NAME=postgres media-migrate pnpm run db:import-backend-images`. Running it again changes nothing. |
+| `pnpm run db:import-core-images` | Copies into the `media` database the images that `core-service` stored before media-service took the uploads over, so that media-service serves them too. Run it once in an environment created before then, with `CORE_DB_NAME` naming `core-service`'s database: `docker compose run --rm -e CORE_DB_NAME=postgres media-migrate pnpm run db:import-core-images`. Running it again changes nothing. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
 | `pnpm run test:container` | Runs on the host, not in a container: builds the `media-service-test` image and runs the tests in it, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
 
 ## Tests
 
-The tests run with Vitest, in a unit and an integration project, as the backend's do. They run in the `media-service-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the tests' MinIO and Redis, and create the database `media_test` in the test database server first:
+The tests run with Vitest, in a unit and an integration project, as `core-service`'s do. They run in the `media-service-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the tests' MinIO and Redis, and create the database `media_test` in the test database server first:
 
 ```sh
 docker compose run --rm media-service-test

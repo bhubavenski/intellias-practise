@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
-  createFakeBackendClient,
-  type FakeBackendClient,
-} from '../../../test/fake-backend-client.ts';
-import { makeBackendUser } from '../../../test/users.ts';
+  createFakeCoreServiceClient,
+  type FakeCoreServiceClient,
+} from '../../../test/fake-core-service-client.ts';
+import { makeCoreServiceUser } from '../../../test/users.ts';
 import { WRITTEN_REVIEWS } from '../demo-data/reviews.ts';
 import { db } from '../db.ts';
 import { replaceDemoReviews } from '../demo-seeds/reviews.ts';
@@ -15,7 +15,7 @@ const BOOKS_FILE = new URL('../generated/open-library-books.generated.json', imp
 
 const READER_NAMES = [...new Set(WRITTEN_REVIEWS.map((review) => review.reader))];
 
-let backendClient: FakeBackendClient;
+let coreServiceClient: FakeCoreServiceClient;
 
 async function countReviews(): Promise<number> {
   const row = await db
@@ -27,25 +27,25 @@ async function countReviews(): Promise<number> {
 
 describe('the demo reviews', { timeout: 15_000 }, () => {
   beforeEach(async () => {
-    backendClient = createFakeBackendClient();
+    coreServiceClient = createFakeCoreServiceClient();
     const books: SeedBook[] = JSON.parse(await fs.readFile(BOOKS_FILE, 'utf8'));
-    await upsertBooks(db, backendClient, books);
+    await upsertBooks(db, coreServiceClient, books);
   });
 
-  /** The demo readers in the backend, each interested in the tags of some of the books. */
+  /** The demo readers in core-service, each interested in the tags of some of the books. */
   async function addDemoReaders() {
-    const interests = (await backendClient.findOrCreateTags(['Java', 'Python', 'SQL']))
+    const interests = (await coreServiceClient.findOrCreateTags(['Java', 'Python', 'SQL']))
       ._unsafeUnwrap()
       .map((tag) => tag.id);
     READER_NAMES.forEach((name, index) => {
-      backendClient.addUser(makeBackendUser(index + 1, name, { interestTagIds: interests }));
+      coreServiceClient.addUser(makeCoreServiceUser(index + 1, name, { interestTagIds: interests }));
     });
   }
 
   test('adds the written reviews, and more than 10 reviews without a text by each reader', async () => {
     await addDemoReaders();
 
-    await replaceDemoReviews(db, backendClient);
+    await replaceDemoReviews(db, coreServiceClient);
 
     const reviews = await db
       .selectFrom('book_review')
@@ -62,17 +62,17 @@ describe('the demo reviews', { timeout: 15_000 }, () => {
 
   test('keeps one review of each book by each reader when run again', async () => {
     await addDemoReaders();
-    await replaceDemoReviews(db, backendClient);
+    await replaceDemoReviews(db, coreServiceClient);
     const reviewCount = await countReviews();
 
-    await replaceDemoReviews(db, backendClient);
+    await replaceDemoReviews(db, coreServiceClient);
 
     expect(await countReviews()).toBe(reviewCount);
   });
 
-  test("fails with a message to run the backend's demo seeds first when it has no demo readers", async () => {
-    await expect(replaceDemoReviews(db, backendClient)).rejects.toThrow(
-      "Could not find the demo readers: run the backend's demo seeds before it first"
+  test("fails with a message to run core-service's demo seeds first when it has no demo readers", async () => {
+    await expect(replaceDemoReviews(db, coreServiceClient)).rejects.toThrow(
+      "Could not find the demo readers: run core-service's demo seeds before it first"
     );
   });
 });

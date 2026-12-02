@@ -15,7 +15,7 @@ import {
  * that takes longer than `layerOptions.slowQueryMs` is logged as a warning.
  *
  * @example
- * const { createRepoHelpers } = createRepoLayer<BackendRepoTypes>(constraints, {
+ * const { createRepoHelpers } = createRepoLayer<CoreRepoTypes>(constraints, {
  *   slowQueryMs: 500,
  * });
  */

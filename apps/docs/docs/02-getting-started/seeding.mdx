@@ -73,11 +73,11 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d backend media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d core-service media-service
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```

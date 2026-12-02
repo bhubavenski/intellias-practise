@@ -22,8 +22,8 @@ const ConfigSchema = z.object({
 
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://localhost:6379'),
 
-  BACKEND_URL: z.url({ protocol: /^https?$/ }).default('http://backend:3000'),
-  BACKEND_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+  CORE_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://core-service:3000'),
+  CORE_SERVICE_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
 });
 
 /**

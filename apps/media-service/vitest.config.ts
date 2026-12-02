@@ -5,7 +5,7 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       // Every file of src/, also the ones that no test imports, and service-lib's object storage,
-      // which is tested here. The rest of service-lib counts in the backend, whose tests run it.
+      // which is tested here. The rest of service-lib counts in core-service, whose tests run it.
       include: ['src/**/*.ts', '../../packages/service-lib/src/object-storage.ts'],
       allowExternal: true,
       exclude: [

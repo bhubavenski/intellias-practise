@@ -18,7 +18,7 @@
     "db:seed:demo": "node src/db/scripts/run-seeds.script.ts src/db/demo-seeds",
     "db:fetch-authors": "node src/db/scripts/fetch-open-library-authors.script.ts",
     "db:fetch-books": "node src/db/scripts/fetch-open-library-books.script.ts",
-    "db:import-backend-catalog": "node src/db/scripts/import-backend-catalog.script.ts",
+    "db:import-core-catalog": "node src/db/scripts/import-core-catalog.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",

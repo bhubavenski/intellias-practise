@@ -126,7 +126,7 @@ function mapSaveErrors() {
   return {
     FOREIGN_KEY_VIOLATION: (violation) => {
       switch (violation.column) {
-        // The copy of the reviewer was deleted, since the backend deleted them, after the copy
+        // The copy of the reviewer was deleted, since core-service deleted them, after the copy
         // was checked.
         case 'userId':
           return USER_NOT_FOUND;

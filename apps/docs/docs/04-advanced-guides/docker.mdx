@@ -27,7 +27,7 @@ Node.js и pnpm на машината ви са нужни само за ред�
 | `deployments/docker/compose.dev.yaml` | Какво добавя режимът за разработка, заедно с услугите за тестове. |
 | `deployments/docker/compose.prod.yaml` | Какво добавя продукцията. |
 | `deployments/docker/compose.demo.yaml` | Демо данните и попълнените формуляри, които се добавят към режима за разработка или към продукцията. |
-| `apps/backend/Dockerfile` | Как се изгражда образът на API-то, за разработка и за продукция. |
+| `apps/core-service/Dockerfile` | Как се изгражда образът на API-то, за разработка и за продукция. |
 | `apps/frontend/Dockerfile` | Как се изгражда образът на приложението, за разработка, за продукция и за браузърните тестове. |
 | `deployments/docker/minio/Dockerfile` | Как се компилира MinIO от изходен код. |
 
@@ -42,13 +42,13 @@ flowchart LR
   db[(db<br/>PostgreSQL)] -- готова --> catalogMigrate[catalog-migrate<br/>база, миграции и копиране]
   catalogMigrate -- завършила успешно --> migrate
   storage[(storage<br/>MinIO)] -- готова --> media
-  redis[(redis<br/>Redis)] -- готова --> backend
+  redis[(redis<br/>Redis)] -- готова --> core
   redis -- готова --> media
   redis -- готова --> catalog
-  migrate[migrate<br/>миграции и данни] -- завършила успешно --> backend[backend<br/>API]
-  backend -- готово --> catalogSeed[catalog-seed<br/>книги и автори]
+  migrate[migrate<br/>миграции и данни] -- завършила успешно --> core[core-service<br/>API]
+  core -- готово --> catalogSeed[catalog-seed<br/>книги и автори]
   catalogSeed -- завършила успешно --> catalog[catalog-service<br/>каталогът]
-  backend -- стартирано --> gateway[gateway<br/>nginx]
+  core -- стартирано --> gateway[gateway<br/>nginx]
   gateway -- стартиран --> frontend[frontend<br/>приложението]
   db -- готова --> mediaMigrate[media-migrate<br/>база и миграции]
   mediaMigrate -- завършила успешно --> media[media-service<br/>изображенията]
@@ -114,7 +114,7 @@ flowchart LR
 
 API-то в режима за разработка се рестартира с nodemon, а не с режима за наблюдение на TypeScript или на Node. В контейнер на Linux TypeScript пропуска промените, а Node спира да следи файл, след като редакторът го замени с нов.
 
-`compose.dev.yaml` и `compose.prod.yaml` дават на образите различни имена: `library-community-backend:dev` и `library-community-backend:prod`, както и съответните за приложението. Без тях Compose дава едно и също име на образа и в двата режима. Тогава продукционното изграждане заменя образа за разработка и следващото `docker compose up` без `--build` пуска продукционния.
+`compose.dev.yaml` и `compose.prod.yaml` дават на образите различни имена: `library-community-core-service:dev` и `library-community-core-service:prod`, както и съответните за приложението. Без тях Compose дава едно и също име на образа и в двата режима. Тогава продукционното изграждане заменя образа за разработка и следващото `docker compose up` без `--build` пуска продукционния.
 
 `compose.demo.yaml` ползва образите на режима, към който е добавен. Попълнените формуляри се включват с променливата `PREFILL_FORMS`, която сървърът на приложението чете при стартиране, а не при изграждането. Затова един и същ образ на приложението работи и с демо файла, и без него. Само `migrate` има свой образ в продукция, защото там такава услуга няма. Демо файлът не задава етап, затова Docker изгражда последния етап на Dockerfile-а на API-то, `production`.
 
@@ -122,22 +122,22 @@ API-то в режима за разработка се рестартира с 
 
 ## Кодът от машината ви в режима за разработка
 
-В режима за разработка контейнерът не изпълнява копието на кода от образа. `compose.dev.yaml` свързва папките `apps/backend/` и `apps/frontend/` с `/repo/apps/backend` и `/repo/apps/frontend` в контейнерите, така че контейнерът вижда файловете от машината ви:
+В режима за разработка контейнерът не изпълнява копието на кода от образа. `compose.dev.yaml` свързва папките `apps/core-service/` и `apps/frontend/` с `/repo/apps/core-service` и `/repo/apps/frontend` в контейнерите, така че контейнерът вижда файловете от машината ви:
 
 - Когато запишете файл, API-то се компилира и рестартира, а Vite обновява страницата в браузъра. Не е нужен нов образ.
 - Команди, които пишат файлове, например `pnpm run db:types` или `pnpm run api:generate`, ги записват направо в хранилището с кода.
 - Приложението вижда и `packages/openapi/openapi.yaml` само за четене, защото `pnpm run api:generate` генерира клиента за API-то от този договор.
 - API-то вижда и `packages/service-lib/`, общия пакет на услугите. То го изпълнява направо от `.ts` файловете му, така че промяна в пакета също рестартира API-то.
 
-Изключение са папките `node_modules`. Пакетите в образа са инсталирани за Linux, а тези на машината ви може да са за macOS или Windows и да не работят в контейнера. pnpm държи самите пакети в `/repo/node_modules`, която не е свързана с машината ви, а `node_modules` на всяка папка само сочи към тях. Затова `compose.dev.yaml` държи `node_modules` на `/repo/apps/backend`, `/repo/apps/media-service`, `/repo/apps/catalog-service`, `/repo/apps/frontend` и `/repo/packages/service-lib` в отделни томове, които закриват папките от машината ви. Томовете остават след рестарт и след нов образ:
+Изключение са папките `node_modules`. Пакетите в образа са инсталирани за Linux, а тези на машината ви може да са за macOS или Windows и да не работят в контейнера. pnpm държи самите пакети в `/repo/node_modules`, която не е свързана с машината ви, а `node_modules` на всяка папка само сочи към тях. Затова `compose.dev.yaml` държи `node_modules` на `/repo/apps/core-service`, `/repo/apps/media-service`, `/repo/apps/catalog-service`, `/repo/apps/frontend` и `/repo/packages/service-lib` в отделни томове, които закриват папките от машината ви. Томовете остават след рестарт и след нов образ:
 
-- Добавяте пакет на машината си, например `pnpm --filter @library-community/backend add <пакет>`. Командата обновява `package.json` и `pnpm-lock.yaml` в хранилището с кода. `pnpm-lock.yaml` в контейнера не е свързан с хранилището, затова пакет, добавен там, се губи със следващия образ.
+- Добавяте пакет на машината си, например `pnpm --filter @library-community/core-service add <пакет>`. Командата обновява `package.json` и `pnpm-lock.yaml` в хранилището с кода. `pnpm-lock.yaml` в контейнера не е свързан с хранилището, затова пакет, добавен там, се губи със следващия образ.
 - След като добавите пакет или след `git pull`, който е променил пакетите, стартирайте с `docker compose up --build -V`. Флагът `-V` заменя томовете с пакетите от новия образ.
 
 Командите на API-то пускате по два начина:
 
-- `docker compose exec backend …` пуска командата в работещия контейнер.
-- `docker compose run --rm backend …` пуска нов контейнер само за командата и го изтрива след нея. Ползвайте го, когато API-то не работи. В режима за разработка `run` първо пуска и `migrate`. Ако тя е тази, която се проваля, например заради миграция, която искате да върнете, добавете `--no-deps`: `docker compose run --rm --no-deps backend pnpm run db:rollback`.
+- `docker compose exec core-service …` пуска командата в работещия контейнер.
+- `docker compose run --rm core-service …` пуска нов контейнер само за командата и го изтрива след нея. Ползвайте го, когато API-то не работи. В режима за разработка `run` първо пуска и `migrate`. Ако тя е тази, която се проваля, например заради миграция, която искате да върнете, добавете `--no-deps`: `docker compose run --rm --no-deps core-service pnpm run db:rollback`.
 
 ## Тайни
 
@@ -165,7 +165,7 @@ MinIO е под лиценз AGPL-3.0. Той не обвързва Library Comm
 
 Тестовите услуги са в профила `test` на `compose.dev.yaml`, затова `docker compose up` не ги стартира. Те се пускат с `docker compose run`:
 
-- `docker compose run --rm backend-test` пуска тестовете на API-то срещу тестовите база и Redis.
+- `docker compose run --rm core-service-test` пуска тестовете на API-то срещу тестовите база и Redis.
 - `docker compose run --rm media-service-test` пуска тестовете на `media-service` срещу базата `media_test`, която създава в тестовия сървър на PostgreSQL, тестовото хранилище и тестовия Redis.
 - `docker compose run --rm catalog-service-test` пуска тестовете на `catalog-service` срещу базата `catalog_test`, която създава в тестовия сървър на PostgreSQL, и тестовия Redis.
 - `pnpm test:containers`, пусната на машината ви, пуска тестовете на трите услуги един след друг през Turborepo. Тестовете на услуга се пускат само ако услугата, `packages/service-lib/` или настройките на тестовите контейнери са се променили след последното успешно пускане, а иначе Turborepo показва записания му резултат. Turborepo пази резултатите и в общия кеш на екипа във Vercel, така че тест, пуснат на една машина, не се пуска отново на друга.

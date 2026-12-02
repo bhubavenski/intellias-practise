@@ -2,15 +2,15 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The backend's internal contract refers to the backend's public one and to the shared one
+    // core-service's internal contract refers to core-service's public one and to the shared one
     "api:generate": {
       "inputs": [
-        "$TURBO_ROOT$/apps/backend/openapi.internal.yaml",
-        "$TURBO_ROOT$/apps/backend/openapi.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.internal.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.yaml",
         "$TURBO_ROOT$/packages/openapi/shared.yaml",
         "openapi-ts.config.ts"
       ],
-      "outputs": ["src/features/backend-client/generated/**"]
+      "outputs": ["src/features/core-service-client/generated/**"]
     },
     "build": {
       "dependsOn": ["^build", "api:generate"]

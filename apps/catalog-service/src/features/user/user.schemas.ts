@@ -8,7 +8,7 @@ export function avatarFromColumns(
   return { id, width, height };
 }
 
-/** An image of the backend's copy, which media-service keeps; its file is at `GET /images/{id}`. */
+/** An image of core-service's copy, which media-service keeps; its file is at `GET /images/{id}`. */
 export type Image = { id: string; width: number; height: number };
 
 export type User = { id: number; name: string };

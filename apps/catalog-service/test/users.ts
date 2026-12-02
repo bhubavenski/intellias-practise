@@ -1,9 +1,9 @@
-import type { UserWithInterests } from '../src/features/backend-client/index.ts';
+import type { UserWithInterests } from '../src/features/core-service-client/index.ts';
 import type { UserWithAvatar } from '../src/features/user/index.ts';
 import { userRepo } from './repos.ts';
 
-/** A user as the backend answers them, without an avatar or interests unless given. */
-export function makeBackendUser(
+/** A user as core-service answers them, without an avatar or interests unless given. */
+export function makeCoreServiceUser(
   id: number,
   name: string,
   fields: Partial<UserWithInterests> = {}

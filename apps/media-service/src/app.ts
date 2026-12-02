@@ -51,7 +51,7 @@ async function setupObjectStorage() {
 }
 
 /**
- * Deletes the images of the users that the backend deletes, as the service's queue tells. The
+ * Deletes the images of the users that core-service deletes, as the service's queue tells. The
  * service starts also while Redis is down: the worker connects when Redis comes back, and reads the
  * events that waited.
  */

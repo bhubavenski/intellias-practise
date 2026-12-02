@@ -16,7 +16,7 @@ No. The system runs entirely in Docker containers, and to start it you only need
 Read the reason in the API's logs:
 
 ```sh
-docker compose logs backend
+docker compose logs core-service
 ```
 
 When a setting or a secret is missing or invalid, the message names it. If there is no message about a setting, see the next two questions.
@@ -34,7 +34,7 @@ docker compose logs migrate
 In production, after a `git pull` that brought a new migration, run the migrations by hand and start again:
 
 ```sh
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up -d
 ```
 

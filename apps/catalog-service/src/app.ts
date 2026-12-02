@@ -6,7 +6,7 @@ import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { findPendingMigrations } from './db/pending-migrations.ts';
-import { createBackendClient } from './features/backend-client/index.ts';
+import { createCoreServiceClient } from './features/core-service-client/index.ts';
 import { createUserRepo, createUserService, createUserWorker } from './features/user/index.ts';
 
 logger.info('[app] starting');
@@ -37,18 +37,18 @@ async function checkPendingMigrations() {
 }
 
 /**
- * Keeps the copy of the users as the backend changes and deletes them, as the service's queue
+ * Keeps the copy of the users as core-service changes and deletes them, as the service's queue
  * tells. The service starts also while Redis is down: the worker connects when Redis comes back,
  * and reads the events that waited.
  */
 function startUserWorker() {
   // A worker waits on Redis without a time limit, which BullMQ needs this option for.
   const connection = new Redis(CONFIG.REDIS_URL, { maxRetriesPerRequest: null });
-  const backendClient = createBackendClient({
-    baseUrl: CONFIG.BACKEND_URL,
-    timeoutMs: CONFIG.BACKEND_TIMEOUT_MS,
+  const coreServiceClient = createCoreServiceClient({
+    baseUrl: CONFIG.CORE_SERVICE_URL,
+    timeoutMs: CONFIG.CORE_SERVICE_TIMEOUT_MS,
   });
-  const userService = createUserService({ userRepo: createUserRepo(db), backendClient });
+  const userService = createUserService({ userRepo: createUserRepo(db), coreServiceClient });
   const worker = createUserWorker(userService, { connection });
   logger.info('[events] worker started', { queue: CATALOG_SERVICE_QUEUE });
   return { worker, connection };

@@ -16,7 +16,7 @@ title: Често задавани въпроси
 Прочетете причината в журналите на API-то:
 
 ```sh
-docker compose logs backend
+docker compose logs core-service
 ```
 
 При липсваща или невалидна настройка или тайна съобщението я назовава. Ако няма съобщение за настройка, вижте следващите два въпроса.
@@ -34,7 +34,7 @@ docker compose logs migrate
 В продукция след `git pull`, който е донесъл нова миграция, пуснете миграциите ръчно и стартирайте отново:
 
 ```sh
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up -d
 ```
 

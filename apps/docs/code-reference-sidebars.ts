@@ -2,7 +2,7 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
 const sidebars: SidebarsConfig = {
   codeReferenceSidebar: [
-    packageCategory('Backend', 'backend'),
+    packageCategory('core-service', 'core-service'),
     packageCategory('Frontend', 'frontend'),
   ],
 };
@@ -11,7 +11,7 @@ export default sidebars;
 
 // TypeDoc writes each package's sidebar next to its pages. It's read with `require` because it
 // exists only after TypeDoc runs, so `tsc` mustn't look for it.
-function packageCategory(label: string, dir: 'backend' | 'frontend') {
+function packageCategory(label: string, dir: 'core-service' | 'frontend') {
   const items: TypeDocSidebarItem[] = require(`./code-reference/${dir}/typedoc-sidebar.cjs`);
 
   return {

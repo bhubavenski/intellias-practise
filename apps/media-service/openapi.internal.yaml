@@ -28,8 +28,8 @@ paths:
       operationId: getOwnImage
       summary: Get a user's own image
       description: |
-        Answers the image, with its owner and its size in pixels, when `ownerId` uploaded it. The
-        backend asks it before an image becomes a post's cover, an avatar or a profile cover.
+        Answers the image, with its owner and its size in pixels, when `ownerId` uploaded it.
+        core-service asks it before an image becomes a post's cover, an avatar or a profile cover.
       security: []
       parameters:
         - name: ownerId

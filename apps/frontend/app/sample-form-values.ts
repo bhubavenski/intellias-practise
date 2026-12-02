@@ -1,7 +1,7 @@
 import type { BookReview, Credentials, Registration, SocialLinks } from '~/api/generated';
 import type { PostDraft } from '~/features/post-editor/post-draft.storage';
 
-/** The password of every demo reader, from apps/backend/src/db/demo-data/readers.ts. */
+/** The password of every demo reader, from apps/core-service/src/db/demo-data/readers.ts. */
 const DEMO_PASSWORD = 'reader123';
 
 /** A demo reader: compose.demo.yaml loads them with the demo data. */

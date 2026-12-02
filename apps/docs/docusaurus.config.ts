@@ -30,10 +30,10 @@ const config: Config = {
         sidebarPath: './code-reference-sidebars.ts',
       },
     ],
-    codeReferencePlugin('backend', {
-      name: 'Backend',
-      tsconfig: '../backend/tsconfig.json',
-      entryPoint: '../backend/src',
+    codeReferencePlugin('core-service', {
+      name: 'core-service',
+      tsconfig: '../core-service/tsconfig.json',
+      entryPoint: '../core-service/src',
       exclude: [
         '**/db/migrations/**',
         '**/db/seeds/**',
@@ -141,7 +141,7 @@ export default config;
 // TypeDoc's pages for one package, generated into code-reference/<id> on every start and build,
 // next to the sidebar that code-reference-sidebars.ts reads.
 function codeReferencePlugin(
-  id: 'backend' | 'frontend',
+  id: 'core-service' | 'frontend',
   {name, tsconfig, entryPoint, exclude}: CodeReferenceSource,
 ): PluginConfig {
   return [

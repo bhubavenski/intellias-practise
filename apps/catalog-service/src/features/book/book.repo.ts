@@ -185,7 +185,7 @@ export function createBookRepo(db: Kysely<DB>) {
 
     /**
      * The books that the user hasn't reviewed, those with the most tags among the interests first,
-     * then as `rating` orders them. The interests are the tag ids of the user's, which the backend
+     * then as `rating` orders them. The interests are the tag ids of the user's, which core-service
      * keeps.
      */
     recommend(userId: number, interestTagIds: number[], limit: number) {

@@ -2,7 +2,7 @@
 
 [← catalog-service](../../../Readme.md)
 
-The shared catalog of authors that users follow, which comes from Open Library. Its routes are in the contract, [apps/catalog-service/openapi.yaml](../../../openapi.yaml). The backend keeps a copy of the authors, with the catalog's ids, which the users follow.
+The shared catalog of authors that users follow, which comes from Open Library. Its routes are in the contract, [apps/catalog-service/openapi.yaml](../../../openapi.yaml). core-service keeps a copy of the authors, with the catalog's ids, which the users follow.
 
 An author keeps their key at Open Library, which is unique, and the title of their work with the most editions, so that the search can tell apart authors with the same name. Users pick authors from the catalog, and can't add any.
 

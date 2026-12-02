@@ -3,9 +3,9 @@ services:
   gateway:
     restart: unless-stopped
 
-  backend:
+  core-service:
     # Tagged apart from the development image, so that neither build replaces the other
-    image: library-community-backend:prod
+    image: library-community-core-service:prod
     build:
       target: production
     restart: unless-stopped

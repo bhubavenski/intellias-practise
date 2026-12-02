@@ -6,14 +6,14 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 
 | Folder | What it holds |
 |---|---|
-| `apps/backend/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [apps/backend/Readme.md](apps/backend/Readme.md). |
+| `apps/core-service/` | The API: Koa, TypeScript, PostgreSQL through Kysely, migrations with knex. Its configuration, scripts and tests are in [apps/core-service/Readme.md](apps/core-service/Readme.md). |
 | `apps/frontend/` | The client: React Router in framework mode (server-side rendering), TypeScript, Tailwind. |
 | `apps/media-service/` | The service that uploads, processes and serves the images, with a database of its own. See [apps/media-service/Readme.md](apps/media-service/Readme.md). |
 | `apps/catalog-service/` | The service that keeps the catalog of books and authors from Open Library and the readers' reviews of the books, with a database of its own. See [apps/catalog-service/Readme.md](apps/catalog-service/Readme.md). |
 | `packages/openapi/` | [openapi.yaml](packages/openapi/openapi.yaml): the API's contract, in OpenAPI 3.1, joined from the services' contracts. The frontend's SDK is generated from it. See [The API contract](#the-api-contract). |
 | `packages/service-lib/` | The code that every backend service needs: the logger and the request logging, the error handler, the repo layer, the check of the access token, the object storage and reading the secrets. In development the services run it from its `.ts` files, and the production images run its compiled files. |
 | `apps/docs/` | The documentation site, in Docusaurus, in Bulgarian and English. |
-| `deployments/docker/` | Docker Compose for the whole system: the gateway, the backend, media-service, catalog-service, the frontend, PostgreSQL, MinIO and Redis. |
+| `deployments/docker/` | Docker Compose for the whole system: the gateway, core-service, media-service, catalog-service, the frontend, PostgreSQL, MinIO and Redis. |
 | `deployments/gateway/` | The gateway's nginx template, which Compose and Kubernetes share. |
 | `deployments/kube/` | The Kubernetes manifests and the kind cluster's config: see [Kubernetes](#kubernetes). |
 
@@ -48,16 +48,16 @@ The commands below assume it. To start the project for the first time:
    docker compose up --build
    ```
    Before the services start, one-off services prepare their databases, on every start, so that a migration that came with a `git pull` is applied too:
-   1. `catalog-migrate` and `media-migrate` create catalog-service's and media-service's databases when the server doesn't have them and run their migrations. `catalog-migrate` also copies the catalog that the backend's database still holds from before catalog-service took it over.
-   2. `migrate` runs the backend's migrations and loads its seeds (see [Seeds](apps/backend/src/db/Db.md#seeds)).
-   3. Once the backend answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in the backend's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
+   1. `catalog-migrate` and `media-migrate` create catalog-service's and media-service's databases when the server doesn't have them and run their migrations. `catalog-migrate` also copies the catalog that core-service's database still holds from before catalog-service took it over.
+   2. `migrate` runs core-service's migrations and loads its seeds (see [Seeds](apps/core-service/src/db/Db.md#seeds)).
+   3. Once core-service answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in core-service's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
 
 The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 
-When you save a file, the backend compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `pnpm run db:types` or `pnpm run api:generate`, runs in its container and writes them into the repo:
+When you save a file, core-service compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `pnpm run db:types` or `pnpm run api:generate`, runs in its container and writes them into the repo:
 
 ```sh
-docker compose exec backend pnpm run db:update
+docker compose exec core-service pnpm run db:update
 docker compose exec frontend pnpm run api:generate
 ```
 
@@ -67,7 +67,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 
 | Command | What it runs |
 |---|---|
-| `docker compose run --rm backend-test` | The backend's unit and integration tests, against a test database and a Redis of their own (see [Tests](apps/backend/Readme.md#tests)). |
+| `docker compose run --rm core-service-test` | core-service's unit and integration tests, against a test database and a Redis of their own (see [Tests](apps/core-service/Readme.md#tests)). |
 | `docker compose run --rm media-service-test` | media-service's unit and integration tests, against a database of their own in the same test database server, and a MinIO and a Redis of their own (see [Tests](apps/media-service/Readme.md#tests)). |
 | `docker compose run --rm catalog-service-test` | catalog-service's unit and integration tests, against a database of their own in the same test database server, and a Redis of their own (see [Tests](apps/catalog-service/Readme.md#tests)). |
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
@@ -81,21 +81,21 @@ An app's `test:coverage` script runs its tests and measures how much of its code
 
 | Command | What it measures |
 |---|---|
-| `docker compose run --rm backend-test pnpm run test:coverage` | The backend's code, and service-lib's apart from its object storage: the backend's tests run service-lib's repo helpers and its tokens. |
+| `docker compose run --rm core-service-test pnpm run test:coverage` | core-service's code, and service-lib's apart from its object storage: core-service's tests run service-lib's repo helpers and its tokens. |
 | `docker compose run --rm media-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'` | media-service's code and service-lib's object storage, which media-service's tests run. |
 | `docker compose run --rm catalog-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'` | catalog-service's code. |
 | `docker compose run --rm --no-deps frontend pnpm run test:coverage` | The frontend's code. |
 
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
-- They start the development backend and run in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
+- They run against the development services, in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
 - They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises it with `AUTH_RATE_LIMIT_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
 - After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
 
 ### Checks
 
-`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, the backend's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
 
 ```sh
 VITE_API_URL=http://localhost:3000 pnpm check
@@ -122,20 +122,20 @@ Without the sign-in or the key, the commands work as before, with the local cach
 GitHub Actions checks every commit that reaches `main`, with [ci.yaml](.github/workflows/ci.yaml). The commits of the other branches, such as `main-staging`, are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). The workflow's four jobs run side by side:
 
 - `check` runs `pnpm check`, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
-- `backend-test` and `media-service-test` run each service's tests with the commands of [Tests](#tests).
+- `core-service-test` and `media-service-test` run each service's tests with the commands of [Tests](#tests).
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
 ### Production
 
 Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
 
-The demo readers sign in with the password of [readers.ts](apps/backend/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and the backend allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
+The demo readers sign in with the password of [readers.ts](apps/core-service/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and core-service allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
 
 ### Demo
 
 [compose.demo.yaml](deployments/docker/compose.demo.yaml) goes on top of either environment, for looking around the app or showing it to others:
 
-- Its one-off services run the migrations and load the seeds and the demo data on every start, in production too: after `catalog-seed`, `demo-seed` loads the backend's demo readers, posts and conversations, and then `catalog-demo-seed` loads the readers' reviews.
+- Its one-off services run the migrations and load the seeds and the demo data on every start, in production too: after `catalog-seed`, `demo-seed` loads core-service's demo readers, posts and conversations, and then `catalog-demo-seed` loads the readers' reviews.
 - The frontend's server fills in the forms that would start empty with sample data, such as a demo reader's name and password on Log in. It reads `PREFILL_FORMS` when it starts, so the environment's own images run the demo.
 - It runs as a project of its own, `library-community-demo`, with a database and a storage of its own, on the ports of the environment it's added to.
 
@@ -158,14 +158,14 @@ The demo in production runs in a kind cluster, from the manifests in [deployment
    ```
 2. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
    ```sh
-   docker build -f apps/backend/Dockerfile --target production -t library-community-backend:prod .
+   docker build -f apps/core-service/Dockerfile --target production -t library-community-core-service:prod .
    docker build -f apps/media-service/Dockerfile --target production -t library-community-media-service:prod .
    docker build -f apps/catalog-service/Dockerfile --target production -t library-community-catalog-service:prod .
    docker build -f apps/frontend/Dockerfile --target production --build-arg VITE_API_URL=http://localhost:31111 -t library-community-frontend:kube .
    docker build -t library-community-storage:dev deployments/docker/minio
-   kind load docker-image library-community-backend:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
+   kind load docker-image library-community-core-service:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
    ```
-3. Create the backend's secrets from the same files as Compose, with the command in [the backend's readme](apps/backend/Readme.md#secrets), and the gateway's template:
+3. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
    ```sh
    kubectl create configmap gateway-template --from-file=default.conf.template=deployments/gateway/default.conf.template
    ```
@@ -174,11 +174,11 @@ The demo in production runs in a kind cluster, from the manifests in [deployment
    kubectl apply -f deployments/kube/config.prod.yaml
    ```
 
-The Pods run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the Pods are ready, the backend's first, since catalog-service's seed sends the backend the books' tags and copies: `kubectl exec backend -- pnpm run db:seed`, then `kubectl exec catalog-service -- pnpm run db:seed`. Then sign up to try the app. The Pods aren't Deployments, so a new image needs its Pod deleted and the manifests applied again, e.g. `kubectl delete pod backend`.
+The Pods run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the Pods are ready, core-service's first, since catalog-service's seed sends core-service the books' tags and copies: `kubectl exec core-service -- pnpm run db:seed`, then `kubectl exec catalog-service -- pnpm run db:seed`. Then sign up to try the app. The Pods aren't Deployments, so a new image needs its Pod deleted and the manifests applied again, e.g. `kubectl delete pod core-service`.
 
 ### The API contract
 
-The API is designed first, in the contract of the service that answers the endpoint: [apps/backend/openapi.yaml](apps/backend/openapi.yaml), [apps/media-service/openapi.yaml](apps/media-service/openapi.yaml) or [apps/catalog-service/openapi.yaml](apps/catalog-service/openapi.yaml). The components that more than one uses, such as the `Unauthorized` response or the `Book` schema, are in [packages/openapi/shared.yaml](packages/openapi/shared.yaml). A change to an endpoint starts there, then:
+The API is designed first, in the contract of the service that answers the endpoint: [apps/core-service/openapi.yaml](apps/core-service/openapi.yaml), [apps/media-service/openapi.yaml](apps/media-service/openapi.yaml) or [apps/catalog-service/openapi.yaml](apps/catalog-service/openapi.yaml). The components that more than one uses, such as the `Unauthorized` response or the `Book` schema, are in [packages/openapi/shared.yaml](packages/openapi/shared.yaml). A change to an endpoint starts there, then:
 
 1. **Contract:** join the contracts with `pnpm --filter @library-community/openapi run bundle`. It writes [packages/openapi/openapi.yaml](packages/openapi/openapi.yaml), with the API's description from [packages/openapi/api.yaml](packages/openapi/api.yaml), and that file is what the frontend and the docs site read. Commit it with the change.
 2. **Service:** implement it, and update the controller's tests. Every error body is `{ code, message }`, with `issues` when the body, query or headers fail validation, as the spec gives it.
@@ -192,6 +192,6 @@ The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/cli
 The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, where the gateway listens, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](deployments/docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](deployments/docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
 
 - Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
-- When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `backend` service in [compose.yaml](deployments/docker/compose.yaml).
+- When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `core-service` service in [compose.yaml](deployments/docker/compose.yaml).
 
-[Auth.md](apps/backend/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.
+[Auth.md](apps/core-service/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.

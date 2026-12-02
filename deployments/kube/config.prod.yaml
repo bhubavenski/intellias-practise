@@ -1,9 +1,9 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: backend
+  name: core-service
   labels:
-    app: backend
+    app: core-service
 spec:
   # Без токена на Kubernetes в /run/secrets: тайните се монтират там само за четене и токенът няма
   # къде да се монтира. Подът не говори с Kubernetes, така че токен не му трябва.
@@ -13,10 +13,10 @@ spec:
       image: postgres:18
       command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
     - name: migrate
-      image: library-community-backend:prod
+      image: library-community-core-service:prod
       imagePullPolicy: Never
       command: ['pnpm', 'run', 'db:migrate']
-      env: &backend-env # същите env като на backend
+      env: &core-env # същите env като на контейнера core-service
         - { name: DB_HOST, value: 'db' }
         - { name: DB_PORT, value: '5432' }
         - { name: DB_NAME, value: 'postgres' }
@@ -28,8 +28,8 @@ spec:
       volumeMounts: &secrets-mount
         - { name: secrets, mountPath: /run/secrets, readOnly: true }
   containers:
-    - name: backend
-      image: library-community-backend:prod
+    - name: core-service
+      image: library-community-core-service:prod
       imagePullPolicy: Never
       ports:
         - containerPort: 3000
@@ -40,13 +40,13 @@ spec:
         periodSeconds: 10
         timeoutSeconds: 3
         failureThreshold: 3
-      env: *backend-env
+      env: *core-env
       volumeMounts: *secrets-mount
   volumes:
     # Без ключа на MinIO: картинките ги пази media-service
     - name: secrets
       secret:
-        secretName: backend-secrets
+        secretName: library-community-secrets
         items:
           - { key: db_password, path: db_password }
           - { key: jwt_private_key, path: jwt_private_key }
@@ -55,10 +55,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend
+  name: core-service
 spec:
   selector:
-    app: backend
+    app: core-service
   ports:
     - port: 3000
 ---
@@ -100,7 +100,7 @@ spec:
   volumes:
     - name: secrets
       secret:
-        secretName: backend-secrets
+        secretName: library-community-secrets
         items:
           - { key: db_password, path: db_password }
     - name: db-data
@@ -157,7 +157,7 @@ spec:
   volumes:
     - name: secrets
       secret:
-        secretName: backend-secrets
+        secretName: library-community-secrets
         items:
           - { key: storage_secret_key, path: storage_secret_key }
     - name: storage-data
@@ -199,7 +199,7 @@ spec:
         - { name: DB_USERNAME, value: 'postgres' }
         - { name: APP_PORT, value: '3000' }
         - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
-        # Опашката на събитията, от която услугата научава кои читатели backend-ът е изтрил
+        # Опашката на събитията, от която услугата научава кои читатели core-service е изтрил
         - { name: REDIS_URL, value: 'redis://redis:6379' }
         - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
       volumeMounts: &media-secrets-mount
@@ -220,11 +220,11 @@ spec:
       env: *media-env
       volumeMounts: *media-secrets-mount
   volumes:
-    # Само публичният ключ на токените: услугата проверява токените на backend-а, но не може да
+    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
     # издава нови
     - name: secrets
       secret:
-        secretName: backend-secrets
+        secretName: library-community-secrets
         items:
           - { key: db_password, path: db_password }
           - { key: jwt_public_key, path: jwt_public_key }
@@ -264,7 +264,7 @@ spec:
         - { name: DB_USERNAME, value: 'postgres' }
         - { name: APP_PORT, value: '3000' }
         # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и
-        # кои backend-ът е изтрил
+        # кои core-service е изтрил
         - { name: REDIS_URL, value: 'redis://redis:6379' }
         - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
       volumeMounts: &catalog-secrets-mount
@@ -285,11 +285,11 @@ spec:
       env: *catalog-env
       volumeMounts: *catalog-secrets-mount
   volumes:
-    # Само публичният ключ на токените: услугата проверява токените на backend-а, но не може да
+    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
     # издава нови
     - name: secrets
       secret:
-        secretName: backend-secrets
+        secretName: library-community-secrets
         items:
           - { key: db_password, path: db_password }
           - { key: jwt_public_key, path: jwt_public_key }
@@ -369,8 +369,8 @@ spec:
       image: nginx:1.29-alpine
       env:
         - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: 'true' }
-        # Пълните имена: resolver-ът на nginx не допълва кратките имена като `backend`
-        - { name: BACKEND_HOST, value: 'backend.default.svc.cluster.local' }
+        # Пълните имена: resolver-ът на nginx не допълва кратките имена като `core-service`
+        - { name: CORE_SERVICE_HOST, value: 'core-service.default.svc.cluster.local' }
         - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
         - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
       ports:

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The types of media-service's internal routes, which the image client calls
+    "api:generate": {
+      "inputs": [
+        "$TURBO_ROOT$/apps/media-service/openapi.internal.yaml",
+        "$TURBO_ROOT$/packages/openapi/shared.yaml",
+        "openapi-ts.config.ts"
+      ],
+      "outputs": ["src/features/image-client/generated/**"]
+    },
+    // The types are generated first: the generator empties their folder before writing it
+    "build": {
+      "dependsOn": ["^build", "api:generate"]
+    },
+    "check:cycles": {
+      "dependsOn": ["api:generate"]
+    },
+    // The config the tests load reads the secrets from /run/secrets, which only the core-service-test
+    // container has, so the tests run there
+    "test:unit": {
+      "extends": false
+    }
+  }
+}

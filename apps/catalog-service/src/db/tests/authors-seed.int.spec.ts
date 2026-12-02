@@ -1,19 +1,19 @@
 import fs from 'node:fs/promises';
 import { beforeEach, expect, test } from 'vitest';
 import {
-  createFakeBackendClient,
-  type FakeBackendClient,
-} from '../../../test/fake-backend-client.ts';
+  createFakeCoreServiceClient,
+  type FakeCoreServiceClient,
+} from '../../../test/fake-core-service-client.ts';
 import { db } from '../db.ts';
 import type { SeedAuthor } from '../scripts/open-library-authors.ts';
 import { upsertAuthors } from '../seeds/authors.ts';
 
 const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
-let backendClient: FakeBackendClient;
+let coreServiceClient: FakeCoreServiceClient;
 
 beforeEach(() => {
-  backendClient = createFakeBackendClient();
+  coreServiceClient = createFakeCoreServiceClient();
 });
 
 async function countAuthors(): Promise<number> {
@@ -33,11 +33,11 @@ async function authorsInTheCatalog() {
 }
 
 test('updates an author whose key is in the catalog, and adds the new ones', async () => {
-  await upsertAuthors(db, backendClient, [
+  await upsertAuthors(db, coreServiceClient, [
     { openLibraryKey: 'OL1A', name: 'R. C. Martin', topWork: null },
   ]);
 
-  await upsertAuthors(db, backendClient, [
+  await upsertAuthors(db, coreServiceClient, [
     { openLibraryKey: 'OL1A', name: 'Robert C. Martin', topWork: 'Clean Code' },
     { openLibraryKey: 'OL2A', name: 'Kent Beck', topWork: 'Extreme programming explained' },
   ]);
@@ -48,21 +48,21 @@ test('updates an author whose key is in the catalog, and adds the new ones', asy
   ]);
 });
 
-test("saves the authors in the backend's copy with the catalog's ids", async () => {
-  await upsertAuthors(db, backendClient, [
+test("saves the authors in core-service's copy with the catalog's ids", async () => {
+  await upsertAuthors(db, coreServiceClient, [
     { openLibraryKey: 'OL1A', name: 'Robert C. Martin', topWork: 'Clean Code' },
   ]);
 
   const stored = await db.selectFrom('author').selectAll().execute();
-  expect(backendClient.savedAuthors).toEqual(stored);
+  expect(coreServiceClient.savedAuthors).toEqual(stored);
 });
 
 test('loads every author of the seed file, and keeps one row each when run again', async () => {
   const authors: SeedAuthor[] = JSON.parse(await fs.readFile(AUTHORS_FILE, 'utf8'));
-  await upsertAuthors(db, backendClient, authors);
+  await upsertAuthors(db, coreServiceClient, authors);
   const loaded = await countAuthors();
 
-  await upsertAuthors(db, backendClient, authors);
+  await upsertAuthors(db, coreServiceClient, authors);
 
   expect(loaded).toBeGreaterThan(10_000);
   expect(await countAuthors()).toBe(loaded);

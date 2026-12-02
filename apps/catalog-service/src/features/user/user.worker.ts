@@ -3,10 +3,10 @@ import { Worker, type Job, type WorkerOptions } from 'bullmq';
 import type { UserService } from './user.service.ts';
 
 /**
- * Reads catalog-service's queue and keeps the copy of the users as the backend changes them: a new
+ * Reads catalog-service's queue and keeps the copy of the users as core-service changes them: a new
  * avatar updates a copied user, and a deleted user takes their copy and their reviews with them. A
  * job that throws, e.g. while the database is down, fails, and BullMQ tries it again as many times
- * as the backend's job options say. `options` holds the Redis connection, and the prefix of the
+ * as core-service's job options say. `options` holds the Redis connection, and the prefix of the
  * queue's keys, which a test sets to a queue of its own.
  */
 export function createUserWorker(
@@ -29,7 +29,7 @@ export function createUserWorker(
   return worker;
 
   async function handleEvent(job: Job): Promise<void> {
-    // The backend names a job after its event's type, and gives it the payload as its data.
+    // core-service names a job after its event's type, and gives it the payload as its data.
     const event = { type: job.name, payload: job.data } as QueueEvent<typeof CATALOG_SERVICE_QUEUE>;
     switch (event.type) {
       case 'user.changed':

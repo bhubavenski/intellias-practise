@@ -52,7 +52,7 @@ describe('loadConfig', () => {
     });
   });
 
-  test("needs no jwt_private_key secret, since the service only checks the backend's tokens", () => {
+  test("needs no jwt_private_key secret, since the service only checks core-service's tokens", () => {
     expect(fs.existsSync(path.join(secretsDir, 'jwt_private_key'))).toBe(false);
 
     expect(loadConfigWith()).not.toHaveProperty('JWT_PRIVATE_KEY');

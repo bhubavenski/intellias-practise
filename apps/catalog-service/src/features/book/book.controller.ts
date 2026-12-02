@@ -40,9 +40,9 @@ function sendBookError(ctx: Context, error: BookError) {
       ctx.status = 404;
       ctx.body = { code: 'BOOK_NOT_FOUND', message: 'Book not found' };
       return;
-    case 'BACKEND_UNAVAILABLE':
+    case 'CORE_SERVICE_UNAVAILABLE':
       ctx.status = 503;
-      ctx.body = { code: 'BACKEND_UNAVAILABLE', message: 'The backend does not answer' };
+      ctx.body = { code: 'CORE_SERVICE_UNAVAILABLE', message: 'core-service does not answer' };
       return;
     default: {
       const unhandled: never = error;

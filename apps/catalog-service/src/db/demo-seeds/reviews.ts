@@ -1,10 +1,10 @@
 import type { Kysely, Selectable } from 'kysely';
 import { CONFIG } from '../../config.ts';
 import {
-  createBackendClient,
-  type BackendClient,
+  createCoreServiceClient,
+  type CoreServiceClient,
   type UserWithInterests,
-} from '../../features/backend-client/index.ts';
+} from '../../features/core-service-client/index.ts';
 import { hoursAgo, idOf } from '../demo-data/lookups.ts';
 import { makeDemoScores, stableFraction } from '../demo-data/review-scores.ts';
 import {
@@ -24,25 +24,25 @@ const KNOWN_BOOK_SHARE = 0.4;
 const REVIEW_PERIOD_HOURS = 90 * 24;
 
 export async function seed(db: Kysely<DB>): Promise<void> {
-  const backendClient = createBackendClient({
-    baseUrl: CONFIG.BACKEND_URL,
-    timeoutMs: CONFIG.BACKEND_TIMEOUT_MS,
+  const coreServiceClient = createCoreServiceClient({
+    baseUrl: CONFIG.CORE_SERVICE_URL,
+    timeoutMs: CONFIG.CORE_SERVICE_TIMEOUT_MS,
   });
-  await replaceDemoReviews(db, backendClient);
+  await replaceDemoReviews(db, coreServiceClient);
 }
 
 /**
  * Replaces the demo readers' reviews: the written ones, and scores without a text for
  * SCORED_BOOKS_PER_READER books with the reader's interests and for some of the books with written
  * reviews, so that the best known books get several reviews. The demo readers are the writers of
- * the written reviews, whom the backend's demo seeds create; the catalog copies them, with the
+ * the written reviews, whom core-service's demo seeds create; the catalog copies them, with the
  * interests that pick their books. The books are picked the same way on every run.
  */
 export async function replaceDemoReviews(
   db: Kysely<DB>,
-  backendClient: Pick<BackendClient, 'getUsersBy'>
+  coreServiceClient: Pick<CoreServiceClient, 'getUsersBy'>
 ): Promise<void> {
-  const readers = await findDemoReaders(backendClient);
+  const readers = await findDemoReaders(coreServiceClient);
   const readerIds = new Map(readers.map((reader) => [reader.name, reader.id]));
   const knownBooks = await findWrittenReviewBooks(db);
   const knownBookIds = new Map([...knownBooks].map(([key, book]) => [key, book.id]));
@@ -109,18 +109,18 @@ export async function replaceDemoReviews(
   });
 }
 
-/** The writers of the written reviews, as the backend has them. */
+/** The writers of the written reviews, as core-service has them. */
 async function findDemoReaders(
-  backendClient: Pick<BackendClient, 'getUsersBy'>
+  coreServiceClient: Pick<CoreServiceClient, 'getUsersBy'>
 ): Promise<UserWithInterests[]> {
   const names = [...new Set(WRITTEN_REVIEWS.map((review) => review.reader))];
-  const found = await backendClient.getUsersBy({ userIds: [], names });
+  const found = await coreServiceClient.getUsersBy({ userIds: [], names });
   if (found.isErr()) {
-    throw new Error('Could not find the demo readers: the backend does not answer');
+    throw new Error('Could not find the demo readers: core-service does not answer');
   }
   if (found.value.length === 0) {
     throw new Error(
-      "Could not find the demo readers: run the backend's demo seeds before it first"
+      "Could not find the demo readers: run core-service's demo seeds before it first"
     );
   }
   return found.value;

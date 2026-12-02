@@ -1,5 +1,5 @@
 import { err, ok, safeTry, type Result } from 'neverthrow';
-import type { BackendUnavailable } from '../backend-client/index.ts';
+import type { CoreServiceUnavailable } from '../core-service-client/index.ts';
 import type { UserNotFound, UserService } from '../user/index.ts';
 import type { createBookReviewRepo, ReviewPage } from './book-review.repo.ts';
 import { BOOK_NOT_FOUND, type BookNotFound } from './book.errors.ts';
@@ -76,12 +76,12 @@ export function createBookService({ bookRepo, bookReviewRepo, userService }: Boo
       });
     },
 
-    /** Copies the reviewer from the backend first, when the catalog has no copy of them. */
+    /** Copies the reviewer from core-service first, when the catalog has no copy of them. */
     async saveReview(
       openLibraryKey: string,
       userId: number,
       draft: BookReviewDraft
-    ): Promise<Result<BookReview, BookNotFound | UserNotFound | BackendUnavailable>> {
+    ): Promise<Result<BookReview, BookNotFound | UserNotFound | CoreServiceUnavailable>> {
       return safeTry(async function* () {
         const bookId = yield* await findStoredBookId(openLibraryKey);
         yield* await userService.copyUser(userId);
@@ -111,12 +111,12 @@ export function createBookService({ bookRepo, bookReviewRepo, userService }: Boo
 
     /**
      * The books with the most tags among the user's interests, with those tags. The interests come
-     * from the backend.
+     * from core-service.
      */
     async recommendBooks(
       userId: number,
       limit: number
-    ): Promise<Result<BookRecommendation[], UserNotFound | BackendUnavailable>> {
+    ): Promise<Result<BookRecommendation[], UserNotFound | CoreServiceUnavailable>> {
       return safeTry(async function* () {
         const interestTagIds = yield* await userService.getInterestTagIdsBy(userId);
         const books = yield* await bookRepo.recommend(userId, interestTagIds, limit);

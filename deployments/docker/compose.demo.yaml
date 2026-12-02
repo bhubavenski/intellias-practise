@@ -5,7 +5,7 @@
 name: library-community-demo
 
 services:
-  backend:
+  core-service:
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -16,11 +16,11 @@ services:
   migrate:
     build:
       context: ../..
-      dockerfile: apps/backend/Dockerfile
+      dockerfile: apps/core-service/Dockerfile
     command: >
       sh -c "pnpm run db:migrate &&
            pnpm run db:seed"
-    # The same variables and secrets as the backend: the knex config reads them through the app's
+    # The same variables and secrets as core-service: the knex config reads them through the app's
     environment:
       - DB_HOST=db
       - DB_PORT=5432
@@ -34,19 +34,19 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      # It copies the catalog that the backend's database still holds before the backend's
+      # It copies the catalog that core-service's database still holds before core-service's
       # migrations drop the reviews
       catalog-migrate:
         condition: service_completed_successfully
 
-  # Loads the backend's demo data, then exits, on every start: the readers, their posts about the
-  # books that catalog-seed copies to the backend, and the conversations
+  # Loads core-service's demo data, then exits, on every start: the readers, their posts about the
+  # books that catalog-seed copies to core-service, and the conversations
   demo-seed:
     build:
       context: ../..
-      dockerfile: apps/backend/Dockerfile
+      dockerfile: apps/core-service/Dockerfile
     command: pnpm run db:seed:demo
-    # The same variables and secrets as the backend: the seed runner reads them through the app's
+    # The same variables and secrets as core-service: the seed runner reads them through the app's
     environment:
       - DB_HOST=db
       - DB_PORT=5432
@@ -108,14 +108,14 @@ services:
     command: >
       sh -c "pnpm run db:create &&
            pnpm run db:migrate &&
-           pnpm run db:import-backend-catalog"
+           pnpm run db:import-core-catalog"
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_NAME=catalog
       - DB_USERNAME=postgres
       - APP_PORT=3000
-      - BACKEND_DB_NAME=postgres
+      - CORE_DB_NAME=postgres
     secrets:
       - db_password
       - jwt_public_key
@@ -140,10 +140,10 @@ services:
     depends_on:
       catalog-migrate:
         condition: service_completed_successfully
-      backend:
+      core-service:
         condition: service_healthy
 
-  # Loads the demo readers' reviews, after the backend's demo data, which creates the readers
+  # Loads the demo readers' reviews, after core-service's demo data, which creates the readers
   catalog-demo-seed:
     build:
       context: ../..

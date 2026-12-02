@@ -136,15 +136,15 @@ describe('GET /books/recommendations', () => {
     expect(bookService.recommendBooks).toHaveBeenCalledExactlyOnceWith(7, 10);
   });
 
-  test("answers 503 BACKEND_UNAVAILABLE when the backend doesn't answer the user's interests", async () => {
-    bookService.recommendBooks.mockImplementation(async () => err({ type: 'BACKEND_UNAVAILABLE' }));
+  test("answers 503 CORE_SERVICE_UNAVAILABLE when core-service doesn't answer the user's interests", async () => {
+    bookService.recommendBooks.mockImplementation(async () => err({ type: 'CORE_SERVICE_UNAVAILABLE' }));
 
     const response = await get('/books/recommendations');
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({
-      code: 'BACKEND_UNAVAILABLE',
-      message: 'The backend does not answer',
+      code: 'CORE_SERVICE_UNAVAILABLE',
+      message: 'core-service does not answer',
     });
   });
 });

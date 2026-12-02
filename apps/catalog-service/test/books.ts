@@ -34,7 +34,7 @@ export async function insertBooks(books: CatalogBook[]): Promise<number[]> {
   return rows.map((row) => row.id);
 }
 
-/** Adds the tags to the catalog's copy, each with an id of its own, as the backend would give. */
+/** Adds the tags to the catalog's copy, each with an id of its own, as core-service would give. */
 export async function insertTags(names: string[]): Promise<Tag[]> {
   return db
     .insertInto('tag')

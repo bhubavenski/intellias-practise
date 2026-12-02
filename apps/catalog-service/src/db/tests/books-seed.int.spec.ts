@@ -1,19 +1,19 @@
 import fs from 'node:fs/promises';
 import { beforeEach, expect, test } from 'vitest';
 import {
-  createFakeBackendClient,
-  type FakeBackendClient,
-} from '../../../test/fake-backend-client.ts';
+  createFakeCoreServiceClient,
+  type FakeCoreServiceClient,
+} from '../../../test/fake-core-service-client.ts';
 import { db } from '../db.ts';
 import type { SeedBook } from '../scripts/open-library-books.ts';
 import { upsertBooks } from '../seeds/books.ts';
 
 const BOOKS_FILE = new URL('../generated/open-library-books.generated.json', import.meta.url);
 
-let backendClient: FakeBackendClient;
+let coreServiceClient: FakeCoreServiceClient;
 
 beforeEach(() => {
-  backendClient = createFakeBackendClient();
+  coreServiceClient = createFakeCoreServiceClient();
 });
 
 function makeSeedBook(fields: Partial<SeedBook>): SeedBook {
@@ -50,11 +50,11 @@ async function tagNamesOf(openLibraryKey: string): Promise<string[]> {
 }
 
 test('updates a book whose key is in the catalog, and replaces its tags with the new ones', async () => {
-  await upsertBooks(db, backendClient, [
+  await upsertBooks(db, coreServiceClient, [
     makeSeedBook({ title: 'Clean code', tagNames: ['Agile', 'Java'] }),
   ]);
 
-  await upsertBooks(db, backendClient, [
+  await upsertBooks(db, coreServiceClient, [
     makeSeedBook({ title: 'Clean Code', tagNames: ['Clean code', 'Java'] }),
   ]);
 
@@ -63,19 +63,19 @@ test('updates a book whose key is in the catalog, and replaces its tags with the
   expect(await tagNamesOf('OL1W')).toEqual(['Clean code', 'Java']);
 });
 
-test("gives a book the backend's tag that a user wrote differently, keeping the user's spelling", async () => {
-  await backendClient.findOrCreateTags(['domain-driven DESIGN']);
+test("gives a book core-service's tag that a user wrote differently, keeping the user's spelling", async () => {
+  await coreServiceClient.findOrCreateTags(['domain-driven DESIGN']);
 
-  await upsertBooks(db, backendClient, [makeSeedBook({ tagNames: ['Domain-driven design'] })]);
+  await upsertBooks(db, coreServiceClient, [makeSeedBook({ tagNames: ['Domain-driven design'] })]);
 
   expect(await tagNamesOf('OL1W')).toEqual(['domain-driven DESIGN']);
 });
 
-test("saves the books in the backend's copy with the catalog's ids", async () => {
-  await upsertBooks(db, backendClient, [makeSeedBook({ tagNames: ['Java'] })]);
+test("saves the books in core-service's copy with the catalog's ids", async () => {
+  await upsertBooks(db, coreServiceClient, [makeSeedBook({ tagNames: ['Java'] })]);
 
   const [stored] = await db.selectFrom('book').select('id').execute();
-  expect(backendClient.savedBooks).toEqual([
+  expect(coreServiceClient.savedBooks).toEqual([
     {
       id: stored!.id,
       openLibraryKey: 'OL1W',
@@ -90,11 +90,11 @@ test("saves the books in the backend's copy with the catalog's ids", async () =>
 
 test('loads every book of the seed file with its tags, and keeps one row each when run again', async () => {
   const books: SeedBook[] = JSON.parse(await fs.readFile(BOOKS_FILE, 'utf8'));
-  await upsertBooks(db, backendClient, books);
+  await upsertBooks(db, coreServiceClient, books);
   const bookCount = await countRows('book');
   const bookTagCount = await countRows('book_tag_xref');
 
-  await upsertBooks(db, backendClient, books);
+  await upsertBooks(db, coreServiceClient, books);
 
   expect(bookCount).toBeGreaterThan(1000);
   expect(await countRows('book')).toBe(bookCount);

@@ -118,7 +118,7 @@ function toBookFilters(params: z.output<typeof bookFiltersSchema>): BookFilters 
 
 export type ReviewScale = (typeof REVIEW_SCALES)[number];
 
-/** A tag of the backend's that the catalog's books have, with the backend's id. */
+/** A tag of core-service's that the catalog's books have, with core-service's id. */
 export type Tag = Pick<Selectable<DbTag>, 'id' | 'name'>;
 
 export type BookOrder = (typeof BOOK_ORDERS)[number];

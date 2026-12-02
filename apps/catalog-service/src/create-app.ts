@@ -13,7 +13,7 @@ import {
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
-import { createBackendClient } from './features/backend-client/index.ts';
+import { createCoreServiceClient } from './features/core-service-client/index.ts';
 import { createBookRouter } from './features/book/book.controller.ts';
 import {
   createBookRepo,
@@ -29,16 +29,16 @@ import {
 } from './features/health/index.ts';
 import { createUserRepo, createUserService } from './features/user/index.ts';
 
-const backendClient = createBackendClient({
-  baseUrl: CONFIG.BACKEND_URL,
-  timeoutMs: CONFIG.BACKEND_TIMEOUT_MS,
+const coreServiceClient = createCoreServiceClient({
+  baseUrl: CONFIG.CORE_SERVICE_URL,
+  timeoutMs: CONFIG.CORE_SERVICE_TIMEOUT_MS,
 });
 
 const defaultDeps: Deps = {
   bookService: createBookService({
     bookRepo: createBookRepo(db),
     bookReviewRepo: createBookReviewRepo(db),
-    userService: createUserService({ userRepo: createUserRepo(db), backendClient }),
+    userService: createUserService({ userRepo: createUserRepo(db), coreServiceClient }),
   }),
   authorService: createAuthorService(createAuthorRepo(db)),
   healthService: createHealthService(createHealthRepo(db)),

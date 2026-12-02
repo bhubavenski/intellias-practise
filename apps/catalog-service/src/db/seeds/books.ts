@@ -2,10 +2,10 @@ import fs from 'node:fs/promises';
 import type { Kysely, Transaction } from 'kysely';
 import { CONFIG } from '../../config.ts';
 import {
-  createBackendClient,
-  type BackendClient,
+  createCoreServiceClient,
+  type CoreServiceClient,
   type Tag,
-} from '../../features/backend-client/index.ts';
+} from '../../features/core-service-client/index.ts';
 import { searchTextOf } from '../../features/book/book.schemas.ts';
 import type { DB } from '../generated/schema.generated.ts';
 import type { SeedBook } from '../scripts/open-library-books.ts';
@@ -13,33 +13,33 @@ import type { SeedBook } from '../scripts/open-library-books.ts';
 const BOOKS_FILE = new URL('../generated/open-library-books.generated.json', import.meta.url);
 
 /**
- * Keeps a query's parameters under Postgres's limit of 65,535, and a request under the backend's
+ * Keeps a query's parameters under Postgres's limit of 65,535, and a request under core-service's
  * limit of 1000 books or tag names.
  */
 const BATCH_SIZE = 1000;
 
 export async function seed(db: Kysely<DB>): Promise<void> {
-  const backendClient = createBackendClient({
-    baseUrl: CONFIG.BACKEND_URL,
-    timeoutMs: CONFIG.BACKEND_TIMEOUT_MS,
+  const coreServiceClient = createCoreServiceClient({
+    baseUrl: CONFIG.CORE_SERVICE_URL,
+    timeoutMs: CONFIG.CORE_SERVICE_TIMEOUT_MS,
   });
   const books: SeedBook[] = JSON.parse(await fs.readFile(BOOKS_FILE, 'utf8'));
-  await upsertBooks(db, backendClient, books);
+  await upsertBooks(db, coreServiceClient, books);
 }
 
 /**
  * Adds the books whose key is new, updates the others, and gives each book the tags of the seed
- * only. The backend finds or creates the tags, which the catalog copies with the backend's ids.
- * Each batch of books is then saved in the backend's copy, with the catalog's ids, which the posts
+ * only. core-service finds or creates the tags, which the catalog copies with core-service's ids.
+ * Each batch of books is then saved in core-service's copy, with the catalog's ids, which the posts
  * point to.
  */
 export async function upsertBooks(
   db: Kysely<DB>,
-  backendClient: Pick<BackendClient, 'findOrCreateTags' | 'saveBookCopies'>,
+  coreServiceClient: Pick<CoreServiceClient, 'findOrCreateTags' | 'saveBookCopies'>,
   books: SeedBook[]
 ): Promise<void> {
   const tagNames = [...new Set(books.flatMap((book) => book.tagNames))];
-  const tagIds = await copyTags(db, backendClient, tagNames);
+  const tagIds = await copyTags(db, coreServiceClient, tagNames);
 
   for (let start = 0; start < books.length; start += BATCH_SIZE) {
     const batch = books.slice(start, start + BATCH_SIZE);
@@ -71,26 +71,26 @@ export async function upsertBooks(
       return rows;
     });
 
-    const copied = await backendClient.saveBookCopies(saved);
+    const copied = await coreServiceClient.saveBookCopies(saved);
     if (copied.isErr()) {
       throw new Error(
-        "Could not save the books in the backend's copy: the backend does not answer"
+        "Could not save the books in core-service's copy: core-service does not answer"
       );
     }
   }
 }
 
-/** Copies the backend's tags of the names, and answers their ids by their normalized names. */
+/** Copies core-service's tags of the names, and answers their ids by their normalized names. */
 async function copyTags(
   db: Kysely<DB>,
-  backendClient: Pick<BackendClient, 'findOrCreateTags'>,
+  coreServiceClient: Pick<CoreServiceClient, 'findOrCreateTags'>,
   names: string[]
 ): Promise<Map<string, number>> {
   const tags: Tag[] = [];
   for (let start = 0; start < names.length; start += BATCH_SIZE) {
-    const found = await backendClient.findOrCreateTags(names.slice(start, start + BATCH_SIZE));
+    const found = await coreServiceClient.findOrCreateTags(names.slice(start, start + BATCH_SIZE));
     if (found.isErr()) {
-      throw new Error("Could not find the books' tags: the backend does not answer");
+      throw new Error("Could not find the books' tags: core-service does not answer");
     }
     tags.push(...found.value);
   }
@@ -138,11 +138,11 @@ async function replaceTags(
 
 function tagIdOf(tagIds: Map<string, number>, name: string): number {
   const tagId = tagIds.get(normalizeTagName(name));
-  if (tagId === undefined) throw new Error(`The backend answered no tag for "${name}"`);
+  if (tagId === undefined) throw new Error(`core-service answered no tag for "${name}"`);
   return tagId;
 }
 
-/** The form that the backend's tags are unique in: trimmed, lowercased, whitespace collapsed. */
+/** The form that core-service's tags are unique in: trimmed, lowercased, whitespace collapsed. */
 function normalizeTagName(name: string): string {
   return name.replace(/\s+/g, ' ').trim().toLowerCase();
 }

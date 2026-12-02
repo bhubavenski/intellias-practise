@@ -3,9 +3,9 @@ import { Worker, type Job, type WorkerOptions } from 'bullmq';
 import type { ImageService } from './image.service.ts';
 
 /**
- * Reads media-service's queue and deletes the images of each user that the backend deletes. A job
+ * Reads media-service's queue and deletes the images of each user that core-service deletes. A job
  * that throws, e.g. while MinIO is down, fails, and BullMQ tries it again as many times as the
- * backend's job options say. `options` holds the Redis connection, and the prefix of the queue's
+ * core-service's job options say. `options` holds the Redis connection, and the prefix of the queue's
  * keys, which a test sets to a queue of its own.
  */
 export function createImageWorker(
@@ -28,7 +28,7 @@ export function createImageWorker(
   return worker;
 
   async function handleEvent(job: Job): Promise<void> {
-    // The backend names a job after its event's type, and gives it the payload as its data.
+    // core-service names a job after its event's type, and gives it the payload as its data.
     const event = { type: job.name, payload: job.data } as QueueEvent<typeof MEDIA_SERVICE_QUEUE>;
     switch (event.type) {
       case 'user.deleted':

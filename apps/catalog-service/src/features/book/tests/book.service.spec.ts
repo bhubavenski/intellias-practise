@@ -1,7 +1,7 @@
 import { err, ok } from 'neverthrow';
 import { beforeEach, describe, expect, test, vi, type Mocked } from 'vitest';
 import { makeBookFilters } from '../../../../test/books.ts';
-import { BACKEND_UNAVAILABLE } from '../../backend-client/backend-client.errors.ts';
+import { CORE_SERVICE_UNAVAILABLE } from '../../core-service-client/core-service-client.errors.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { BOOK_NOT_FOUND } from '../book.errors.ts';
 import type { ListedBook } from '../book.repo.ts';
@@ -181,7 +181,7 @@ describe('reviews', () => {
     expect(deps.bookReviewRepo.save).toHaveBeenCalledExactlyOnceWith(1, 3, draft);
   });
 
-  test.each([USER_NOT_FOUND, BACKEND_UNAVAILABLE])(
+  test.each([USER_NOT_FOUND, CORE_SERVICE_UNAVAILABLE])(
     'returns $type and saves nothing when the reviewer cannot be copied',
     async (copyError) => {
       deps.userService.copyUser.mockImplementation(async () => err(copyError));
@@ -222,12 +222,12 @@ describe('recommendBooks', () => {
     expect(deps.bookRepo.findTagsAmongInterests).toHaveBeenCalledExactlyOnceWith([4, 6], [3]);
   });
 
-  test("returns BACKEND_UNAVAILABLE when the backend can't answer the user's interests", async () => {
-    deps.userService.getInterestTagIdsBy.mockImplementation(async () => err(BACKEND_UNAVAILABLE));
+  test("returns CORE_SERVICE_UNAVAILABLE when core-service can't answer the user's interests", async () => {
+    deps.userService.getInterestTagIdsBy.mockImplementation(async () => err(CORE_SERVICE_UNAVAILABLE));
 
     const result = await bookService.recommendBooks(1, 10);
 
-    expect(result._unsafeUnwrapErr()).toEqual(BACKEND_UNAVAILABLE);
+    expect(result._unsafeUnwrapErr()).toEqual(CORE_SERVICE_UNAVAILABLE);
     expect(deps.bookRepo.recommend).not.toHaveBeenCalled();
   });
 

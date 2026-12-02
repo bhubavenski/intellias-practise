@@ -4,7 +4,7 @@ import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { insertBooks, insertReviews, makeCatalogBook } from '../../../../test/books.ts';
-import { createFakeBackendClient } from '../../../../test/fake-backend-client.ts';
+import { createFakeCoreServiceClient } from '../../../../test/fake-core-service-client.ts';
 import { userRepo } from '../../../../test/repos.ts';
 import { insertUserCopy } from '../../../../test/users.ts';
 import { CONFIG } from '../../../config.ts';
@@ -22,7 +22,7 @@ beforeEach(() => {
   // Under a prefix of the test's own, so that no other test's jobs are in it.
   const prefix = `test-${randomUUID()}`;
   eventQueue = new Queue(CATALOG_SERVICE_QUEUE, { connection, prefix });
-  const userService = createUserService({ userRepo, backendClient: createFakeBackendClient() });
+  const userService = createUserService({ userRepo, coreServiceClient: createFakeCoreServiceClient() });
   userWorker = createUserWorker(userService, { connection, prefix });
 });
 

@@ -60,7 +60,7 @@ API-то не изпълнява миграциите само и не стар�
 <Tabs>
   <TabItem value="dev" label="Разработка" default>
 
-Този режим е за разработка: системата изпълнява кода от папките `apps/backend/` и `apps/frontend/` и промените се виждат веднага.
+Този режим е за разработка: системата изпълнява кода от папките `apps/core-service/` и `apps/frontend/` и промените се виждат веднага.
 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
@@ -76,11 +76,11 @@ docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:migrate
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d backend media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d core-service media-service
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm backend pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
 ```

@@ -27,7 +27,7 @@ function entryOf(message: string): Entry | undefined {
 
 function appWith(route: Middleware) {
   const app = new Koa();
-  app.use(createGlobalLogger('backend'));
+  app.use(createGlobalLogger('core-service'));
   app.use(globalExceptionHandler);
   app.use(route);
   return app.callback();
@@ -50,8 +50,8 @@ describe('createGlobalLogger', () => {
   test("names the service in every entry of the request's", async () => {
     await request(appWith((ctx) => (ctx.body = { ok: true }))).get('/posts');
 
-    expect(entryOf('Incoming GET request to /posts')).toMatchObject({ service: 'backend' });
-    expect(entryOf('Answered GET /posts with 200')).toMatchObject({ service: 'backend' });
+    expect(entryOf('Incoming GET request to /posts')).toMatchObject({ service: 'core-service' });
+    expect(entryOf('Answered GET /posts with 200')).toMatchObject({ service: 'core-service' });
   });
 
   test("logs a client error's answer at warn, with the code of its body", async () => {
@@ -146,7 +146,7 @@ describe('createGlobalLogger on /health', () => {
   /** An app answering `statuses`, with a logger of its own that counts no other test's answers. */
   function healthApp(statuses: number[]) {
     const app = new Koa();
-    app.use(createGlobalLogger('backend'));
+    app.use(createGlobalLogger('core-service'));
     app.use((ctx) => {
       ctx.status = statuses.shift() ?? 204;
     });

@@ -2,9 +2,9 @@
 
 [← catalog-service](../../../Readme.md)
 
-The catalog of programming books that the library lists and posts are about, and the readers' reviews of them. Its routes are in the contract, [apps/catalog-service/openapi.yaml](../../../openapi.yaml). The backend keeps a copy of the books, which the posts point to.
+The catalog of programming books that the library lists and posts are about, and the readers' reviews of them. Its routes are in the contract, [apps/catalog-service/openapi.yaml](../../../openapi.yaml). core-service keeps a copy of the books, which the posts point to.
 
-A book is a work of Open Library, by its key, such as `OL17618370W`, with an area, such as `frontend`, and tags, such as React, from the backend's shared tags. Only the catalog's books exist for the app: a post can be about one of them only, and the app never asks Open Library for a book, since it couldn't tell whether a new one is about programming at all.
+A book is a work of Open Library, by its key, such as `OL17618370W`, with an area, such as `frontend`, and tags, such as React, from core-service's shared tags. Only the catalog's books exist for the app: a post can be about one of them only, and the app never asks Open Library for a book, since it couldn't tell whether a new one is about programming at all.
 
 1. [Where the books come from](#where-the-books-come-from)
 2. [Lists and counts](#lists-and-counts)
@@ -18,15 +18,15 @@ A book is a work of Open Library, by its key, such as `OL17618370W`, with an are
 flowchart LR
   ol[(Open Library's Search API)] -->|pnpm run db:fetch-books| file["db/generated/open-library-books.generated.json<br/>committed"]
   file -->|pnpm run db:seed| tables[(book, book_tag_xref)]
-  file -->|"the topics, by name"| backend[backend's tags]
-  backend -->|"their ids"| tables
+  file -->|"the topics, by name"| core[core-service's tags]
+  core -->|"their ids"| tables
 ```
 
 [fetch-open-library-books.script.ts](../../db/scripts/fetch-open-library-books.script.ts) searches Open Library once for each of its topics, such as React or Machine learning, and takes the 100 works that most of Open Library's readers have, among those with at least 3. Every search keeps to English books about computing that aren't fiction, since a title alone also finds novels and plays: "typescript" is also the word for a typed manuscript.
 
 A book gets a tag for each topic that found it, and the area that most of those topics are in, so that a book on Kali Linux, found by Linux, Security and Ethical hacking, is a security book. A review of the file left out the works that don't teach programming, such as memoirs, popular science and conference proceedings; [excluded-open-library-books.ts](../../db/scripts/excluded-open-library-books.ts) keeps them out of the next runs.
 
-The file is committed, so every database gets the same books without a request to Open Library, and a new run's diff shows the books that changed. The [seeds](../../../Readme.md#seeds) load it, with the tags it names, which the backend finds or creates.
+The file is committed, so every database gets the same books without a request to Open Library, and a new run's diff shows the books that changed. The [seeds](../../../Readme.md#seeds) load it, with the tags it names, which core-service finds or creates.
 
 ## Lists and counts
 
@@ -44,7 +44,7 @@ The averages are counted from `book_review` on every request; nothing keeps them
 
 ## Recommendations
 
-`GET /books/recommendations` takes the signed-in user's interests, the tags of their profile, which are the same tags that the books have. The backend keeps the interests, so the recommendations ask it for them on every request, and answer `503 BACKEND_UNAVAILABLE` while it doesn't answer. The books with the most of those tags come first, and among them the best rated, in the same order as the list. Books the user has reviewed are left out, and the best rated books fill the list when too few books match an interest.
+`GET /books/recommendations` takes the signed-in user's interests, the tags of their profile, which are the same tags that the books have. core-service keeps the interests, so the recommendations ask it for them on every request, and answer `503 CORE_SERVICE_UNAVAILABLE` while it doesn't answer. The books with the most of those tags come first, and among them the best rated, in the same order as the list. Books the user has reviewed are left out, and the best rated books fill the list when too few books match an interest.
 
 ## Limitations
 

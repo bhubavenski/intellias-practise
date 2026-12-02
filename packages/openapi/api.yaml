@@ -4,12 +4,12 @@ info:
   version: 0.1.0
   description: |
     The Main API of Library Community. Each service has its own contract,
-    `apps/backend/openapi.yaml`, `apps/media-service/openapi.yaml` and
+    `apps/core-service/openapi.yaml`, `apps/media-service/openapi.yaml` and
     `apps/catalog-service/openapi.yaml`, and `pnpm run bundle` in `packages/openapi/` joins them with
     this file into `packages/openapi/openapi.yaml`, which the frontend's SDK is generated from
     (`pnpm run api:generate` in `apps/frontend/`). Change an endpoint in its service's contract first.
 
-    [Auth.md](../../apps/backend/src/features/auth/Auth.md) explains how authentication works.
+    [Auth.md](../../apps/core-service/src/features/auth/Auth.md) explains how authentication works.
 
     **Tokens.** A signed-in client gets two JSON Web Tokens:
 

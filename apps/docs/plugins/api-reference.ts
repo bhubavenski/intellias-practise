@@ -44,7 +44,7 @@ export default function apiReferencePlugin(context: LoadContext): Plugin<OpenApi
   };
 }
 
-// A link like `[Auth.md](../../apps/backend/…)` works where the spec is read in the repo, not on the
+// A link like `[Auth.md](../../apps/core-service/…)` works where the spec is read in the repo, not on the
 // site.
 function removeParagraphsLinkingIntoTheRepo(description: string): string {
   return description

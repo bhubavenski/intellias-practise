@@ -3,38 +3,38 @@ import { beforeEach, expect, test } from 'vitest';
 import { createTestAccessToken } from '../../../../test/access-token.ts';
 import { insertBooks, insertTags, makeCatalogBook, tagBook } from '../../../../test/books.ts';
 import {
-  createFakeBackendClient,
-  type FakeBackendClient,
-} from '../../../../test/fake-backend-client.ts';
+  createFakeCoreServiceClient,
+  type FakeCoreServiceClient,
+} from '../../../../test/fake-core-service-client.ts';
 import { bookRepo, bookReviewRepo, userRepo } from '../../../../test/repos.ts';
-import { makeBackendUser } from '../../../../test/users.ts';
+import { makeCoreServiceUser } from '../../../../test/users.ts';
 import { createApp } from '../../../create-app.ts';
-import type { UserWithInterests } from '../../backend-client/index.ts';
+import type { UserWithInterests } from '../../core-service-client/index.ts';
 import { createUserService } from '../../user/index.ts';
 import { createBookService } from '../book.service.ts';
 
 const cleanCode = makeCatalogBook({ openLibraryKey: 'OL17618370W', title: 'Clean Code' });
 const learningReact = makeCatalogBook({ title: 'Learning React', area: 'frontend' });
 
-let backendClient: FakeBackendClient;
+let coreServiceClient: FakeCoreServiceClient;
 let app: ReturnType<ReturnType<typeof createApp>['callback']>;
 let ivan: SignedUp;
 
 beforeEach(() => {
-  backendClient = createFakeBackendClient();
-  const userService = createUserService({ userRepo, backendClient });
+  coreServiceClient = createFakeCoreServiceClient();
+  const userService = createUserService({ userRepo, coreServiceClient });
   const bookService = createBookService({ bookRepo, bookReviewRepo, userService });
   app = createApp({ bookService }).callback();
   ivan = makeSignedInReader(7, 'ivan');
 });
 
-/** A user whom the backend has, with an access token of theirs. */
+/** A user whom core-service has, with an access token of theirs. */
 function makeSignedInReader(
   id: number,
   name: string,
   fields: Partial<UserWithInterests> = {}
 ): SignedUp {
-  backendClient.addUser(makeBackendUser(id, name, fields));
+  coreServiceClient.addUser(makeCoreServiceUser(id, name, fields));
   return { id, accessToken: createTestAccessToken(id) };
 }
 
@@ -143,7 +143,7 @@ test('counts the books of each area and tag', async () => {
   expect(response.body.tags).toEqual([{ tag: react, bookCount: 1 }]);
 });
 
-test('copies the reviewer from the backend with their first review, and shows their avatar', async () => {
+test('copies the reviewer from core-service with their first review, and shows their avatar', async () => {
   await insertBooks([cleanCode]);
   const portrait = { id: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01', width: 400, height: 400 };
   const maria = makeSignedInReader(8, 'maria', { avatar: portrait });
@@ -154,7 +154,7 @@ test('copies the reviewer from the backend with their first review, and shows th
   expect(saved.body.review.reviewer).toEqual({ id: 8, name: 'maria', avatar: portrait });
 });
 
-test('answers 401 INVALID_ACCESS_TOKEN to a review by a user whom the backend does not have', async () => {
+test('answers 401 INVALID_ACCESS_TOKEN to a review by a user whom core-service does not have', async () => {
   await insertBooks([cleanCode]);
 
   const saved = await saveReview(

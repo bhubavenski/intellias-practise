@@ -2,7 +2,7 @@
 
 This page is for you if you write backend code that reads from or writes to the database. It explains what problem the repository layer solves, how it works and how to write a new repository. The tables and their constraints are described in [Schema and conventions](./Schema.mdx).
 
-The core of the layer is in the services' shared package, `packages/service-lib/src/repo/`. The backend binds it to its own database and constraint catalog in `apps/backend/src/lib/repo/index.ts`, and every module has its own repositories in `*.repo.ts` files, for example `apps/backend/src/features/user/user.repo.ts`.
+The core of the layer is in the services' shared package, `packages/service-lib/src/repo/`. core-service binds it to its own database and constraint catalog in `apps/core-service/src/lib/repo/index.ts`, and every module has its own repositories in `*.repo.ts` files, for example `apps/core-service/src/features/user/user.repo.ts`.
 
 ## What problem it solves
 
@@ -205,7 +205,7 @@ The compiler guards against a missed case, because the `switch` over `column` in
 
 ## How the repository knows the keys
 
-PostgreSQL reports the name of the violated constraint, but not the column it's on. So the layer looks the name up in the **constraint catalog**: the file `apps/backend/src/db/generated/constraints.generated.ts`, which lists every unique and foreign key of the database. The command `pnpm run db:update` generates it from the migrated database, together with the types of the tables.
+PostgreSQL reports the name of the violated constraint, but not the column it's on. So the layer looks the name up in the **constraint catalog**: the file `apps/core-service/src/db/generated/constraints.generated.ts`, which lists every unique and foreign key of the database. The command `pnpm run db:update` generates it from the migrated database, together with the types of the tables.
 
 ```mermaid
 flowchart LR
@@ -228,7 +228,7 @@ Generate the catalog again after every migration that adds, removes or renames a
 
 ## How to write a repository
 
-`apps/backend/src/features/user/user.repo.ts` is a complete example. Every repository follows these rules:
+`apps/core-service/src/features/user/user.repo.ts` is a complete example. Every repository follows these rules:
 
 - The repository is a function, for example `createUserRepo(db)`, which takes the database and returns an object with the repository's methods. The app calls it in `create-app.ts` with the database, and in a transaction it gets the transaction itself.
 - The function passes its table's name to `createRepoHelpers`, for example `createRepoHelpers('user')`. From it, the layer knows which table the errors are on and which columns it can name. This is the only required part. The call gives the repository the helper method `run`.
@@ -353,7 +353,7 @@ Any database error can become expected if there's a case where the caller can re
 The change touches up to three places. For a violated `CHECK`, the steps are these:
 
 1. In `packages/service-lib/src/repo/db-error.ts`, give the code a type, for example `CHECK_VIOLATION` for `23514`. Skip this step when the type already exists, like `TIMEOUT_ERROR`. The new type reaches the handlers as it is, so the repositories' methods can already handle it.
-2. If the handler needs to know the column, as with `DUPLICATE_KEY`, the catalog has to list `CHECK` constraints too. Extend its query in `apps/backend/src/db/constraint-catalog.ts`, the `Constraint` type in `packages/service-lib/src/repo/constraint.ts` and `toDbTableError` in `db-error.ts`. A serialization failure and a query that took too long have no column, so they skip this step.
+2. If the handler needs to know the column, as with `DUPLICATE_KEY`, the catalog has to list `CHECK` constraints too. Extend its query in `apps/core-service/src/db/constraint-catalog.ts`, the `Constraint` type in `packages/service-lib/src/repo/constraint.ts` and `toDbTableError` in `db-error.ts`. A serialization failure and a query that took too long have no column, so they skip this step.
 3. In the module, add the error to `<module>.errors.ts`, for example `INVALID_RATING`, and return it from a handler for the new type in the method's `map<Operation>Errors()`.
 
 ## Logs

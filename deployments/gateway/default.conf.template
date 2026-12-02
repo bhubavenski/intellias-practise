@@ -1,5 +1,5 @@
 # The API's one address: the gateway sends each request to the service that answers its path. nginx's
-# image fills in the ${...} from the environment when it starts: BACKEND_HOST, MEDIA_SERVICE_HOST and
+# image fills in the ${...} from the environment when it starts: CORE_SERVICE_HOST, MEDIA_SERVICE_HOST and
 # CATALOG_SERVICE_HOST are the services' host names, and NGINX_LOCAL_RESOLVERS the DNS server of the
 # container, which NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it read.
 server {
@@ -8,7 +8,7 @@ server {
   # Resolves the services' names on every request, so that a recreated container, which gets
   # another address, is still found
   resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
-  set $backend http://${BACKEND_HOST}:3000;
+  set $core_service http://${CORE_SERVICE_HOST}:3000;
   set $media_service http://${MEDIA_SERVICE_HOST}:3000;
   set $catalog_service http://${CATALOG_SERVICE_HOST}:3000;
 
@@ -55,6 +55,6 @@ server {
   }
 
   location / {
-    proxy_pass $backend;
+    proxy_pass $core_service;
   }
 }

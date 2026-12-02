@@ -2,7 +2,7 @@
 
 This page is for you if you write a migration or a query against the database. It shows the tables and how they connect, and explains the conventions we follow when we add a table, a column or a constraint.
 
-The page describes the API's database. `media-service`'s database, `media`, and `catalog-service`'s, `catalog`, are described in the two services' migrations, but follow the same conventions. The schema is written only in the migrations in `apps/backend/src/db/migrations/`, and the TypeScript types are generated from the migrated database into `apps/backend/src/db/generated/schema.generated.ts`. When a migration adds, removes or renames a table or a column, update the diagram on this page too.
+The page describes the API's database. `media-service`'s database, `media`, and `catalog-service`'s, `catalog`, are described in the two services' migrations, but follow the same conventions. The schema is written only in the migrations in `apps/core-service/src/db/migrations/`, and the TypeScript types are generated from the migrated database into `apps/core-service/src/db/generated/schema.generated.ts`. When a migration adds, removes or renames a table or a column, update the diagram on this page too.
 
 ## Diagram
 
@@ -233,7 +233,7 @@ A table with data of its own besides the two keys isn't a mapping table and take
 
 ### Constraint and index names
 
-Every constraint and every index gets an explicit name in the migration. Knex's default name differs from Postgres's, and the app uses the name to find the table and the columns that caused an error. `apps/backend/src/db/Db.md` explains more about this.
+Every constraint and every index gets an explicit name in the migration. Knex's default name differs from Postgres's, and the app uses the name to find the table and the columns that caused an error. `apps/core-service/src/db/Db.md` explains more about this.
 
 The names follow Postgres's format, with the columns in `snake_case`:
 
