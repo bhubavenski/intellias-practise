@@ -16,7 +16,7 @@ logger.info('[app] starting');
 
 await setupDbConnection();
 await checkPendingMigrations();
-await setupRedisConnection();
+connectRedis();
 const outbox = startOutboxRelay();
 setupServer();
 
@@ -40,20 +40,24 @@ async function checkPendingMigrations() {
   process.exit(1);
 }
 
-/** Fails at startup when Redis, which keeps the rate limits' counts, can't be reached. */
-async function setupRedisConnection() {
-  try {
-    await redis.connect();
-    logger.info('[redis] connected');
-  } catch (error) {
-    logger.error('[redis] connection failed', { url: CONFIG.REDIS_URL, error });
-    throw error;
-  }
+/**
+ * Starts connecting to Redis, which keeps the rate limits' counts and the queues of the events,
+ * without waiting for it. A Redis that can't be reached doesn't stop the service: ioredis logs each
+ * failed attempt and tries again until Redis answers.
+ */
+function connectRedis() {
+  redis.on('ready', () => logger.info('[redis] connected', { url: CONFIG.REDIS_URL }));
+  // The redis error listener has logged why the attempt failed.
+  redis.connect().catch(() => {});
 }
 
 /**
  * Sends the outbox's events to the queues of the services that read them, through the Redis
- * connection of the rate limits. A failed round is logged, and the next round sends its events.
+ * connection of the rate limits, from the moment Redis first answers. A failed round is logged, and
+ * the next round sends its events.
+ *
+ * Runs after connectRedis(): a queue made before it would connect by itself, and a first attempt
+ * that fails would leave the queue unable to add jobs even once Redis answers.
  */
 function startOutboxRelay() {
   const eventQueues = Object.fromEntries(
@@ -64,8 +68,10 @@ function startOutboxRelay() {
     })
   ) as Record<EventQueue, Queue>;
   const relay = createOutboxRelay({ outboxRepo: createOutboxRepo(db), eventQueues });
-  relay.start(OUTBOX_RELAY_INTERVAL_MS);
-  logger.info('[outbox] relay started', { intervalMs: OUTBOX_RELAY_INTERVAL_MS });
+  redis.once('ready', () => {
+    relay.start(OUTBOX_RELAY_INTERVAL_MS);
+    logger.info('[outbox] relay started', { intervalMs: OUTBOX_RELAY_INTERVAL_MS });
+  });
   return { relay, eventQueues: Object.values(eventQueues) };
 }
 
