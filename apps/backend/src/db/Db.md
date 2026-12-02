@@ -20,12 +20,11 @@
 | [generated/](./generated/) | yes | Everything the generators write; each file ends in `.generated`. Don't edit them. |
 | [generated/schema.generated.ts](./generated/schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
 | [generated/constraints.generated.ts](./generated/constraints.generated.ts) | by [generate-constraints.script.ts](./scripts/generate-constraints.script.ts) | Every unique and foreign key, by name. |
-| [generated/open-library-authors.generated.json](./generated/open-library-authors.generated.json), [generated/open-library-books.generated.json](./generated/open-library-books.generated.json) | by [fetch-open-library-authors.script.ts](./scripts/fetch-open-library-authors.script.ts) and [fetch-open-library-books.script.ts](./scripts/fetch-open-library-books.script.ts) | The authors and the books that the seeds load. |
-| [scripts/](./scripts/) | no | The generators and what they need: the three `*.script.ts` files, the code that picks authors and books out of Open Library's answers, and the list of books to leave out. |
+| [scripts/](./scripts/) | no | The constraint catalog's generator and the seed runner. |
 | [constraint-catalog.ts](./constraint-catalog.ts) | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
 | [constraints.ts](./constraints.ts) | no | `constraints`: the catalog, checked against `DB`. `BackendRepoTypes`: the database and the catalog, which type the repo layer. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
-| [seeds/](./seeds/) | no | The data that the app needs in the tables, one seed per table. The authors and the books come from the generated JSON files. |
+| [seeds/](./seeds/) | no | The data that the app needs in the tables: the tags offered before users add their own. |
 | [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since the seed runner runs every file of a seeds directory. |
 
 `db.ts`, knex, the seed runner and both generators take the connection settings from [config.ts](../config.ts): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` and the `db_password` secret.
@@ -118,8 +117,8 @@ A table that joins two tables many to many is named after them, with the suffix 
 
 There are two kinds of seeds:
 
-- [seeds/](./seeds/) holds the data that the app needs in its tables, such as the catalogs of authors and books and the tags offered before users add their own. It runs in every environment, production too, after the migrations. A seed can run any number of times: [authors.ts](./seeds/authors.ts) and [books.ts](./seeds/books.ts) add the rows whose Open Library key is new and update the others, books.ts also replacing a book's tags with the file's, and [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet. Nothing deletes a row that a seed no longer has.
-- [demo-seeds/](./demo-seeds/) makes up readers with profiles who follow each other, posts with covers, reposts, comments, likes and book reviews, so that the app has something to show. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' profiles, without an avatar or a cover, their posts, comments, likes and reviews, and deletes the images they uploaded. It keeps their accounts, so their ids and sessions survive it. The demo seeds need the seeds above, for the tags, the followed authors and the books, and MinIO, for the covers. They run in production too, so anyone who knows `DEMO_PASSWORD` can sign in there as a demo reader. The covers are photos from Unsplash, in [demo-data/covers/](./demo-data/covers/), whose license lets the project show and change them for free, without naming the photographers.
+- [seeds/](./seeds/) holds the data that the app needs in its tables: the tags offered before users add their own. It runs in every environment, production too, after the migrations. [tags.ts](./seeds/tags.ts) adds only the names that aren't a tag yet, so it can run any number of times, and deletes nothing. The copies of the books and the authors come from catalog-service's seeds, which save them through the backend's internal routes ([catalog-service's readme](../../../catalog-service/Readme.md#seeds)).
+- [demo-seeds/](./demo-seeds/) makes up readers with profiles who follow each other, posts with covers, reposts, comments and likes, so that the app has something to show; catalog-service's demo seed adds their book reviews. The readers sign in with the `DEMO_PASSWORD` of [readers.ts](./demo-data/readers.ts). Each run replaces the demo readers' profiles, without an avatar or a cover, their posts, comments and likes, and deletes the images they uploaded. It keeps their accounts, so their ids and sessions survive it. The demo seeds need the tags seed, catalog-service's seeds, for the copies of the followed authors and the books, and MinIO, for the covers. They run in production too, so anyone who knows `DEMO_PASSWORD` can sign in there as a demo reader. The covers are photos from Unsplash, in [demo-data/covers/](./demo-data/covers/), whose license lets the project show and change them for free, without naming the photographers.
 
 [run-seeds.script.ts](./scripts/run-seeds.script.ts) runs the files of a seeds folder in the order of their names, each one exporting `seed(db)` that gets a Kysely instance. Knex is for the migrations only. Node runs the seeds as TypeScript without compiling them, so a seed can't import the app's modules that need compiling, such as the repos. [seed-files.spec.ts](./tests/seed-files.spec.ts) loads every seed the same way, since Vitest compiles every file and doesn't show the error.
 
@@ -127,8 +126,6 @@ There are two kinds of seeds:
 |---|---|
 | `pnpm run db:seed` | Runs the seeds. |
 | `pnpm run db:seed:demo` | Runs the demo seeds. |
-| `pnpm run db:fetch-authors` | Rewrites the authors' file from Open Library. [Author.md](../features/author/Author.md#where-the-authors-come-from) says which authors it takes. |
-| `pnpm run db:fetch-books` | Rewrites the books' file from Open Library. [Book.md](../features/book/Book.md#where-the-books-come-from) says which books it takes. |
 
 Apart from the seeds' own tests, the integration tests don't run the seeds: a test adds the rows it needs.
 

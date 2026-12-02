@@ -1,7 +1,7 @@
 # The API's one address: the gateway sends each request to the service that answers its path. nginx's
-# image fills in the ${...} from the environment when it starts: BACKEND_HOST and MEDIA_SERVICE_HOST
-# are the services' host names, and NGINX_LOCAL_RESOLVERS the DNS server of the container, which
-# NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it read.
+# image fills in the ${...} from the environment when it starts: BACKEND_HOST, MEDIA_SERVICE_HOST and
+# CATALOG_SERVICE_HOST are the services' host names, and NGINX_LOCAL_RESOLVERS the DNS server of the
+# container, which NGINX_ENTRYPOINT_LOCAL_RESOLVERS makes it read.
 server {
   listen 3000;
 
@@ -10,6 +10,7 @@ server {
   resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
   set $backend http://${BACKEND_HOST}:3000;
   set $media_service http://${MEDIA_SERVICE_HOST}:3000;
+  set $catalog_service http://${CATALOG_SERVICE_HOST}:3000;
 
   # An image may weigh 5 MB, and nginx refuses a body over 1 MB by default; the rest is the
   # multipart wrapping
@@ -34,6 +35,23 @@ server {
 
   location /images/ {
     proxy_pass $media_service;
+  }
+
+  # The books, with their reviews and recommendations, and the authors
+  location = /books {
+    proxy_pass $catalog_service;
+  }
+
+  location /books/ {
+    proxy_pass $catalog_service;
+  }
+
+  location = /authors {
+    proxy_pass $catalog_service;
+  }
+
+  location /authors/ {
+    proxy_pass $catalog_service;
   }
 
   location / {

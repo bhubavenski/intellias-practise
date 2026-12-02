@@ -6,15 +6,15 @@ export type ClientOptions = {
 
 export type Image = SharedImage;
 
-export type Tag = OpenapiTag;
+export type Tag = SharedTag;
 
-export type Author = OpenapiAuthor;
+export type Author = SharedAuthor;
 
-export type BookArea = OpenapiBookArea;
+export type BookArea = SharedBookArea;
 
-export type InvalidBodyError = OpenapiInvalidBodyError;
+export type InvalidBodyError = SharedInvalidBodyError;
 
-export type InvalidQueryError = OpenapiInvalidQueryError;
+export type InvalidQueryError = SharedInvalidQueryError;
 
 export type UserWithInterests = {
     id: number;
@@ -39,13 +39,13 @@ export type CopiedBook = {
      * The cover's id at Open Library's cover service.
      */
     coverId: number | null;
-    area: OpenapiBookArea;
+    area: SharedBookArea;
 };
 
 /**
  * An author from the shared catalog, which comes from Open Library.
  */
-export type OpenapiAuthor = {
+export type SharedAuthor = {
     id: number;
     name: string;
     /**
@@ -64,45 +64,7 @@ export type OpenapiAuthor = {
 /**
  * The part of programming that a book is about.
  */
-export type OpenapiBookArea = 'languages' | 'frontend' | 'backend' | 'mobile' | 'databases' | 'security' | 'devops' | 'architecture' | 'testing' | 'algorithms' | 'ai';
-
-export type OpenapiInvalidBodyError = {
-    code: 'INVALID_BODY';
-    message: string;
-    issues: Array<ValidationIssue>;
-};
-
-export type OpenapiInvalidQueryError = {
-    code: 'INVALID_QUERY';
-    message: string;
-    issues: Array<ValidationIssue>;
-};
-
-/**
- * A tag from the shared catalog, which every user's interests pick from.
- */
-export type OpenapiTag = {
-    id: number;
-    /**
-     * The name as it was first written.
-     */
-    name: string;
-};
-
-/**
- * A zod issue. Besides these fields, it has ones that depend on `code`, e.g. `expected` for
- * `invalid_type`, or `minimum` for `too_small`.
- *
- */
-export type ValidationIssue = {
-    code: string;
-    /**
-     * Where the issue is, e.g. `["name"]`.
-     */
-    path: Array<string | number>;
-    message: string;
-    [key: string]: unknown;
-};
+export type SharedBookArea = 'languages' | 'frontend' | 'backend' | 'mobile' | 'databases' | 'security' | 'devops' | 'architecture' | 'testing' | 'algorithms' | 'ai';
 
 /**
  * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
@@ -126,6 +88,44 @@ export type InternalError = {
     message: string;
 };
 
+export type SharedInvalidBodyError = {
+    code: 'INVALID_BODY';
+    message: string;
+    issues: Array<ValidationIssue>;
+};
+
+export type SharedInvalidQueryError = {
+    code: 'INVALID_QUERY';
+    message: string;
+    issues: Array<ValidationIssue>;
+};
+
+/**
+ * A tag from the shared catalog, which every user's interests pick from.
+ */
+export type SharedTag = {
+    id: number;
+    /**
+     * The name as it was first written.
+     */
+    name: string;
+};
+
+/**
+ * A zod issue. Besides these fields, it has ones that depend on `code`, e.g. `expected` for
+ * `invalid_type`, or `minimum` for `too_small`.
+ *
+ */
+export type ValidationIssue = {
+    code: string;
+    /**
+     * Where the issue is, e.g. `["name"]`.
+     */
+    path: Array<string | number>;
+    message: string;
+    [key: string]: unknown;
+};
+
 export type GetUsersWithInterestsData = {
     body?: never;
     path?: never;
@@ -146,7 +146,7 @@ export type GetUsersWithInterestsErrors = {
     /**
      * `INVALID_QUERY`: an id isn't a positive integer, or there are over 100.
      */
-    400: OpenapiInvalidQueryError;
+    400: SharedInvalidQueryError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
@@ -179,7 +179,7 @@ export type FindOrCreateTagsErrors = {
     /**
      * `INVALID_BODY`: there are no names or over 1000, or a name is too long.
      */
-    400: OpenapiInvalidBodyError;
+    400: SharedInvalidBodyError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
@@ -193,7 +193,7 @@ export type FindOrCreateTagsResponses = {
      * The tags of the names.
      */
     200: {
-        tags: Array<OpenapiTag>;
+        tags: Array<SharedTag>;
     };
 };
 
@@ -212,7 +212,7 @@ export type SaveBookCopiesErrors = {
     /**
      * `INVALID_BODY`: a book lacks a field, or there are none or over 1000.
      */
-    400: OpenapiInvalidBodyError;
+    400: SharedInvalidBodyError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */
@@ -232,7 +232,7 @@ export type SaveBookCopiesResponse = SaveBookCopiesResponses[keyof SaveBookCopie
 
 export type SaveAuthorCopiesData = {
     body: {
-        authors: Array<OpenapiAuthor>;
+        authors: Array<SharedAuthor>;
     };
     path?: never;
     query?: never;
@@ -243,7 +243,7 @@ export type SaveAuthorCopiesErrors = {
     /**
      * `INVALID_BODY`: an author lacks a field, or there are none or over 1000.
      */
-    400: OpenapiInvalidBodyError;
+    400: SharedInvalidBodyError;
     /**
      * Something unexpected, e.g. the database is down. The details are only logged.
      */

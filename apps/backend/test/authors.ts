@@ -10,7 +10,7 @@ let keyCount = 0;
 export async function insertAuthors(names: string[]): Promise<Author[]> {
   const rows = names.map((name) => {
     keyCount += 1;
-    return { openLibraryKey: `OL${keyCount}A`, name, topWork: `A book by ${name}` };
+    return { id: keyCount, openLibraryKey: `OL${keyCount}A`, name, topWork: `A book by ${name}` };
   });
 
   return db

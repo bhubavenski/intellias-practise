@@ -14,21 +14,14 @@ import {
   type AuthService,
 } from './features/auth/auth.service.ts';
 import { createRefreshTokenRepo } from './features/auth/refresh-token.repo.ts';
-import { createAuthorRouter } from './features/author/author.controller.ts';
 import { createInternalAuthorRouter } from './features/author/internal-author.controller.ts';
 import {
   createAuthorRepo,
   createAuthorService,
   type AuthorService,
 } from './features/author/index.ts';
-import { createBookRouter } from './features/book/book.controller.ts';
 import { createInternalBookRouter } from './features/book/internal-book.controller.ts';
-import {
-  createBookRepo,
-  createBookReviewRepo,
-  createBookService,
-  type BookService,
-} from './features/book/index.ts';
+import { createBookRepo, createBookService, type BookService } from './features/book/index.ts';
 import { createCommentRouter } from './features/comment/comment.controller.ts';
 import {
   createCommentLikeRepo,
@@ -90,10 +83,7 @@ const imageService = createImageService({
     timeoutMs: CONFIG.MEDIA_SERVICE_TIMEOUT_MS,
   }),
 });
-const bookService = createBookService({
-  bookRepo: createBookRepo(db),
-  bookReviewRepo: createBookReviewRepo(db),
-});
+const bookService = createBookService(createBookRepo(db));
 const postService = createPostService({
   postRepo: createPostRepo(db),
   userService,
@@ -175,14 +165,10 @@ export function createApp(
   app.use(createTagRouter(dependencies.tagService).routes());
   app.use(createInternalTagRouter(dependencies.tagService).routes());
 
-  app.use(
-    createAuthorRouter(dependencies.authorService, CONFIG.JWT_PUBLIC_KEY).routes()
-  );
   app.use(createInternalAuthorRouter(dependencies.authorService).routes());
 
   app.use(createPostRouter(dependencies.postService, CONFIG.JWT_PUBLIC_KEY).routes());
 
-  app.use(createBookRouter(dependencies.bookService, CONFIG.JWT_PUBLIC_KEY).routes());
   app.use(createInternalBookRouter(dependencies.bookService).routes());
 
   app.use(createCommentRouter(dependencies.commentService, CONFIG.JWT_PUBLIC_KEY).routes());

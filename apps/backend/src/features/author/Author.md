@@ -2,25 +2,18 @@
 
 [← Features](../Features.md)
 
-The shared catalog of authors that users follow, which comes from Open Library. Its routes are in the contract, [apps/backend/openapi.yaml](../../../openapi.yaml), and other modules use it through [index.ts](./index.ts).
+The backend's copy of the authors that users follow. catalog-service keeps the catalog itself and its search (see [its Author.md](../../../../catalog-service/src/features/author/Author.md)). Other modules use this one through [index.ts](./index.ts).
 
-An author keeps their key at Open Library, which is unique, and the title of their work with the most editions, so that the search can tell apart authors with the same name. Users pick authors from the catalog, and can't add any.
-
-1. [Where the authors come from](#where-the-authors-come-from)
+1. [The copy](#the-copy)
 2. [Limitations](#limitations)
 
-## Where the authors come from
+## The copy
 
-```mermaid
-flowchart LR
-  ol[(Open Library's Subjects API)] -->|pnpm run db:fetch-authors| file["db/generated/open-library-authors.generated.json<br/>committed"]
-  file -->|pnpm run db:seed| table[(author)]
-```
+The `author` table keeps, for each of catalog-service's authors, its id, its Open Library key, its name and its work with the most editions. A profile shows the authors that its user follows from it, and the search of users finds the users who follow an author by its key, without calling catalog-service.
 
-[fetch-open-library-authors.script.ts](../../db/scripts/fetch-open-library-authors.script.ts) takes the 1000 works with the most editions in each of its subjects, the professional and study literature the community reads, and keeps each of their authors once. The file is committed, so every database gets the same authors without a request to Open Library, and a new run's diff shows the authors that changed. The [seeds](../../db/Db.md#seeds) load it.
+catalog-service's authors seed saves every author in it with `PUT /internal/authors`, which [apps/backend/openapi.internal.yaml](../../../openapi.internal.yaml) describes: an author whose id the copy has is updated, and a new one is added. The ids are catalog-service's, which its search answers, so the frontend sends `PUT /me/followed-authors` the ids it got from catalog-service, and the backend checks them in the copy.
 
 ## Limitations
 
-- An author is in the catalog only when one of their works is among the most published of a subject in the script, so e.g. Martin Fowler isn't. More subjects, or more works per subject, would add more.
-- The search keeps accents: "Godel" finds "Gödel" only when the two are close enough. `unaccent` can be added when that matters.
-- The search has no rate limit of its own; the frontend waits for a pause in the typing before it asks. A limit will come if the load becomes a problem.
+- The copy changes only when catalog-service's seed runs, since the catalog changes only then.
+- An author that catalog-service no longer has stays in the copy. The seed never deletes an author, so this can't happen yet.

@@ -11,7 +11,6 @@ import { createFakeImageClient } from './fake-image-client.ts';
 import {
   bioRepo,
   bookRepo,
-  bookReviewRepo,
   commentLikeRepo,
   commentRepo,
   contentLikeRepo,
@@ -36,7 +35,7 @@ import {
  */
 export function createAppWithFakes(imageClient: ImageClient = createFakeImageClient()) {
   const imageService = createImageService({ imageRepo, imageClient });
-  const bookService = createBookService({ bookRepo, bookReviewRepo });
+  const bookService = createBookService(bookRepo);
   const userService = createUserService(userRepo);
   const tagService = createTagService(tagRepo);
   const profileService = createProfileService({

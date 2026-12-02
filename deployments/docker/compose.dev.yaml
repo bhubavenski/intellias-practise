@@ -61,6 +61,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # It copies the catalog that the backend's database still holds before the backend's
+      # migrations drop the reviews
+      catalog-migrate:
+        condition: service_completed_successfully
 
   media-service:
     image: library-community-media-service:dev

@@ -1,7 +1,6 @@
 import { db } from '../src/db/db.ts';
 import { createRefreshTokenRepo } from '../src/features/auth/refresh-token.repo.ts';
 import { createAuthorRepo } from '../src/features/author/author.repo.ts';
-import { createBookReviewRepo } from '../src/features/book/book-review.repo.ts';
 import { createBookRepo } from '../src/features/book/book.repo.ts';
 import { createCommentLikeRepo } from '../src/features/comment/comment-like.repo.ts';
 import { createCommentRepo } from '../src/features/comment/comment.repo.ts';
@@ -24,7 +23,6 @@ import { createUserRepo } from '../src/features/user/user.repo.ts';
 // The repos on the test database, which the integration tests write their rows with and check.
 export const refreshTokenRepo = createRefreshTokenRepo(db);
 export const authorRepo = createAuthorRepo(db);
-export const bookReviewRepo = createBookReviewRepo(db);
 export const bookRepo = createBookRepo(db);
 export const commentLikeRepo = createCommentLikeRepo(db);
 export const commentRepo = createCommentRepo(db);

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { insertAuthors } from '../../../../test/authors.ts';
 import { makeNewUser } from '../../../../test/users.ts';
 import type { Author } from '../../author/index.ts';
-import { authorRepo, followedAuthorRepo, userRepo } from '../../../../test/repos.ts';
+import { followedAuthorRepo, userRepo } from '../../../../test/repos.ts';
+import { db } from '../../../db/db.ts';
 import { USER_NOT_FOUND } from '../../user/user.errors.ts';
 import { UNKNOWN_AUTHOR } from '../profile.errors.ts';
 
@@ -50,11 +51,11 @@ describe('replaceForUser, then findByUser', () => {
   });
 });
 
-test('deleting a user deletes the authors they followed from their profile, and keeps the catalog', async () => {
+test("deleting a user deletes the authors they followed from their profile, and keeps the copy of the authors", async () => {
   await followedAuthorRepo.replaceForUser(userId, [martin.id]);
 
   await userRepo.delete(userId);
 
   expect(await followedBy(userId)).toEqual([]);
-  expect((await authorRepo.search('martin', 10))._unsafeUnwrap()).toEqual([martin]);
+  expect(await db.selectFrom('author').selectAll().execute()).toEqual([martin, beck]);
 });

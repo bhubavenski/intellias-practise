@@ -1,28 +1,21 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
 import { sql } from 'kysely';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { createAppWithFakes } from '../../../test/app-with-fakes.ts';
 import { insertImageRow } from '../../../test/images-db.ts';
+import { tagRepo } from '../../../test/repos.ts';
 import { db } from '../db.ts';
 import type { CoverStore } from '../demo-data/cover-store.ts';
 import { DEMO_COMMENTS, DEMO_POST_LIKES } from '../demo-data/conversations.ts';
 import { DEMO_POSTS, DEMO_REPOSTS } from '../demo-data/posts.ts';
 import { DEMO_PASSWORD, DEMO_READERS } from '../demo-data/readers.ts';
-import { WRITTEN_REVIEWS } from '../demo-data/reviews.ts';
 import { seed as seedReaders } from '../demo-seeds/01-readers.ts';
 import { seedPosts } from '../demo-seeds/02-posts.ts';
 import { seed as seedCommentsAndLikes } from '../demo-seeds/03-comments-and-likes.ts';
-import { seed as seedReviews } from '../demo-seeds/04-reviews.ts';
-import type { SeedAuthor } from '../scripts/open-library-authors.ts';
-import { upsertAuthors } from '../seeds/authors.ts';
-import { seed as seedBooks } from '../seeds/books.ts';
 import { seed as seedTags } from '../seeds/tags.ts';
 
 let coverStore: FakeCoverStore;
-
-const AUTHORS_FILE = new URL('../generated/open-library-authors.generated.json', import.meta.url);
 
 /** media-service's covers in memory: the ids of the ones it keeps. */
 function createFakeCoverStore(): FakeCoverStore {
@@ -45,14 +38,59 @@ beforeEach(() => {
   coverStore = createFakeCoverStore();
 });
 
-/** The authors that the demo readers follow, from the authors seed's file, without the rest. */
+/** The names of ivan's followed authors, which the profile shows; the other authors get theirs. */
+const AUTHOR_NAMES: Record<string, string> = {
+  OL2653686A: 'Robert C. Martin',
+  OL235459A: 'Kent Beck',
+};
+
+/**
+ * The copies of the authors that the demo readers follow, which catalog-service's seed saves in
+ * the backend, without the rest.
+ */
 async function seedFollowedAuthors() {
-  const keys = new Set(DEMO_READERS.flatMap((reader) => reader.followedAuthorKeys));
-  const authors: SeedAuthor[] = JSON.parse(await fs.readFile(AUTHORS_FILE, 'utf8'));
-  await upsertAuthors(
-    db,
-    authors.filter((author) => keys.has(author.openLibraryKey))
-  );
+  const keys = [...new Set(DEMO_READERS.flatMap((reader) => reader.followedAuthorKeys))];
+  await db
+    .insertInto('author')
+    .values(
+      keys.map((openLibraryKey, index) => ({
+        id: index + 1,
+        openLibraryKey,
+        name: AUTHOR_NAMES[openLibraryKey] ?? `Author ${openLibraryKey}`,
+        topWork: null,
+      }))
+    )
+    .execute();
+}
+
+/**
+ * The tags of the demo readers' interests that the tags seed doesn't have, such as Clean code, which
+ * catalog-service's seed creates as the books' topics through `POST /internal/tags`.
+ */
+async function seedTopicTags() {
+  const names = [...new Set(DEMO_READERS.flatMap((reader) => reader.interests))];
+  (await tagRepo.findOrCreateByNames(names))._unsafeUnwrap();
+}
+
+/** The copies of the books that the demo posts are about, as catalog-service's seed saves them. */
+async function seedPostedBooks() {
+  const keys = [
+    ...new Set(DEMO_POSTS.flatMap((post) => (post.bookKey === null ? [] : [post.bookKey]))),
+  ];
+  await db
+    .insertInto('book')
+    .values(
+      keys.map((openLibraryKey, index) => ({
+        id: index + 1,
+        openLibraryKey,
+        title: `Book ${openLibraryKey}`,
+        authorNames: [],
+        firstPublishYear: null,
+        coverId: null,
+        area: 'architecture',
+      }))
+    )
+    .execute();
 }
 
 
@@ -75,7 +113,6 @@ async function runDemoSeeds() {
   await seedReaders(db);
   await seedPosts(db, coverStore);
   await seedCommentsAndLikes(db);
-  await seedReviews(db);
 }
 
 async function countRows(table: string): Promise<number> {
@@ -97,7 +134,6 @@ async function countAllRows() {
     'comment',
     'comment_like_xref',
     'content_like_xref',
-    'book_review',
   ];
   const counts = await Promise.all(tables.map(countRows));
   return Object.fromEntries(tables.map((table, index) => [table, counts[index]]));
@@ -111,11 +147,12 @@ const COVER_COUNT = DEMO_POSTS.filter((post) => post.cover !== null).length;
 
 describe('the demo seeds', () => {
   // Each test runs all the demo seeds, and some run them twice
-  describe('after the tags, the authors and the books', { timeout: 15_000 }, () => {
+  describe('after the tags and the copies of the authors and the books', { timeout: 15_000 }, () => {
     beforeEach(async () => {
       await seedTags(db);
+      await seedTopicTags();
       await seedFollowedAuthors();
-      await seedBooks(db);
+      await seedPostedBooks();
     });
 
     test('lets every demo reader log in with the demo password', async () => {
@@ -172,23 +209,6 @@ describe('the demo seeds', () => {
         content_like_xref: DEMO_POST_LIKES.reduce((count, like) => count + like.likedBy.length, 0),
       });
       expect(coverStore.imageIds.size).toBe(COVER_COUNT);
-    });
-
-    test('adds the written reviews, and more than 10 reviews without a text by each reader', async () => {
-      await runDemoSeeds();
-
-      const reviews = await db
-        .selectFrom('book_review')
-        .innerJoin('user', 'user.id', 'book_review.userId')
-        .select(['user.name', 'book_review.text'])
-        .execute();
-
-      const written = reviews.filter((review) => review.text !== '');
-      expect(written).toHaveLength(WRITTEN_REVIEWS.length);
-      for (const { name } of DEMO_READERS) {
-        const scoredOnly = reviews.filter((review) => review.name === name && review.text === '');
-        expect(scoredOnly.length, name).toBeGreaterThan(10);
-      }
     });
 
     test("shows a repost on its author's wall with the post it reposts", async () => {

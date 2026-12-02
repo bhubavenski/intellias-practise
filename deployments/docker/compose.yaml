@@ -13,11 +13,13 @@ services:
       NGINX_ENTRYPOINT_LOCAL_RESOLVERS: 'true'
       BACKEND_HOST: backend
       MEDIA_SERVICE_HOST: media-service
+      CATALOG_SERVICE_HOST: catalog-service
     volumes:
       - ../gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       - backend
       - media-service
+      - catalog-service
 
   backend:
     build:

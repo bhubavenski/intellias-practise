@@ -6,11 +6,6 @@
 export const constraints = {
   author_open_library_key_key: { table: 'author', kind: 'unique', columns: ['openLibraryKey'] },
   book_open_library_key_key: { table: 'book', kind: 'unique', columns: ['openLibraryKey'] },
-  book_review_book_fkey: { table: 'book_review', kind: 'foreign', columns: ['bookId'], references: 'book' },
-  book_review_user_book_key: { table: 'book_review', kind: 'unique', columns: ['userId', 'bookId'] },
-  book_review_user_fkey: { table: 'book_review', kind: 'foreign', columns: ['userId'], references: 'user' },
-  book_tag_xref_book_fkey: { table: 'book_tag_xref', kind: 'foreign', columns: ['bookId'], references: 'book' },
-  book_tag_xref_tag_fkey: { table: 'book_tag_xref', kind: 'foreign', columns: ['tagId'], references: 'tag' },
   comment_author_fkey: { table: 'comment', kind: 'foreign', columns: ['authorId'], references: 'user' },
   comment_content_fkey: { table: 'comment', kind: 'foreign', columns: ['contentId'], references: 'content' },
   comment_parent_fkey: { table: 'comment', kind: 'foreign', columns: ['parentCommentId'], references: 'comment' },

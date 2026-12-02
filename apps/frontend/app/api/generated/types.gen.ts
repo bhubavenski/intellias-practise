@@ -343,11 +343,6 @@ export type UnknownAuthorError = {
     message: string;
 };
 
-export type AuthorNotFoundError = {
-    code: 'AUTHOR_NOT_FOUND';
-    message: string;
-};
-
 /**
  * Who sees a post: `public`, every signed-in user; `followers`, its author and the users who
  * follow them; `private`, only its author.
@@ -517,6 +512,182 @@ export type Book = {
     area: BookArea;
 };
 
+export type CommentDraft = {
+    /**
+     * Trimmed; 1 to 2000 characters.
+     */
+    text: string;
+    /**
+     * The comment that this one replies to, of the same post.
+     */
+    parentCommentId?: number | null;
+};
+
+export type CommentEdit = {
+    /**
+     * Trimmed; 1 to 2000 characters.
+     */
+    text: string;
+};
+
+export type Comment = {
+    id: number;
+    postId: number;
+    author: PostAuthor;
+    text: string;
+    /**
+     * The comment that this one replies to, or `null` for a comment on the post.
+     */
+    parentCommentId: number | null;
+    /**
+     * Always 0 for a reply, since a reply can't be replied to.
+     */
+    replyCount: number;
+    likeCount: number;
+    /**
+     * Whether the signed-in user likes the comment.
+     */
+    likedByMe: boolean;
+    createdAt: string;
+};
+
+/**
+ * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+ * before it loads.
+ *
+ */
+export type Image = {
+    id: string;
+    /**
+     * In pixels.
+     */
+    width: number;
+    /**
+     * In pixels.
+     */
+    height: number;
+};
+
+export type PostNotFoundError = {
+    code: 'POST_NOT_FOUND';
+    message: string;
+};
+
+export type NotPostAuthorError = {
+    code: 'NOT_POST_AUTHOR';
+    message: string;
+};
+
+export type UnknownImageError = {
+    code: 'UNKNOWN_IMAGE';
+    message: string;
+};
+
+export type ImageServiceUnavailableError = {
+    code: 'IMAGE_SERVICE_UNAVAILABLE';
+    message: string;
+};
+
+export type ImageInUseError = {
+    code: 'IMAGE_IN_USE';
+    message: string;
+};
+
+export type UnknownBookError = {
+    code: 'UNKNOWN_BOOK';
+    message: string;
+};
+
+export type CommentNotFoundError = {
+    code: 'COMMENT_NOT_FOUND';
+    message: string;
+};
+
+export type NotCommentAuthorError = {
+    code: 'NOT_COMMENT_AUTHOR';
+    message: string;
+};
+
+export type UnknownCommentError = {
+    code: 'UNKNOWN_COMMENT';
+    message: string;
+};
+
+export type ReplyToReplyError = {
+    code: 'REPLY_TO_REPLY';
+    message: string;
+};
+
+export type UnknownPostError = {
+    code: 'UNKNOWN_POST';
+    message: string;
+};
+
+export type NotRepostableError = {
+    code: 'NOT_REPOSTABLE';
+    message: string;
+};
+
+export type TooManyRequestsError = {
+    code: 'TOO_MANY_REQUESTS';
+    message: string;
+};
+
+export type DatabaseUnreachableError = {
+    code: 'DATABASE_UNREACHABLE';
+    message: string;
+};
+
+export type InternalError = {
+    code: 'INTERNAL_ERROR';
+    message: string;
+};
+
+export type MissingAccessTokenError = {
+    code: 'MISSING_ACCESS_TOKEN';
+    message: string;
+};
+
+export type AccessTokenExpiredError = {
+    code: 'ACCESS_TOKEN_EXPIRED';
+    message: string;
+};
+
+export type InvalidAccessTokenError = {
+    code: 'INVALID_ACCESS_TOKEN';
+    message: string;
+};
+
+export type MissingImageError = {
+    code: 'MISSING_IMAGE';
+    message: string;
+};
+
+export type InvalidImageError = {
+    code: 'INVALID_IMAGE';
+    message: string;
+};
+
+export type ImageTooLargeError = {
+    code: 'IMAGE_TOO_LARGE';
+    message: string;
+};
+
+export type UnsupportedImageTypeError = {
+    code: 'UNSUPPORTED_IMAGE_TYPE';
+    message: string;
+};
+
+export type ImageNotFoundError = {
+    code: 'IMAGE_NOT_FOUND';
+    message: string;
+};
+
+export type AuthorNotFoundError = {
+    code: 'AUTHOR_NOT_FOUND';
+    message: string;
+};
+
 /**
  * A book of a list, with the average of its overall scores.
  */
@@ -626,181 +797,75 @@ export type BookReviewDraft = {
     text?: string;
 };
 
-export type CommentDraft = {
-    /**
-     * Trimmed; 1 to 2000 characters.
-     */
-    text: string;
-    /**
-     * The comment that this one replies to, of the same post.
-     */
-    parentCommentId?: number | null;
-};
-
-export type CommentEdit = {
-    /**
-     * Trimmed; 1 to 2000 characters.
-     */
-    text: string;
-};
-
-export type Comment = {
-    id: number;
-    postId: number;
-    author: PostAuthor;
-    text: string;
-    /**
-     * The comment that this one replies to, or `null` for a comment on the post.
-     */
-    parentCommentId: number | null;
-    /**
-     * Always 0 for a reply, since a reply can't be replied to.
-     */
-    replyCount: number;
-    likeCount: number;
-    /**
-     * Whether the signed-in user likes the comment.
-     */
-    likedByMe: boolean;
-    createdAt: string;
-};
-
-/**
- * An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
- * before it loads.
- *
- */
-export type Image = {
-    id: string;
-    /**
-     * In pixels.
-     */
-    width: number;
-    /**
-     * In pixels.
-     */
-    height: number;
-};
-
-export type PostNotFoundError = {
-    code: 'POST_NOT_FOUND';
-    message: string;
-};
-
-export type NotPostAuthorError = {
-    code: 'NOT_POST_AUTHOR';
-    message: string;
-};
-
-export type UnknownImageError = {
-    code: 'UNKNOWN_IMAGE';
-    message: string;
-};
-
-export type ImageServiceUnavailableError = {
-    code: 'IMAGE_SERVICE_UNAVAILABLE';
-    message: string;
-};
-
-export type ImageInUseError = {
-    code: 'IMAGE_IN_USE';
-    message: string;
-};
-
-export type UnknownBookError = {
-    code: 'UNKNOWN_BOOK';
-    message: string;
-};
-
 export type BookNotFoundError = {
     code: 'BOOK_NOT_FOUND';
     message: string;
 };
 
-export type CommentNotFoundError = {
-    code: 'COMMENT_NOT_FOUND';
-    message: string;
-};
+/**
+ * The post's `id`. One that isn't a positive integer gets 404.
+ */
+export type PostId = number;
 
-export type NotCommentAuthorError = {
-    code: 'NOT_COMMENT_AUTHOR';
-    message: string;
-};
+/**
+ * A UUID that the client makes once for the post it publishes, and sends again with every
+ * attempt to publish it, until one is answered.
+ *
+ */
+export type IdempotencyKey = string;
 
-export type UnknownCommentError = {
-    code: 'UNKNOWN_COMMENT';
-    message: string;
-};
+/**
+ * The comment's `id`. One that isn't a positive integer gets 404.
+ */
+export type CommentId = number;
 
-export type ReplyToReplyError = {
-    code: 'REPLY_TO_REPLY';
-    message: string;
-};
+/**
+ * Returns only the comments newer than the comment with this `id`.
+ */
+export type After = number;
 
-export type UnknownPostError = {
-    code: 'UNKNOWN_POST';
-    message: string;
-};
+export type CommentLimit = number;
 
-export type NotRepostableError = {
-    code: 'NOT_REPOSTABLE';
-    message: string;
-};
+/**
+ * Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
+ * is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
+ * collapsed.
+ *
+ */
+export type FeedQuery = string;
 
-export type TooManyRequestsError = {
-    code: 'TOO_MANY_REQUESTS';
-    message: string;
-};
+/**
+ * Keeps the posts that have all of these tags. Repeat it for several, e.g.
+ * `tagId=43&tagId=12`.
+ *
+ */
+export type PostTagIds = Array<number>;
 
-export type DatabaseUnreachableError = {
-    code: 'DATABASE_UNREACHABLE';
-    message: string;
-};
+/**
+ * Keeps the posts about the book with this `openLibraryKey`.
+ */
+export type PostBookKey = string;
 
-export type InternalError = {
-    code: 'INTERNAL_ERROR';
-    message: string;
-};
+/**
+ * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
+ * `area=frontend&area=mobile`.
+ *
+ */
+export type PostBookAreas = Array<BookArea>;
 
-export type MissingAccessTokenError = {
-    code: 'MISSING_ACCESS_TOKEN';
-    message: string;
-};
+/**
+ * Keeps the posts of any of these visibilities. Repeat it for several, e.g.
+ * `visibility=followers&visibility=private`.
+ *
+ */
+export type WallVisibilities = Array<Visibility>;
 
-export type AccessTokenExpiredError = {
-    code: 'ACCESS_TOKEN_EXPIRED';
-    message: string;
-};
+/**
+ * Keeps only the user's own posts, or only their reposts.
+ */
+export type WallPostType = PostType;
 
-export type InvalidAccessTokenError = {
-    code: 'INVALID_ACCESS_TOKEN';
-    message: string;
-};
-
-export type MissingImageError = {
-    code: 'MISSING_IMAGE';
-    message: string;
-};
-
-export type InvalidImageError = {
-    code: 'INVALID_IMAGE';
-    message: string;
-};
-
-export type ImageTooLargeError = {
-    code: 'IMAGE_TOO_LARGE';
-    message: string;
-};
-
-export type UnsupportedImageTypeError = {
-    code: 'UNSUPPORTED_IMAGE_TYPE';
-    message: string;
-};
-
-export type ImageNotFoundError = {
-    code: 'IMAGE_NOT_FOUND';
-    message: string;
-};
+export type FeedLimit = number;
 
 /**
  * The book's `openLibraryKey`. One of another shape gets 404.
@@ -895,71 +960,6 @@ export type PublishedFrom = number;
  * The latest year of first publication; books without a year are left out.
  */
 export type PublishedTo = number;
-
-/**
- * The post's `id`. One that isn't a positive integer gets 404.
- */
-export type PostId = number;
-
-/**
- * A UUID that the client makes once for the post it publishes, and sends again with every
- * attempt to publish it, until one is answered.
- *
- */
-export type IdempotencyKey = string;
-
-/**
- * The comment's `id`. One that isn't a positive integer gets 404.
- */
-export type CommentId = number;
-
-/**
- * Returns only the comments newer than the comment with this `id`.
- */
-export type After = number;
-
-export type CommentLimit = number;
-
-/**
- * Part of the posts' titles, summaries or bodies; a post matches also when its title or summary
- * is close to it in spite of a typo. It's trimmed, lowercased and has its runs of spaces
- * collapsed.
- *
- */
-export type FeedQuery = string;
-
-/**
- * Keeps the posts that have all of these tags. Repeat it for several, e.g.
- * `tagId=43&tagId=12`.
- *
- */
-export type PostTagIds = Array<number>;
-
-/**
- * Keeps the posts about the book with this `openLibraryKey`.
- */
-export type PostBookKey = string;
-
-/**
- * Keeps the posts about a book of any of these areas. Repeat it for several, e.g.
- * `area=frontend&area=mobile`.
- *
- */
-export type PostBookAreas = Array<BookArea>;
-
-/**
- * Keeps the posts of any of these visibilities. Repeat it for several, e.g.
- * `visibility=followers&visibility=private`.
- *
- */
-export type WallVisibilities = Array<Visibility>;
-
-/**
- * Keeps only the user's own posts, or only their reposts.
- */
-export type WallPostType = PostType;
-
-export type FeedLimit = number;
 
 export type RegisterData = {
     body: Registration;
@@ -1819,93 +1819,6 @@ export type SearchTagsResponses = {
 };
 
 export type SearchTagsResponse = SearchTagsResponses[keyof SearchTagsResponses];
-
-export type SearchAuthorsData = {
-    body?: never;
-    path?: never;
-    query: {
-        query: string;
-        limit?: number;
-    };
-    url: '/authors';
-};
-
-export type SearchAuthorsErrors = {
-    /**
-     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
-     *
-     */
-    400: InvalidQueryError;
-    /**
-     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
-     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
-     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
-     * token.
-     *
-     */
-    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
-    /**
-     * Something unexpected, e.g. the database is down. The details are only logged.
-     */
-    500: InternalError;
-};
-
-export type SearchAuthorsError = SearchAuthorsErrors[keyof SearchAuthorsErrors];
-
-export type SearchAuthorsResponses = {
-    /**
-     * The authors found, at most `limit`.
-     */
-    200: {
-        authors: Array<Author>;
-    };
-};
-
-export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
-
-export type GetAuthorData = {
-    body?: never;
-    path: {
-        /**
-         * The author's `openLibraryKey`. One of another shape gets 404.
-         */
-        openLibraryKey: string;
-    };
-    query?: never;
-    url: '/authors/{openLibraryKey}';
-};
-
-export type GetAuthorErrors = {
-    /**
-     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
-     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
-     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
-     * token.
-     *
-     */
-    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
-    /**
-     * The catalog has no author with this `openLibraryKey`.
-     */
-    404: AuthorNotFoundError;
-    /**
-     * Something unexpected, e.g. the database is down. The details are only logged.
-     */
-    500: InternalError;
-};
-
-export type GetAuthorError = GetAuthorErrors[keyof GetAuthorErrors];
-
-export type GetAuthorResponses = {
-    /**
-     * The author.
-     */
-    200: {
-        author: Author;
-    };
-};
-
-export type GetAuthorResponse = GetAuthorResponses[keyof GetAuthorResponses];
 
 export type CreatePostData = {
     body: NewPost;
@@ -2927,6 +2840,202 @@ export type ListTrendingFeedResponses = {
 
 export type ListTrendingFeedResponse = ListTrendingFeedResponses[keyof ListTrendingFeedResponses];
 
+export type CheckHealthData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/health';
+};
+
+export type CheckHealthErrors = {
+    /**
+     * `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
+     * password. The details are only logged.
+     *
+     */
+    503: DatabaseUnreachableError;
+};
+
+export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
+
+export type CheckHealthResponses = {
+    /**
+     * The database answered.
+     */
+    204: void;
+};
+
+export type CheckHealthResponse = CheckHealthResponses[keyof CheckHealthResponses];
+
+export type UploadImageData = {
+    body: {
+        image: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/images';
+};
+
+export type UploadImageErrors = {
+    /**
+     * `MISSING_IMAGE`: the body has no file in the `image` field.
+     * `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
+     *
+     */
+    400: MissingImageError | InvalidImageError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The file is over 5 MB.
+     */
+    413: ImageTooLargeError;
+    /**
+     * The file isn't a JPEG, PNG or WebP image.
+     */
+    415: UnsupportedImageTypeError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type UploadImageError = UploadImageErrors[keyof UploadImageErrors];
+
+export type UploadImageResponses = {
+    /**
+     * The image is stored.
+     */
+    201: {
+        image: Image;
+    };
+};
+
+export type UploadImageResponse = UploadImageResponses[keyof UploadImageResponses];
+
+export type GetImageData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/images/{id}';
+};
+
+export type GetImageErrors = {
+    /**
+     * There's no image with this `id`, or the `id` isn't a UUID.
+     */
+    404: ImageNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetImageError = GetImageErrors[keyof GetImageErrors];
+
+export type GetImageResponses = {
+    /**
+     * The image.
+     */
+    200: Blob | File;
+};
+
+export type GetImageResponse = GetImageResponses[keyof GetImageResponses];
+
+export type SearchAuthorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        query: string;
+        limit?: number;
+    };
+    url: '/authors';
+};
+
+export type SearchAuthorsErrors = {
+    /**
+     * `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+     *
+     */
+    400: InvalidQueryError;
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type SearchAuthorsError = SearchAuthorsErrors[keyof SearchAuthorsErrors];
+
+export type SearchAuthorsResponses = {
+    /**
+     * The authors found, at most `limit`.
+     */
+    200: {
+        authors: Array<Author>;
+    };
+};
+
+export type SearchAuthorsResponse = SearchAuthorsResponses[keyof SearchAuthorsResponses];
+
+export type GetAuthorData = {
+    body?: never;
+    path: {
+        /**
+         * The author's `openLibraryKey`. One of another shape gets 404.
+         */
+        openLibraryKey: string;
+    };
+    query?: never;
+    url: '/authors/{openLibraryKey}';
+};
+
+export type GetAuthorErrors = {
+    /**
+     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+     * token.
+     *
+     */
+    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
+    /**
+     * The catalog has no author with this `openLibraryKey`.
+     */
+    404: AuthorNotFoundError;
+    /**
+     * Something unexpected, e.g. the database is down. The details are only logged.
+     */
+    500: InternalError;
+};
+
+export type GetAuthorError = GetAuthorErrors[keyof GetAuthorErrors];
+
+export type GetAuthorResponses = {
+    /**
+     * The author.
+     */
+    200: {
+        author: Author;
+    };
+};
+
+export type GetAuthorResponse = GetAuthorResponses[keyof GetAuthorResponses];
+
 export type SearchBooksData = {
     body?: never;
     path?: never;
@@ -3420,112 +3529,3 @@ export type SaveBookReviewResponses = {
 };
 
 export type SaveBookReviewResponse = SaveBookReviewResponses[keyof SaveBookReviewResponses];
-
-export type CheckHealthData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/health';
-};
-
-export type CheckHealthErrors = {
-    /**
-     * `DATABASE_UNREACHABLE`: the database didn't answer, e.g. it's down or refused the
-     * password. The details are only logged.
-     *
-     */
-    503: DatabaseUnreachableError;
-};
-
-export type CheckHealthError = CheckHealthErrors[keyof CheckHealthErrors];
-
-export type CheckHealthResponses = {
-    /**
-     * The database answered.
-     */
-    204: void;
-};
-
-export type CheckHealthResponse = CheckHealthResponses[keyof CheckHealthResponses];
-
-export type UploadImageData = {
-    body: {
-        image: Blob | File;
-    };
-    path?: never;
-    query?: never;
-    url: '/images';
-};
-
-export type UploadImageErrors = {
-    /**
-     * `MISSING_IMAGE`: the body has no file in the `image` field.
-     * `INVALID_IMAGE`: the file says it's a JPEG, PNG or WebP, but can't be read as one.
-     *
-     */
-    400: MissingImageError | InvalidImageError;
-    /**
-     * `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
-     * `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
-     * `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
-     * token.
-     *
-     */
-    401: MissingAccessTokenError | AccessTokenExpiredError | InvalidAccessTokenError;
-    /**
-     * The file is over 5 MB.
-     */
-    413: ImageTooLargeError;
-    /**
-     * The file isn't a JPEG, PNG or WebP image.
-     */
-    415: UnsupportedImageTypeError;
-    /**
-     * Something unexpected, e.g. the database is down. The details are only logged.
-     */
-    500: InternalError;
-};
-
-export type UploadImageError = UploadImageErrors[keyof UploadImageErrors];
-
-export type UploadImageResponses = {
-    /**
-     * The image is stored.
-     */
-    201: {
-        image: Image;
-    };
-};
-
-export type UploadImageResponse = UploadImageResponses[keyof UploadImageResponses];
-
-export type GetImageData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/images/{id}';
-};
-
-export type GetImageErrors = {
-    /**
-     * There's no image with this `id`, or the `id` isn't a UUID.
-     */
-    404: ImageNotFoundError;
-    /**
-     * Something unexpected, e.g. the database is down. The details are only logged.
-     */
-    500: InternalError;
-};
-
-export type GetImageError = GetImageErrors[keyof GetImageErrors];
-
-export type GetImageResponses = {
-    /**
-     * The image.
-     */
-    200: Blob | File;
-};
-
-export type GetImageResponse = GetImageResponses[keyof GetImageResponses];

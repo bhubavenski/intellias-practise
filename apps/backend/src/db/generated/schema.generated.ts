@@ -27,7 +27,7 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Author {
-  id: Generated<number>;
+  id: number;
   name: string;
   openLibraryKey: string;
   topWork: string | null;
@@ -38,30 +38,9 @@ export interface Book {
   authorNames: Generated<string[]>;
   coverId: number | null;
   firstPublishYear: number | null;
-  id: Generated<number>;
+  id: number;
   openLibraryKey: string;
-  searchText: string;
   title: string;
-}
-
-export interface BookReview {
-  applicability: number | null;
-  bookId: number;
-  createdAt: Generated<Timestamp>;
-  depth: number | null;
-  difficulty: number | null;
-  id: Generated<number>;
-  overall: number;
-  relevance: number | null;
-  text: Generated<string>;
-  timeliness: number | null;
-  updatedAt: Generated<Timestamp>;
-  userId: number;
-}
-
-export interface BookTagXref {
-  bookId: number;
-  tagId: number;
 }
 
 export interface Comment {
@@ -179,8 +158,6 @@ export interface UserTagXref {
 export interface DB {
   author: Author;
   book: Book;
-  book_review: BookReview;
-  book_tag_xref: BookTagXref;
   comment: Comment;
   comment_like_xref: CommentLikeXref;
   content: Content;

@@ -1,5 +1,5 @@
-import type { Selectable } from 'kysely';
 import { rowIdSchema } from '@library-community/service-lib';
+import type { Selectable } from 'kysely';
 import { z } from 'zod';
 import type { Author as DbAuthor } from '../../db/generated/schema.generated.ts';
 

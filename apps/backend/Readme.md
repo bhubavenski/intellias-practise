@@ -55,16 +55,14 @@ The scripts run in the backend container: `docker compose exec backend pnpm run 
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `pnpm run db:update` | `db:migrate`, then `db:types`. |
-| `pnpm run db:seed` | Loads the seeds, the data the app needs such as the catalogs of authors and books, into the database. It can run again. |
-| `pnpm run db:seed:demo` | Adds made-up readers, posts and comments, so that the app has something to show. It can run again. |
-| `pnpm run db:fetch-authors` | Rewrites the authors' seed file from Open Library. |
-| `pnpm run db:fetch-books` | Rewrites the books' seed file from Open Library. |
+| `pnpm run db:seed` | Loads the seeds, the data the app needs such as the tags offered before users add their own, into the database. It can run again. |
+| `pnpm run db:seed:demo` | Adds made-up readers, posts and comments, so that the app has something to show. It needs catalog-service's seeds first, for the copies of the books and the authors. It can run again. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
 
 ## Migrations and generated types
 
-The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `pnpm run db:update`: it migrates, then regenerates `src/db/generated/schema.generated.ts` (the table types) and `src/db/generated/constraints.generated.ts` (the unique and foreign keys) from the database. Then `pnpm run db:seed` loads the seeds, such as the catalogs of authors and books, and `pnpm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
+The migrations are in [src/db/migrations](./src/db/migrations/) and run with knex. After a migration changes the schema, run `pnpm run db:update`: it migrates, then regenerates `src/db/generated/schema.generated.ts` (the table types) and `src/db/generated/constraints.generated.ts` (the unique and foreign keys) from the database. Then `pnpm run db:seed` loads the seeds, such as the tags, and `pnpm run db:seed:demo` adds demo readers and their posts. [Db.md](./src/db/Db.md#seeds) covers the details.
 
 ## Tests
 
@@ -102,4 +100,5 @@ The code is documented in markdown files next to it. This readme is the entry po
 - [Features](./src/features/Features.md): the modules the code is organized into
 - [Repo layer](./src/lib/repo/Repo.md): how features read and write the database
 - [Database](./src/db/Db.md): the database, its generated types and the migrations
-- [openapi.yaml](./openapi.yaml): the backend's contract, in OpenAPI 3.1. `pnpm --filter @library-community/openapi run bundle` joins it with media-service's into the contract that the frontend's SDK is generated from, so a change to an endpoint starts here. Check it with `pnpm --filter @library-community/openapi run lint`.
+- [openapi.yaml](./openapi.yaml): the backend's contract, in OpenAPI 3.1. `pnpm --filter @library-community/openapi run bundle` joins it with media-service's and catalog-service's into the contract that the frontend's SDK is generated from, so a change to an endpoint starts here. Check it with `pnpm --filter @library-community/openapi run lint`.
+- [openapi.internal.yaml](./openapi.internal.yaml): the routes under `/internal/` that catalog-service calls, which the gateway answers with 404, so that only the services' own network reaches them. catalog-service generates its client's types from it.

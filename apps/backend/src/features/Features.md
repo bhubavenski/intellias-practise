@@ -20,11 +20,11 @@ What a user shows the other signed-in users about themselves, such as their avat
 
 ### [Tag](./tag/Tag.md)
 
-The shared catalog of tags that interests pick from: finding tags by name, and creating the ones that don't exist.
+The shared catalog of tags that interests, posts and catalog-service's books pick from: finding tags by name, and creating the ones that don't exist.
 
 ### [Author](./author/Author.md)
 
-The shared catalog of authors that users follow, from Open Library: finding authors by name, or one by their key.
+The backend's copy of catalog-service's authors, which users follow: the authors that catalog-service's seed saves, with the catalog's ids.
 
 ### [Image](./image/Image.md)
 
@@ -36,7 +36,7 @@ The posts on the users' walls: publishing, reading, editing and deleting them, b
 
 ### [Book](./book/Book.md)
 
-The catalog of programming books that the library lists and posts are about, by area and tag, with the readers' reviews and recommendations by interest.
+The backend's copy of catalog-service's books, which posts are about: the books that catalog-service's seed saves, with the catalog's ids, and finding one by its key.
 
 ### [Comment](./comment/Comment.md)
 

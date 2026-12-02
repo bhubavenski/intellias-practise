@@ -1,0 +1,100 @@
+# catalog-service
+
+The service that keeps the catalog of Library Community, the programming books and the authors that come from Open Library, and the readers' reviews of the books, in Koa and TypeScript. It has its own database, `catalog`, in the same PostgreSQL server as the backend. To set up and run the whole project, see the [README in the repo root](../../README.md).
+
+1. [Routes](#routes)
+2. [Data that other services own](#data-that-other-services-own)
+3. [Configuration](#configuration)
+4. [Scripts](#scripts)
+5. [Seeds](#seeds)
+6. [Tests](#tests)
+7. [What happens at startup](#what-happens-at-startup)
+
+## Routes
+
+The public routes, the lists and the pages of the books, the reviews, the recommendations and the search of the authors, are in [openapi.yaml](./openapi.yaml), which `pnpm run bundle` in `packages/openapi/` joins into the contract that the frontend reads. They need an access token that the backend issued. The service has no internal routes: the backend never calls it.
+
+[Book.md](./src/features/book/Book.md) and [Author.md](./src/features/author/Author.md) explain the catalog itself.
+
+## Data that other services own
+
+The backend owns the readers and the tags, and catalog-service keeps a copy of the part of them that it shows or matches:
+
+- **The tags of the books**, in the `tag` table, with the backend's ids, so that a filter by a tag and the recommendations compare the ids that the frontend got from the backend. The books' seed asks the backend for them ([Seeds](#seeds)). A tag never changes once created, so the copy needs no updates.
+- **The readers who wrote a review**, in the `user` table, with their name and avatar, which a review shows. [User.md](./src/features/user/User.md) explains how the copy is made and kept up to date.
+
+The readers' interests aren't copied: the recommendations ask the backend for them on every request.
+
+It works the other way too: the backend keeps a copy of the books and the authors, which the posts and the profiles point to. The books' and the authors' seeds save every book and author in it, with the catalog's ids.
+
+```mermaid
+flowchart LR
+    catalog[catalog-service] -->|"GET /internal/users<br/>POST /internal/tags<br/>PUT /internal/books, /internal/authors"| backend[backend]
+    backend -->|"user.changed, user.deleted<br/>through catalog-service-events"| catalog
+```
+
+Only catalog-service calls the other over HTTP; the backend tells catalog-service what changed through events, so that the two don't depend on each other's answers.
+
+## Configuration
+
+The service reads its configuration from environment variables, and its secrets from files, and checks both at startup ([load-config.ts](./src/load-config.ts)). The `environment:` of the `catalog-service` service in [compose.yaml](../../deployments/docker/compose.yaml) sets the variables, and a comment there explains the optional ones with their defaults. The ones that the backend has too mean the same there (see [the backend's readme](../backend/Readme.md#configuration)). `DB_NAME` is `catalog`, the service's own database.
+
+The service reads two secrets from `/run/secrets`:
+
+- `db_password` is the database password, the same as the backend's.
+- `jwt_public_key` is the public key that checks the backend's access tokens. The service doesn't get the private key, so it can't issue a token.
+
+## Scripts
+
+The scripts run in the service's container: `docker compose exec catalog-service pnpm run <script>`, or `docker compose run --rm catalog-service pnpm run <script>` when the service isn't running.
+
+| Script | What it does |
+|---|---|
+| `pnpm run dev` | Restarts the service on every change under `src/` and in `packages/service-lib/`, with the debugger on port `9229`. The development container runs this. |
+| `pnpm run build` | Deletes `dist/` and compiles. |
+| `pnpm run check:cycles` | Fails when modules import each other in a circle. |
+| `pnpm run lint` | Fails when a file's declarations are out of order. |
+| `pnpm run api:generate` | Regenerates the types of the backend's internal routes from [apps/backend/openapi.internal.yaml](../backend/openapi.internal.yaml), which the backend client uses. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only the backend's database by itself, so the `catalog-migrate` service runs this before the migrations. |
+| `pnpm run db:migrate` | Runs the pending migrations. |
+| `pnpm run db:rollback` | Undoes the last batch of migrations. |
+| `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
+| `pnpm run db:update` | `db:migrate`, then `db:types`. |
+| `pnpm run db:seed` | Loads the books and the authors from the files of Open Library, which needs the backend running ([Seeds](#seeds)). It can run again. |
+| `pnpm run db:seed:demo` | Adds the reviews of the backend's demo readers, after the backend's demo seeds. It can run again. |
+| `pnpm run db:fetch-authors` / `pnpm run db:fetch-books` | Rewrites the authors' or the books' seed file from Open Library. |
+| `pnpm run db:import-backend-catalog` | Copies into the `catalog` database the catalog that the backend kept before catalog-service took it over, with `BACKEND_DB_NAME` naming the backend's database. `catalog-migrate` runs it on every start; it copies nothing once the backend's migrations have dropped its reviews, and nothing twice. |
+| `pnpm test` | Runs the unit and the integration tests. |
+| `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
+
+## Seeds
+
+The seeds load the data that the app needs, from the committed files of Open Library in [src/db/generated/](./src/db/generated/), which the `db:fetch-*` scripts write. Each seed adds the rows whose key is new and updates the others, so it can run again:
+
+- [authors.ts](./src/db/seeds/authors.ts) loads the authors, and saves each batch in the backend's copy.
+- [books.ts](./src/db/seeds/books.ts) asks the backend for the tags of the books' topics, which the backend finds or creates, and copies them. Then it loads the books with their tags, and saves each batch in the backend's copy.
+
+The demo seed [reviews.ts](./src/db/demo-seeds/reviews.ts) asks the backend for the demo readers, whom the backend's demo seeds create, copies them, and writes their reviews: the written ones of [demo-data/reviews.ts](./src/db/demo-data/reviews.ts), and scores for the books of their interests.
+
+In Compose, the `catalog-seed` service runs the seeds once the backend answers, and the `catalog-demo-seed` service of the demo mode runs the demo seed after the backend's demo seeds.
+
+## Tests
+
+The tests run with Vitest, in a unit and an integration project, as the backend's do. They run in the `catalog-service-test` service of [compose.dev.yaml](../../deployments/docker/compose.dev.yaml), against the tests' Redis, and create the database `catalog_test` in the test database server first:
+
+```sh
+docker compose run --rm catalog-service-test
+```
+
+The tests sign their access tokens with the test private key, which only this container mounts ([test/access-token.ts](./test/access-token.ts)). In place of the backend, they use a fake client that keeps users and tags in memory ([test/fake-backend-client.ts](./test/fake-backend-client.ts)); the client's own tests run against a fake HTTP server.
+
+## What happens at startup
+
+The service starts in the following order:
+
+1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the service with an error that names it.
+2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup.
+3. It stops when a migration is pending.
+4. It starts the worker that reads its queue of events in Redis, `catalog-service-events`, and keeps the copy of the readers ([User.md](./src/features/user/User.md)). A Redis that can't be reached doesn't stop it: the worker connects once Redis is back.
+5. The service starts listening on `APP_PORT`.
+6. On `SIGINT` / `SIGTERM` it stops accepting requests, closes the worker once its job ends, closes the database connections and exits.

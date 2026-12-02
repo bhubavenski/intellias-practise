@@ -341,30 +341,6 @@ export const replaceFollowedAuthors = <ThrowOnError extends boolean = false>(opt
 export const searchTags = <ThrowOnError extends boolean = false>(options: Options<SearchTagsData, ThrowOnError>): RequestResult<SearchTagsResponses, SearchTagsErrors, ThrowOnError> => (options.client ?? client).get<SearchTagsResponses, SearchTagsErrors, ThrowOnError>({ url: '/tags', ...options });
 
 /**
- * Find authors by name
- *
- * Finds the authors whose name contains the query, or is close to it in spite of a typo. The
- * query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
- * without regard to case. The exact match comes first, then the names that start with the
- * query, then the rest, the closest first; of two equal ones, the first by name.
- *
- */
-export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/authors',
-    ...options
-});
-
-/**
- * Get an author of the catalog
- */
-export const getAuthor = <ThrowOnError extends boolean = false>(options: Options<GetAuthorData, ThrowOnError>): RequestResult<GetAuthorResponses, GetAuthorErrors, ThrowOnError> => (options.client ?? client).get<GetAuthorResponses, GetAuthorErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/authors/{openLibraryKey}',
-    ...options
-});
-
-/**
  * Publish a post, or repost one
  *
  * Publishes a post by the signed-in user. Its tags are found or created like interests are.
@@ -634,6 +610,68 @@ export const listTrendingFeed = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
+ * Check that the API can serve requests
+ *
+ * Runs `select 1` on the database. It needs no token. MinIO isn't checked here: the API
+ * checks it only when it starts.
+ *
+ */
+export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, CheckHealthErrors, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, CheckHealthErrors, ThrowOnError>({ url: '/health', ...options });
+
+/**
+ * Upload an image
+ *
+ * Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
+ * `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
+ * upright and without the metadata of the file, such as a photo's location. Its `id` is what a
+ * post's cover, an avatar and a profile cover take.
+ *
+ */
+export const uploadImage = <ThrowOnError extends boolean = false>(options: Options<UploadImageData, ThrowOnError>): RequestResult<UploadImageResponses, UploadImageErrors, ThrowOnError> => (options.client ?? client).post<UploadImageResponses, UploadImageErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/images',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Get an image
+ *
+ * Answers the image's WebP file. It needs no token, since an `<img>` can't send one; an `id` is
+ * a random UUID, so it can't be guessed. An image never changes, so it may be cached for good.
+ *
+ */
+export const getImage = <ThrowOnError extends boolean = false>(options: Options<GetImageData, ThrowOnError>): RequestResult<GetImageResponses, GetImageErrors, ThrowOnError> => (options.client ?? client).get<GetImageResponses, GetImageErrors, ThrowOnError>({ url: '/images/{id}', ...options });
+
+/**
+ * Find authors by name
+ *
+ * Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+ * query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+ * without regard to case. The exact match comes first, then the names that start with the
+ * query, then the rest, the closest first; of two equal ones, the first by name.
+ *
+ */
+export const searchAuthors = <ThrowOnError extends boolean = false>(options: Options<SearchAuthorsData, ThrowOnError>): RequestResult<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError> => (options.client ?? client).get<SearchAuthorsResponses, SearchAuthorsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/authors',
+    ...options
+});
+
+/**
+ * Get an author of the catalog
+ */
+export const getAuthor = <ThrowOnError extends boolean = false>(options: Options<GetAuthorData, ThrowOnError>): RequestResult<GetAuthorResponses, GetAuthorErrors, ThrowOnError> => (options.client ?? client).get<GetAuthorResponses, GetAuthorErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/authors/{openLibraryKey}',
+    ...options
+});
+
+/**
  * List the catalog's books, a page at a time
  *
  * Lists the catalog's books that match every filter given, a page at a time. With a `query`, a
@@ -745,41 +783,3 @@ export const saveBookReview = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
-
-/**
- * Check that the API can serve requests
- *
- * Runs `select 1` on the database. It needs no token. MinIO isn't checked here: the API
- * checks it only when it starts.
- *
- */
-export const checkHealth = <ThrowOnError extends boolean = false>(options?: Options<CheckHealthData, ThrowOnError>): RequestResult<CheckHealthResponses, CheckHealthErrors, ThrowOnError> => (options?.client ?? client).get<CheckHealthResponses, CheckHealthErrors, ThrowOnError>({ url: '/health', ...options });
-
-/**
- * Upload an image
- *
- * Stores a JPEG, PNG or WebP image of up to 5 MB, told apart by its content, not by its name or
- * `Content-Type`. The stored image is a WebP of at most 2048 pixels on its longer side, turned
- * upright and without the metadata of the file, such as a photo's location. Its `id` is what a
- * post's cover, an avatar and a profile cover take.
- *
- */
-export const uploadImage = <ThrowOnError extends boolean = false>(options: Options<UploadImageData, ThrowOnError>): RequestResult<UploadImageResponses, UploadImageErrors, ThrowOnError> => (options.client ?? client).post<UploadImageResponses, UploadImageErrors, ThrowOnError>({
-    ...formDataBodySerializer,
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/images',
-    ...options,
-    headers: {
-        'Content-Type': null,
-        ...options.headers
-    }
-});
-
-/**
- * Get an image
- *
- * Answers the image's WebP file. It needs no token, since an `<img>` can't send one; an `id` is
- * a random UUID, so it can't be guessed. An image never changes, so it may be cached for good.
- *
- */
-export const getImage = <ThrowOnError extends boolean = false>(options: Options<GetImageData, ThrowOnError>): RequestResult<GetImageResponses, GetImageErrors, ThrowOnError> => (options.client ?? client).get<GetImageResponses, GetImageErrors, ThrowOnError>({ url: '/images/{id}', ...options });
