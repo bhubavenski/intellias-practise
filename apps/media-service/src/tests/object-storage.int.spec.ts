@@ -4,12 +4,16 @@ import { text } from 'node:stream/consumers';
 import { beforeAll, expect, test } from 'vitest';
 import { CONFIG } from '../config.ts';
 
-const objectStorage = createS3ObjectStorage({
-  endpoint: CONFIG.STORAGE_ENDPOINT,
-  accessKey: CONFIG.STORAGE_ACCESS_KEY,
-  secretKey: CONFIG.STORAGE_SECRET_KEY,
-  bucket: 'object-storage-test',
-});
+const objectStorage = createObjectStorageOf('object-storage-test');
+
+function createObjectStorageOf(bucket: string, secretKey = CONFIG.STORAGE_SECRET_KEY) {
+  return createS3ObjectStorage({
+    endpoint: CONFIG.STORAGE_ENDPOINT,
+    accessKey: CONFIG.STORAGE_ACCESS_KEY,
+    secretKey,
+    bucket,
+  });
+}
 
 beforeAll(async () => {
   await objectStorage.ensureBucket();
@@ -45,4 +49,30 @@ test('keeps the objects of a bucket that ensureBucket finds', async () => {
   await objectStorage.ensureBucket();
 
   expect(await objectStorage.get(key)).toBeDefined();
+});
+
+test('ensureBucket creates a bucket that does not exist yet, which then stores objects', async () => {
+  const newBucketStorage = createObjectStorageOf(`object-storage-test-${randomUUID()}`);
+  const key = randomUUID();
+
+  await newBucketStorage.ensureBucket();
+  await newBucketStorage.put(key, Buffer.from('a cover'), 'image/webp');
+
+  expect(await newBucketStorage.get(key)).toBeDefined();
+});
+
+test('ensureBucket throws the 403 of a storage that refuses the secret key', async () => {
+  const wrongKeyStorage = createObjectStorageOf('object-storage-test', 'not-the-secret-key');
+
+  await expect(wrongKeyStorage.ensureBucket()).rejects.toMatchObject({
+    $metadata: { httpStatusCode: 403 },
+  });
+});
+
+test('get throws for a bucket that does not exist, instead of finding no object', async () => {
+  const missingBucketStorage = createObjectStorageOf(`object-storage-test-${randomUUID()}`);
+
+  await expect(missingBucketStorage.get(randomUUID())).rejects.toMatchObject({
+    name: 'NoSuchBucket',
+  });
 });
