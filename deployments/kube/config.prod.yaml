@@ -1,0 +1,433 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: core-service
+  labels:
+    app: core-service
+spec:
+  # Без токена на Kubernetes в /run/secrets: тайните се монтират там само за четене и токенът няма
+  # къде да се монтира. Подът не говори с Kubernetes, така че токен не му трябва.
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    - name: migrate
+      image: library-community-core-service:prod
+      imagePullPolicy: Never
+      command: ['pnpm', 'run', 'db:migrate']
+      env: &core-env # същите env като на контейнера core-service
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'postgres' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        - { name: REDIS_URL, value: 'redis://redis:6379' }
+        # Адресът, на който kind показва frontend-а на хоста
+        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
+      volumeMounts: &secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: core-service
+      image: library-community-core-service:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *core-env
+      volumeMounts: *secrets-mount
+  volumes:
+    # Без ключа на MinIO: картинките ги пази media-service
+    - name: secrets
+      secret:
+        secretName: library-community-secrets
+        items:
+          - { key: db_password, path: db_password }
+          - { key: jwt_private_key, path: jwt_private_key }
+          - { key: jwt_public_key, path: jwt_public_key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core-service
+spec:
+  selector:
+    app: core-service
+  ports:
+    - port: 3000
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-data
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+  labels:
+    app: db
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: db
+      image: postgres:18
+      env:
+        - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/db_password }
+      ports:
+        - containerPort: 5432
+      readinessProbe:
+        exec:
+          command: ['pg_isready', '-U', 'postgres', '-d', 'postgres']
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 10
+      volumeMounts:
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+        # Postgres 18+ пази данните под /var/lib/postgresql
+        - { name: db-data, mountPath: /var/lib/postgresql }
+  volumes:
+    - name: secrets
+      secret:
+        secretName: library-community-secrets
+        items:
+          - { key: db_password, path: db_password }
+    - name: db-data
+      persistentVolumeClaim:
+        claimName: db-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  selector:
+    app: db
+  ports:
+    - port: 5432
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: storage-data
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage
+  labels:
+    app: storage
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: storage
+      image: library-community-storage:dev
+      imagePullPolicy: Never
+      env:
+        - { name: MINIO_ROOT_USER, value: library-community }
+        - { name: MINIO_ROOT_PASSWORD_FILE, value: /run/secrets/storage_secret_key }
+      ports:
+        - containerPort: 9000
+      readinessProbe:
+        httpGet:
+          path: /minio/health/live
+          port: 9000
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 10
+      volumeMounts:
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+        - { name: storage-data, mountPath: /data }
+  volumes:
+    - name: secrets
+      secret:
+        secretName: library-community-secrets
+        items:
+          - { key: storage_secret_key, path: storage_secret_key }
+    - name: storage-data
+      persistentVolumeClaim:
+        claimName: storage-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage
+spec:
+  selector:
+    app: storage
+  ports:
+    - port: 9000
+---
+# Качва, обработва и сервира картинките. Има своя база, `media`, в същия PostgreSQL сървър.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: media-service
+  labels:
+    app: media-service
+spec:
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    # Създава базата, ако я няма, и изпълнява миграциите ѝ
+    - name: migrate
+      image: library-community-media-service:prod
+      imagePullPolicy: Never
+      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+      env: &media-env
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'media' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
+        # Опашката на събитията, от която услугата научава кои читатели core-service е изтрил
+        - { name: REDIS_URL, value: 'redis://redis:6379' }
+        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
+      volumeMounts: &media-secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: media-service
+      image: library-community-media-service:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *media-env
+      volumeMounts: *media-secrets-mount
+  volumes:
+    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
+    # издава нови
+    - name: secrets
+      secret:
+        secretName: library-community-secrets
+        items:
+          - { key: db_password, path: db_password }
+          - { key: jwt_public_key, path: jwt_public_key }
+          - { key: storage_secret_key, path: storage_secret_key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: media-service
+spec:
+  selector:
+    app: media-service
+  ports:
+    - port: 3000
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: catalog-service
+  labels:
+    app: catalog-service
+spec:
+  automountServiceAccountToken: false
+  initContainers:
+    - name: wait-for-db
+      image: postgres:18
+      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+    # Създава базата, ако я няма, и изпълнява миграциите ѝ
+    - name: migrate
+      image: library-community-catalog-service:prod
+      imagePullPolicy: Never
+      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+      env: &catalog-env
+        - { name: DB_HOST, value: 'db' }
+        - { name: DB_PORT, value: '5432' }
+        - { name: DB_NAME, value: 'catalog' }
+        - { name: DB_USERNAME, value: 'postgres' }
+        - { name: APP_PORT, value: '3000' }
+        # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и
+        # кои core-service е изтрил
+        - { name: REDIS_URL, value: 'redis://redis:6379' }
+        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
+      volumeMounts: &catalog-secrets-mount
+        - { name: secrets, mountPath: /run/secrets, readOnly: true }
+  containers:
+    - name: catalog-service
+      image: library-community-catalog-service:prod
+      imagePullPolicy: Never
+      ports:
+        - containerPort: 3000
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3000
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+      env: *catalog-env
+      volumeMounts: *catalog-secrets-mount
+  volumes:
+    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
+    # издава нови
+    - name: secrets
+      secret:
+        secretName: library-community-secrets
+        items:
+          - { key: db_password, path: db_password }
+          - { key: jwt_public_key, path: jwt_public_key }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog-service
+spec:
+  selector:
+    app: catalog-service
+  ports:
+    - port: 3000
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+spec:
+  accessModes: ['ReadWriteOnce']
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Пази броячите на rate limit-а и опашката на събитията, които услугите си пращат
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis
+  labels:
+    app: redis
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: redis
+      image: redis:8-alpine
+      # Всяка промяна отива и в append-only файла в тома, така че събитията в опашката оцеляват при
+      # рестарт
+      args: ['redis-server', '--appendonly', 'yes']
+      ports:
+        - containerPort: 6379
+      readinessProbe:
+        exec:
+          command: ['redis-cli', 'ping']
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 10
+      volumeMounts:
+        - { name: redis-data, mountPath: /data }
+  volumes:
+    - name: redis-data
+      persistentVolumeClaim:
+        claimName: redis-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+# Единственият адрес на API-то: nginx праща всяка заявка към услугата, която отговаря на пътя ѝ.
+# Шаблонът е същият като в Compose и идва от ConfigMap-а gateway-template (вижте README-то).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gateway
+  labels:
+    app: gateway
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: gateway
+      image: nginx:1.29-alpine
+      env:
+        - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: 'true' }
+        # Пълните имена: resolver-ът на nginx не допълва кратките имена като `core-service`
+        - { name: CORE_SERVICE_HOST, value: 'core-service.default.svc.cluster.local' }
+        - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
+        - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
+      ports:
+        - containerPort: 3000
+      volumeMounts:
+        - { name: templates, mountPath: /etc/nginx/templates, readOnly: true }
+  volumes:
+    - name: templates
+      configMap:
+        name: gateway-template
+---
+# kind-config.yaml свързва порт 31111 на worker-а с 127.0.0.1:31111 на хоста
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  type: NodePort
+  selector:
+    app: gateway
+  ports:
+    - port: 3000
+      nodePort: 31111
+---
+# Образът е строен с VITE_API_URL=http://localhost:31111, адреса на gateway-я на хоста
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  labels:
+    app: frontend
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: frontend
+      image: library-community-frontend:kube
+      imagePullPolicy: Never
+      env:
+        - { name: PORT, value: '5173' }
+      ports:
+        - containerPort: 5173
+      readinessProbe:
+        httpGet:
+          path: /
+          port: 5173
+        periodSeconds: 10
+        timeoutSeconds: 3
+        failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - port: 5173
+      nodePort: 31112

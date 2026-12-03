@@ -1,0 +1,17 @@
+# What happens when core-service starts
+
+At startup the API checks its environment step by step. When a check fails, it logs the reason and stops, instead of failing later, on the first request:
+
+1. It reads the environment variables and the secrets and checks them. When a value is missing or invalid, the message names it.
+2. It checks the connection to the database.
+3. It checks whether any migrations are pending. If there are, it lists them in the log.
+4. It connects to Redis, which keeps the counts of the protection against too many sign-in attempts.
+5. It starts accepting requests on the port from `APP_PORT`. If the port is taken, it says so.
+
+# What happens when it shuts down
+
+When it gets a stop signal (`SIGINT` or `SIGTERM`), the API stops accepting new requests, closes the database connections and exits.
+
+# How to start the project
+
+All you need is Docker with Compose v2. The steps, including creating the secrets the system can't start without, are in [Installation](./02-getting-started/installation.mdx). How the Docker setup is built is described in [Docker setup](./04-advanced-guides/docker.mdx).

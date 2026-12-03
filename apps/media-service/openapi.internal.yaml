@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: Library Community API, media-service's internal routes
+  version: 0.1.0
+  description: |
+    The routes that the other services call on media-service, inside their own network. They take
+    no token: the gateway answers 404 to every path under `/internal/`, so a browser never reaches
+    them. This file isn't joined into the contract that the frontend reads.
+servers:
+  - url: http://media-service:3000
+    description: media-service, from the other services in Docker Compose or Kubernetes
+tags:
+  - name: internal-images
+    description: Checking and deleting the images that the users uploaded
+paths:
+  /internal/images/{imageId}:
+    parameters:
+      - name: imageId
+        in: path
+        required: true
+        schema:
+          type: string
+        examples:
+          image:
+            value: '0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01'
+    get:
+      tags: [internal-images]
+      operationId: getOwnImage
+      summary: Get a user's own image
+      description: |
+        Answers the image, with its owner and its size in pixels, when `ownerId` uploaded it.
+        core-service asks it before an image becomes a post's cover, an avatar or a profile cover.
+      security: []
+      parameters:
+        - name: ownerId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            reader:
+              value: 7
+      responses:
+        '200':
+          description: The user uploaded the image.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    $ref: '#/components/schemas/OwnedImage'
+        '400':
+          description: '`INVALID_QUERY`: `ownerId` is missing or isn''t a positive integer.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvalidQueryError'
+        '404':
+          description: |
+            `UNKNOWN_IMAGE`: there's no such image, another user uploaded it, or `imageId` isn't a
+            UUID. The answer is the same in each case, so that it doesn't tell whose an image is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnknownImageError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [internal-images]
+      operationId: deleteImage
+      summary: Delete an image
+      description: |
+        Deletes the image's row and its file. An image that doesn't exist, or an `imageId` that
+        isn't a UUID, is already deleted, so the answer is 204 too. The caller checks first that no
+        post or profile shows the image.
+      security: []
+      responses:
+        '204':
+          description: The image doesn't exist anymore.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  responses:
+    InternalError:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/InternalError'
+
+  schemas:
+    OwnedImage:
+      type: object
+      required: [id, ownerId, width, height]
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        ownerId:
+          type: integer
+          description: The id of the user who uploaded it.
+          examples: [7]
+        width:
+          type: integer
+          description: In pixels.
+          examples: [1600]
+        height:
+          type: integer
+          description: In pixels.
+          examples: [900]
+
+    InvalidQueryError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_QUERY
+        message:
+          type: string
+          examples: ['Invalid query']
+        issues:
+          type: array
+          description: What failed validation, one entry for each problem.
+          items:
+            type: object
+
+    UnknownImageError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: UNKNOWN_IMAGE
+        message:
+          type: string
+          examples: ['The user has no such image']

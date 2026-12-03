@@ -1,0 +1,21 @@
+{
+  "name": "@library-community/declaration-order",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "declaration-order": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "node src/cli.ts",
+    "lint:fix": "node src/cli.ts --fix",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "typescript": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}

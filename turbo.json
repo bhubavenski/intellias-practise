@@ -1,0 +1,42 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  // Turborepo runs a script in every package that has it, and replays the saved result of a run
+  // whose inputs (by default the package's files in git) haven't changed.
+  // The results go to the team's Remote Cache in Vercel too, signed with
+  // TURBO_REMOTE_CACHE_SIGNATURE_KEY, and a result whose signature doesn't match is ignored. Without
+  // the key, a machine uses its local cache only (see the readme's Checks).
+  "remoteCache": { "signature": true },
+  "tasks": {
+    "build": {
+      // A package that a service imports is built first: the service's build reads its types
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "build/**"]
+    },
+    "typecheck": {},
+    "lint": {},
+    "check:cycles": {},
+    "test:unit": {},
+    // The tests, measuring how much of the code they run; the services' run in their containers,
+    // with test:container
+    "test:coverage": {},
+    "api:generate": {},
+    // A service's tests in their container of compose.dev.yaml, against the tests' database, MinIO
+    // and Redis. They run again only when the service, service-lib or the containers' setup change.
+    // `--build` builds the image again first, since a change of the packages or the Dockerfile leaves
+    // the old image stale.
+    "test:container": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/packages/service-lib/src/**",
+        "$TURBO_ROOT$/packages/service-lib/package.json",
+        "$TURBO_ROOT$/deployments/docker/compose.yaml",
+        "$TURBO_ROOT$/deployments/docker/compose.dev.yaml",
+        "$TURBO_ROOT$/deployments/docker/test-secrets/**"
+      ],
+      "outputs": [],
+      // What docker compose needs to find the Docker engine and the Compose files
+      "passThroughEnv": ["HOME", "USER", "TMPDIR", "COMPOSE_*", "DOCKER_*"]
+    }
+  }
+}

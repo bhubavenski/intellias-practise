@@ -1,0 +1,282 @@
+openapi: 3.1.0
+info:
+  title: Library Community API, shared components
+  version: 0.1.0
+  description: |
+    The components that more than one service's contract uses. A service's contract names each of
+    them in its own `components`, with a `$ref` to this file, and refers to that name; joining the
+    contracts keeps one copy of each.
+paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The access token from `POST /register`, `POST /signin` or `POST /refresh`. A route that
+        requires it answers 401 without a valid one: see the `Unauthorized` response.
+
+  responses:
+    Unauthorized:
+      description: |
+        `MISSING_ACCESS_TOKEN`: there's no `Authorization` header, or it isn't `Bearer <token>`.
+        `ACCESS_TOKEN_EXPIRED`: the access token is older than 15 minutes.
+        `INVALID_ACCESS_TOKEN`: the token is malformed, signed with another secret, or a refresh
+        token.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/MissingAccessTokenError'
+              - $ref: '#/components/schemas/AccessTokenExpiredError'
+              - $ref: '#/components/schemas/InvalidAccessTokenError'
+
+    InternalError:
+      description: Something unexpected, e.g. the database is down. The details are only logged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InternalError'
+
+    BadRequest:
+      description: |
+        `INVALID_BODY`: the body doesn't match the operation's request body, e.g. a field is missing,
+        empty or of the wrong type. An operation that takes no body ignores the fields of a JSON
+        object, and answers anything else with `INVALID_BODY`.
+        `INVALID_JSON`: the body isn't valid JSON.
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/InvalidBodyError'
+              - $ref: '#/components/schemas/InvalidJsonError'
+
+    BadQuery:
+      description: |
+        `INVALID_QUERY`: a query parameter is missing, or has a value the operation doesn't take.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvalidQueryError'
+
+  schemas:
+    Image:
+      type: object
+      description: |
+        An uploaded image. Its file is at `GET /images/{id}`; the size lets a page keep its place
+        before it loads.
+      required: [id, width, height]
+      properties:
+        id:
+          type: string
+          format: uuid
+          examples: ['0b7e2f4e-6f6c-4a5e-9d55-3c1f2a8b9e01']
+        width:
+          type: integer
+          description: In pixels.
+          examples: [1600]
+        height:
+          type: integer
+          description: In pixels.
+          examples: [900]
+
+    MissingAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: MISSING_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Missing or malformed Authorization header']
+
+    AccessTokenExpiredError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: ACCESS_TOKEN_EXPIRED
+        message:
+          type: string
+          examples: ['Access token expired']
+
+    InvalidAccessTokenError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_ACCESS_TOKEN
+        message:
+          type: string
+          examples: ['Invalid access token']
+
+    InternalError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INTERNAL_ERROR
+        message:
+          type: string
+          examples: ['Internal server error']
+
+    Tag:
+      type: object
+      description: A tag from the shared catalog, which every user's interests pick from.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          description: The name as it was first written.
+          examples: ['Domain-Driven Design']
+
+    Author:
+      type: object
+      description: An author from the shared catalog, which comes from Open Library.
+      required: [id, name, openLibraryKey, topWork]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['Robert C. Martin']
+        openLibraryKey:
+          type: string
+          description: |
+            The author's key at Open Library, whose page is `https://openlibrary.org/authors/<key>`.
+          examples: ['OL2653686A']
+        topWork:
+          type: [string, 'null']
+          description: |
+            The author's work with the most editions among those the catalog was built from, to
+            tell apart authors with the same name; `null` when Open Library gives no title.
+          examples: ['Clean Code']
+
+    ValidationIssue:
+      type: object
+      description: |
+        A zod issue. Besides these fields, it has ones that depend on `code`, e.g. `expected` for
+        `invalid_type`, or `minimum` for `too_small`.
+      required: [code, path, message]
+      properties:
+        code:
+          type: string
+          examples: ['invalid_type']
+        path:
+          type: array
+          description: Where the issue is, e.g. `["name"]`.
+          items:
+            type: [string, integer]
+        message:
+          type: string
+          examples: ['Invalid input: expected string, received undefined']
+      additionalProperties: true
+
+    InvalidBodyError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_BODY
+        message:
+          type: string
+          examples: ['Invalid body']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
+    InvalidQueryError:
+      type: object
+      required: [code, message, issues]
+      properties:
+        code:
+          const: INVALID_QUERY
+        message:
+          type: string
+          examples: ['Invalid query']
+        issues:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ValidationIssue'
+
+    InvalidJsonError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: INVALID_JSON
+        message:
+          type: string
+          examples: ['The body is not valid JSON']
+
+    PostAuthor:
+      type: object
+      required: [id, name, avatar]
+      properties:
+        id:
+          type: integer
+          examples: [1]
+        name:
+          type: string
+          examples: ['ivan']
+        avatar:
+          description: The author's picture, or `null` when they have none.
+          oneOf:
+            - $ref: '#/components/schemas/Image'
+            - type: 'null'
+
+    BookArea:
+      type: string
+      description: The part of programming that a book is about.
+      enum:
+        - languages
+        - frontend
+        - backend
+        - mobile
+        - databases
+        - security
+        - devops
+        - architecture
+        - testing
+        - algorithms
+        - ai
+      examples: ['architecture']
+
+    Book:
+      type: object
+      description: |
+        A book of the catalog: the popular programming books of Open Library's catalog of works.
+      required: [openLibraryKey, title, authorNames, firstPublishYear, coverUrl, area]
+      properties:
+        openLibraryKey:
+          type: string
+          pattern: '^OL[0-9]+W$'
+          description: |
+            The work's key at Open Library, whose page is `https://openlibrary.org/works/<key>`.
+          examples: ['OL17618370W']
+        title:
+          type: string
+          examples: ['Clean Code']
+        authorNames:
+          type: array
+          items:
+            type: string
+          examples: [['Robert C. Martin']]
+        firstPublishYear:
+          type: [integer, 'null']
+          examples: [2008]
+        coverUrl:
+          type: [string, 'null']
+          format: uri
+          description: A medium-sized cover, from Open Library's cover service.
+          examples: ['https://covers.openlibrary.org/b/id/8065615-M.jpg']
+        area:
+          $ref: '#/components/schemas/BookArea'

@@ -1,0 +1,16 @@
+# The images are built from the repo root, so the secrets and the local files of every package are
+# kept out here
+deployments/
+**/*.env*
+.git/
+**/node_modules/
+**/.turbo/
+**/dist/
+**/build/
+**/logs/
+**/.react-router/
+**/playwright-report/
+**/test-results/
+**/blob-report/
+apps/docs/.docusaurus/
+apps/docs/code-reference/

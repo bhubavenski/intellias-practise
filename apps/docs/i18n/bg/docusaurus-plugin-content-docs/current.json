@@ -1,0 +1,26 @@
+{
+  "sidebar.tutorialSidebar.category.Getting Started": {
+    "message": "Първи стъпки",
+    "description": "The label for category 'Getting Started' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Guides": {
+    "message": "Ръководства",
+    "description": "The label for category 'Guides' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Advanced Guides": {
+    "message": "За напреднали",
+    "description": "The label for category 'Advanced Guides' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.database": {
+    "message": "База данни",
+    "description": "The label for category 'database' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Scripts": {
+    "message": "Скриптове",
+    "description": "The label for category 'Scripts' in sidebar 'tutorialSidebar'"
+  },
+  "sidebar.tutorialSidebar.category.Posts": {
+    "message": "Публикации",
+    "description": "The label for category 'Posts' in sidebar 'tutorialSidebar'"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Joins the services' contracts into openapi.yaml, which the frontend's SDK and the docs site read
+    "bundle": {
+      "inputs": [
+        "api.yaml",
+        "shared.yaml",
+        "finish-bundle.ts",
+        "$TURBO_ROOT$/apps/core-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/media-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/catalog-service/openapi.yaml"
+      ],
+      "outputs": ["openapi.yaml"]
+    },
+    "lint": {
+      "dependsOn": ["bundle"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/core-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/core-service/openapi.internal.yaml",
+        "$TURBO_ROOT$/apps/media-service/openapi.yaml",
+        "$TURBO_ROOT$/apps/media-service/openapi.internal.yaml",
+        "$TURBO_ROOT$/apps/catalog-service/openapi.yaml"
+      ]
+    }
+  }
+}

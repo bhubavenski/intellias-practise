@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Design tokens: the components in app/components/ui/ are built from these. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", "Segoe Print", cursive;
+
+  /* Surfaces: the dotted canvas behind content, and the lines between white surfaces. */
+  --color-canvas: #f3f3f4;
+  --color-canvas-dot: #dadade;
+  --color-line: #e6e6e8;
+
+  /* Text: ink-950 for headings and values, ink-700 for body text, ink-400 for hints. */
+  --color-ink-950: #0d0d0d;
+  --color-ink-700: #2a2a2a;
+  --color-ink-400: #8a8a8a;
+
+  /* The accent, used only for the main action of a screen and for highlights. */
+  --color-gold-300: #ffd84d;
+  --color-gold-400: #fcc419;
+  --color-gold-500: #f5b400;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.06);
+  --shadow-tile: 0 16px 28px -12px rgb(0 0 0 / 0.3), inset 0 -2px 0 rgb(0 0 0 / 0.05);
+  --shadow-card: 0 24px 48px -24px rgb(0 0 0 / 0.3);
+  --shadow-cta: 0 10px 24px -8px rgb(242 169 0 / 0.7);
+
+  /* The profile pages (/profile and /users/:id) follow their own reference design. */
+  --font-profile: "Gantari", ui-sans-serif, system-ui, sans-serif;
+  --color-profile-frame: #f0f1f8;
+  --color-profile-frame-line: #d6d5da;
+  --color-profile-chip: #f5f5f5;
+  --color-profile-line: #e1e1e1;
+  --color-profile-tab-line: #c2c2c2;
+  --color-profile-featured: #ebebf8;
+  --color-profile-link: #0b27a3;
+
+  /* A post's page (/posts/:id) follows its own reference design: a dark header over a light page. */
+  --color-post-night: #1c1b1b;
+  --color-post-paper: #f6f5f3;
+  --color-post-accent: #c9773a;
+  --color-comment-accent: #4a35d8;
+  --color-comment-box: #f7f8fc;
+  --color-comment-box-line: #e4e6ee;
+  --color-comment-muted: #8a8d9a;
+
+  /* The post editor (/posts/new) follows its own reference design: serif text on white, blue for
+     the block and the formats that are active, yellow for the tags. */
+  --font-editor-serif: "Newsreader", ui-serif, Georgia, serif;
+  --color-editor-ink: #1f2329;
+  --color-editor-muted: #6b7079;
+  --color-editor-label: #a3a7ae;
+  --color-editor-accent: #2b5bd7;
+  --color-editor-active: #f0f5fe;
+  --color-editor-selection: #5b84ea;
+  --color-editor-toolbar: #0f1424;
+  --color-editor-tag: #fbf0c4;
+  --color-editor-tag-ink: #5a4710;
+
+  /* A book's page (/books/:openLibraryKey) follows its own reference design: a serif title on a
+     warm backdrop, over a lighter panel. */
+  --font-book: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-book-title: "Gloock", ui-serif, Georgia, serif;
+  --color-book-backdrop: #efede6;
+  --color-book-panel: #fbfaf6;
+  --color-book-ink: #1d2029;
+  --color-book-muted: #66635d;
+  --color-book-line: #e2dfd7;
+  --color-book-circle: #f3f1eb;
+  --color-book-star: #d99a1e;
+  --shadow-book-cover: 0 1px 2px rgb(40 32 20 / 0.25), 0 8px 16px -4px rgb(40 32 20 / 0.2),
+    0 28px 44px -14px rgb(40 32 20 / 0.35), -16px 34px 54px -20px rgb(40 32 20 / 0.45);
+  --shadow-book-circle: 0 2px 6px rgb(60 52 40 / 0.08);
+
+  /* The library (/library) follows its own reference design: a rounded beige backdrop behind the
+     search and the recommended books, gray tiles under the areas' covers. */
+  --font-library: "Quicksand", ui-sans-serif, system-ui, sans-serif;
+  --font-library-title: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --color-library-backdrop: #e8e2d4;
+  --color-library-backdrop-side: #dfd8c7;
+  --color-library-ink: #151515;
+  --color-library-muted: #3d3d3d;
+  --color-library-accent: #1c3a35;
+  --color-library-tile: #f3f3f3;
+  --color-library-line: #d9d9d9;
+
+  /* Notifications: a tinted box with a border and an icon of one color for each kind. */
+  --color-notice-info: #3a45f0;
+  --color-notice-info-border: #5b6bff;
+  --color-notice-info-bg: #d9e6ff;
+  --color-notice-warning: #b8601a;
+  --color-notice-warning-border: #d9822b;
+  --color-notice-warning-bg: #fdebd8;
+  --color-notice-error: #dc2626;
+  --color-notice-error-border: #ef4444;
+  --color-notice-error-bg: #fee1e1;
+  --shadow-profile-button: 0 3px 6px rgb(0 0 0 / 0.06);
+
+  --animate-float: float 7s ease-in-out infinite;
+
+  @keyframes float {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -8px; }
+  }
+}
+
+@utility bg-dots {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(var(--color-canvas-dot) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+/* The fold of a hardcover over its cover: the hinge as a dark crease by a lit ridge near the left
+   edge, and the right edge turning away from the light. */
+@utility book-spine {
+  background-image:
+    linear-gradient(
+      to right,
+      rgb(0 0 0 / 0.45) 0%,
+      rgb(255 255 255 / 0.3) 2%,
+      rgb(0 0 0 / 0.35) 4.5%,
+      rgb(0 0 0 / 0.12) 7%,
+      rgb(255 255 255 / 0.16) 9%,
+      transparent 14%
+    ),
+    linear-gradient(to left, rgb(0 0 0 / 0.14), transparent 1.6%);
+}
+
+html,
+body {
+  @apply bg-white dark:bg-gray-950;
+
+  @media (prefers-color-scheme: dark) {
+    color-scheme: dark;
+  }
+}
+
+/*
+ * The post editor's body. Each top-level block is a card as wide as the text and the margin, where
+ * its name shows; the card of the block with the cursor is tinted, and focus mode fades the others.
+ */
+.post-body-editor {
+  font-family: var(--font-editor-serif);
+  font-size: 1.1875rem;
+  line-height: 1.7;
+  color: var(--color-editor-ink);
+  overflow-wrap: anywhere;
+
+  & ::selection {
+    background: var(--color-editor-selection);
+    color: white;
+  }
+
+  /* The card reaches as far into the page's side padding as there is: 1rem on a phone. */
+  & > * {
+    position: relative;
+    margin: 0 -1rem 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1.25rem;
+    transition: background-color 150ms, opacity 150ms;
+
+    @media (width >= 40rem) {
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+    }
+
+    @media (width >= 64rem) {
+      padding-right: 12rem;
+    }
+  }
+
+  & > .is-current-block {
+    background: var(--color-editor-active);
+  }
+
+  & > [data-block-label]::after {
+    display: none;
+    content: attr(data-block-label);
+    position: absolute;
+    top: 1.4rem;
+    right: 1.25rem;
+    padding-left: 2rem;
+    background: linear-gradient(currentColor, currentColor) left center / 1.25rem 1px no-repeat;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--color-editor-label);
+
+    @media (width >= 64rem) {
+      display: block;
+    }
+  }
+
+  & > .is-current-block::after {
+    color: var(--color-editor-accent);
+  }
+
+  & .is-empty::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--color-editor-label);
+  }
+
+  & h1, & h2, & h3, & h4 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+
+  & h1 { font-size: 2rem; }
+  & h2 { font-size: 1.625rem; }
+  & h3 { font-size: 1.3125rem; }
+  & h4 { font-size: 1.125rem; }
+
+  & ul { list-style: disc; padding-left: 2.75rem; }
+  & ol { list-style: decimal; padding-left: 2.75rem; }
+
+  & blockquote {
+    font-style: italic;
+    color: var(--color-editor-muted);
+    box-shadow: inset 3px 0 var(--color-editor-accent);
+  }
+
+  & pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  & :not(pre) > code {
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    background: var(--color-canvas);
+    font-size: 0.9em;
+  }
+
+  & a {
+    color: var(--color-editor-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  & hr {
+    height: 1px;
+    border: 0;
+    margin-block: 1.5rem;
+    background: var(--color-line);
+    background-clip: content-box;
+    padding-block: 0;
+  }
+}
+
+.is-focus-mode .post-body-editor > :not(.is-current-block) {
+  opacity: 0.3;
+}

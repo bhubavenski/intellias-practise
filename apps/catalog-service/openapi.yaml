@@ -1,0 +1,927 @@
+openapi: 3.1.0
+info:
+  title: Library Community API, catalog-service
+  version: 0.1.0
+  description: |
+    The routes of catalog-service: the catalog of books and authors, the readers' reviews of the
+    books, and the recommendations. `pnpm run bundle` in `packages/openapi/` joins this file with
+    the other services' contracts into the one that the frontend's SDK is generated from.
+servers:
+  - url: http://localhost:3000
+    description: Local development, in Docker Compose, through the gateway
+tags:
+  - name: catalog
+    description: The shared catalogs that a profile's sections pick from
+
+paths:
+  /authors:
+    get:
+      tags: [catalog]
+      operationId: searchAuthors
+      summary: Find authors by name
+      description: |
+        Finds the authors whose name contains the query, or is close to it in spite of a typo. The
+        query is trimmed, lowercased and has its runs of spaces collapsed, and names are compared
+        without regard to case. The exact match comes first, then the names that start with the
+        query, then the rest, the closest first; of two equal ones, the first by name.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+          examples:
+            partOfAName:
+              value: 'martin'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The authors found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authors]
+                properties:
+                  authors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Author'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /authors/{openLibraryKey}:
+    get:
+      tags: [catalog]
+      operationId: getAuthor
+      summary: Get an author of the catalog
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: openLibraryKey
+          in: path
+          required: true
+          description: The author's `openLibraryKey`. One of another shape gets 404.
+          schema:
+            type: string
+            pattern: '^OL[0-9]+A$'
+          examples:
+            robertMartin:
+              value: 'OL2653686A'
+      responses:
+        '200':
+          description: The author.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [author]
+                properties:
+                  author:
+                    $ref: '#/components/schemas/Author'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The catalog has no author with this `openLibraryKey`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthorNotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books:
+    get:
+      tags: [catalog]
+      operationId: searchBooks
+      summary: List the catalog's books, a page at a time
+      description: |
+        Lists the catalog's books that match every filter given, a page at a time. With a `query`, a
+        book matches when its title or authors contain it, also in spite of a typo. A filter on a
+        scale's score keeps only the books that have reviews with a score on that scale, and
+        compares the average of those scores.
+
+        `sort` orders the books:
+
+        - `relevance`, the default with a `query`: the closest matches to the query first.
+        - `rating`, the default without a `query`: the best rated first. A book's place comes from
+          its average overall score, moved toward the average of the whole catalog when the book has
+          few reviews, so that one review of 5 doesn't put a book above one with 40 reviews of 4.6
+          on average. Books without reviews come after the reviewed ones.
+        - `reviews`: the books with the most reviews first.
+        - `newest`: the latest first publication first; books without a year come last.
+        - `title`: by title, A to Z.
+
+        The query is trimmed, lowercased and has its runs of spaces collapsed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BookQuery'
+        - $ref: '#/components/parameters/BookAreas'
+        - $ref: '#/components/parameters/BookTagIds'
+        - $ref: '#/components/parameters/OverallMin'
+        - $ref: '#/components/parameters/OverallMax'
+        - $ref: '#/components/parameters/DifficultyMin'
+        - $ref: '#/components/parameters/DifficultyMax'
+        - $ref: '#/components/parameters/DepthMin'
+        - $ref: '#/components/parameters/DepthMax'
+        - $ref: '#/components/parameters/RelevanceMin'
+        - $ref: '#/components/parameters/RelevanceMax'
+        - $ref: '#/components/parameters/ApplicabilityMin'
+        - $ref: '#/components/parameters/ApplicabilityMax'
+        - $ref: '#/components/parameters/TimelinessMin'
+        - $ref: '#/components/parameters/TimelinessMax'
+        - $ref: '#/components/parameters/PublishedFrom'
+        - $ref: '#/components/parameters/PublishedTo'
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [relevance, rating, reviews, newest, title]
+          examples:
+            bestRated:
+              value: 'rating'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          description: How many of the matching books to skip, e.g. 40 for the third page of 20.
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          examples:
+            thirdPage:
+              value: 40
+      responses:
+        '200':
+          description: A page of the books found, at most `limit`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [books, total]
+                properties:
+                  books:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BookListItem'
+                  total:
+                    type: integer
+                    description: How many books match the filters in all, on every page.
+                    examples: [137]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/counts:
+    get:
+      tags: [catalog]
+      operationId: countBooks
+      summary: Count the books of each area and of each tag
+      description: |
+        Takes the filters of `GET /books`, and answers for each area and each tag how many books a
+        list would have with it:
+
+        - An area's count leaves out the `area` filter, and counts the books in that area that match
+          the other filters, so that the counts tell what choosing another area would show.
+        - A tag's count counts the books that match every filter and also have that tag, since the
+          books of a list have all its tags.
+
+        Without filters, the counts are the size of each area and each tag in the catalog. Only the
+        tags that some book matching the filters has are listed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BookQuery'
+        - $ref: '#/components/parameters/BookAreas'
+        - $ref: '#/components/parameters/BookTagIds'
+        - $ref: '#/components/parameters/OverallMin'
+        - $ref: '#/components/parameters/OverallMax'
+        - $ref: '#/components/parameters/DifficultyMin'
+        - $ref: '#/components/parameters/DifficultyMax'
+        - $ref: '#/components/parameters/DepthMin'
+        - $ref: '#/components/parameters/DepthMax'
+        - $ref: '#/components/parameters/RelevanceMin'
+        - $ref: '#/components/parameters/RelevanceMax'
+        - $ref: '#/components/parameters/ApplicabilityMin'
+        - $ref: '#/components/parameters/ApplicabilityMax'
+        - $ref: '#/components/parameters/TimelinessMin'
+        - $ref: '#/components/parameters/TimelinessMax'
+        - $ref: '#/components/parameters/PublishedFrom'
+        - $ref: '#/components/parameters/PublishedTo'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [areas, tags]
+                properties:
+                  areas:
+                    type: array
+                    description: Every area, in the order of `BookArea`, also with a count of 0.
+                    items:
+                      type: object
+                      required: [area, bookCount, topBook]
+                      properties:
+                        area:
+                          $ref: '#/components/schemas/BookArea'
+                        bookCount:
+                          type: integer
+                          examples: [162]
+                        topBook:
+                          description: |
+                            The area's first book as `sort=rating` orders the books that match the
+                            other filters, e.g. to show the area by its cover; `null` without books.
+                          oneOf:
+                            - $ref: '#/components/schemas/BookListItem'
+                            - type: 'null'
+                  tags:
+                    type: array
+                    description: The tags with the most books first, then by name.
+                    items:
+                      type: object
+                      required: [tag, bookCount]
+                      properties:
+                        tag:
+                          $ref: '#/components/schemas/Tag'
+                        bookCount:
+                          type: integer
+                          examples: [13]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/recommendations:
+    get:
+      tags: [catalog]
+      operationId: recommendBooks
+      summary: Recommend books to the signed-in user by their interests
+      description: |
+        Recommends the books that have the most tags among the signed-in user's interests, and among
+        those the best rated, as `sort=rating` orders them. The books that the user has reviewed are
+        left out. When fewer books than `limit` match an interest, e.g. for a user without
+        interests, the best rated books fill the list, without matching tags.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: The recommendations, the best first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recommendations]
+                properties:
+                  recommendations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BookRecommendation'
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/{openLibraryKey}:
+    parameters:
+      - $ref: '#/components/parameters/OpenLibraryKey'
+    get:
+      tags: [catalog]
+      operationId: getBook
+      summary: Get a book of the catalog
+      description: |
+        Returns the book with its tags, the summary of its reviews, and the signed-in user's review.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The book.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [book]
+                properties:
+                  book:
+                    $ref: '#/components/schemas/BookDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/{openLibraryKey}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/OpenLibraryKey'
+    get:
+      tags: [catalog]
+      operationId: listBookReviews
+      summary: List a book's reviews, the newest first
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: before
+          in: query
+          required: false
+          description: Returns only the reviews older than the review with this `id`.
+          schema:
+            type: integer
+            minimum: 1
+          examples:
+            secondPage:
+              value: 230
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: A page of the book's reviews.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reviews, nextBefore]
+                properties:
+                  reviews:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BookReview'
+                  nextBefore:
+                    type: [integer, 'null']
+                    description: The `before` of the next page, or `null` on the last page.
+                    examples: [212]
+        '400':
+          $ref: '#/components/responses/BadQuery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /books/{openLibraryKey}/review:
+    parameters:
+      - $ref: '#/components/parameters/OpenLibraryKey'
+    put:
+      tags: [catalog]
+      operationId: saveBookReview
+      summary: Write or change the signed-in user's review of a book
+      description: |
+        A user has one review of a book: the first call writes it, and the next ones replace its
+        scores and text, and set its `updatedAt`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookReviewDraft'
+      responses:
+        '200':
+          description: The review as it's stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [review]
+                properties:
+                  review:
+                    $ref: '#/components/schemas/BookReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [catalog]
+      operationId: deleteBookReview
+      summary: Delete the signed-in user's review of a book
+      description: Deleting a review that doesn't exist changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: The user has no review of the book.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/BookNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: '../../packages/openapi/shared.yaml#/components/securitySchemes/bearerAuth'
+
+  parameters:
+    OpenLibraryKey:
+      name: openLibraryKey
+      in: path
+      required: true
+      description: The book's `openLibraryKey`. One of another shape gets 404.
+      schema:
+        type: string
+        pattern: '^OL[0-9]+W$'
+      examples:
+        cleanCode:
+          value: 'OL17618370W'
+
+    BookQuery:
+      name: query
+      in: query
+      required: false
+      description: Part of the books' titles or authors.
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 100
+      examples:
+        partOfATitle:
+          value: 'clean cod'
+
+    BookAreas:
+      name: area
+      in: query
+      required: false
+      description: |
+        Keeps the books of any of these areas. Repeat it for several, e.g.
+        `area=frontend&area=mobile`.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/BookArea'
+
+    BookTagIds:
+      name: tagId
+      in: query
+      required: false
+      description: |
+        Keeps the books that have all of these tags. Repeat it for several, e.g.
+        `tagId=43&tagId=12`.
+      schema:
+        type: array
+        items:
+          type: integer
+          minimum: 1
+
+    OverallMin:
+      name: overallMin
+      in: query
+      required: false
+      description: The lowest average overall score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    OverallMax:
+      name: overallMax
+      in: query
+      required: false
+      description: The highest average overall score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    DifficultyMin:
+      name: difficultyMin
+      in: query
+      required: false
+      description: The lowest average difficulty score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    DifficultyMax:
+      name: difficultyMax
+      in: query
+      required: false
+      description: The highest average difficulty score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    DepthMin:
+      name: depthMin
+      in: query
+      required: false
+      description: The lowest average depth score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    DepthMax:
+      name: depthMax
+      in: query
+      required: false
+      description: The highest average depth score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    RelevanceMin:
+      name: relevanceMin
+      in: query
+      required: false
+      description: The lowest average relevance score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    RelevanceMax:
+      name: relevanceMax
+      in: query
+      required: false
+      description: The highest average relevance score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    ApplicabilityMin:
+      name: applicabilityMin
+      in: query
+      required: false
+      description: The lowest average practical value score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    ApplicabilityMax:
+      name: applicabilityMax
+      in: query
+      required: false
+      description: The highest average practical value score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    TimelinessMin:
+      name: timelinessMin
+      in: query
+      required: false
+      description: The lowest average timeliness score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    TimelinessMax:
+      name: timelinessMax
+      in: query
+      required: false
+      description: The highest average timeliness score, from 1 to 5.
+      schema:
+        type: number
+        minimum: 1
+        maximum: 5
+
+    PublishedFrom:
+      name: publishedFrom
+      in: query
+      required: false
+      description: The earliest year of first publication; books without a year are left out.
+      schema:
+        type: integer
+      examples:
+        recent:
+          value: 2015
+
+    PublishedTo:
+      name: publishedTo
+      in: query
+      required: false
+      description: The latest year of first publication; books without a year are left out.
+      schema:
+        type: integer
+      examples:
+        classics:
+          value: 2000
+
+  responses:
+    BadRequest:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/BadRequest'
+
+    BadQuery:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/BadQuery'
+
+    BookNotFound:
+      description: The catalog has no book with this `openLibraryKey`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BookNotFoundError'
+
+    Unauthorized:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/Unauthorized'
+
+    InternalError:
+      $ref: '../../packages/openapi/shared.yaml#/components/responses/InternalError'
+
+  schemas:
+    Tag:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/Tag'
+
+    Author:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/Author'
+
+    ValidationIssue:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/ValidationIssue'
+
+    InvalidBodyError:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/InvalidBodyError'
+
+    InvalidQueryError:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/InvalidQueryError'
+
+    InvalidJsonError:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/InvalidJsonError'
+
+    AuthorNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: AUTHOR_NOT_FOUND
+        message:
+          type: string
+          examples: ['Author not found']
+
+    PostAuthor:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/PostAuthor'
+
+    BookArea:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/BookArea'
+
+    Book:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/Book'
+
+    BookListItem:
+      description: A book of a list, with the average of its overall scores.
+      allOf:
+        - $ref: '#/components/schemas/Book'
+        - type: object
+          required: [rating]
+          properties:
+            rating:
+              $ref: '#/components/schemas/ScaleSummary'
+
+    BookDetails:
+      description: A book with its tags, its reviews' summary, and the signed-in user's review.
+      allOf:
+        - $ref: '#/components/schemas/Book'
+        - type: object
+          required: [tags, ratingSummary, myReview]
+          properties:
+            tags:
+              type: array
+              description: The technologies and topics the book is about, by name, A to Z.
+              items:
+                $ref: '#/components/schemas/Tag'
+            ratingSummary:
+              $ref: '#/components/schemas/RatingSummary'
+            myReview:
+              oneOf:
+                - $ref: '#/components/schemas/BookReview'
+                - type: 'null'
+
+    BookRecommendation:
+      type: object
+      required: [book, matchingTags]
+      properties:
+        book:
+          $ref: '#/components/schemas/BookListItem'
+        matchingTags:
+          type: array
+          description: |
+            The book's tags that are among the user's interests, by name, A to Z. Empty for a book
+            that fills the list because it's among the best rated.
+          items:
+            $ref: '#/components/schemas/Tag'
+
+    ScaleSummary:
+      type: object
+      description: The scores that a book's reviews give on one scale.
+      required: [average, count]
+      properties:
+        average:
+          type: [number, 'null']
+          description: The average score, from 1 to 5, or `null` without scores.
+          examples: [4.3]
+        count:
+          type: integer
+          description: How many reviews give a score on the scale.
+          examples: [27]
+
+    RatingSummary:
+      type: object
+      description: The scores of a book's reviews on each scale.
+      required: [overall, difficulty, depth, relevance, applicability, timeliness]
+      properties:
+        overall:
+          $ref: '#/components/schemas/ScaleSummary'
+        difficulty:
+          $ref: '#/components/schemas/ScaleSummary'
+        depth:
+          $ref: '#/components/schemas/ScaleSummary'
+        relevance:
+          $ref: '#/components/schemas/ScaleSummary'
+        applicability:
+          $ref: '#/components/schemas/ScaleSummary'
+        timeliness:
+          $ref: '#/components/schemas/ScaleSummary'
+
+    ReviewScores:
+      type: object
+      description: |
+        A review's scores, each from 1 (the first end) to 5 (the second end). Only the overall score
+        is required; `null` is a scale that the reviewer didn't score.
+
+        - `overall`: not worth it → must read
+        - `difficulty`: easy → very hard
+        - `depth`: an overview → exhaustive
+        - `relevance`: unfocused → on topic
+        - `applicability`, practical value: theoretical → directly usable
+        - `timeliness`: outdated → up to date
+      required: [overall, difficulty, depth, relevance, applicability, timeliness]
+      properties:
+        overall:
+          type: integer
+          minimum: 1
+          maximum: 5
+          examples: [5]
+        difficulty:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          examples: [3]
+        depth:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          examples: [3]
+        relevance:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          examples: [3]
+        applicability:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          examples: [3]
+        timeliness:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          examples: [3]
+
+    BookReview:
+      type: object
+      required: [id, reviewer, scores, text, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          examples: [231]
+        reviewer:
+          $ref: '#/components/schemas/PostAuthor'
+        scores:
+          $ref: '#/components/schemas/ReviewScores'
+        text:
+          type: string
+          description: Empty for a review with scores only.
+          examples: ['The chapter on names changed how I review code.']
+        createdAt:
+          type: string
+          format: date-time
+          examples: ['2026-10-12T09:30:00.000Z']
+        updatedAt:
+          type: string
+          format: date-time
+          description: The time of the last change, or `createdAt` for a review never changed.
+          examples: ['2026-10-12T09:30:00.000Z']
+
+    BookReviewDraft:
+      type: object
+      description: A review as its reviewer writes it.
+      required: [scores]
+      properties:
+        scores:
+          type: object
+          required: [overall]
+          properties:
+            overall:
+              type: integer
+              minimum: 1
+              maximum: 5
+              examples: [5]
+            difficulty:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 5
+              default: null
+              examples: [3]
+            depth:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 5
+              default: null
+              examples: [3]
+            relevance:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 5
+              default: null
+              examples: [3]
+            applicability:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 5
+              default: null
+              examples: [3]
+            timeliness:
+              type: [integer, 'null']
+              minimum: 1
+              maximum: 5
+              default: null
+              examples: [3]
+        text:
+          type: string
+          maxLength: 2000
+          default: ''
+          description: Trimmed.
+          examples: ['The chapter on names changed how I review code.']
+
+    Image:
+      $ref: '../../packages/openapi/shared.yaml#/components/schemas/Image'
+
+    BookNotFoundError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          const: BOOK_NOT_FOUND
+        message:
+          type: string
+          examples: ['Book not found']

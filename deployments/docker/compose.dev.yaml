@@ -1,0 +1,403 @@
+# Development: core-service and the frontend run the code of apps/core-service/ and apps/frontend/ from
+# the host, so a change shows up without a new image, and the files that commands write, such as the
+# generated types, land in the repo.
+services:
+  core-service:
+    # A tag of its own: under the default name, a production build replaces this image, and `up`
+    # without --build then runs the production one
+    image: library-community-core-service:dev
+    build:
+      target: development
+    ports:
+      # Node's debugger, reachable only from this machine
+      - '127.0.0.1:9227:9227'
+    environment:
+      - LOG_FORMAT=pretty
+      # The e2e tests run against this API and sign up far more users from one address than the
+      # production limit allows
+      - AUTH_RATE_LIMIT_MAX=1000000
+      # `pnpm start` in apps/docs/
+      - DOCS_ORIGIN=http://localhost:3001
+    volumes:
+      - ../../apps/core-service:/repo/apps/core-service
+      # Keeps the image's node_modules, built for Linux, from being hidden by the host's
+      - /repo/apps/core-service/node_modules
+      # The shared package, which core-service runs from its .ts files: a change restarts the app too
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs the pending migrations and exits, before core-service starts. If a migration fails,
+  # core-service doesn't start. To skip this step, e.g. to roll back a migration that fails, run the
+  # core-service's commands with --no-deps:
+  # `docker compose run --rm --no-deps core-service pnpm run db:rollback`
+  migrate:
+    build:
+      context: ../..
+      dockerfile: apps/core-service/Dockerfile
+      target: development
+    # compose.demo.yaml adds the demo data
+    command: >
+      sh -c "pnpm run db:migrate &&
+           pnpm run db:seed"
+    # The same variables and secrets as core-service: the knex config reads them through the app's
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_private_key
+      - jwt_public_key
+    volumes:
+      - ../../apps/core-service:/repo/apps/core-service
+      - /repo/apps/core-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      # It copies the catalog that core-service's database still holds before core-service's
+      # migrations drop the reviews
+      catalog-migrate:
+        condition: service_completed_successfully
+
+  media-service:
+    image: library-community-media-service:dev
+    build:
+      target: development
+    ports:
+      # Node's debugger, reachable only from this machine
+      - '127.0.0.1:9228:9228'
+    environment:
+      - LOG_FORMAT=pretty
+      - DOCS_ORIGIN=http://localhost:3001
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+
+  # Creates media-service's database when the server doesn't have it, runs its pending migrations
+  # and exits, before media-service starts
+  media-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+      target: development
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=media
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_public_key
+      - storage_secret_key
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  catalog-service:
+    image: library-community-catalog-service:dev
+    build:
+      target: development
+    ports:
+      # Node's debugger, reachable only from this machine
+      - '127.0.0.1:9229:9229'
+    environment:
+      - LOG_FORMAT=pretty
+      - DOCS_ORIGIN=http://localhost:3001
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+
+  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations,
+  # and copies the catalog that core-service's database still holds, from before catalog-service
+  # took it over, then exits
+  catalog-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
+           pnpm run db:import-core-catalog"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      # core-service's database, on the same server, which the import reads
+      - CORE_DB_NAME=postgres
+    secrets:
+      - db_password
+      - jwt_public_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Loads the books and the authors of Open Library into the catalog and exits. It asks core-service
+  # for the books' tags and saves the books and the authors in core-service's copies, so it waits
+  # for core-service.
+  catalog-seed:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    command: pnpm run db:seed
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_public_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+      core-service:
+        condition: service_healthy
+
+  db:
+    ports:
+      - '5433:5432'
+
+  storage:
+    ports:
+      # S3 API
+      - '9000:9000'
+      # Web console, to look at the buckets
+      - '9001:9001'
+
+  frontend:
+    image: library-community-frontend:dev
+    build:
+      target: development
+    environment:
+      # The API's address, as the browser reaches it. A trailing slash is dropped.
+      - VITE_API_URL=http://localhost:3000
+    volumes:
+      - ../../apps/frontend:/repo/apps/frontend
+      - /repo/apps/frontend/node_modules
+      # `pnpm run api:generate` reads the contract. Only the file: the folder would hide the
+      # packages that the image installed for it, and pnpm would install them again before every
+      # script.
+      - ../../packages/openapi/openapi.yaml:/repo/packages/openapi/openapi.yaml:ro
+
+  # core-service's tests and their coverage: `docker compose run --rm core-service-test`, or one
+  # project of them, e.g. `docker compose run --rm core-service-test pnpm run test:unit`
+  core-service-test:
+    build:
+      context: ../..
+      dockerfile: apps/core-service/Dockerfile
+      target: development
+    profiles: [test]
+    command: pnpm run test:coverage
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_NAME=library_community_test
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - REDIS_URL=redis://redis-test:6379
+    # The tests' secrets, under the names core-service reads
+    secrets:
+      - source: test_db_password
+        target: db_password
+      - source: test_jwt_private_key
+        target: jwt_private_key
+      - source: test_jwt_public_key
+        target: jwt_public_key
+    volumes:
+      - ../../apps/core-service:/repo/apps/core-service
+      - /repo/apps/core-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+
+  # media-service's tests and their coverage: `docker compose run --rm media-service-test`. They
+  # create the database media_test in db-test first.
+  media-service-test:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+      target: development
+    profiles: [test]
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run test:coverage"
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_NAME=media_test
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage-test:9000
+      - REDIS_URL=redis://redis-test:6379
+    secrets:
+      - source: test_db_password
+        target: db_password
+      - source: test_jwt_public_key
+        target: jwt_public_key
+      # The tests sign their access tokens with it, as core-service would
+      - source: test_jwt_private_key
+        target: jwt_private_key
+      - source: test_storage_secret_key
+        target: storage_secret_key
+    volumes:
+      - ../../apps/media-service:/repo/apps/media-service
+      - /repo/apps/media-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db-test:
+        condition: service_healthy
+      storage-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+
+  # catalog-service's tests and their coverage: `docker compose run --rm catalog-service-test`.
+  # They create the database catalog_test in db-test first.
+  catalog-service-test:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+      target: development
+    profiles: [test]
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run test:coverage"
+    environment:
+      - DB_HOST=db-test
+      - DB_PORT=5432
+      - DB_NAME=catalog_test
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - REDIS_URL=redis://redis-test:6379
+    secrets:
+      - source: test_db_password
+        target: db_password
+      - source: test_jwt_public_key
+        target: jwt_public_key
+      # The tests sign their access tokens with it, as core-service would
+      - source: test_jwt_private_key
+        target: jwt_private_key
+    volumes:
+      - ../../apps/catalog-service:/repo/apps/catalog-service
+      - /repo/apps/catalog-service/node_modules
+      - ../../packages/service-lib:/repo/packages/service-lib
+      - /repo/packages/service-lib/node_modules
+    depends_on:
+      db-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy
+
+  db-test:
+    image: postgres:18
+    profiles: [test]
+    environment:
+      POSTGRES_DB: library_community_test
+      POSTGRES_PASSWORD_FILE: /run/secrets/test_db_password
+    secrets:
+      - test_db_password
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d library_community_test']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  storage-test:
+    build:
+      context: ./minio
+    profiles: [test]
+    environment:
+      MINIO_ROOT_USER: library-community
+      MINIO_ROOT_PASSWORD_FILE: /run/secrets/test_storage_secret_key
+    secrets:
+      - test_storage_secret_key
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:9000/minio/health/live']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  redis-test:
+    image: redis:8-alpine
+    profiles: [test]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  # The end-to-end tests: `docker compose run --rm e2e`. They run in the gateway's network, so that
+  # the frontend they start and the API are both on localhost, one site for the refresh token's
+  # SameSite=Strict cookie, as in a browser on the host.
+  e2e:
+    build:
+      context: ../..
+      dockerfile: apps/frontend/Dockerfile
+      target: e2e
+    profiles: [test]
+    network_mode: service:gateway
+    volumes:
+      - ../../apps/frontend:/repo/apps/frontend
+      - /repo/apps/frontend/node_modules
+
+secrets:
+  # Committed: only the test containers use them, and they keep no data
+  test_db_password:
+    file: ./test-secrets/db-password.txt
+  test_jwt_private_key:
+    file: ./test-secrets/jwt-private-key.pem
+  test_jwt_public_key:
+    file: ./test-secrets/jwt-public-key.pem
+  test_storage_secret_key:
+    file: ./test-secrets/storage-secret-key.txt

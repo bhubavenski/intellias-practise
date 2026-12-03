@@ -1,0 +1,13 @@
+{
+  "name": "@library-community/openapi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "redocly join api.yaml ../../apps/core-service/openapi.yaml ../../apps/media-service/openapi.yaml ../../apps/catalog-service/openapi.yaml --without-x-tag-groups -o openapi.yaml && node finish-bundle.ts openapi.yaml",
+    "lint": "redocly lint openapi.yaml ../../apps/core-service/openapi.yaml ../../apps/core-service/openapi.internal.yaml ../../apps/media-service/openapi.yaml ../../apps/media-service/openapi.internal.yaml ../../apps/catalog-service/openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.78.0",
+    "yaml": "^2.9.1"
+  }
+}

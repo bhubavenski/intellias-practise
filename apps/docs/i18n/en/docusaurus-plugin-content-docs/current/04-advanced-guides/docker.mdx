@@ -1,0 +1,185 @@
+---
+sidebar_label: 'Docker setup'
+sidebar_position: 3
+---
+
+# Docker setup
+
+This page is for you if you develop Library Community or prepare a server for it. It explains how Docker builds and starts the system, why the setup is made this way and when each mode is useful. How to start the system is in [Installation](../02-getting-started/installation.mdx), and what you can set is in [Configuration](../02-getting-started/configuration.mdx).
+
+## Why Docker
+
+The whole system runs in containers: the app, the API, the PostgreSQL database, the MinIO image storage and the tests. This gives three things:
+
+- You don't install Node.js, PostgreSQL or MinIO on your machine, and every developer works with the same versions.
+- The tests get a database and a storage of their own, which start empty on every run and leave your data alone.
+- The development image and the production image are built from the same Dockerfile, so the difference between them is described in one place.
+
+You need Node.js and pnpm on your machine only for your editor and for `pnpm check`: the editor's type checking and autocomplete read `node_modules`, so run `pnpm install` in the repo root there too. It installs the packages of every folder. The containers don't use these folders.
+
+## The files
+
+The setup is split into seven files:
+
+| File | What it describes |
+|---|---|
+| `deployments/docker/compose.yaml` | The services shared by every mode: the app, the API, `media-service`, `catalog-service`, the database and the storage. |
+| `deployments/docker/compose.dev.yaml` | What the development mode adds, together with the test services. |
+| `deployments/docker/compose.prod.yaml` | What production adds. |
+| `deployments/docker/compose.demo.yaml` | The demo data and the filled-in forms, added to the development mode or to production. |
+| `apps/core-service/Dockerfile` | How the API's image is built, for development and for production. |
+| `apps/frontend/Dockerfile` | How the app's image is built, for development, for production and for the browser tests. |
+| `deployments/docker/minio/Dockerfile` | How MinIO is compiled from source. |
+
+Compose reads the files it's given one after another, and each one adds to or replaces the settings of the one before. That's why the commands pass two files: `compose.yaml` and the mode's file. With demo data they pass a third one, `compose.demo.yaml`, after the mode's file. To avoid listing them every time, set them in `COMPOSE_FILE` (see [Configuration](../02-getting-started/configuration.mdx#tip-type-less)).
+
+## The services and the order they start in
+
+Compose starts a service only when the services it depends on are ready. In the development mode the order is:
+
+```mermaid
+flowchart LR
+  db[(db<br/>PostgreSQL)] -- ready --> catalogMigrate[catalog-migrate<br/>database, migrations and copy]
+  catalogMigrate -- finished successfully --> migrate
+  storage[(storage<br/>MinIO)] -- ready --> media
+  redis[(redis<br/>Redis)] -- ready --> core
+  redis -- ready --> media
+  redis -- ready --> catalog
+  migrate[migrate<br/>migrations and data] -- finished successfully --> core[core-service<br/>API]
+  core -- ready --> catalogSeed[catalog-seed<br/>books and authors]
+  catalogSeed -- finished successfully --> catalog[catalog-service<br/>the catalog]
+  core -- started --> gateway[gateway<br/>nginx]
+  gateway -- started --> frontend[frontend<br/>the app]
+  db -- ready --> mediaMigrate[media-migrate<br/>database and migrations]
+  mediaMigrate -- finished successfully --> media[media-service<br/>the images]
+  media -- started --> gateway
+  catalog -- started --> gateway
+```
+
+Each arrow has its reason:
+
+- The database, the storage and Redis have a readiness check: every few seconds Compose asks whether they accept connections. The API checks its connection to the database at startup and stops when there is none, so it waits for the check to pass. Without Redis, the API starts and connects once Redis answers, but it waits for Redis's check too, so that sign-in and sign-up work from the start. `media-service` checks the database and the storage the same way, and waits for Redis so that it reads its queue of events from the start; `catalog-service` waits for Redis too, for its own queue. Redis keeps the counts of the protection against too many sign-in attempts and the queues of the events between the services.
+- The `migrate` service runs the migrations, loads the starting data, and stops. The API starts only when it finished successfully, because the API refuses to run while a migration is pending. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself. It waits for `catalog-migrate`, because one of the API's migrations drops the reviews that `catalog-migrate` copies first.
+- The `catalog-migrate` service creates `catalog-service`'s database, `catalog`, when it's missing, runs its migrations, copies the catalog that the API's database still holds from before `catalog-service`, and stops. A new API database has no such tables, so the copy does nothing.
+- The `catalog-seed` service loads the books and the authors into `catalog-service` and stops. It waits for the API to be ready, because it asks the API for the books' tags and saves the books and the authors in the API's copies. `catalog-service` starts only when `catalog-seed` finished successfully.
+- With `compose.demo.yaml`, after `catalog-seed`, the `demo-seed` service loads the API's demo data and waits for `media-service` to be ready too, because the demo data uploads the posts' covers through it. After it, `catalog-demo-seed` loads the demo readers' reviews.
+- The `media-migrate` service creates `media-service`'s database, `media`, when it's missing, runs its migrations, and stops. PostgreSQL creates only the API's database by itself, so `media-service`'s database needs this step. `media-service` starts only when `media-migrate` finished successfully.
+- The gateway (nginx) waits only for the API, `media-service` and `catalog-service` to be started: it looks up their addresses on every request, so it works also when either of them starts after it or restarts.
+- The app waits only for the gateway to be started, not ready: it calls the API only when the browser loads a page.
+
+In production there is no `migrate` service, and the API depends on the database and Redis directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
+
+## Network and ports
+
+Compose connects the services in a shared network, where each service is found by its name. That's why the API reaches the database at `db:5432` and `media-service` at `http://media-service:3000`. The address `localhost` in a container points to the container itself, not to your machine.
+
+Only the ports you use are open to your machine:
+
+- **3000** (the gateway, the API's one address) and **5173** (the app) are open in every mode, because your browser connects to them. The API itself opens no port to your machine: the browser reaches it only through the gateway, which writes the client's address into `X-Forwarded-For` in place of any that the client sent itself. So a client can't get around the protection against too many sign-in attempts with a made-up address.
+- The database, the storage and Node's debugger are open only in the development mode, so that you can look at them with your own tools. In production they are reachable only inside the Compose network.
+- The database is on port **5433**. So it doesn't clash with a PostgreSQL that may already run on your machine on the standard port 5432.
+- The debuggers of the API (**9227**), of `media-service` (**9228**) and of `catalog-service` (**9229**) accept connections only from your machine, because a debugger can run any code in its service's process.
+
+## How the images are built
+
+Each Dockerfile describes several stages. A stage is an image of its own, and a later stage can copy files from an earlier one. Compose picks the final stage with the `target` setting: `compose.dev.yaml` picks `development`, and `compose.prod.yaml` picks `production`.
+
+The API's stages connect like this:
+
+```mermaid
+flowchart LR
+  pruned[pruned<br/>the API's files] --> deps[dependencies<br/>all packages]
+  deps --> development[development<br/>the code and pnpm run dev]
+  development --> build[build<br/>compiles into dist/]
+  deps --> proddeps[production-dependencies<br/>the packages to run]
+  proddeps --> production[production<br/>node dist/src/app.js]
+  build -- dist/ --> production
+```
+
+The development image holds every package, including the compiler and the test tools. The production image holds only the compiled code and the packages needed to run it: so it's smaller, and it has less software in which a vulnerability can be found.
+
+The images are built from the repo root, because the packages of every folder are described there, in one lockfile: `pnpm-lock.yaml`. The first stage, `pruned`, keeps only the API's folder and the part of the lockfile its packages need. The packages are installed in a stage of their own before the code is copied, and Docker takes that stage from its cache as long as that part doesn't change: a new package in the app or in the docs doesn't install the API's packages again. The `production-dependencies` stage copies the API's files, with only the packages it needs to run, into a folder of their own, which the production image takes.
+
+The stages that containers start from are these:
+
+| Image | Stage | What it holds and runs |
+|---|---|---|
+| API | `development` | Every package and the code. Runs `pnpm run dev`, which compiles and restarts the API on every change, with a debugger on port 9227. `migrate` and the API's tests start from it too. |
+| API | `production` | The compiled code in `dist/`, the packages to run, the TypeScript source and pnpm. The source stays because the commands for migrations and data read their files from it, and the API looks there for the pending migrations. pnpm runs these commands, which you run by hand in production. |
+| `media-service` | `development` and `production` | The same as for the API, with a debugger on port 9228. `media-migrate` and `media-service`'s tests start from the `development` stage. |
+| `catalog-service` | `development` and `production` | The same as for the API, with a debugger on port 9229. `catalog-migrate`, `catalog-seed` and `catalog-service`'s tests start from the `development` stage. |
+| App | `development` | Vite's development server, which updates the page on every change. |
+| App | `production` | Only the built app and the packages to run it. Runs `react-router-serve`. |
+| App | `e2e` | The Playwright image with its browsers, and the app's code. The version in its tag must match the version of `@playwright/test`, because each Playwright version works only with its own browsers. |
+
+In the development mode the API restarts through nodemon, not through the watch mode of TypeScript or of Node. In a Linux container TypeScript misses the changes, and Node stops watching a file once an editor replaces it with a new one.
+
+`compose.dev.yaml` and `compose.prod.yaml` give the images different names: `library-community-core-service:dev` and `library-community-core-service:prod`, and the same for the app. Without them, Compose gives the image the same name in both modes. Then the production build replaces the development image, and the next `docker compose up` without `--build` runs the production one.
+
+`compose.demo.yaml` uses the images of the mode it's added to. The filled-in forms are turned on with the `PREFILL_FORMS` variable, which the app's server reads when it starts, not when the image is built. That's why the same app image runs with the demo file and without it. Only `migrate` gets an image of its own in production, because production has no such service. The demo file sets no stage, so Docker builds the last stage of the API's Dockerfile, `production`.
+
+The `.dockerignore` in the repo root keeps `node_modules`, the built code, the logs and the secrets from your machine out of the images. The image installs its packages for Linux and compiles the code itself.
+
+## The code from your machine in the development mode
+
+In the development mode the container doesn't run the image's copy of the code. `compose.dev.yaml` connects the `apps/core-service/` and `apps/frontend/` folders to `/repo/apps/core-service` and `/repo/apps/frontend` in the containers, so the container sees the files on your machine:
+
+- When you save a file, the API compiles and restarts, and Vite updates the page in the browser. No new image is needed.
+- Commands that write files, such as `pnpm run db:types` or `pnpm run api:generate`, write them straight into the repo.
+- The app also sees `packages/openapi/openapi.yaml`, read-only, because `pnpm run api:generate` generates the API client from this contract.
+- The API also sees `packages/service-lib/`, the services' shared package. It runs the package from its `.ts` files, so a change in the package restarts the API too.
+
+The exception is the `node_modules` folders. The packages in the image are installed for Linux, while the ones on your machine may be for macOS or Windows and not work in the container. pnpm keeps the packages themselves in `/repo/node_modules`, which isn't connected to your machine, and links to them from each folder's `node_modules`. So `compose.dev.yaml` keeps the `node_modules` of `/repo/apps/core-service`, `/repo/apps/media-service`, `/repo/apps/catalog-service`, `/repo/apps/frontend` and `/repo/packages/service-lib` in volumes of their own, which hide the folders from your machine. The volumes stay after a restart and after a new image:
+
+- Add a package on your machine, e.g. `pnpm --filter @library-community/core-service add <package>`. The command updates `package.json` and `pnpm-lock.yaml` in the repo. The container's `pnpm-lock.yaml` isn't connected to the repo, so a package added there is lost with the next image.
+- After you add a package, or after a `git pull` that changed the packages, start with `docker compose up --build -V`. The `-V` flag replaces the volumes with the new image's packages.
+
+You run the API's commands in two ways:
+
+- `docker compose exec core-service …` runs the command in the running container.
+- `docker compose run --rm core-service …` starts a new container only for the command and deletes it afterwards. Use it when the API isn't running. In the development mode `run` starts `migrate` first. If `migrate` is what fails, e.g. because of a migration you want to roll back, add `--no-deps`: `docker compose run --rm --no-deps core-service pnpm run db:rollback`.
+
+## Secrets
+
+Compose gives each secret as a file in `/run/secrets` of the containers that use it, never as an environment variable. Environment variables show up in `docker inspect` and are inherited by every process in the container, while a file is read only by the code that opens it. The secrets themselves, and what happens when a file is missing, are in [Configuration](../02-getting-started/configuration.mdx#secrets).
+
+The test services use secrets of their own from `deployments/docker/test-secrets/`. That folder is in git, because only the test containers use these secrets, and those keep no data.
+
+## Data
+
+The database, the images and the events queues are kept in the three volumes `db-data`, `storage-data` and `redis-data`, which stay after `docker compose down` and are deleted only by `docker compose down -v`.
+
+The development and the production modes use the same volumes, because both run as the `library-community` project. `compose.demo.yaml` gives the project another name, `library-community-demo`, so the demo mode has volumes of its own and doesn't change the other modes' data.
+
+PostgreSQL's version is pinned to 18, because a new major version can't read the data an older one left in the volume. To move to a new version, save the data with `pg_dump`, delete the volume and load the data into the new one.
+
+The test database and storage keep their data in memory, not in a volume. So they start empty on every run and work faster.
+
+## MinIO from source
+
+MinIO stopped publishing images and its code repository is archived, so `deployments/docker/minio/Dockerfile` compiles its last release with Go. The first build takes about a minute, and later ones take the result from the cache.
+
+MinIO's license is AGPL-3.0. It doesn't bind Library Community, because `media-service` talks to MinIO only over S3's HTTP API.
+
+## Tests
+
+The test services are in the `test` profile of `compose.dev.yaml`, so `docker compose up` doesn't start them. They run with `docker compose run`:
+
+- `docker compose run --rm core-service-test` runs the API's tests against the test database and Redis.
+- `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, the test storage and the test Redis.
+- `docker compose run --rm catalog-service-test` runs `catalog-service`'s tests against the database `catalog_test`, which it creates in the test PostgreSQL server, and the test Redis.
+- `pnpm test:containers`, run on your machine, runs the three services' tests one after another through Turborepo. A service's tests run only when the service, `packages/service-lib/` or the test containers' setup changed since the last run that passed; otherwise Turborepo shows that run's saved output. Turborepo also keeps the results in the team's shared cache in Vercel, so a test run on one machine doesn't run again on another.
+- `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
+
+The services' test containers also measure how much of the code the tests run. When the tests run less than 70% of the code, the run fails.
+
+GitHub Actions runs the same checks on every push to `main` and on every pull request into it, in `.github/workflows/ci.yaml`. The services' tests run through Turborepo and the shared cache, so the tests of a service that a commit doesn't change take seconds. The workflow also builds the production images. To check another branch in GitHub, run the workflow by hand with `gh workflow run ci.yaml --ref <branch>`.
+
+## When each mode is useful
+
+Choose the mode by what you're doing:
+
+- **You develop the app**: the development mode. Code changes show up at once, every start runs the migrations and loads the starting data, and the database and the storage are reachable for your tools.
+- **You look around the app or show it to others**: either mode with `compose.demo.yaml` added. It loads demo data and fills the forms in with sample data, for example a demo reader's name and password on login. With the production mode the app runs as on a server, and with the development mode code changes show up at once.
+- **You run the tests**: the development files, with the services of the `test` profile.
+- **You check the production image before you put it on a server, or you run the system on a server**: the production mode. It runs the compiled code, restarts the services by itself when they stop, and doesn't open the database and the storage to the outside. You run the migrations and the data by hand. Before you use it on a server, read [Production: what to set](../02-getting-started/configuration.mdx#production-what-to-set-up).

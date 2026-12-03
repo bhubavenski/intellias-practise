@@ -1,0 +1,84 @@
+---
+sidebar_position: 5
+title: Frequently asked questions
+---
+
+# Frequently asked questions
+
+Answers to the questions that come up most often during installation and use. For the settings, see [Configuration](./configuration.mdx).
+
+## Do I need Node.js or PostgreSQL?
+
+No. The system runs entirely in Docker containers, and to start it you only need Docker with Compose v2.
+
+## The app stops right after it starts
+
+Read the reason in the API's logs:
+
+```sh
+docker compose logs core-service
+```
+
+When a setting or a secret is missing or invalid, the message names it. If there is no message about a setting, see the next two questions.
+
+## The API doesn't start because of a pending migration
+
+At startup the API checks for pending migrations and, if there are any, doesn't start. The API itself doesn't run them.
+
+In the development mode the `migrate` service runs the migrations on every `docker compose up`, before the API starts. If the API doesn't start, the migration probably failed. Read the reason in the service's logs:
+
+```sh
+docker compose logs migrate
+```
+
+In production, after a `git pull` that brought a new migration, run the migrations by hand and start again:
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up -d
+```
+
+## Error about a missing secret
+
+If the path to a secret file doesn't exist, Docker creates an empty folder in its place. Delete the folder, create the file from step 2 of [Installation](./installation.mdx) and start again.
+
+## The app loads, but signing in and requests don't work
+
+Check two things:
+
+- Do you open it through `localhost` and not through `127.0.0.1`? The browser counts `127.0.0.1:5173` as a different address, and the requests to the API are refused.
+- Does `CORS_ORIGIN` match the address where you open the app?
+
+## The port is taken
+
+If Docker reports `port is already allocated` or Compose shows `dependency failed to start`, another mode of the system is probably already running on the machine. For example, the development mode is still running while you start the demo mode, and the two use the same ports. The system uses 3000 and 5173, and in the development mode also 5433, 9000, 9001 and 9227.
+
+This command stops and deletes all of the system's containers in every mode, the test ones included:
+
+```sh
+docker ps -aq --filter name=library-community | xargs -r docker rm -f
+```
+
+It only catches the containers with `library-community` in their name, so it doesn't touch other projects. The data stays, because the volumes aren't deleted. Then start again with `docker compose up`.
+
+If the port is still taken after that, another program probably uses it. Stop it and start again.
+
+## The first build is very slow
+
+This is normal. The image storage (MinIO) is compiled from source code, which takes about a minute or more. Later builds use the cache.
+
+## I changed the database password, but the app doesn't connect
+
+PostgreSQL takes the password from `db-password.txt` only when it creates the volume. Change it in the database itself as well, or delete the volume. Details are in [Configuration](./configuration.mdx).
+
+## Where is the data kept, and is it lost when the system stops?
+
+In two Docker volumes: `db-data` (the database) and `storage-data` (the images). `docker compose down` keeps them. Only `docker compose down -v` deletes them.
+
+## How do I delete the sample users from the tests?
+
+If you have run the browser tests, they sign up users whose names start with `Playwright` and `Читател`. Delete them in the database:
+
+```sql
+delete from "user" where name like 'Playwright%' or name like 'Читател%';
+```

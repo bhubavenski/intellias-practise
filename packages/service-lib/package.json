@@ -1,0 +1,56 @@
+{
+  "name": "@library-community/service-lib",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "check:cycles": "madge --circular --extensions ts src",
+    "lint": "declaration-order",
+    "lint:fix": "declaration-order --fix",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1152.0",
+    "@koa/cors": "^5.0.0",
+    "@koa/router": "^15.7.0",
+    "ioredis": "catalog:",
+    "jsonwebtoken": "^9.0.3",
+    "knex": "catalog:",
+    "koa": "^3.2.1",
+    "koa-ratelimit": "^6.0.0",
+    "kysely": "^0.29.6",
+    "neverthrow": "catalog:",
+    "pg": "^8.23.0",
+    "serialize-error": "^13.0.1",
+    "winston": "^3.19.0",
+    "winston-daily-rotate-file": "^5.0.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@koa/bodyparser": "^6.1.0",
+    "@library-community/declaration-order": "workspace:*",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/koa": "^3.0.3",
+    "@types/koa-ratelimit": "^6.0.0",
+    "@types/koa__cors": "^5.0.1",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "madge": "^8.0.0",
+    "supertest": "^7.3.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

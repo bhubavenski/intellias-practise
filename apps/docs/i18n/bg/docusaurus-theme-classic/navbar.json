@@ -1,0 +1,14 @@
+{
+  "logo.alt": {
+    "message": "Лого на Library Community",
+    "description": "The alt text of navbar logo"
+  },
+  "item.label.Guides": {
+    "message": "Документация",
+    "description": "Navbar item with label Guides"
+  },
+  "item.label.Code reference": {
+    "message": "Справочник за кода",
+    "description": "Navbar item with label Code reference"
+  }
+}

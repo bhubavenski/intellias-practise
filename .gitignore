@@ -1,2 +1,14 @@
+node_modules/
+.turbo/
+coverage/
 secrets/
 *.env*
+
+# AI assistants' files
+.agents/
+.cla/
+.claude/
+skills-lock.json
+
+# The local VS Code workspace
+library-community.code-workspace

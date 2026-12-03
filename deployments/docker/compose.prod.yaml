@@ -1,0 +1,45 @@
+# Production: the images hold the compiled code and only the dependencies it needs to run.
+services:
+  gateway:
+    restart: unless-stopped
+
+  core-service:
+    # Tagged apart from the development image, so that neither build replaces the other
+    image: library-community-core-service:prod
+    build:
+      target: production
+    restart: unless-stopped
+
+  media-service:
+    image: library-community-media-service:prod
+    build:
+      target: production
+    restart: unless-stopped
+
+  catalog-service:
+    image: library-community-catalog-service:prod
+    build:
+      target: production
+    restart: unless-stopped
+
+  redis:
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+
+  storage:
+    restart: unless-stopped
+
+  frontend:
+    image: library-community-frontend:prod
+    build:
+      target: production
+      args:
+        # The API's address, as the browser reaches it. The build inlines it into the bundle, so
+        # changing it needs a new image.
+        VITE_API_URL: http://localhost:3000
+    environment:
+      # The port react-router-serve listens on
+      - PORT=5173
+    restart: unless-stopped

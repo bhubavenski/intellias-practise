@@ -1,0 +1,56 @@
+# Database: migrations
+
+This page is for you if you change the database schema. It explains how migrations run, how to write a new one and how to undo one that has already run. The conventions for tables, columns and migration names are in [Schema and conventions](./Schema.mdx), and the starting and demo data are described in [Starting data](../../02-getting-started/seeding.mdx).
+
+## How they run
+
+Every change to the schema is a separate TypeScript file in `apps/core-service/src/db/migrations/`. The file name starts with a date and time, and Knex runs the files in the order of their names. Knex records the migrations it has run in the `knex_migrations` table, so on the next run it runs only the new ones.
+
+The API doesn't run the migrations itself. On startup it checks whether a migration is pending, and if one is, it logs its name and stops. Who runs them depends on the mode:
+
+- **In the development mode the `migrate` service runs them** on every start, before the API. So after a `git pull` that brought a new migration, `docker compose up` applies it by itself.
+- **In production you run them by hand before starting the API.** This way you decide when a database with real data changes, and you can make a backup first. The commands are in [Installation](../../02-getting-started/installation.mdx#step-3-start-the-system).
+
+## A new migration
+
+The commands below run in the API's container, as described in [Docker setup](../docker.mdx#the-code-from-your-machine-in-the-development-mode). In the development mode the `apps/core-service/` folder is shared with the container, so the files the commands create show up right in the repo.
+
+A new migration goes through these steps:
+
+1. **Create an empty migration** with `docker compose exec core-service pnpm exec knex migrate:make <name> -x ts`. The name says what change the migration makes, for example `add_bio_to_user`.
+2. **Write an `up` that makes the change and a `down` that undoes it.** Give every constraint and index an explicit name, as described in [Schema and conventions](./Schema.mdx#constraint-and-index-names).
+3. **Run the migration and generate the types again** with `docker compose exec core-service pnpm run db:update`. The command updates `schema.generated.ts` with the tables and columns and `constraints.generated.ts` with the unique and foreign keys.
+4. **Check the types** with `docker compose exec core-service pnpm exec tsc --noEmit`. Code that uses something the migration removed, such as a dropped column, stops compiling.
+5. **Update the diagram** in [Schema and conventions](./Schema.mdx) if the migration changes a table or a column.
+6. **Commit the migration and the generated files together.**
+
+## Commands
+
+The migration scripts are in `apps/core-service/package.json`:
+
+| Command | What it does |
+|---|---|
+| `pnpm run db:update` | Runs the new migrations and generates the types again. |
+| `pnpm run db:migrate` | Runs the new migrations only. |
+| `pnpm run db:types` | Only generates the types again. |
+| `pnpm run db:rollback` | Undoes the last batch of migrations that ran. |
+| `pnpm exec knex migrate:make <name> -x ts` | Creates an empty migration. |
+
+## Undoing a migration
+
+`pnpm run db:rollback` runs the `down` of the migrations from the last run of `db:migrate`. In the development mode `docker compose run` first starts the `migrate` service, which runs the migration again right away. So undo with `--no-deps`:
+
+```sh
+docker compose run --rm --no-deps core-service pnpm run db:rollback
+```
+
+After you undo a migration, fix it or delete its file. Otherwise the next start runs it again.
+
+## A migration without a file
+
+Knex recognizes a migration that has run by its file name. If `knex_migrations` has a name with no file, `db:migrate` stops with the error "The migration directory is corrupt". This happens in two cases:
+
+- **You renamed a migration that has run.** Rename it only together with its row in `knex_migrations`.
+- **You switched to an older branch**, and the database has already run the migrations of the newer one. In the development mode the `migrate` service stops and the API doesn't start. Go back to the newer branch, undo the migrations the older branch doesn't have, and then switch.
+
+The API's check on startup doesn't stop in this case: it looks only for the migrations that are in the folder and that the database hasn't run.

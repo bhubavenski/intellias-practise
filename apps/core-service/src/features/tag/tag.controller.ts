@@ -1,0 +1,46 @@
+import Router from '@koa/router';
+import {
+  parseQuery,
+  searchQuerySchema,
+  type InvalidQuery,
+  type ServiceError,
+} from '@library-community/service-lib';
+import type { Context } from 'koa';
+import { safeTry } from 'neverthrow';
+import type { TagService } from './tag.service.ts';
+
+function sendTagError(ctx: Context, error: TagError) {
+  switch (error.type) {
+    case 'INVALID_QUERY':
+      ctx.status = 400;
+      ctx.body = { code: 'INVALID_QUERY', message: 'Invalid query', issues: error.issues };
+      return;
+    default: {
+      const unhandled: never = error.type;
+      throw new Error('Unhandled tag error', { cause: unhandled });
+    }
+  }
+}
+
+export function createTagRouter(tagService: TagService): Router {
+  const router = new Router();
+
+  router.get('/tags', async (ctx) => {
+    const logicResult = await safeTry(async function* () {
+      const { query, limit } = yield* parseQuery(ctx.query, searchQuerySchema);
+      return await tagService.getTagsBy(query, limit);
+    });
+
+    logicResult.match(
+      (tags) => {
+        ctx.status = 200;
+        ctx.body = { tags };
+      },
+      (error) => sendTagError(ctx, error)
+    );
+  });
+
+  return router;
+}
+
+type TagError = InvalidQuery | ServiceError<Pick<TagService, 'getTagsBy'>>;

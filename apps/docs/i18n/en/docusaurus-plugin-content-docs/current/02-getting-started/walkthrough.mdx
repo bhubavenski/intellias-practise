@@ -1,0 +1,80 @@
+---
+sidebar_position: 2
+title: Walkthrough
+---
+
+# Walkthrough
+
+This page is for you if you want to try Library Community before you develop it or run it on a server. It starts the system in production mode with demo data, gives you the names and passwords of demo readers and takes you through the main pages.
+
+## Step 1. Start the system
+
+You need Docker with Compose v2, the project's code and the three secret files from [Installation](./installation.mdx#step-2-create-the-secrets). Run this command from the project root:
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
+```
+
+The command builds the production images, and `compose.demo.yaml` adds the demo data and fills the forms in with sample data. Before the API starts, the `migrate` service runs the migrations and loads the seeds and the demo data. The first build takes a few minutes, because MinIO is compiled from source.
+
+If another mode of the system is already running on your machine, stop it first, because the demo mode uses the same ports (see [The port is taken](./faq.mdx#the-port-is-taken)).
+
+When the command finishes, open **http://localhost:5173**. Use `localhost`, not `127.0.0.1`, or logging in won't work.
+
+## Step 2. Log in as a demo reader
+
+Without logging in, you can see only the home page. Click **Sign in** at the top right. In the demo mode, the login form already holds the name and password of `ivan`, so you only need to click **Log in**.
+
+Every demo reader logs in with the password `reader123`. These four readers show different parts of the app:
+
+| Name | Password | What you see when you log in with this name |
+|---|---|---|
+| `ivan` | `reader123` | The most active demo reader, with the most reviews and comments. The account follows four readers, so the feed is full. |
+| `maria` | `reader123` | A post published with **Only me**, which other readers don't see. |
+| `elena` | `reader123` | A repost of a post by `ivan`, and book recommendations on algorithms and mathematics from the profile's interests. |
+| `petar` | `reader123` | A profile without posts, with recommendations chosen only by its interests in JavaScript, TypeScript and React. |
+
+The names of the other demo readers are on the **Readers** page. You can also sign up with a new name on the **Sign up** tab.
+
+## Step 3. Read the feed
+
+The **Feed** page shows the posts on two tabs:
+
+- **For you** shows the posts and reposts of the readers you follow.
+- **Trending** shows the posts that readers liked, commented on and reposted the most in the last week.
+
+Open a post to read all of it. On its page, you can like it, repost it with **Repost** and write a comment or a reply to someone else's comment.
+
+## Step 4. Find a book and review it
+
+The **Library** page recommends books from the interests in your profile and shows the catalog's areas, such as frontend and security. **View all** opens the whole catalog, where you search by title or author and filter by area, tags and rating.
+
+Open a book and click **Leave a review**. A review holds an overall score from 1 to 5, scores on five more scales and a text, and only the overall score is required. In the demo mode, the form already holds a sample review, so you can click **Submit** right away.
+
+## Step 5. Write a post
+
+The **Create Post** page opens the editor. In the demo mode, it already holds a sample post, which you can publish right away or change. You can add a short summary, a cover, a book and tags to the post, and format its text with the toolbar above it.
+
+Before you click **Publish**, choose who sees the post: **Everyone**, **Followers** or **Only me**.
+
+## Step 6. Look at the readers and your profile
+
+The **Readers** page shows the readers with their interests and the number of their followers, posts and likes. Open a reader's profile and click **Follow** to see their posts in **For you**.
+
+The avatar at the top right opens your profile, which has three tabs:
+
+- **Posts** shows your posts and reposts.
+- **About** shows your interests and the authors you follow.
+- **Settings** lets you change your bio, your interests and your links to LinkedIn and X, or delete your account.
+
+Your interests decide which books **Library** recommends, so after you change them, you see other books there.
+
+## Step 7. Stop the system
+
+Stop the system with this command:
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml down
+```
+
+The data stays in the demo mode's volumes. At the next start, however, the demo data is loaded again, so the posts, reviews, comments and likes you made as a demo reader are deleted. The readers you signed up yourself and their content stay.

@@ -1,0 +1,36 @@
+packages:
+  - apps/*
+  - packages/*
+
+# The versions that more than one package uses, written once: a package takes one with "catalog:"
+catalog:
+  '@types/node': ^24.4.0
+  '@types/react': ^19.3.0
+  # Counts which lines the tests run. Its version has to be the one of vitest in the lockfile.
+  '@vitest/coverage-v8': 5.1.0
+  bullmq: ^6.7.10
+  ioredis: ^5.11.1
+  knex: ^3.3.0
+  neverthrow: ^8.2.0
+  react: ^19.2.8
+  react-dom: ^19.2.8
+  typescript: ~6.0.3
+  vitest: ^5.0.3
+  zod: ^4.6.5
+
+# pnpm runs a dependency's install script only when it's listed here as true
+allowBuilds:
+  bcrypt: true
+  '@swc/core': true
+  fsevents: true
+  tree-sitter: true
+  tree-sitter-json: true
+  '@tree-sitter-grammars/tree-sitter-yaml': true
+  # Only speeds up msgpackr, which bullmq uses; its JavaScript fallback is enough for the queue's
+  # few jobs
+  msgpackr-extract: false
+  # They only print ads and send usage statistics
+  core-js: false
+  core-js-pure: false
+  '@scarf/scarf': false
+

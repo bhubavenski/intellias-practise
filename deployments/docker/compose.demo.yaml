@@ -1,0 +1,170 @@
+# Demo: added on top of compose.dev.yaml or compose.prod.yaml. It loads the demo data and fills the
+# forms in with sample data, e.g. Log in with a demo reader's name and password, in a database and
+# storage of their own. It uses the same ports as the mode below it, so stop that mode's containers
+# before starting it.
+name: library-community-demo
+
+services:
+  core-service:
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs the pending migrations and loads the seeds, then exits, on every start. Without a target,
+  # it keeps compose.dev.yaml's `development`; under compose.prod.yaml, which has no migrate service,
+  # Docker builds the Dockerfile's last stage, `production`.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: apps/core-service/Dockerfile
+    command: >
+      sh -c "pnpm run db:migrate &&
+           pnpm run db:seed"
+    # The same variables and secrets as core-service: the knex config reads them through the app's
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_private_key
+      - jwt_public_key
+    depends_on:
+      db:
+        condition: service_healthy
+      # It copies the catalog that core-service's database still holds before core-service's
+      # migrations drop the reviews
+      catalog-migrate:
+        condition: service_completed_successfully
+
+  # Loads core-service's demo data, then exits, on every start: the readers, their posts about the
+  # books that catalog-seed copies to core-service, and the conversations
+  demo-seed:
+    build:
+      context: ../..
+      dockerfile: apps/core-service/Dockerfile
+    command: pnpm run db:seed:demo
+    # The same variables and secrets as core-service: the seed runner reads them through the app's
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=postgres
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_private_key
+      - jwt_public_key
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+      # The demo data uploads the posts' covers to it
+      media-service:
+        condition: service_healthy
+
+  media-service:
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+
+  # Creates media-service's database when the server doesn't have it and runs its migrations, then
+  # exits, on every start. As with `migrate`, without a target it keeps compose.dev.yaml's
+  # `development`, and builds `production` under compose.prod.yaml.
+  media-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/media-service/Dockerfile
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=media
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - STORAGE_ENDPOINT=http://storage:9000
+    secrets:
+      - db_password
+      - jwt_public_key
+      - storage_secret_key
+    depends_on:
+      db:
+        condition: service_healthy
+
+  catalog-service:
+    depends_on:
+      catalog-demo-seed:
+        condition: service_completed_successfully
+
+  # As with `migrate`, without a target it keeps compose.dev.yaml's `development`, and builds
+  # `production` under compose.prod.yaml.
+  catalog-migrate:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    command: >
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
+           pnpm run db:import-core-catalog"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+      - CORE_DB_NAME=postgres
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      db:
+        condition: service_healthy
+
+  catalog-seed:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    command: pnpm run db:seed
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+      core-service:
+        condition: service_healthy
+
+  # Loads the demo readers' reviews, after core-service's demo data, which creates the readers
+  catalog-demo-seed:
+    build:
+      context: ../..
+      dockerfile: apps/catalog-service/Dockerfile
+    command: pnpm run db:seed:demo
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=catalog
+      - DB_USERNAME=postgres
+      - APP_PORT=3000
+    secrets:
+      - db_password
+      - jwt_public_key
+    depends_on:
+      demo-seed:
+        condition: service_completed_successfully
+
+  frontend:
+    environment:
+      # Read by the frontend's server when it starts, so the same image runs with it or without it.
+      # The `e2e` service starts a frontend of its own, without it, so the e2e tests see the forms
+      # empty.
+      - PREFILL_FORMS=true

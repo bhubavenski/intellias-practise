@@ -1,0 +1,143 @@
+---
+sidebar_position: 1
+title: Installation
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Installation
+
+This page shows how to start Library Community on your machine. The whole system (the app, the API, the database and the image storage) runs in Docker containers, so you don't need to install Node.js or PostgreSQL.
+
+All commands run from the project root.
+
+## Requirements
+
+- **Docker with Compose v2.** Check with `docker compose version`.
+- **Git**, to get the code.
+- Free ports **3000** and **5173**. The development mode also needs **5433**, **9000**, **9001** and **9227**.
+
+## Step 1. Get the code
+
+```sh
+git clone https://github.com/bhubavenski/intellias-practise
+cd intellias-practise
+```
+
+## Step 2. Create the secrets
+
+The system reads its passwords and keys from files. Create four files in the `deployments/docker/secrets/` folder: two passwords, each a long random string, and an RSA key pair, with which the API signs and checks the sign-in tokens:
+
+```sh
+mkdir -p deployments/docker/secrets
+openssl rand -hex 32 > deployments/docker/secrets/db-password.txt
+openssl rand -hex 32 > deployments/docker/secrets/storage-secret-key.txt
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out deployments/docker/secrets/jwt-private-key.pem
+openssl pkey -in deployments/docker/secrets/jwt-private-key.pem -pubout -out deployments/docker/secrets/jwt-public-key.pem
+```
+
+:::info
+If you don't have `openssl`, write another long random string into each of the two `.txt` files, and create the key pair with Node:
+
+```sh
+node -e "const { generateKeyPairSync } = require('node:crypto'); const fs = require('node:fs'); const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } }); fs.writeFileSync('deployments/docker/secrets/jwt-private-key.pem', keys.privateKey); fs.writeFileSync('deployments/docker/secrets/jwt-public-key.pem', keys.publicKey);"
+```
+
+What each file is for is described in [Configuration](./configuration.mdx).
+:::
+
+## Step 3. Start the system
+
+The system works when it has:
+
+- a built database schema, that is, created tables (the migrations);
+- loaded starting data, such as the catalog of authors and books;
+- running services: the app, the API, the database and the image storage.
+
+The API doesn't run the migrations by itself, and it doesn't start while a migration is pending. That's why the migrations run, and the data is loaded, before it. Choose the mode by what you're doing (see [When each mode is useful](../04-advanced-guides/docker.mdx#when-each-mode-is-useful)):
+
+<Tabs>
+  <TabItem value="dev" label="Development" default>
+
+This mode is for development: the system runs the code from the `apps/core-service/` and `apps/frontend/` folders, and changes show up at once.
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml up --build
+```
+
+On every start, separate services run the migrations and load the starting data: `migrate` before the API starts, `media-migrate` and `catalog-migrate` before their services, and `catalog-seed` loads the books and the authors once the API answers.
+
+  </TabItem>
+  <TabItem value="prod" label="Production">
+
+In this mode the images hold only the compiled code and the dependencies needed to run. The commands come in this order: first the databases and the migrations of `media-service` and `catalog-service`, then the API's migrations and starting data, then the start of the API and `media-service`, since the catalog's starting data and the demo data call them, then the catalog's books and authors, the demo data and finally the start of everything. The commands for migrations and data start the database, the image storage and Redis if they aren't running yet. If you don't want demo data, skip the two commands with `db:seed:demo`.
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d core-service media-service
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed:demo
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d
+```
+
+:::warning
+The production configuration is set up for the `localhost` address. Before you use it on a server, read [Configuration](./configuration.mdx).
+:::
+
+  </TabItem>
+  <TabItem value="demo" label="Demo">
+
+If you want to look around the app or show it to others, add the `compose.demo.yaml` file to the development or the production mode. It loads demo data: sample readers, posts and comments. It also fills the forms in with sample data, for example the login form holds a demo reader's name and password. The demo mode has a database and an image storage of its own, so it doesn't change the other modes' data.
+
+The demo file uses the ports of the mode you add it to. If the system is already running without it, stop it first with `down`; its data stays.
+
+With the development mode:
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.dev.yaml -f deployments/docker/compose.demo.yaml up --build
+```
+
+With the production mode:
+
+```sh
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml -f deployments/docker/compose.demo.yaml up --build -d
+```
+
+In both cases the `migrate` service runs the migrations and loads the starting and the demo data on every start, before the API starts.
+
+  </TabItem>
+</Tabs>
+
+The command for starting data is safe to run again.
+
+:::note
+The first build takes longer because the image storage (MinIO) is compiled from source code.
+:::
+
+## Check
+
+Check that the services are running:
+
+```sh
+docker compose -f deployments/docker/compose.yaml ps
+```
+
+In the demo mode, add `-f deployments/docker/compose.demo.yaml` too, because it runs as a separate project.
+
+Then open **http://localhost:5173**. You should see the Library Community home page.
+
+:::caution
+Open the app through `localhost`, not through `127.0.0.1`. The browser counts them as different addresses, and the requests to the API are refused.
+:::
+
+## Next steps
+
+- [Walkthrough](./walkthrough.mdx): how to try the app as a demo reader.
+- [Starting data](./seeding.mdx): what data is loaded, how to load it again and how to start over.
+- [Configuration](./configuration.mdx): secrets, variables, ports and setup for a server.
+- [Frequently asked questions](./faq.mdx): what to do if something doesn't work.
