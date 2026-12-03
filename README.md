@@ -119,11 +119,22 @@ Without the sign-in or the key, the commands work as before, with the local cach
 
 ### CI
 
-GitHub Actions checks every commit that reaches `main`, with [ci.yaml](.github/workflows/ci.yaml). The commits of the other branches, such as `main-staging`, are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). The workflow's four jobs run side by side:
+GitHub Actions checks every commit that reaches `main` and every pull request into it, with [ci.yaml](.github/workflows/ci.yaml). The work on `main-staging` reaches `main` through a pull request when a stage is done, and until then its commits are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). To check a branch in GitHub before that, run the workflow by hand: `gh workflow run ci.yaml --ref <branch>`.
+
+The workflow's jobs run side by side:
 
 - `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
-- `core-service-test` and `media-service-test` run each service's tests and measure its coverage, with the coverage commands of [Tests](#tests). A service whose tests run less than 70% of its code fails its job.
+- `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
+- `production-images` builds the images of compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
+
+The jobs share the team's Remote Cache with the developers' machines (see [Checks](#checks)), so a task whose inputs a passing run has already seen replays that run's result: the tests of a service that a commit doesn't change take seconds. The cache needs these settings of the repo in GitHub:
+
+- the secret `TURBO_TOKEN`, a token that a member of the team creates in Vercel, under Account Settings → Tokens;
+- the secret `TURBO_REMOTE_CACHE_SIGNATURE_KEY`, the team's key from the developers' machines;
+- the variable `TURBO_TEAMID`, the team's id, which `pnpm exec turbo link` writes to `.turbo/config.json`.
+
+Without them, as in a pull request from a fork, each job uses a cache of its own, which starts empty, and runs every task.
 
 ### Production
 

@@ -1,10 +1,15 @@
-# Checks every commit that reaches main: the checks of `pnpm check`, each service's tests and the
-# end-to-end tests, which run in the same containers as on a developer's machine (see the readme)
+# Checks the commits that reach main and the pull requests into it: the checks of `pnpm check`, each
+# service's tests, the production images and the end-to-end tests, which run in the same containers
+# as on a developer's machine (see the readme)
 name: CI
 
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+  # By hand, on any branch: `gh workflow run ci.yaml --ref <branch>`
+  workflow_dispatch:
 
 # A newer push cancels the run that checks the older one
 concurrency:
@@ -17,6 +22,12 @@ permissions:
 env:
   # The development files, as the readme's .env sets them
   COMPOSE_FILE: deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml
+  # Turborepo's Remote Cache in Vercel (see the readme's Checks): a task whose inputs a run on any
+  # machine has seen replays that run's result. Without them, as in a pull request from a fork,
+  # Turborepo uses the job's own cache only, which starts empty.
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAMID: ${{ vars.TURBO_TEAMID }}
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
 
 jobs:
   check:
@@ -34,7 +45,7 @@ jobs:
         env:
           VITE_API_URL: http://localhost:3000
       # The services measure their coverage in their test jobs
-      - run: pnpm --filter @library-community/frontend run test:coverage
+      - run: pnpm exec turbo run test:coverage --filter=@library-community/frontend
       # pnpm check generates the joined contract, the frontend's SDK and the image client's types
       # again, so a changed file is one that a commit left out
       - name: Check that the generated files are committed
@@ -45,17 +56,34 @@ jobs:
             exit 1
           fi
 
-  core-service-test:
+  # Each service's tests and coverage, in its test container. Turborepo replays the result of a
+  # service whose inputs haven't changed, without building the container.
+  service-test:
+    name: ${{ matrix.service }}-test
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [core-service, media-service, catalog-service]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose run --rm core-service-test pnpm run test:coverage
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run test:container --filter=@library-community/${{ matrix.service }}
 
-  media-service-test:
+  # The images that compose.prod.yaml runs, which hold the compiled code and only the dependencies
+  # it needs
+  production-images:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose run --rm media-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'
+      - run: >
+          docker compose -f deployments/docker/compose.yaml
+          -f deployments/docker/compose.prod.yaml build
 
   e2e:
     runs-on: ubuntu-latest
