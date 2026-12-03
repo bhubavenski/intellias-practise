@@ -125,8 +125,10 @@ The workflow's jobs run side by side:
 
 - `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
-- `production-images` builds the images of compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
+- `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
+
+MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it, `e2e` and `media-service-test`, before Compose starts, and keeps its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.
 
 The jobs share the team's Remote Cache with the developers' machines (see [Checks](#checks)), so a task whose inputs a passing run has already seen replays that run's result: the tests of a service that a commit doesn't change take seconds. The cache needs these settings of the repo in GitHub:
 
