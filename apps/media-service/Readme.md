@@ -62,7 +62,7 @@ The tests sign their access tokens with the test private key, which only this co
 The service starts in the following order:
 
 1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the service with an error that names it.
-2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup.
+2. [start-service.ts](./src/start-service.ts) runs `select 1`, so that a database that can't be reached fails at startup.
 3. It stops when a migration is pending.
 4. It creates the images' bucket in MinIO when it doesn't exist yet. A MinIO that can't be reached stops it too.
 5. It starts the worker that reads its queue of events in Redis, `media-service-events`, and deletes the images of the deleted users ([Image.md](./src/features/image/Image.md#a-deleted-users-images)). A Redis that can't be reached doesn't stop it: the worker connects once Redis is back.

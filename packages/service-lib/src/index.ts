@@ -74,4 +74,16 @@ export { transaction } from './repo/transaction.ts';
 export { rowIdParamSchema, rowIdSchema } from './row-id.ts';
 export { searchQuerySchema } from './search-query.ts';
 export type { ServiceError } from './service-error.ts';
-export { findPendingMigrations } from './startup/pending-migrations.ts';
+export {
+  PORT_IN_USE,
+  type PendingMigrations,
+  type PortInUse,
+} from './startup/startup.errors.ts';
+export {
+  checkDbConnection,
+  checkPendingMigrations,
+  closeServer,
+  listen,
+  type RunningService,
+  type StartupError,
+} from './startup/startup.ts';

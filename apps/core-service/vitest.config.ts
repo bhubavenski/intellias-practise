@@ -18,6 +18,8 @@ export default defineConfig({
         'src/features/image-client/generated/**',
         // Run by hand from the command line
         'src/**/*.script.ts',
+        // Only starts the service, and stops it on a signal: startService() holds the startup
+        'src/app.ts',
       ],
       // A run that covers less than any of these percentages fails
       thresholds: { lines: 70, statements: 70, branches: 70, functions: 70 },

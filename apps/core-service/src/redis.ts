@@ -13,6 +13,7 @@ export const redis = new Redis(CONFIG.REDIS_URL, {
   maxRetriesPerRequest: 1,
 });
 redis.on('error', logConnectionError);
+redis.on('ready', () => logger.info('[redis] connected', { url: CONFIG.REDIS_URL }));
 
 /**
  * ioredis emits `error` on every failed attempt to connect, and keeps trying, and Node stops the

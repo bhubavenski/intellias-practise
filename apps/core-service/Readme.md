@@ -88,7 +88,7 @@ The test database is the `db-test` service, with its data kept in memory, so it 
 ## What happens at startup
 
 1. [config.ts](./src/config.ts) reads the environment variables and the secrets, and checks them. A missing or invalid value stops the app with an error that names it.
-2. [app.ts](./src/app.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
+2. [start-service.ts](./src/start-service.ts) runs `select 1`, so that a database that can't be reached fails at startup and not on the first request.
 3. It starts connecting to Redis, which keeps the rate limits' counts and the queues of the events that the services send each other. A Redis that can't be reached doesn't stop it: it tries again until Redis answers, and meanwhile `/register` and `/signin` answer 500.
 4. Once Redis answers, it starts the [outbox](./src/features/outbox/Outbox.md) relay, which sends the events to the queues of the services that read them every second. Until then the events wait in the outbox.
 5. The API starts listening on `APP_PORT`. If the port is taken, it says so and exits.
