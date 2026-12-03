@@ -30,7 +30,7 @@
     "bullmq": "catalog:",
     "ioredis": "catalog:",
     "jsonwebtoken": "^9.0.3",
-    "knex": "^3.3.0",
+    "knex": "catalog:",
     "koa": "^3.2.1",
     "kysely": "^0.29.6",
     "neverthrow": "catalog:",

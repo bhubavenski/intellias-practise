@@ -28,7 +28,7 @@
     "bullmq": "catalog:",
     "file-type": "^22.2.0",
     "ioredis": "catalog:",
-    "knex": "^3.3.0",
+    "knex": "catalog:",
     "koa": "^3.2.1",
     "kysely": "^0.29.6",
     "multer": "^2.4.0",

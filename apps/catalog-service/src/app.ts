@@ -1,11 +1,14 @@
-import { CATALOG_SERVICE_QUEUE, logger } from '@library-community/service-lib';
+import {
+  CATALOG_SERVICE_QUEUE,
+  findPendingMigrations,
+  logger,
+} from '@library-community/service-lib';
 import { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
-import { findPendingMigrations } from './db/pending-migrations.ts';
 import { createCoreServiceClient } from './features/core-service-client/index.ts';
 import { createUserRepo, createUserService, createUserWorker } from './features/user/index.ts';
 

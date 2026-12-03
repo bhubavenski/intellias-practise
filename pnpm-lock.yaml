@@ -188,6 +188,9 @@ catalogs:
     ioredis:
       specifier: ^5.11.1
       version: 5.11.1
+    knex:
+      specifier: ^3.3.0
+      version: 3.3.0
     neverthrow:
       specifier: ^8.2.0
       version: 8.2.0
@@ -233,7 +236,7 @@ importers:
         specifier: 'catalog:'
         version: 5.11.1(supports-color@5.5.0)
       knex:
-        specifier: ^3.3.0
+        specifier: 'catalog:'
         version: 3.3.0(pg@8.23.1)(supports-color@5.5.0)
       koa:
         specifier: ^3.2.1
@@ -321,7 +324,7 @@ importers:
         specifier: ^9.0.3
         version: 9.0.3
       knex:
-        specifier: ^3.3.0
+        specifier: 'catalog:'
         version: 3.3.0(pg@8.23.1)(supports-color@8.1.1)
       koa:
         specifier: ^3.2.1
@@ -633,7 +636,7 @@ importers:
         specifier: 'catalog:'
         version: 5.11.1(supports-color@8.1.1)
       knex:
-        specifier: ^3.3.0
+        specifier: 'catalog:'
         version: 3.3.0(pg@8.23.1)(supports-color@8.1.1)
       koa:
         specifier: ^3.2.1
@@ -745,6 +748,9 @@ importers:
       jsonwebtoken:
         specifier: ^9.0.3
         version: 9.0.3
+      knex:
+        specifier: 'catalog:'
+        version: 3.3.0(pg@8.23.1)(supports-color@8.1.1)
       koa:
         specifier: ^3.2.1
         version: 3.3.0

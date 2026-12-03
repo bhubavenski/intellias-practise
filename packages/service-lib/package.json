@@ -27,6 +27,7 @@
     "@koa/router": "^15.7.0",
     "ioredis": "catalog:",
     "jsonwebtoken": "^9.0.3",
+    "knex": "catalog:",
     "koa": "^3.2.1",
     "koa-ratelimit": "^6.0.0",
     "kysely": "^0.29.6",

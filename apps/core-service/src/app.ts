@@ -1,11 +1,15 @@
-import { EVENT_QUEUES, logger, type EventQueue } from '@library-community/service-lib';
+import {
+  EVENT_QUEUES,
+  findPendingMigrations,
+  logger,
+  type EventQueue,
+} from '@library-community/service-lib';
 import { Queue } from 'bullmq';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
-import { findPendingMigrations } from './db/pending-migrations.ts';
 import { createOutboxRelay, createOutboxRepo } from './features/outbox/index.ts';
 import { redis } from './redis.ts';
 

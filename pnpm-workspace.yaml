@@ -10,6 +10,7 @@ catalog:
   '@vitest/coverage-v8': 5.1.0
   bullmq: ^6.7.10
   ioredis: ^5.11.1
+  knex: ^3.3.0
   neverthrow: ^8.2.0
   react: ^19.2.8
   react-dom: ^19.2.8

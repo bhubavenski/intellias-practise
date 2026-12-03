@@ -1,10 +1,10 @@
+import { findPendingMigrations } from '@library-community/service-lib';
 import type { Knex } from 'knex';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import knexConfig from '../../../knexfile.ts';
-import { findPendingMigrations } from '../pending-migrations.ts';
 
 let folder: string;
 

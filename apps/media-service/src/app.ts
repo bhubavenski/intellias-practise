@@ -1,11 +1,10 @@
-import { logger, MEDIA_SERVICE_QUEUE } from '@library-community/service-lib';
+import { findPendingMigrations, logger, MEDIA_SERVICE_QUEUE } from '@library-community/service-lib';
 import { Redis } from 'ioredis';
 import { sql } from 'kysely';
 import knexConfig from '../knexfile.ts';
 import { CONFIG } from './config.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
-import { findPendingMigrations } from './db/pending-migrations.ts';
 import { createImageRepo } from './features/image/image.repo.ts';
 import { createImageService } from './features/image/image.service.ts';
 import { createImageWorker } from './features/image/image.worker.ts';

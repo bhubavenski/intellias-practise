@@ -74,3 +74,4 @@ export { transaction } from './repo/transaction.ts';
 export { rowIdParamSchema, rowIdSchema } from './row-id.ts';
 export { searchQuerySchema } from './search-query.ts';
 export type { ServiceError } from './service-error.ts';
+export { findPendingMigrations } from './startup/pending-migrations.ts';
