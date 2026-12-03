@@ -33,6 +33,8 @@ jobs:
       - run: pnpm check
         env:
           VITE_API_URL: http://localhost:3000
+      # The services measure their coverage in their test jobs
+      - run: pnpm --filter @library-community/frontend run test:coverage
       # pnpm check generates the joined contract, the frontend's SDK and the image client's types
       # again, so a changed file is one that a commit left out
       - name: Check that the generated files are committed
@@ -47,13 +49,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose run --rm core-service-test
+      - run: docker compose run --rm core-service-test pnpm run test:coverage
 
   media-service-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose run --rm media-service-test
+      - run: docker compose run --rm media-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'
 
   e2e:
     runs-on: ubuntu-latest

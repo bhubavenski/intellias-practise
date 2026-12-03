@@ -121,8 +121,8 @@ Without the sign-in or the key, the commands work as before, with the local cach
 
 GitHub Actions checks every commit that reaches `main`, with [ci.yaml](.github/workflows/ci.yaml). The commits of the other branches, such as `main-staging`, are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). The workflow's four jobs run side by side:
 
-- `check` runs `pnpm check`, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
-- `core-service-test` and `media-service-test` run each service's tests with the commands of [Tests](#tests).
+- `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
+- `core-service-test` and `media-service-test` run each service's tests and measure its coverage, with the coverage commands of [Tests](#tests). A service whose tests run less than 70% of its code fails its job.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
 ### Production
