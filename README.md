@@ -125,7 +125,7 @@ The workflow's jobs run side by side:
 
 - `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
-- `production-images` builds the images of compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run.
+- `production-images` builds the images of compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
 The jobs share the team's Remote Cache with the developers' machines (see [Checks](#checks)), so a task whose inputs a passing run has already seen replays that run's result: the tests of a service that a commit doesn't change take seconds. The cache needs these settings of the repo in GitHub:

@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Built from the repo root, which holds the workspace's one lockfile
 FROM node:24-alpine AS base
 WORKDIR /repo
@@ -15,11 +16,16 @@ FROM base AS dependencies
 COPY --from=pruned /repo/out/json/ ./
 RUN pnpm install --frozen-lockfile
 
+# Turborepo builds the frontend, and takes the build from the team's Remote Cache when an earlier
+# build of this image had the same sources and VITE_API_URL, as the services' build stage does.
+# --only leaves out api:generate, whose files are committed.
 FROM dependencies AS build
 ARG VITE_API_URL
 COPY --from=pruned /repo/out/full/ ./
-WORKDIR /repo/apps/frontend
-RUN pnpm run build
+RUN --mount=type=secret,id=turbo_token,env=TURBO_TOKEN \
+    --mount=type=secret,id=turbo_teamid,env=TURBO_TEAMID \
+    --mount=type=secret,id=turbo_signature_key,env=TURBO_REMOTE_CACHE_SIGNATURE_KEY \
+    pnpm exec turbo run build --only --filter=@library-community/frontend
 
 # The dev server: compose.dev.yaml mounts apps/frontend/ over /repo/apps/frontend, and Vite picks up
 # the changes
