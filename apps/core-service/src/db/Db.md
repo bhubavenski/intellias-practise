@@ -21,7 +21,7 @@
 | [generated/schema.generated.ts](./generated/schema.generated.ts) | by kysely-codegen | `DB`: every table and the types of its columns. |
 | [generated/constraints.generated.ts](./generated/constraints.generated.ts) | by [generate-constraints.script.ts](./scripts/generate-constraints.script.ts) | Every unique and foreign key, by name. |
 | [scripts/](./scripts/) | no | The constraint catalog's generator and the seed runner. |
-| [constraint-catalog.ts](./constraint-catalog.ts) | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
+| [constraint-catalog.ts](../../../../packages/service-lib/src/repo/constraint-catalog.ts), in `service-lib` | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
 | [constraints.ts](./constraints.ts) | no | `constraints`: the catalog, checked against `DB`. `CoreRepoTypes`: the database and the catalog, which type the repo layer. |
 | [migrations/](./migrations/) | no | The schema, one knex migration per change. |
 | [seeds/](./seeds/) | no | The data that the app needs in the tables: the tags offered before users add their own. |
