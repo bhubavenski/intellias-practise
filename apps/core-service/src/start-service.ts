@@ -15,7 +15,7 @@ import knexConfig from '../knexfile.ts';
 import { createApp } from './create-app.ts';
 import { db } from './db/db.ts';
 import { createOutboxRelay, createOutboxRepo } from './features/outbox/index.ts';
-import { redis } from './redis.ts';
+import { isLoggedConnectionError, redis } from './redis.ts';
 
 /** How long the outbox relay waits after a round before it looks for new events. */
 const OUTBOX_RELAY_INTERVAL_MS = 1_000;
@@ -81,7 +81,10 @@ function startOutboxRelay() {
   const eventQueues = Object.fromEntries(
     EVENT_QUEUES.map((name) => {
       const queue = new Queue(name, { connection: redis });
-      queue.on('error', (error) => logger.error('[outbox] a queue failed', { queue: name, error }));
+      queue.on('error', (error) => {
+        if (isLoggedConnectionError(error)) return;
+        logger.error('[outbox] a queue failed', { queue: name, error });
+      });
       return [name, queue];
     })
   ) as Record<EventQueue, Queue>;
