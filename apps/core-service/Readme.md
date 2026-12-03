@@ -59,7 +59,7 @@ The scripts run in core-service's container: `docker compose exec core-service p
 | `pnpm run db:seed:demo` | Adds made-up readers, posts and comments, so that the app has something to show. It needs catalog-service's seeds first, for the copies of the books and the authors. It can run again. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
-| `pnpm run test:container` | Runs on the host, not in a container: builds the `core-service-test` image and runs the tests in it, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
+| `pnpm run test:container` | Runs on the host, not in a container: builds the `core-service-test` image and runs the tests in it, measuring their coverage, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
 
 ## Migrations and generated types
 

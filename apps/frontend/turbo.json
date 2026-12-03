@@ -20,6 +20,9 @@
     },
     "test:unit": {
       "dependsOn": ["api:generate"]
+    },
+    "test:coverage": {
+      "dependsOn": ["api:generate"]
     }
   }
 }

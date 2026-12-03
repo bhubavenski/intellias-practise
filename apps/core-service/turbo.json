@@ -19,8 +19,11 @@
       "dependsOn": ["api:generate"]
     },
     // The config the tests load reads the secrets from /run/secrets, which only the core-service-test
-    // container has, so the tests run there
+    // container has, so the tests and their coverage run there
     "test:unit": {
+      "extends": false
+    },
+    "test:coverage": {
       "extends": false
     }
   }

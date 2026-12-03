@@ -67,9 +67,9 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 
 | Command | What it runs |
 |---|---|
-| `docker compose run --rm core-service-test` | core-service's unit and integration tests, against a test database and a Redis of their own (see [Tests](apps/core-service/Readme.md#tests)). |
-| `docker compose run --rm media-service-test` | media-service's unit and integration tests, against a database of their own in the same test database server, and a MinIO and a Redis of their own (see [Tests](apps/media-service/Readme.md#tests)). |
-| `docker compose run --rm catalog-service-test` | catalog-service's unit and integration tests, against a database of their own in the same test database server, and a Redis of their own (see [Tests](apps/catalog-service/Readme.md#tests)). |
+| `docker compose run --rm core-service-test` | core-service's unit and integration tests and their coverage, against a test database and a Redis of their own (see [Tests](apps/core-service/Readme.md#tests)). |
+| `docker compose run --rm media-service-test` | media-service's unit and integration tests and their coverage, against a database of their own in the same test database server, and a MinIO and a Redis of their own (see [Tests](apps/media-service/Readme.md#tests)). |
+| `docker compose run --rm catalog-service-test` | catalog-service's unit and integration tests and their coverage, against a database of their own in the same test database server, and a Redis of their own (see [Tests](apps/catalog-service/Readme.md#tests)). |
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 
@@ -77,13 +77,13 @@ The tests' secrets are committed in [deployments/docker/test-secrets/](deploymen
 
 `pnpm test:containers`, on the host, runs the three services' tests one after another, through Turborepo (see [Checks](#checks)). It runs a service's tests only when the service, `packages/service-lib/` or the test containers' setup (the Compose files and the test secrets) changed since a run that passed, and replays that run's output otherwise. It builds a service's image again before its tests, so that a changed package or Dockerfile is in it. `pnpm test:containers --force` runs them all.
 
-An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code and the scripts that are run by hand don't count. Each app measures its coverage with its own command:
+An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code, the scripts that are run by hand and each service's `app.ts`, which only starts the service and stops it on a signal, don't count. The services' test containers run `test:coverage`, and each app measures this code:
 
 | Command | What it measures |
 |---|---|
-| `docker compose run --rm core-service-test pnpm run test:coverage` | core-service's code, and service-lib's apart from its object storage: core-service's tests run service-lib's repo helpers and its tokens. |
-| `docker compose run --rm media-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'` | media-service's code and service-lib's object storage, which media-service's tests run. |
-| `docker compose run --rm catalog-service-test sh -c 'pnpm run db:create && pnpm run test:coverage'` | catalog-service's code. |
+| `docker compose run --rm core-service-test` | core-service's code, and service-lib's apart from its object storage: core-service's tests run service-lib's repo helpers, its tokens and its startup checks. |
+| `docker compose run --rm media-service-test` | media-service's code and service-lib's object storage, which media-service's tests run. |
+| `docker compose run --rm catalog-service-test` | catalog-service's code. |
 | `docker compose run --rm --no-deps frontend pnpm run test:coverage` | The frontend's code. |
 
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:

@@ -45,7 +45,7 @@ The scripts run in the service's container: `docker compose exec media-service p
 | `pnpm run db:import-core-images` | Copies into the `media` database the images that `core-service` stored before media-service took the uploads over, so that media-service serves them too. Run it once in an environment created before then, with `CORE_DB_NAME` naming `core-service`'s database: `docker compose run --rm -e CORE_DB_NAME=postgres media-migrate pnpm run db:import-core-images`. Running it again changes nothing. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
-| `pnpm run test:container` | Runs on the host, not in a container: builds the `media-service-test` image and runs the tests in it, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
+| `pnpm run test:container` | Runs on the host, not in a container: builds the `media-service-test` image and runs the tests in it, measuring their coverage, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |
 
 ## Tests
 

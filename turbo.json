@@ -16,6 +16,9 @@
     "lint": {},
     "check:cycles": {},
     "test:unit": {},
+    // The tests, measuring how much of the code they run; the services' run in their containers,
+    // with test:container
+    "test:coverage": {},
     "api:generate": {},
     // A service's tests in their container of compose.dev.yaml, against the tests' database, MinIO
     // and Redis. They run again only when the service, service-lib or the containers' setup change.

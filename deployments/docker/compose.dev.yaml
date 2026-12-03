@@ -221,15 +221,15 @@ services:
       # script.
       - ../../packages/openapi/openapi.yaml:/repo/packages/openapi/openapi.yaml:ro
 
-  # core-service's tests: `docker compose run --rm core-service-test`, or one project of them, e.g.
-  # `docker compose run --rm core-service-test pnpm run test:unit`
+  # core-service's tests and their coverage: `docker compose run --rm core-service-test`, or one
+  # project of them, e.g. `docker compose run --rm core-service-test pnpm run test:unit`
   core-service-test:
     build:
       context: ../..
       dockerfile: apps/core-service/Dockerfile
       target: development
     profiles: [test]
-    command: pnpm test
+    command: pnpm run test:coverage
     environment:
       - DB_HOST=db-test
       - DB_PORT=5432
@@ -256,8 +256,8 @@ services:
       redis-test:
         condition: service_healthy
 
-  # media-service's tests: `docker compose run --rm media-service-test`. They create the database
-  # media_test in db-test first.
+  # media-service's tests and their coverage: `docker compose run --rm media-service-test`. They
+  # create the database media_test in db-test first.
   media-service-test:
     build:
       context: ../..
@@ -266,7 +266,7 @@ services:
     profiles: [test]
     command: >
       sh -c "pnpm run db:create &&
-           pnpm test"
+           pnpm run test:coverage"
     environment:
       - DB_HOST=db-test
       - DB_PORT=5432
@@ -298,8 +298,8 @@ services:
       redis-test:
         condition: service_healthy
 
-  # catalog-service's tests: `docker compose run --rm catalog-service-test`. They create the
-  # database catalog_test in db-test first.
+  # catalog-service's tests and their coverage: `docker compose run --rm catalog-service-test`.
+  # They create the database catalog_test in db-test first.
   catalog-service-test:
     build:
       context: ../..
@@ -308,7 +308,7 @@ services:
     profiles: [test]
     command: >
       sh -c "pnpm run db:create &&
-           pnpm test"
+           pnpm run test:coverage"
     environment:
       - DB_HOST=db-test
       - DB_PORT=5432
