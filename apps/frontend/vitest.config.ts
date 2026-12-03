@@ -7,6 +7,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['app/tests/setup-dom.ts'],
+    // pnpm check runs the tests next to the builds, which on CI's runners of 2 cores slow a test
+    // that types into the editor past Vitest's default of 5 s
+    testTimeout: 15_000,
     // The Playwright tests run with `pnpm run test:e2e`.
     exclude: [...configDefaults.exclude, 'e2e/**'],
     coverage: {
