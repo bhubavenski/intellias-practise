@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.21.0",
   "scripts": {
-    "check": "turbo run build typecheck lint check:cycles test:unit api:generate",
+    "check": "turbo run build typecheck lint check:cycles test:unit test:coverage api:generate",
     "test:containers": "turbo run test:container --concurrency=1",
     "lint:fix": "pnpm --recursive run lint:fix"
   },

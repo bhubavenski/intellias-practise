@@ -45,8 +45,6 @@ jobs:
       - run: pnpm check
         env:
           VITE_API_URL: http://localhost:3000
-      # The services measure their coverage in their test jobs
-      - run: pnpm exec turbo run test:coverage --filter=@library-community/frontend
       # pnpm check generates the joined contract, the frontend's SDK and the image client's types
       # again, so a changed file is one that a commit left out
       - name: Check that the generated files are committed

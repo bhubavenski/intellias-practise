@@ -95,7 +95,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Checks
 
-`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests with their coverage and the SDK's generation. The frontend's build needs the API's address:
 
 ```sh
 VITE_API_URL=http://localhost:3000 pnpm check
@@ -123,7 +123,7 @@ GitHub Actions checks every commit that reaches `main` and every pull request in
 
 The workflow's jobs run side by side:
 
-- `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
+- `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
 - `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.

@@ -18,8 +18,9 @@
     "typecheck": {
       "dependsOn": ["api:generate"]
     },
+    // pnpm check runs the tests once, with their coverage
     "test:unit": {
-      "dependsOn": ["api:generate"]
+      "extends": false
     },
     "test:coverage": {
       "dependsOn": ["api:generate"]
