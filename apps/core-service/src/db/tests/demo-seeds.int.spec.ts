@@ -146,6 +146,12 @@ const COMMENT_COUNT = DEMO_COMMENTS.reduce(
 const COVER_COUNT = DEMO_POSTS.filter((post) => post.cover !== null).length;
 
 describe('the demo seeds', () => {
+  test("stops the posts' seed with an error when the readers' seed hasn't run", async () => {
+    await expect(seedPosts(db, coverStore)).rejects.toThrow(
+      'Could not find the demo readers: run the readers seed before it first'
+    );
+  });
+
   // Each test runs all the demo seeds, and some run them twice
   describe('after the tags and the copies of the authors and the books', { timeout: 15_000 }, () => {
     beforeEach(async () => {

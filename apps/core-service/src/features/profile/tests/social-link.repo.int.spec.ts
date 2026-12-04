@@ -53,6 +53,17 @@ describe('replaceForUser', () => {
     });
   });
 
+  test('deletes every link when both are null', async () => {
+    await socialLinkRepo.replaceForUser(userId, links);
+
+    await socialLinkRepo.replaceForUser(userId, { linkedin: null, x: null });
+
+    expect((await socialLinkRepo.findByUser(userId))._unsafeUnwrap()).toEqual({
+      linkedin: null,
+      x: null,
+    });
+  });
+
   test('returns USER_NOT_FOUND for a user that does not exist', async () => {
     const result = await socialLinkRepo.replaceForUser(userId + 1, links);
 

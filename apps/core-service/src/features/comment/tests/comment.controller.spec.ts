@@ -195,3 +195,49 @@ describe('PUT and DELETE /comments/:id/like', () => {
     expect(commentService.unlikeComment).toHaveBeenCalledExactlyOnceWith(501, ivanId);
   });
 });
+
+describe("an id that isn't a number", () => {
+  test.each([
+    {
+      route: 'POST /posts/abc/comments',
+      code: 'POST_NOT_FOUND',
+      send: () => asIvan(request(app).post('/posts/abc/comments')).send({ text: 'Agreed' }),
+    },
+    {
+      route: 'DELETE /comments/abc',
+      code: 'COMMENT_NOT_FOUND',
+      send: () => asIvan(request(app).delete('/comments/abc')),
+    },
+    {
+      route: 'GET /comments/abc/replies',
+      code: 'COMMENT_NOT_FOUND',
+      send: () => asIvan(request(app).get('/comments/abc/replies')),
+    },
+    {
+      route: 'PUT /comments/abc/like',
+      code: 'COMMENT_NOT_FOUND',
+      send: () => asIvan(request(app).put('/comments/abc/like')),
+    },
+    {
+      route: 'DELETE /comments/abc/like',
+      code: 'COMMENT_NOT_FOUND',
+      send: () => asIvan(request(app).delete('/comments/abc/like')),
+    },
+  ])('$route answers 404 $code without calling the service', async ({ send, code }) => {
+    const response = await send();
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe(code);
+    for (const method of Object.values(commentService)) expect(method).not.toHaveBeenCalled();
+  });
+});
+
+describe('a page query', () => {
+  test('GET /posts/:id/comments answers 400 INVALID_QUERY for a limit over 50, without reading', async () => {
+    const response = await asIvan(request(app).get('/posts/101/comments')).query({ limit: '51' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.code).toBe('INVALID_QUERY');
+    expect(commentService.getCommentsBy).not.toHaveBeenCalled();
+  });
+});

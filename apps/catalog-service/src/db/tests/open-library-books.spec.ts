@@ -56,6 +56,14 @@ describe('searchPageSchema', () => {
 });
 
 describe('collectBooks', () => {
+  test('keeps no year and no cover for a work that Open Library gives neither for', () => {
+    const work: SearchWork = { key: 'OL1W', title: 'Pandas', author_name: [], readinglog_count: 10 };
+
+    const [book] = collectBooks([{ topic: python, works: [work] }], options);
+
+    expect(book).toMatchObject({ firstPublishYear: null, coverId: null });
+  });
+
   test('keeps a work that two topics found once, with the tags of both', () => {
     const books = collectBooks(
       [

@@ -548,3 +548,44 @@ describe('GET /feed/trending', () => {
     expect(postService.getTrendingFeedBy).not.toHaveBeenCalled();
   });
 });
+
+describe("an id that isn't a number", () => {
+  test.each([
+    {
+      route: 'PATCH /posts/abc',
+      code: 'POST_NOT_FOUND',
+      send: () => asIvan(request(app).patch('/posts/abc')).send({ title: 'Clean Code' }),
+    },
+    {
+      route: 'DELETE /posts/abc',
+      code: 'POST_NOT_FOUND',
+      send: () => asIvan(request(app).delete('/posts/abc')),
+    },
+    {
+      route: 'PUT /posts/abc/like',
+      code: 'POST_NOT_FOUND',
+      send: () => asIvan(request(app).put('/posts/abc/like')),
+    },
+    {
+      route: 'DELETE /posts/abc/like',
+      code: 'POST_NOT_FOUND',
+      send: () => asIvan(request(app).delete('/posts/abc/like')),
+    },
+    {
+      route: 'GET /users/abc/posts',
+      code: 'USER_NOT_FOUND',
+      send: () => asIvan(request(app).get('/users/abc/posts')),
+    },
+    {
+      route: 'GET /users/abc/posts/counts',
+      code: 'USER_NOT_FOUND',
+      send: () => asIvan(request(app).get('/users/abc/posts/counts')),
+    },
+  ])('$route answers 404 $code without calling the service', async ({ send, code }) => {
+    const response = await send();
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe(code);
+    for (const method of Object.values(postService)) expect(method).not.toHaveBeenCalled();
+  });
+});

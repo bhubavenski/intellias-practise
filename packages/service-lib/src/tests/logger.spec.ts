@@ -1,5 +1,25 @@
-import { describe, expect, test } from 'vitest';
+import winston from 'winston';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { logFormat } from '../logger.ts';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/** What the logger of a fresh import of logger.ts prints to the console for an entry. */
+async function consoleLineWith(logFormatName: string): Promise<string> {
+  vi.stubEnv('LOG_FORMAT', logFormatName);
+  vi.resetModules();
+  const fresh = await import('../logger.ts');
+  const console = fresh.logger.transports.find(
+    (transport) => transport instanceof winston.transports.Console
+  );
+  const entry = fresh.logFormat.transform({ level: 'info', message: 'started', port: 3000 });
+  if (typeof entry === 'boolean') throw new Error('The format dropped the entry');
+  const printed = console?.format ? console.format.transform(entry) : entry;
+  if (typeof printed === 'boolean') throw new Error('The console dropped the entry');
+  return printed[Symbol.for('message')] as string;
+}
 
 /** The JSON line that winston writes for an entry. */
 function formatLine(entry: Record<string, unknown>): Record<string, unknown> {
@@ -39,5 +59,19 @@ describe('logFormat', () => {
       path: '/me',
       timestamp: expect.any(String),
     });
+  });
+});
+
+describe('the console', () => {
+  test('prints each entry as one JSON line by default', async () => {
+    const line = await consoleLineWith('json');
+
+    expect(line).not.toContain('\n');
+  });
+
+  test('prints each entry indented over several lines with LOG_FORMAT=pretty', async () => {
+    const line = await consoleLineWith('pretty');
+
+    expect(line.split('\n').length).toBeGreaterThan(1);
   });
 });

@@ -14,6 +14,12 @@ test('adds every tag of the seed, and keeps one row each when run again', async 
   expect(await tagNames()).toEqual(TAG_NAMES);
 });
 
+test('adds no tag for an empty list of names', async () => {
+  await insertTags(db, []);
+
+  expect(await tagNames()).toEqual([]);
+});
+
 test('keeps the spelling of a tag that a user added before the seed', async () => {
   await insertTags(db, ['software ENGINEERING']);
 

@@ -71,6 +71,13 @@ test('copies no user for a user.changed of a user without a review', async () =>
   expect(await findUserCopies()).toEqual([]);
 });
 
+test("fails an event of a type it doesn't read, such as one that a newer core-service sends", async () => {
+  const job = await eventQueue.add('user.renamed', { userId: 7 }, { jobId: 'outbox-1' });
+
+  await vi.waitFor(async () => expect(await job.getState()).toBe('failed'), { timeout: 5_000 });
+  expect((await eventQueue.getJob('outbox-1'))?.failedReason).toBe('Unhandled event');
+});
+
 test("deletes a deleted user's copy and reviews, and keeps another user's", async () => {
   await insertUserCopy({ id: 7, name: 'ivan', avatar: null });
   await insertUserCopy({ id: 8, name: 'maria', avatar: null });

@@ -68,6 +68,17 @@ describe('createGlobalLogger', () => {
     });
   });
 
+  test("logs a client error's answer without a code when its body's code isn't a string", async () => {
+    const route: Middleware = (ctx) => {
+      ctx.status = 400;
+      ctx.body = { code: 400, message: 'Bad request' };
+    };
+
+    await request(appWith(route)).post('/register');
+
+    expect(entryOf('Answered POST /register with 400')?.context.code).toBeUndefined();
+  });
+
   test('logs the 500 that the exception handler answers a thrown error with, at error', async () => {
     const route: Middleware = () => {
       throw new Error('connection lost');

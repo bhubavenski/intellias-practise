@@ -214,6 +214,31 @@ describe('reviews', () => {
     expect(response.body.code).toBe('INVALID_ACCESS_TOKEN');
   });
 
+  test.each([
+    { route: 'GET /books/OL1A/reviews', send: () => get('/books/OL1A/reviews') },
+    {
+      route: 'PUT /books/OL1A/review',
+      send: () =>
+        request(app)
+          .put('/books/OL1A/review')
+          .set('Authorization', `Bearer ${accessToken}`)
+          .send({ scores: { overall: 5 } }),
+    },
+    {
+      route: 'DELETE /books/OL1A/review',
+      send: () =>
+        request(app).delete('/books/OL1A/review').set('Authorization', `Bearer ${accessToken}`),
+    },
+  ])("$route answers 404 BOOK_NOT_FOUND for a key that isn't a work's", async ({ send }) => {
+    const response = await send();
+
+    expect(response.status).toBe(404);
+    expect(response.body.code).toBe('BOOK_NOT_FOUND');
+    expect(bookService.getReviewsBy).not.toHaveBeenCalled();
+    expect(bookService.saveReview).not.toHaveBeenCalled();
+    expect(bookService.deleteReview).not.toHaveBeenCalled();
+  });
+
   test("deletes the signed-in user's review with 204", async () => {
     const response = await request(app)
       .delete('/books/OL17618370W/review')

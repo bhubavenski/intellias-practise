@@ -332,6 +332,19 @@ describe('createPost, reposting', () => {
     expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
   });
 
+  test('returns NOT_REPOSTABLE for a repost whose original was deleted, which emptied its repostOfId', async () => {
+    const repost = makePostForPermissionCheck({ isRepost: true, repostOfId: null });
+    deps.postRepo.findPostForPermissionCheck.mockImplementation(async () => ok(repost));
+
+    const result = await postService.createPost(
+      mariaId,
+      idempotencyKey,
+      makeNewPost({ repostOfId: 91 })
+    );
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'NOT_REPOSTABLE' });
+  });
+
   test.each([
     { original: undefined, what: 'whose original is gone' },
     {

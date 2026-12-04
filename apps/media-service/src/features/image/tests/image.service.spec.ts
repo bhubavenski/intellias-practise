@@ -193,6 +193,16 @@ describe('getImageFileBy', () => {
     expect(result._unsafeUnwrap()).toMatchObject({ contentType: 'image/webp' });
   });
 
+  test('returns IMAGE_NOT_FOUND for an image that has a row but whose file is gone', async () => {
+    imageRepo.findById.mockImplementation(async () =>
+      ok({ id: 'a-deleted-file', ownerId, width: 40, height: 30, sizeBytes: 100 })
+    );
+
+    const result = await imageService.getImageFileBy('a-deleted-file');
+
+    expect(result._unsafeUnwrapErr()).toEqual({ type: 'IMAGE_NOT_FOUND' });
+  });
+
   test('returns IMAGE_NOT_FOUND for a file whose row is gone, without reading it', async () => {
     const uploaded = await imageService.uploadImage(ownerId, await makeImageFile(40, 30));
     imageRepo.findById.mockImplementation(async () => ok(undefined));

@@ -45,6 +45,13 @@ describe('listen', () => {
 });
 
 describe('closeServer', () => {
+  test("rejects for a server that isn't listening, such as one closed before", async () => {
+    const server = (await listen(createHelloApp(), 0))._unsafeUnwrap();
+    await closeServer(server);
+
+    await expect(closeServer(server)).rejects.toMatchObject({ code: 'ERR_SERVER_NOT_RUNNING' });
+  });
+
   test('releases the port, for another server to listen on', async () => {
     const server = (await listen(createHelloApp(), 0))._unsafeUnwrap();
     const port = (server.address() as AddressInfo).port;

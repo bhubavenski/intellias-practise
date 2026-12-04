@@ -77,7 +77,7 @@ The tests' secrets are committed in [deployments/docker/test-secrets/](deploymen
 
 `pnpm test:containers`, on the host, runs the three services' tests one after another, through Turborepo (see [Checks](#checks)). It runs a service's tests only when the service, `packages/service-lib/` or the test containers' setup (the Compose files and the test secrets) changed since a run that passed, and replays that run's output otherwise. It builds a service's image again before its tests, so that a changed package or Dockerfile is in it. `pnpm test:containers --force` runs them all.
 
-An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code, the scripts that are run by hand and each service's `app.ts`, which only starts the service and stops it on a signal, don't count. The services' test containers run `test:coverage`, and each app measures this code:
+An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than a minimum share of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go): 90% for each service, and 70%, the program's minimum, for the frontend. It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code, the scripts that are run by hand and each service's `app.ts`, which only starts the service and stops it on a signal, don't count. The services' test containers run `test:coverage`, and each app measures this code:
 
 | Command | What it measures |
 |---|---|
@@ -124,7 +124,7 @@ GitHub Actions checks every commit that reaches `main` and every pull request in
 The workflow's jobs run side by side:
 
 - `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
-- `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
+- `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 90% of its code fails its job.
 - `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 

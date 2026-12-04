@@ -171,7 +171,7 @@ The test services are in the `test` profile of `compose.dev.yaml`, so `docker co
 - `pnpm test:containers`, run on your machine, runs the three services' tests one after another through Turborepo. A service's tests run only when the service, `packages/service-lib/` or the test containers' setup changed since the last run that passed; otherwise Turborepo shows that run's saved output. Turborepo also keeps the results in the team's shared cache in Vercel, so a test run on one machine doesn't run again on another.
 - `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
 
-The services' test containers also measure how much of the code the tests run. When the tests run less than 70% of the code, the run fails.
+The services' test containers also measure how much of the code the tests run. When the tests run less than 90% of the service's code, the run fails.
 
 GitHub Actions runs the same checks on every push to `main` and on every pull request into it, in `.github/workflows/ci.yaml`. The services' tests run through Turborepo and the shared cache, so the tests of a service that a commit doesn't change take seconds. The workflow also builds the production images. To check another branch in GitHub, run the workflow by hand with `gh workflow run ci.yaml --ref <branch>`.
 
