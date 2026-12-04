@@ -18,8 +18,9 @@ export default defineConfig({
         // Only starts the service, and stops it on a signal: startService() holds the startup
         'src/app.ts',
       ],
-      // A run that covers less than any of these percentages fails
-      thresholds: { lines: 70, statements: 70, branches: 70, functions: 70 },
+      // A run that covers less than any of these percentages fails: the services keep 90%, over the
+      // program's minimum of 70%
+      thresholds: { lines: 90, statements: 90, branches: 90, functions: 90 },
     },
     env: {
       DOCS_ORIGIN: 'http://localhost:3001',

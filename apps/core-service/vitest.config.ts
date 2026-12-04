@@ -21,8 +21,9 @@ export default defineConfig({
         // Only starts the service, and stops it on a signal: startService() holds the startup
         'src/app.ts',
       ],
-      // A run that covers less than any of these percentages fails
-      thresholds: { lines: 70, statements: 70, branches: 70, functions: 70 },
+      // A run that covers less than any of these percentages fails: the services keep 90%, over the
+      // program's minimum of 70%
+      thresholds: { lines: 90, statements: 90, branches: 90, functions: 90 },
     },
     env: {
       // Far above what the tests send; the rate limit's own tests give createApp a small one.
@@ -34,7 +35,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.spec.ts'],
+          // service-lib's own tests too, since its coverage counts here
+          include: ['src/**/*.spec.ts', '../../packages/service-lib/src/**/*.spec.ts'],
           exclude: [...configDefaults.exclude, 'src/**/*.int.spec.ts'],
         },
       },

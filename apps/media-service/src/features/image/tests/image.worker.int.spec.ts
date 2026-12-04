@@ -79,6 +79,13 @@ test('finishes the same event when it comes again, and deletes nothing else', as
   expect((await imageRepo.findIdsByOwner(8))._unsafeUnwrap()).toEqual([othersImageId]);
 });
 
+test("fails an event of a type it doesn't read, such as one that a newer core-service sends", async () => {
+  const job = await eventQueue.add('user.renamed', { userId: 7 }, { jobId: 'outbox-1' });
+
+  await vi.waitFor(async () => expect(await job.getState()).toBe('failed'), { timeout: 5_000 });
+  expect((await eventQueue.getJob('outbox-1'))?.failedReason).toBe('Unhandled event');
+});
+
 test('tries the event again when a file cannot be deleted, and deletes the images then', async () => {
   const imageId = await storeImage(7);
   vi.spyOn(objectStorage, 'delete').mockRejectedValueOnce(new Error('MinIO is down'));

@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises';
-import { beforeEach, expect, test } from 'vitest';
+import { errAsync } from 'neverthrow';
+import { beforeEach, expect, test, vi } from 'vitest';
 import {
   createFakeCoreServiceClient,
   type FakeCoreServiceClient,
 } from '../../../test/fake-core-service-client.ts';
+import {
+  CORE_SERVICE_UNAVAILABLE,
+} from '../../features/core-service-client/core-service-client.errors.ts';
 import { db } from '../db.ts';
 import type { SeedBook } from '../scripts/open-library-books.ts';
 import { upsertBooks } from '../seeds/books.ts';
@@ -69,6 +73,26 @@ test("gives a book core-service's tag that a user wrote differently, keeping the
   await upsertBooks(db, coreServiceClient, [makeSeedBook({ tagNames: ['Domain-driven design'] })]);
 
   expect(await tagNamesOf('OL1W')).toEqual(['domain-driven DESIGN']);
+});
+
+test("stops with an error when core-service doesn't answer for the books' tags", async () => {
+  vi.spyOn(coreServiceClient, 'findOrCreateTags').mockReturnValue(
+    errAsync(CORE_SERVICE_UNAVAILABLE)
+  );
+
+  await expect(
+    upsertBooks(db, coreServiceClient, [makeSeedBook({ tagNames: ['Java'] })])
+  ).rejects.toThrow("Could not find the books' tags: core-service does not answer");
+});
+
+test("stops with an error when core-service doesn't answer for the copies of the books", async () => {
+  vi.spyOn(coreServiceClient, 'saveBookCopies').mockReturnValue(
+    errAsync(CORE_SERVICE_UNAVAILABLE)
+  );
+
+  await expect(upsertBooks(db, coreServiceClient, [makeSeedBook({})])).rejects.toThrow(
+    "Could not save the books in core-service's copy: core-service does not answer"
+  );
 });
 
 test("saves the books in core-service's copy with the catalog's ids", async () => {

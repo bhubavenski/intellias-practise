@@ -5,9 +5,11 @@ import {
   type RunningService,
 } from '@library-community/service-lib';
 import Koa from 'koa';
+import { sql } from 'kysely';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterEach, describe, expect, test } from 'vitest';
+import { db } from '../db/db.ts';
 import { startService } from '../start-service.ts';
 
 let runningService: RunningService | undefined;
@@ -44,6 +46,28 @@ describe('startService', () => {
 
     expect(result._unsafeUnwrapErr()).toEqual(PORT_IN_USE);
   });
+
+  test('returns PENDING_MIGRATIONS for a migration that the database has not run', async () => {
+    const latest = await sql<KnexMigration>`
+      select * from knex_migrations order by id desc limit 1
+    `.execute(db);
+    const migration = latest.rows[0]!;
+    await sql`delete from knex_migrations where id = ${migration.id}`.execute(db);
+
+    try {
+      const result = await startService(0);
+
+      expect(result._unsafeUnwrapErr()).toEqual({
+        type: 'PENDING_MIGRATIONS',
+        pending: [migration.name],
+      });
+    } finally {
+      await sql`
+        insert into knex_migrations (id, name, batch, migration_time)
+        values (${migration.id}, ${migration.name}, ${migration.batch}, ${migration.migration_time})
+      `.execute(db);
+    }
+  });
 });
 
 describe('stop', () => {
@@ -59,3 +83,6 @@ describe('stop', () => {
     await closeServer(reopened._unsafeUnwrap());
   });
 });
+
+/** A row of the table where knex keeps the migrations that it has run. */
+type KnexMigration = { id: number; name: string; batch: number; migration_time: Date };

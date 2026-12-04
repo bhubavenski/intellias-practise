@@ -40,8 +40,9 @@ export async function importCoreImages(
       .insertInto('image')
       .values({ ...image, sizeBytes: file.size })
       .onConflict((conflict) => conflict.column('id').doNothing())
-      .executeTakeFirst();
-    summary.createdCount += Number(inserted.numInsertedOrUpdatedRows ?? 0n);
+      .returning('id')
+      .execute();
+    summary.createdCount += inserted.length;
   }
 
   return summary;

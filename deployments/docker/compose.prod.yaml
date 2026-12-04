@@ -8,18 +8,24 @@ services:
     image: library-community-core-service:prod
     build:
       target: production
+      # Turborepo's Remote Cache for the build stage, from the variables below
+      secrets: [turbo_token, turbo_teamid, turbo_signature_key]
     restart: unless-stopped
 
   media-service:
     image: library-community-media-service:prod
     build:
       target: production
+      # Turborepo's Remote Cache for the build stage, from the variables below
+      secrets: [turbo_token, turbo_teamid, turbo_signature_key]
     restart: unless-stopped
 
   catalog-service:
     image: library-community-catalog-service:prod
     build:
       target: production
+      # Turborepo's Remote Cache for the build stage, from the variables below
+      secrets: [turbo_token, turbo_teamid, turbo_signature_key]
     restart: unless-stopped
 
   redis:
@@ -35,6 +41,8 @@ services:
     image: library-community-frontend:prod
     build:
       target: production
+      # Turborepo's Remote Cache for the build stage, from the variables below
+      secrets: [turbo_token, turbo_teamid, turbo_signature_key]
       args:
         # The API's address, as the browser reaches it. The build inlines it into the bundle, so
         # changing it needs a new image.
@@ -43,3 +51,14 @@ services:
       # The port react-router-serve listens on
       - PORT=5173
     restart: unless-stopped
+
+# The team's Remote Cache, which lets an image's build stage take the compiled code from an earlier
+# build of the image with the same sources (see the readme's Checks). CI sets the variables; on a
+# machine without them, the build compiles the code itself.
+secrets:
+  turbo_token:
+    environment: TURBO_TOKEN
+  turbo_teamid:
+    environment: TURBO_TEAMID
+  turbo_signature_key:
+    environment: TURBO_REMOTE_CACHE_SIGNATURE_KEY

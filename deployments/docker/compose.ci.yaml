@@ -1,0 +1,11 @@
+# CI only, on top of compose.dev.yaml: the storages run the MinIO image that the workflow builds
+# before Compose, with its layers in GitHub Actions' cache, instead of compiling MinIO's source,
+# which takes minutes, on every run
+services:
+  storage:
+    image: library-community-minio:ci
+    build: !reset null
+
+  storage-test:
+    image: library-community-minio:ci
+    build: !reset null

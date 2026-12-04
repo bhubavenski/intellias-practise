@@ -28,6 +28,15 @@ describe('globalExceptionHandler', () => {
     expect(response.body).toEqual({ code: 'NOT_FOUND', message: 'Post not found' });
   });
 
+  test('gives a client error whose status Node has no text for the code CLIENT_ERROR', async () => {
+    const response = await request(appWith((ctx) => ctx.throw(499, 'Client closed request'))).get(
+      '/'
+    );
+
+    expect(response.status).toBe(499);
+    expect(response.body).toEqual({ code: 'CLIENT_ERROR', message: 'Client closed request' });
+  });
+
   test("answers a body over the parser's limit with 413 and a code built from the status", async () => {
     const app = new Koa();
     app.use(globalExceptionHandler);

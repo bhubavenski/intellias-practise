@@ -11,5 +11,8 @@ nodes:
   - containerPort: 31112
     hostPort: 31112
     listenAddress: "127.0.0.1"
-# - role: worker
-# - role: worker
+# Още два node-а, така че копията на всяка услуга да вървят на различни машини. Портовете се
+# отварят само на първия: Service от тип NodePort приема заявки на всеки node и ги праща към
+# копие на който и да е node.
+- role: worker
+- role: worker

@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises';
-import { beforeEach, expect, test } from 'vitest';
+import { errAsync } from 'neverthrow';
+import { beforeEach, expect, test, vi } from 'vitest';
 import {
   createFakeCoreServiceClient,
   type FakeCoreServiceClient,
 } from '../../../test/fake-core-service-client.ts';
+import {
+  CORE_SERVICE_UNAVAILABLE,
+} from '../../features/core-service-client/core-service-client.errors.ts';
 import { db } from '../db.ts';
 import type { SeedAuthor } from '../scripts/open-library-authors.ts';
 import { upsertAuthors } from '../seeds/authors.ts';
@@ -46,6 +50,20 @@ test('updates an author whose key is in the catalog, and adds the new ones', asy
     { openLibraryKey: 'OL1A', name: 'Robert C. Martin', topWork: 'Clean Code' },
     { openLibraryKey: 'OL2A', name: 'Kent Beck', topWork: 'Extreme programming explained' },
   ]);
+});
+
+test("stops with an error when core-service doesn't answer for the copies of the authors", async () => {
+  vi.spyOn(coreServiceClient, 'saveAuthorCopies').mockReturnValue(
+    errAsync(CORE_SERVICE_UNAVAILABLE)
+  );
+
+  await expect(
+    upsertAuthors(db, coreServiceClient, [
+      { openLibraryKey: 'OL1A', name: 'Robert C. Martin', topWork: 'Clean Code' },
+    ])
+  ).rejects.toThrow(
+    "Could not save the authors in core-service's copy: core-service does not answer"
+  );
 });
 
 test("saves the authors in core-service's copy with the catalog's ids", async () => {

@@ -77,6 +77,12 @@ describe('create, then findComments', () => {
 });
 
 describe('findComments', () => {
+  test('finds no comment for an empty list of ids', async () => {
+    await comment(mariaId, 'The chapter on names is the best one.');
+
+    expect(await findComments({ viewerId: ivanId, ids: [] })).toEqual([]);
+  });
+
   test("returns the author's avatar", async () => {
     const portrait = await insertImageRow(mariaId);
     await db

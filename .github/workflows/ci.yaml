@@ -20,8 +20,9 @@ permissions:
   contents: read
 
 env:
-  # The development files, as the readme's .env sets them
-  COMPOSE_FILE: deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml
+  # The development files, as the readme's .env sets them, and compose.ci.yaml, which runs the
+  # MinIO image that the jobs build first
+  COMPOSE_FILE: deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml:deployments/docker/compose.ci.yaml
   # Turborepo's Remote Cache in Vercel (see the readme's Checks): a task whose inputs a run on any
   # machine has seen replays that run's result. Without them, as in a pull request from a fork,
   # Turborepo uses the job's own cache only, which starts empty.
@@ -44,8 +45,6 @@ jobs:
       - run: pnpm check
         env:
           VITE_API_URL: http://localhost:3000
-      # The services measure their coverage in their test jobs
-      - run: pnpm exec turbo run test:coverage --filter=@library-community/frontend
       # pnpm check generates the joined contract, the frontend's SDK and the image client's types
       # again, so a changed file is one that a commit left out
       - name: Check that the generated files are committed
@@ -73,10 +72,27 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The MinIO image that compose.ci.yaml runs, for media-service's tests. Its layers stay in
+      # GitHub Actions' cache, so it compiles MinIO's source only when its Dockerfile changes.
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+        if: matrix.service == 'media-service'
+        with:
+          # Compose keeps the default builder
+          use: false
+      - uses: docker/build-push-action@v7
+        if: matrix.service == 'media-service'
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: deployments/docker/minio
+          tags: library-community-minio:ci
+          load: true
+          cache-from: type=gha,scope=minio
+          cache-to: type=gha,scope=minio,mode=max
       - run: pnpm exec turbo run test:container --filter=@library-community/${{ matrix.service }}
 
-  # The images that compose.prod.yaml runs, which hold the compiled code and only the dependencies
-  # it needs
+  # The images of our code that compose.prod.yaml runs, which hold the compiled code and only the
+  # dependencies it needs. The e2e job builds the MinIO image.
   production-images:
     runs-on: ubuntu-latest
     steps:
@@ -84,11 +100,27 @@ jobs:
       - run: >
           docker compose -f deployments/docker/compose.yaml
           -f deployments/docker/compose.prod.yaml build
+          core-service media-service catalog-service frontend
 
   e2e:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The MinIO image that compose.ci.yaml runs. Its layers stay in GitHub Actions' cache, so it
+      # compiles MinIO's source only when its Dockerfile changes.
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+        with:
+          # Compose keeps the default builder
+          use: false
+      - uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: deployments/docker/minio
+          tags: library-community-minio:ci
+          load: true
+          cache-from: type=gha,scope=minio
+          cache-to: type=gha,scope=minio,mode=max
       # As the readme creates them. The containers keep no data after the run.
       - name: Create the secrets
         run: |

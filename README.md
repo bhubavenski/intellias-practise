@@ -77,7 +77,7 @@ The tests' secrets are committed in [deployments/docker/test-secrets/](deploymen
 
 `pnpm test:containers`, on the host, runs the three services' tests one after another, through Turborepo (see [Checks](#checks)). It runs a service's tests only when the service, `packages/service-lib/` or the test containers' setup (the Compose files and the test secrets) changed since a run that passed, and replays that run's output otherwise. It builds a service's image again before its tests, so that a changed package or Dockerfile is in it. `pnpm test:containers --force` runs them all.
 
-An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than 70%, the project's minimum, of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go). It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code, the scripts that are run by hand and each service's `app.ts`, which only starts the service and stops it on a signal, don't count. The services' test containers run `test:coverage`, and each app measures this code:
+An app's `test:coverage` script runs its tests and measures how much of its code they run, with Vitest's `@vitest/coverage-v8`. It fails when the tests run less than a minimum share of the code's lines, statements, functions or branches (the ways that each `if` or `?:` can go): 90% for each service, and 70%, the program's minimum, for the frontend. It writes a report to the app's `coverage/` folder, which git ignores, and `coverage/index.html` shows each file's lines that no test runs. Generated code, the scripts that are run by hand and each service's `app.ts`, which only starts the service and stops it on a signal, don't count. The services' test containers run `test:coverage`, and each app measures this code:
 
 | Command | What it measures |
 |---|---|
@@ -95,7 +95,7 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 
 ### Checks
 
-`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests and the SDK's generation. The frontend's build needs the API's address:
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests with their coverage and the SDK's generation. The frontend's build needs the API's address:
 
 ```sh
 VITE_API_URL=http://localhost:3000 pnpm check
@@ -123,10 +123,12 @@ GitHub Actions checks every commit that reaches `main` and every pull request in
 
 The workflow's jobs run side by side:
 
-- `check` runs `pnpm check` and measures the frontend's coverage, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
-- `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 70% of its code fails its job.
-- `production-images` builds the images of compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run.
+- `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
+- `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 90% of its code fails its job.
+- `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
+
+MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it, `e2e` and `media-service-test`, before Compose starts, and keeps its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.
 
 The jobs share the team's Remote Cache with the developers' machines (see [Checks](#checks)), so a task whose inputs a passing run has already seen replays that run's result: the tests of a service that a commit doesn't change take seconds. The cache needs these settings of the repo in GitHub:
 
@@ -161,13 +163,18 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 ### Kubernetes
 
-The demo in production runs in a kind cluster, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
+The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
 
 1. Create the cluster, which maps the two ports to the host:
    ```sh
    kind create cluster --config deployments/kube/kind-config.yaml
    ```
-2. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
+2. Install metrics-server, which measures how much CPU each Pod uses, so that the services can add copies under load. In kind it has to accept the nodes' self-signed certificates:
+   ```sh
+   kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+   kubectl patch deployment metrics-server -n kube-system --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+   ```
+3. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
    ```sh
    docker build -f apps/core-service/Dockerfile --target production -t library-community-core-service:prod .
    docker build -f apps/media-service/Dockerfile --target production -t library-community-media-service:prod .
@@ -176,16 +183,26 @@ The demo in production runs in a kind cluster, from the manifests in [deployment
    docker build -t library-community-storage:dev deployments/docker/minio
    kind load docker-image library-community-core-service:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
    ```
-3. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
+4. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
    ```sh
    kubectl create configmap gateway-template --from-file=default.conf.template=deployments/gateway/default.conf.template
    ```
-4. Apply the manifests:
+5. Apply the manifests:
    ```sh
    kubectl apply -f deployments/kube/config.prod.yaml
    ```
 
-The Pods run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the Pods are ready, core-service's first, since catalog-service's seed sends core-service the books' tags and copies: `kubectl exec core-service -- pnpm run db:seed`, then `kubectl exec catalog-service -- pnpm run db:seed`. Then sign up to try the app. The Pods aren't Deployments, so a new image needs its Pod deleted and the manifests applied again, e.g. `kubectl delete pod core-service`.
+The parts that keep no data, the three services, the gateway and the frontend, run two copies each, on different nodes, so a copy or a node that fails doesn't stop the app. The three services also add copies, up to four, when their copies' average CPU use passes 70% of what each copy requests, and remove them once they haven't been needed for five minutes: `kubectl get hpa` shows the use and the copies. The database, MinIO and Redis keep their data on disk and run one copy each, so the app stops while one of them is down. A Job runs each service's migrations once, and the service's copies wait for them before they start.
+
+The Jobs run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the copies are ready, core-service's first, since catalog-service's seed sends core-service the books' tags and copies: `kubectl exec deploy/core-service -- pnpm run db:seed`, then `kubectl exec deploy/catalog-service -- pnpm run db:seed`. Then sign up to try the app.
+
+A finished Job doesn't run again, so after loading new images, delete the Jobs, apply the manifests again and replace the copies:
+
+```sh
+kubectl delete job core-migrate media-migrate catalog-migrate
+kubectl apply -f deployments/kube/config.prod.yaml
+kubectl rollout restart deployment core-service media-service catalog-service frontend
+```
 
 ### The API contract
 

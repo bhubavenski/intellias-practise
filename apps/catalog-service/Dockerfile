@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Built from the repo root, which holds the workspace's one lockfile
 FROM node:24-alpine AS base
 WORKDIR /repo
@@ -26,14 +27,22 @@ WORKDIR /repo/apps/catalog-service
 EXPOSE 3000
 CMD ["pnpm", "run", "dev"]
 
-# The service and the packages it imports, in the order they depend on each other
+# Turborepo compiles service-lib, then the service, which imports service-lib's compiled files.
+# With the secrets that compose.prod.yaml passes, it takes the compiled code from the team's
+# Remote Cache when an earlier build of this image, on any machine, compiled the same sources;
+# without them, it compiles the code here. --only leaves out api:generate, whose files are
+# committed and whose contracts this image doesn't have.
 FROM development AS build
-RUN pnpm --filter "@library-community/catalog-service..." run build
+RUN --mount=type=secret,id=turbo_token,env=TURBO_TOKEN \
+    --mount=type=secret,id=turbo_teamid,env=TURBO_TEAMID \
+    --mount=type=secret,id=turbo_signature_key,env=TURBO_REMOTE_CACHE_SIGNATURE_KEY \
+    pnpm exec turbo run build --only --filter=@library-community/service-lib && \
+    pnpm exec turbo run build --only --filter=@library-community/catalog-service
 
 # The service's files and only the packages it needs to run, with no links into the workspace
 FROM dependencies AS production-dependencies
 COPY --from=pruned /repo/out/full/ ./
-RUN pnpm --filter @library-community/service-lib run build
+COPY --from=build /repo/packages/service-lib/dist ./packages/service-lib/dist
 RUN pnpm --filter @library-community/catalog-service deploy --prod /prod/catalog-service
 
 # The TypeScript sources stay next to dist/: the knex CLI runs the migrations and the seed runner the

@@ -90,6 +90,20 @@ describe('run with empty errorHandlers', () => {
     await expect(reading).rejects.toThrow('user.readThroughHelper failed [QUERY_ERROR]');
   });
 
+  test("labels a failure unknown, and warns, when the caller can't be named, as an arrow function", async () => {
+    const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    const { run } = createRepoHelpers('user');
+    const [readAnonymously] = [
+      () => run(() => Promise.reject(pgError('42601')), { errorHandlers: {} }),
+    ];
+
+    await expect(readAnonymously()).rejects.toThrow('user.unknown failed [QUERY_ERROR]');
+    expect(loggerWarn).toHaveBeenCalledWith(
+      expect.stringContaining('A failed query on user has no label'),
+      expect.anything()
+    );
+  });
+
   test('labels the failure with debugLabel when it is given', async () => {
     await expect(testRepo.findLabeled(() => Promise.reject(pgError('42601')))).rejects.toThrow(
       'user.byLabel failed'
@@ -136,6 +150,16 @@ describe('run with errorHandlers', () => {
     await expect(saving).rejects.toThrow('user.save failed [DUPLICATE_KEY]');
   });
 
+  test('throws a STILL_REFERENCED that has no handler, naming the table that points to the row', async () => {
+    const reading = testRepo.findSomething(() =>
+      Promise.reject(pgError('23503', 'content_author_fkey'))
+    );
+
+    await expect(reading).rejects.toThrow(
+      'user.findSomething failed [STILL_REFERENCED by content]'
+    );
+  });
+
   test("throws a violation of another table's key that doesn't point to the table", async () => {
     const saving = testRepo.save(() => Promise.reject(pgError('23503', 'comment_content_fkey')));
 
@@ -167,6 +191,20 @@ describe('slow queries', () => {
       expect.objectContaining({
         context: expect.objectContaining({ query: 'user.findSomething', ms: 60_000 }),
       })
+    );
+  });
+
+  test("names a slow query unknown when the caller can't be named, as an arrow function", async () => {
+    const loggerWarn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+    vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValueOnce(60_000);
+    const { run } = createRepoHelpers('user');
+    const [readAnonymously] = [() => run(async () => 42, { errorHandlers: {} })];
+
+    await readAnonymously();
+
+    expect(loggerWarn).toHaveBeenCalledWith(
+      'Slow query',
+      expect.objectContaining({ context: expect.objectContaining({ query: 'user.unknown' }) })
     );
   });
 

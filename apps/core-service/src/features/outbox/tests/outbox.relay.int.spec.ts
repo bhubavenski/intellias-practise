@@ -150,3 +150,27 @@ test('sends the events of every round once started, and starts no round once sto
 
   expect(await findUnsentEventIds()).toEqual([lateEventId]);
 });
+
+test('finishes the round that runs when stopped during it, and starts no other', async () => {
+  await addUserDeletedEvent(7);
+
+  outboxRelay.start(20);
+  await outboxRelay.stop();
+  const lateEventId = await addUserDeletedEvent(8);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(await findUnsentEventIds()).toEqual([lateEventId]);
+});
+
+test('fails the round, and keeps the event unsent, for a type that no service reads', async () => {
+  const row = await db
+    .insertInto('outbox_event')
+    .values({ type: 'user.renamed', payload: JSON.stringify({ userId: 7 }) })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  await expect(outboxRelay.relayUnsentEvents()).rejects.toThrow(
+    'No queue reads the events of type "user.renamed"'
+  );
+  expect(await findUnsentEventIds()).toEqual([row.id]);
+});
