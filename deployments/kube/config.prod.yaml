@@ -1,56 +1,128 @@
+# Частите без състояние (core-service, media-service, catalog-service, gateway и frontend) са
+# Deployment-и с поне две копия, разпределени по различни node-ове, така че едно паднало копие или
+# node не спира приложението. Трите API услуги имат и HorizontalPodAutoscaler, който добавя копия
+# при натоварване. Базата, хранилището и Redis са по едно копие, защото пазят данните си на диск.
+#
+# Всяка API услуга има:
+# - ConfigMap с променливите на средата, общ за Job-а с миграциите и за Deployment-а;
+# - Job, който изпълнява миграциите веднъж, вместо всяко копие да ги изпълнява при старт;
+# - Deployment, чиито копия чакат миграциите, преди да стартират;
+# - Service, HorizontalPodAutoscaler и PodDisruptionBudget.
 apiVersion: v1
-kind: Pod
+kind: ConfigMap
+metadata:
+  name: core-service-env
+data:
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_NAME: postgres
+  DB_USERNAME: postgres
+  APP_PORT: '3000'
+  REDIS_URL: redis://redis:6379
+  # Адресът, на който kind показва frontend-а на хоста
+  CORS_ORIGIN: http://localhost:31112
+---
+# Изпълнява миграциите на core-service. Job-ът не се пуска отново от `kubectl apply`, когато вече е
+# минал: за нов образ го изтрийте първо (вижте README-то).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: core-migrate
+spec:
+  template:
+    spec:
+      # Без токена на Kubernetes в /run/secrets: тайните се монтират там само за четене и токенът
+      # няма къде да се монтира. Подовете не говорят с Kubernetes, така че токен не им трябва.
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: postgres:18
+          command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+      containers:
+        - name: migrate
+          image: library-community-core-service:prod
+          imagePullPolicy: Never
+          command: ['pnpm', 'run', 'db:migrate']
+          envFrom:
+            - configMapRef: { name: core-service-env }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_private_key, path: jwt_private_key }
+              - { key: jwt_public_key, path: jwt_public_key }
+---
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: core-service
-  labels:
-    app: core-service
 spec:
-  # Без токена на Kubernetes в /run/secrets: тайните се монтират там само за четене и токенът няма
-  # къде да се монтира. Подът не говори с Kubernetes, така че токен не му трябва.
-  automountServiceAccountToken: false
-  initContainers:
-    - name: wait-for-db
-      image: postgres:18
-      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
-    - name: migrate
-      image: library-community-core-service:prod
-      imagePullPolicy: Never
-      command: ['pnpm', 'run', 'db:migrate']
-      env: &core-env # същите env като на контейнера core-service
-        - { name: DB_HOST, value: 'db' }
-        - { name: DB_PORT, value: '5432' }
-        - { name: DB_NAME, value: 'postgres' }
-        - { name: DB_USERNAME, value: 'postgres' }
-        - { name: APP_PORT, value: '3000' }
-        - { name: REDIS_URL, value: 'redis://redis:6379' }
-        # Адресът, на който kind показва frontend-а на хоста
-        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
-      volumeMounts: &secrets-mount
-        - { name: secrets, mountPath: /run/secrets, readOnly: true }
-  containers:
-    - name: core-service
-      image: library-community-core-service:prod
-      imagePullPolicy: Never
-      ports:
-        - containerPort: 3000
-      readinessProbe:
-        httpGet:
-          path: /health
-          port: 3000
-        periodSeconds: 10
-        timeoutSeconds: 3
-        failureThreshold: 3
-      env: *core-env
-      volumeMounts: *secrets-mount
-  volumes:
-    # Без ключа на MinIO: картинките ги пази media-service
-    - name: secrets
-      secret:
-        secretName: library-community-secrets
-        items:
-          - { key: db_password, path: db_password }
-          - { key: jwt_private_key, path: jwt_private_key }
-          - { key: jwt_public_key, path: jwt_public_key }
+  # Без replicas: броя на копията го държи HorizontalPodAutoscaler-ът, а replicas тук би го връщал
+  # на същото число при всеки `kubectl apply`.
+  selector:
+    matchLabels: { app: core-service }
+  template:
+    metadata:
+      labels: { app: core-service }
+    spec:
+      automountServiceAccountToken: false
+      # Слага копията на различни node-ове, докато има свободни
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: core-service }
+      initContainers:
+        # Чака, докато Job-ът core-migrate изпълни всички миграции на образа. Без това услугата спира
+        # при старт, щом има неизпълнена миграция, и Kubernetes я рестартира с все по-дълго чакане.
+        - name: wait-for-migrations
+          image: library-community-core-service:prod
+          imagePullPolicy: Never
+          command:
+            - sh
+            - -c
+            - until pnpm exec knex migrate:list 2>/dev/null | grep -q 'No Pending Migration files Found'; do sleep 2; done
+          envFrom:
+            - configMapRef: { name: core-service-env }
+          volumeMounts: &core-secrets-mount
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      containers:
+        - name: core-service
+          image: library-community-core-service:prod
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          # requests е делът от процесора и паметта, който Kubernetes пази за копието; спрямо
+          # requests.cpu HorizontalPodAutoscaler-ът смята натоварването. Копие, което мине
+          # limits.memory, се рестартира.
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: '1', memory: 512Mi }
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          envFrom:
+            - configMapRef: { name: core-service-env }
+          volumeMounts: *core-secrets-mount
+      volumes:
+        # Без ключа на MinIO: картинките ги пази media-service
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_private_key, path: jwt_private_key }
+              - { key: jwt_public_key, path: jwt_public_key }
 ---
 apiVersion: v1
 kind: Service
@@ -61,6 +133,34 @@ spec:
     app: core-service
   ports:
     - port: 3000
+---
+# Добавя копие, когато средното натоварване на процесора на копията мине 70% от requests.cpu, до
+# четири копия. Маха излишните, след като пет минути не са трябвали. Натоварването идва от
+# metrics-server (вижте README-то).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: core-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: core-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+# При планирано изваждане на копие, например `kubectl drain` на node, Kubernetes чака, докато
+# остане поне едно готово копие.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: core-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: core-service }
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -176,59 +276,113 @@ spec:
 ---
 # Качва, обработва и сервира картинките. Има своя база, `media`, в същия PostgreSQL сървър.
 apiVersion: v1
-kind: Pod
+kind: ConfigMap
+metadata:
+  name: media-service-env
+data:
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_NAME: media
+  DB_USERNAME: postgres
+  APP_PORT: '3000'
+  STORAGE_ENDPOINT: http://storage:9000
+  # Опашката на събитията, от която услугата научава кои читатели core-service е изтрил
+  REDIS_URL: redis://redis:6379
+  CORS_ORIGIN: http://localhost:31112
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: media-migrate
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: postgres:18
+          command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+      containers:
+        # Създава базата, ако я няма, и изпълнява миграциите ѝ
+        - name: migrate
+          image: library-community-media-service:prod
+          imagePullPolicy: Never
+          command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+          envFrom:
+            - configMapRef: { name: media-service-env }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_public_key, path: jwt_public_key }
+              - { key: storage_secret_key, path: storage_secret_key }
+---
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: media-service
-  labels:
-    app: media-service
 spec:
-  automountServiceAccountToken: false
-  initContainers:
-    - name: wait-for-db
-      image: postgres:18
-      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
-    # Създава базата, ако я няма, и изпълнява миграциите ѝ
-    - name: migrate
-      image: library-community-media-service:prod
-      imagePullPolicy: Never
-      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
-      env: &media-env
-        - { name: DB_HOST, value: 'db' }
-        - { name: DB_PORT, value: '5432' }
-        - { name: DB_NAME, value: 'media' }
-        - { name: DB_USERNAME, value: 'postgres' }
-        - { name: APP_PORT, value: '3000' }
-        - { name: STORAGE_ENDPOINT, value: 'http://storage:9000' }
-        # Опашката на събитията, от която услугата научава кои читатели core-service е изтрил
-        - { name: REDIS_URL, value: 'redis://redis:6379' }
-        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
-      volumeMounts: &media-secrets-mount
-        - { name: secrets, mountPath: /run/secrets, readOnly: true }
-  containers:
-    - name: media-service
-      image: library-community-media-service:prod
-      imagePullPolicy: Never
-      ports:
-        - containerPort: 3000
-      readinessProbe:
-        httpGet:
-          path: /health
-          port: 3000
-        periodSeconds: 10
-        timeoutSeconds: 3
-        failureThreshold: 3
-      env: *media-env
-      volumeMounts: *media-secrets-mount
-  volumes:
-    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
-    # издава нови
-    - name: secrets
-      secret:
-        secretName: library-community-secrets
-        items:
-          - { key: db_password, path: db_password }
-          - { key: jwt_public_key, path: jwt_public_key }
-          - { key: storage_secret_key, path: storage_secret_key }
+  selector:
+    matchLabels: { app: media-service }
+  template:
+    metadata:
+      labels: { app: media-service }
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: media-service }
+      initContainers:
+        - name: wait-for-migrations
+          image: library-community-media-service:prod
+          imagePullPolicy: Never
+          command:
+            - sh
+            - -c
+            - until pnpm exec knex migrate:list 2>/dev/null | grep -q 'No Pending Migration files Found'; do sleep 2; done
+          envFrom:
+            - configMapRef: { name: media-service-env }
+          volumeMounts: &media-secrets-mount
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      containers:
+        - name: media-service
+          image: library-community-media-service:prod
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          # Повече памет от другите услуги: sharp разпакова в паметта качената картинка, която като
+          # файл е до 5 MB, а разпакована заема многократно повече
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: '1', memory: 768Mi }
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          envFrom:
+            - configMapRef: { name: media-service-env }
+          volumeMounts: *media-secrets-mount
+      volumes:
+        # Само публичният ключ на токените: услугата проверява токените на core-service, но не може
+        # да издава нови
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_public_key, path: jwt_public_key }
+              - { key: storage_secret_key, path: storage_secret_key }
 ---
 apiVersion: v1
 kind: Service
@@ -240,59 +394,133 @@ spec:
   ports:
     - port: 3000
 ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: media-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: media-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: media-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: media-service }
+---
 apiVersion: v1
-kind: Pod
+kind: ConfigMap
+metadata:
+  name: catalog-service-env
+data:
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_NAME: catalog
+  DB_USERNAME: postgres
+  APP_PORT: '3000'
+  # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и кои
+  # core-service е изтрил
+  REDIS_URL: redis://redis:6379
+  CORS_ORIGIN: http://localhost:31112
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: catalog-migrate
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-db
+          image: postgres:18
+          command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
+      containers:
+        # Създава базата, ако я няма, и изпълнява миграциите ѝ
+        - name: migrate
+          image: library-community-catalog-service:prod
+          imagePullPolicy: Never
+          command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
+          envFrom:
+            - configMapRef: { name: catalog-service-env }
+          volumeMounts:
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_public_key, path: jwt_public_key }
+---
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: catalog-service
-  labels:
-    app: catalog-service
 spec:
-  automountServiceAccountToken: false
-  initContainers:
-    - name: wait-for-db
-      image: postgres:18
-      command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
-    # Създава базата, ако я няма, и изпълнява миграциите ѝ
-    - name: migrate
-      image: library-community-catalog-service:prod
-      imagePullPolicy: Never
-      command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
-      env: &catalog-env
-        - { name: DB_HOST, value: 'db' }
-        - { name: DB_PORT, value: '5432' }
-        - { name: DB_NAME, value: 'catalog' }
-        - { name: DB_USERNAME, value: 'postgres' }
-        - { name: APP_PORT, value: '3000' }
-        # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и
-        # кои core-service е изтрил
-        - { name: REDIS_URL, value: 'redis://redis:6379' }
-        - { name: CORS_ORIGIN, value: 'http://localhost:31112' }
-      volumeMounts: &catalog-secrets-mount
-        - { name: secrets, mountPath: /run/secrets, readOnly: true }
-  containers:
-    - name: catalog-service
-      image: library-community-catalog-service:prod
-      imagePullPolicy: Never
-      ports:
-        - containerPort: 3000
-      readinessProbe:
-        httpGet:
-          path: /health
-          port: 3000
-        periodSeconds: 10
-        timeoutSeconds: 3
-        failureThreshold: 3
-      env: *catalog-env
-      volumeMounts: *catalog-secrets-mount
-  volumes:
-    # Само публичният ключ на токените: услугата проверява токените на core-service, но не може да
-    # издава нови
-    - name: secrets
-      secret:
-        secretName: library-community-secrets
-        items:
-          - { key: db_password, path: db_password }
-          - { key: jwt_public_key, path: jwt_public_key }
+  selector:
+    matchLabels: { app: catalog-service }
+  template:
+    metadata:
+      labels: { app: catalog-service }
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: catalog-service }
+      initContainers:
+        - name: wait-for-migrations
+          image: library-community-catalog-service:prod
+          imagePullPolicy: Never
+          command:
+            - sh
+            - -c
+            - until pnpm exec knex migrate:list 2>/dev/null | grep -q 'No Pending Migration files Found'; do sleep 2; done
+          envFrom:
+            - configMapRef: { name: catalog-service-env }
+          volumeMounts: &catalog-secrets-mount
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      containers:
+        - name: catalog-service
+          image: library-community-catalog-service:prod
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 3000
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: '1', memory: 512Mi }
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          envFrom:
+            - configMapRef: { name: catalog-service-env }
+          volumeMounts: *catalog-secrets-mount
+      volumes:
+        # Само публичният ключ на токените: услугата проверява токените на core-service, но не може
+        # да издава нови
+        - name: secrets
+          secret:
+            secretName: library-community-secrets
+            items:
+              - { key: db_password, path: db_password }
+              - { key: jwt_public_key, path: jwt_public_key }
 ---
 apiVersion: v1
 kind: Service
@@ -303,6 +531,29 @@ spec:
     app: catalog-service
   ports:
     - port: 3000
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: catalog-service
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: catalog-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: catalog-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: catalog-service }
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -356,33 +607,48 @@ spec:
 ---
 # Единственият адрес на API-то: nginx праща всяка заявка към услугата, която отговаря на пътя ѝ.
 # Шаблонът е същият като в Compose и идва от ConfigMap-а gateway-template (вижте README-то).
-apiVersion: v1
-kind: Pod
+# Две постоянни копия: nginx почти не натоварва процесора, така че няма HorizontalPodAutoscaler.
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: gateway
-  labels:
-    app: gateway
 spec:
-  automountServiceAccountToken: false
-  containers:
-    - name: gateway
-      image: nginx:1.29-alpine
-      env:
-        - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: 'true' }
-        # Пълните имена: resolver-ът на nginx не допълва кратките имена като `core-service`
-        - { name: CORE_SERVICE_HOST, value: 'core-service.default.svc.cluster.local' }
-        - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
-        - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
-      ports:
-        - containerPort: 3000
-      volumeMounts:
-        - { name: templates, mountPath: /etc/nginx/templates, readOnly: true }
-  volumes:
-    - name: templates
-      configMap:
-        name: gateway-template
+  replicas: 2
+  selector:
+    matchLabels: { app: gateway }
+  template:
+    metadata:
+      labels: { app: gateway }
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: gateway }
+      containers:
+        - name: gateway
+          image: nginx:1.29-alpine
+          env:
+            - { name: NGINX_ENTRYPOINT_LOCAL_RESOLVERS, value: 'true' }
+            # Пълните имена: resolver-ът на nginx не допълва кратките имена като `core-service`
+            - { name: CORE_SERVICE_HOST, value: 'core-service.default.svc.cluster.local' }
+            - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
+            - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
+          ports:
+            - containerPort: 3000
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          volumeMounts:
+            - { name: templates, mountPath: /etc/nginx/templates, readOnly: true }
+      volumes:
+        - name: templates
+          configMap:
+            name: gateway-template
 ---
-# kind-config.yaml свързва порт 31111 на worker-а с 127.0.0.1:31111 на хоста
+# kind-config.yaml свързва порт 31111 на първия worker с 127.0.0.1:31111 на хоста
 apiVersion: v1
 kind: Service
 metadata:
@@ -395,30 +661,53 @@ spec:
     - port: 3000
       nodePort: 31111
 ---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: gateway
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: gateway }
+---
 # Образът е строен с VITE_API_URL=http://localhost:31111, адреса на gateway-я на хоста
-apiVersion: v1
-kind: Pod
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: frontend
-  labels:
-    app: frontend
 spec:
-  automountServiceAccountToken: false
-  containers:
-    - name: frontend
-      image: library-community-frontend:kube
-      imagePullPolicy: Never
-      env:
-        - { name: PORT, value: '5173' }
-      ports:
-        - containerPort: 5173
-      readinessProbe:
-        httpGet:
-          path: /
-          port: 5173
-        periodSeconds: 10
-        timeoutSeconds: 3
-        failureThreshold: 3
+  replicas: 2
+  selector:
+    matchLabels: { app: frontend }
+  template:
+    metadata:
+      labels: { app: frontend }
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: frontend }
+      containers:
+        - name: frontend
+          image: library-community-frontend:kube
+          imagePullPolicy: Never
+          env:
+            - { name: PORT, value: '5173' }
+          ports:
+            - containerPort: 5173
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5173
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
 ---
 apiVersion: v1
 kind: Service
@@ -431,3 +720,12 @@ spec:
   ports:
     - port: 5173
       nodePort: 31112
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: frontend }

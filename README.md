@@ -163,13 +163,18 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 ### Kubernetes
 
-The demo in production runs in a kind cluster, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
+The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
 
 1. Create the cluster, which maps the two ports to the host:
    ```sh
    kind create cluster --config deployments/kube/kind-config.yaml
    ```
-2. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
+2. Install metrics-server, which measures how much CPU each Pod uses, so that the services can add copies under load. In kind it has to accept the nodes' self-signed certificates:
+   ```sh
+   kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
+   kubectl patch deployment metrics-server -n kube-system --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+   ```
+3. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
    ```sh
    docker build -f apps/core-service/Dockerfile --target production -t library-community-core-service:prod .
    docker build -f apps/media-service/Dockerfile --target production -t library-community-media-service:prod .
@@ -178,16 +183,26 @@ The demo in production runs in a kind cluster, from the manifests in [deployment
    docker build -t library-community-storage:dev deployments/docker/minio
    kind load docker-image library-community-core-service:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
    ```
-3. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
+4. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
    ```sh
    kubectl create configmap gateway-template --from-file=default.conf.template=deployments/gateway/default.conf.template
    ```
-4. Apply the manifests:
+5. Apply the manifests:
    ```sh
    kubectl apply -f deployments/kube/config.prod.yaml
    ```
 
-The Pods run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the Pods are ready, core-service's first, since catalog-service's seed sends core-service the books' tags and copies: `kubectl exec core-service -- pnpm run db:seed`, then `kubectl exec catalog-service -- pnpm run db:seed`. Then sign up to try the app. The Pods aren't Deployments, so a new image needs its Pod deleted and the manifests applied again, e.g. `kubectl delete pod core-service`.
+The parts that keep no data, the three services, the gateway and the frontend, run two copies each, on different nodes, so a copy or a node that fails doesn't stop the app. The three services also add copies, up to four, when their copies' average CPU use passes 70% of what each copy requests, and remove them once they haven't been needed for five minutes: `kubectl get hpa` shows the use and the copies. The database, MinIO and Redis keep their data on disk and run one copy each, so the app stops while one of them is down. A Job runs each service's migrations once, and the service's copies wait for them before they start.
+
+The Jobs run only the migrations, so the databases start without the seeds. To load the tags and the catalog of books and authors, run the seeds by hand once the copies are ready, core-service's first, since catalog-service's seed sends core-service the books' tags and copies: `kubectl exec deploy/core-service -- pnpm run db:seed`, then `kubectl exec deploy/catalog-service -- pnpm run db:seed`. Then sign up to try the app.
+
+A finished Job doesn't run again, so after loading new images, delete the Jobs, apply the manifests again and replace the copies:
+
+```sh
+kubectl delete job core-migrate media-migrate catalog-migrate
+kubectl apply -f deployments/kube/config.prod.yaml
+kubectl rollout restart deployment core-service media-service catalog-service frontend
+```
 
 ### The API contract
 
