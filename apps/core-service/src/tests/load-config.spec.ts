@@ -45,7 +45,9 @@ describe('loadConfig', () => {
       LOG_LEVEL: 'info',
       LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,
-      AUTH_RATE_LIMIT_MAX: 10,
+      REGISTER_RATE_LIMIT_MAX: 50,
+      SIGNIN_RATE_LIMIT_MAX: 10,
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: 100,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
       REDIS_URL: 'redis://localhost:6379',
       MEDIA_SERVICE_URL: 'http://media-service:3000',
@@ -63,13 +65,20 @@ describe('loadConfig', () => {
     expect(config).toMatchObject({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: 200 });
   });
 
-  test('takes AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
+  test('takes the rate limits and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
     const config = loadConfigWith({
-      AUTH_RATE_LIMIT_MAX: '1000',
+      REGISTER_RATE_LIMIT_MAX: '30',
+      SIGNIN_RATE_LIMIT_MAX: '5',
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: '1000',
       AUTH_RATE_LIMIT_WINDOW_MS: '60000',
     });
 
-    expect(config).toMatchObject({ AUTH_RATE_LIMIT_MAX: 1000, AUTH_RATE_LIMIT_WINDOW_MS: 60_000 });
+    expect(config).toMatchObject({
+      REGISTER_RATE_LIMIT_MAX: 30,
+      SIGNIN_RATE_LIMIT_MAX: 5,
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: 1000,
+      AUTH_RATE_LIMIT_WINDOW_MS: 60_000,
+    });
   });
 
   test.each(['CORS_ORIGIN', 'DOCS_ORIGIN'] as const)('keeps only the origin of %s', (name) => {
@@ -100,8 +109,9 @@ describe('loadConfig', () => {
     ['SLOW_QUERY_MS', '-1'],
     ['CORS_ORIGIN', 'localhost:5173'],
     ['DOCS_ORIGIN', 'localhost:3001'],
-    ['AUTH_RATE_LIMIT_MAX', '0'],
-    ['AUTH_RATE_LIMIT_MAX', '2.5'],
+    ['REGISTER_RATE_LIMIT_MAX', '0'],
+    ['SIGNIN_RATE_LIMIT_MAX', '2.5'],
+    ['SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX', '-1'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
     ['MEDIA_SERVICE_URL', 'media-service:3000'],

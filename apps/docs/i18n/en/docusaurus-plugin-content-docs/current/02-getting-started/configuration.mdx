@@ -45,8 +45,10 @@ The other variables have default values:
 | `LOG_LEVEL` | `info` | The lowest level that is logged: `debug`, `info`, `warn` or `error`. |
 | `LOG_FORMAT` | `json` | How the console prints the entries: `json` (one line of JSON per entry) or `pretty` (with indents and colors). Log files are always JSON. |
 | `SLOW_QUERY_MS` | `500` | Queries slower than this many milliseconds are logged as a warning. |
-| `AUTH_RATE_LIMIT_MAX` | `10` | How many sign-in requests and how many sign-up requests one address may send within the window. Sign-ins and sign-ups are counted apart: the address can send up to that many sign-in requests and up to that many sign-up requests. Requests over the limit get a 429 response. |
-| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | The length of the window in milliseconds (15 minutes). It starts with the address's first sign-in request, and, separately, with its first sign-up request. |
+| `REGISTER_RATE_LIMIT_MAX` | `50` | How many sign-up requests one address may send within the window. Requests over the limit get a 429 response. |
+| `SIGNIN_RATE_LIMIT_MAX` | `10` | How many sign-in requests for one account name one address may send within the window. This way, readers behind one router, such as a university's network, each get a count for their own name. |
+| `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX` | `100` | How many sign-in requests one address may send within the window, whatever names they carry. This way, one address can't try a password on many names. |
+| `AUTH_RATE_LIMIT_WINDOW_MS` | `900000` | The length of the window in milliseconds (15 minutes). Each count has a window of its own, which starts with the first request it counts. |
 | `MEDIA_SERVICE_URL` | `http://media-service:3000` | The address at which the API reaches `media-service`, to check and delete the images that posts and profiles show. |
 | `MEDIA_SERVICE_TIMEOUT_MS` | `3000` | How many milliseconds the API waits for `media-service`'s answer. After that, a request that shows a new image gets a 503 answer. |
 
@@ -66,7 +68,7 @@ The other variables have default values:
 
 The app checks the settings at startup. A missing or invalid value stops it with a message that names the value.
 
-In the development mode, `LOG_FORMAT` is `pretty` and `AUTH_RATE_LIMIT_MAX` is raised to `1000000` so that the tests pass.
+In the development mode, `LOG_FORMAT` is `pretty` and `REGISTER_RATE_LIMIT_MAX`, `SIGNIN_RATE_LIMIT_MAX` and `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX` are raised to `1000000` so that the tests pass.
 
 The app (frontend) has two settings:
 

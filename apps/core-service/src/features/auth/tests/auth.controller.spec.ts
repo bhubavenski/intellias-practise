@@ -4,7 +4,6 @@ import {
   globalExceptionHandler,
   logger,
   type AuthState,
-  type RateLimit,
 } from '@library-community/service-lib';
 import Koa from 'koa';
 import { err, ok } from 'neverthrow';
@@ -16,6 +15,7 @@ import { CONFIG } from '../../../config.ts';
 import { createApp } from '../../../create-app.ts';
 import { redis } from '../../../redis.ts';
 import type { EmailTaken, NameTaken, UserNotFound, WrongPassword } from '../../user/index.ts';
+import type { AuthRateLimits } from '../auth.controller.ts';
 import type { AuthService } from '../auth.service.ts';
 import { createAccessToken, createRefreshToken } from '../tokens.ts';
 
@@ -349,36 +349,43 @@ describe('POST /signout', () => {
 });
 
 describe('rate limit', () => {
-  let authRateLimit: RateLimit;
+  let authRateLimits: AuthRateLimits;
   let limitedApp: Koa;
 
   beforeEach(() => {
     authService.register.mockImplementation(async (user) => ok({ user: { ...user, id: 1 }, ...tokens }));
     authService.signin.mockImplementation(async () => ok(tokens));
     // A prefix of its own, so that the test starts from no counts in the shared Redis
-    authRateLimit = {
-      max: 2,
+    authRateLimits = {
+      registerMax: 2,
+      signinMax: 2,
+      signinPerAddressMax: 4,
       windowMs: 60_000,
       redis,
       keyPrefix: `rate-limit-test:${randomUUID()}`,
     };
-    limitedApp = createApp({ authService }, authRateLimit);
+    limitedApp = createApp({ authService }, authRateLimits);
   });
 
-  function post(path: string) {
-    return request(limitedApp.callback()).post(path).send(registration);
+  function post(path: string, name = registration.name) {
+    return request(limitedApp.callback()).post(path).send({ ...registration, name });
   }
 
-  async function postUpToTheLimit(path: string) {
-    for (let sent = 0; sent < authRateLimit.max; sent++) await post(path);
+  async function postUpTo(max: number, path: string) {
+    for (let sent = 0; sent < max; sent++) await post(path);
   }
 
-  describe.each<{ path: string; serviceCall: keyof AuthService; status: number }>([
-    { path: '/register', serviceCall: 'register', status: 201 },
-    { path: '/signin', serviceCall: 'signin', status: 200 },
-  ])('POST $path', ({ path, serviceCall, status }) => {
+  describe.each<{
+    path: string;
+    serviceCall: keyof AuthService;
+    status: number;
+    max: 'registerMax' | 'signinMax';
+  }>([
+    { path: '/register', serviceCall: 'register', status: 201, max: 'registerMax' },
+    { path: '/signin', serviceCall: 'signin', status: 200, max: 'signinMax' },
+  ])('POST $path', ({ path, serviceCall, status, max }) => {
     test('answers 429 TOO_MANY_REQUESTS with Retry-After over the limit, without calling the service', async () => {
-      await postUpToTheLimit(path);
+      await postUpTo(authRateLimits[max], path);
 
       const response = await post(path);
 
@@ -386,16 +393,16 @@ describe('rate limit', () => {
       expect(response.body).toEqual({ code: 'TOO_MANY_REQUESTS', message: expect.any(String) });
       const retryAfterSeconds = Number(response.headers['retry-after']);
       expect(retryAfterSeconds).toBeGreaterThan(0);
-      expect(retryAfterSeconds).toBeLessThanOrEqual(authRateLimit.windowMs / 1000);
-      expect(authService[serviceCall]).toHaveBeenCalledTimes(authRateLimit.max);
+      expect(retryAfterSeconds).toBeLessThanOrEqual(authRateLimits.windowMs / 1000);
+      expect(authService[serviceCall]).toHaveBeenCalledTimes(authRateLimits[max]);
     });
 
     test('lets the client in again once its window has passed', async () => {
       // A real window of a second: the Redis store reads the time from process.hrtime when it
       // loads, which fake timers can't move forward.
       const oneSecond = 1_000;
-      limitedApp = createApp({ authService }, { ...authRateLimit, windowMs: oneSecond });
-      await postUpToTheLimit(path);
+      limitedApp = createApp({ authService }, { ...authRateLimits, windowMs: oneSecond });
+      await postUpTo(authRateLimits[max], path);
       const overTheLimit = await post(path);
       await new Promise((resolve) => setTimeout(resolve, oneSecond + 100));
       const inTheNextWindow = await post(path);
@@ -405,7 +412,7 @@ describe('rate limit', () => {
     });
 
     test('keeps letting other client addresses in while one is over the limit', async () => {
-      await postUpToTheLimit(path);
+      await postUpTo(authRateLimits[max], path);
 
       const sameClient = await post(path);
       const otherClient = await post(path).set('X-Forwarded-For', '203.0.113.7');
@@ -415,9 +422,45 @@ describe('rate limit', () => {
     });
   });
 
+  describe('POST /signin', () => {
+    test('keeps letting other account names in from an address where one name is over the limit', async () => {
+      await postUpTo(authRateLimits.signinMax, '/signin');
+
+      const sameName = await post('/signin');
+      const otherName = await post('/signin', 'maria');
+
+      expect(sameName.status).toBe(429);
+      expect(otherName.status).toBe(200);
+    });
+
+    test('answers 429 to an address over the per-address limit, whatever names it sends', async () => {
+      for (let sent = 0; sent < authRateLimits.signinPerAddressMax; sent++) {
+        await post('/signin', `reader${sent}`);
+      }
+
+      const withANewName = await post('/signin', 'maria');
+
+      expect(withANewName.status).toBe(429);
+      expect(authService.signin).toHaveBeenCalledTimes(authRateLimits.signinPerAddressMax);
+    });
+
+    test('counts the requests without a name together, apart from the named ones', async () => {
+      const withoutAName = { password: 'secret-1' };
+      for (let sent = 0; sent < authRateLimits.signinMax; sent++) {
+        await request(limitedApp.callback()).post('/signin').send(withoutAName);
+      }
+
+      const overTheLimit = await request(limitedApp.callback()).post('/signin').send(withoutAName);
+      const withAName = await post('/signin');
+
+      expect(overTheLimit.status).toBe(429);
+      expect(withAName.status).toBe(200);
+    });
+  });
+
   test('counts a client by the last address in X-Forwarded-For, which the gateway sets', async () => {
     const gatewaySetAddress = '203.0.113.7';
-    for (let sent = 0; sent < authRateLimit.max; sent++) {
+    for (let sent = 0; sent < authRateLimits.signinMax; sent++) {
       await post('/signin').set('X-Forwarded-For', gatewaySetAddress);
     }
 
@@ -430,7 +473,7 @@ describe('rate limit', () => {
   });
 
   test('counts POST /register and POST /signin on their own', async () => {
-    await postUpToTheLimit('/register');
+    await postUpTo(authRateLimits.registerMax, '/register');
 
     const response = await post('/signin');
 
@@ -438,7 +481,7 @@ describe('rate limit', () => {
   });
 
   test("exposes Retry-After to the frontend's origin", async () => {
-    await postUpToTheLimit('/signin');
+    await postUpTo(authRateLimits.signinMax, '/signin');
 
     const response = await post('/signin').set('Origin', CONFIG.CORS_ORIGIN);
 

@@ -13,9 +13,11 @@ services:
       - '127.0.0.1:9227:9227'
     environment:
       - LOG_FORMAT=pretty
-      # The e2e tests run against this API and sign up far more users from one address than the
-      # production limit allows
-      - AUTH_RATE_LIMIT_MAX=1000000
+      # The e2e tests run against this API and sign up and sign in far more users from one address
+      # than the production limits allow
+      - REGISTER_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX=1000000
       # `pnpm start` in apps/docs/
       - DOCS_ORIGIN=http://localhost:3001
     volumes:

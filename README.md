@@ -89,7 +89,7 @@ An app's `test:coverage` script runs its tests and measures how much of its code
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
 - They run against the development services, in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
-- They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises it with `AUTH_RATE_LIMIT_MAX`.
+- They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises its limits: `REGISTER_RATE_LIMIT_MAX`, `SIGNIN_RATE_LIMIT_MAX` and `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
 - After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
 

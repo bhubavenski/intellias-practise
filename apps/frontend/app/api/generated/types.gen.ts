@@ -984,9 +984,11 @@ export type RegisterErrors = {
      */
     409: UserTakenError;
     /**
-     * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
-     * operation than the API allows in a time window, so the request wasn't handled. The window
-     * starts with the client's first request, and each operation counts on its own.
+     * `TOO_MANY_REQUESTS`: the operation got more requests than the API allows in a time window,
+     * so the request wasn't handled. `/register` counts the requests from each IP address.
+     * `/signin` counts them for each account name from each IP address, and all the requests from
+     * each IP address against a higher limit. A window starts with the first request it counts,
+     * and each operation counts on its own.
      *
      */
     429: TooManyRequestsError;
@@ -1030,9 +1032,11 @@ export type SigninErrors = {
      */
     401: WrongCredentialsError;
     /**
-     * `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
-     * operation than the API allows in a time window, so the request wasn't handled. The window
-     * starts with the client's first request, and each operation counts on its own.
+     * `TOO_MANY_REQUESTS`: the operation got more requests than the API allows in a time window,
+     * so the request wasn't handled. `/register` counts the requests from each IP address.
+     * `/signin` counts them for each account name from each IP address, and all the requests from
+     * each IP address against a higher limit. A window starts with the first request it counts,
+     * and each operation counts on its own.
      *
      */
     429: TooManyRequestsError;

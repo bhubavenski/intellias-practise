@@ -3,12 +3,11 @@ import {
   createCors,
   createGlobalLogger,
   globalExceptionHandler,
-  type RateLimit,
 } from '@library-community/service-lib';
 import Koa from 'koa';
 import { CONFIG } from './config.ts';
 import { db } from './db/db.ts';
-import { createAuthRouter } from './features/auth/auth.controller.ts';
+import { createAuthRouter, type AuthRateLimits } from './features/auth/auth.controller.ts';
 import {
   createAuthService,
   type AuthService,
@@ -125,8 +124,10 @@ const defaultDeps: Deps = {
   healthService: createHealthService(createHealthRepo(db)),
 };
 
-const defaultAuthRateLimit: RateLimit = {
-  max: CONFIG.AUTH_RATE_LIMIT_MAX,
+const defaultAuthRateLimits: AuthRateLimits = {
+  registerMax: CONFIG.REGISTER_RATE_LIMIT_MAX,
+  signinMax: CONFIG.SIGNIN_RATE_LIMIT_MAX,
+  signinPerAddressMax: CONFIG.SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX,
   windowMs: CONFIG.AUTH_RATE_LIMIT_WINDOW_MS,
   redis,
   keyPrefix: 'rate-limit',
@@ -134,7 +135,7 @@ const defaultAuthRateLimit: RateLimit = {
 
 export function createApp(
   overrides: Partial<Deps> = {},
-  authRateLimit: RateLimit = defaultAuthRateLimit
+  authRateLimits: AuthRateLimits = defaultAuthRateLimits
 ): Koa {
   const dependencies: Deps = { ...defaultDeps, ...overrides };
   const app = new Koa();
@@ -151,7 +152,7 @@ export function createApp(
   // The parser skips the body of a method that isn't in the list, and DELETE isn't by default.
   app.use(bodyParser({ parsedMethods: ['POST', 'PUT', 'PATCH', 'DELETE'] }));
 
-  app.use(createAuthRouter(dependencies.authService, authRateLimit).routes());
+  app.use(createAuthRouter(dependencies.authService, authRateLimits).routes());
 
   app.use(
     createUserRouter(dependencies.userService, CONFIG.JWT_PUBLIC_KEY).routes()

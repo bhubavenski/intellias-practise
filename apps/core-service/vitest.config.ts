@@ -26,8 +26,10 @@ export default defineConfig({
       thresholds: { lines: 90, statements: 90, branches: 90, functions: 90 },
     },
     env: {
-      // Far above what the tests send; the rate limit's own tests give createApp a small one.
-      AUTH_RATE_LIMIT_MAX: '1000000',
+      // Far above what the tests send; the rate limit's own tests give createApp small ones.
+      REGISTER_RATE_LIMIT_MAX: '1000000',
+      SIGNIN_RATE_LIMIT_MAX: '1000000',
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: '1000000',
       DOCS_ORIGIN: 'http://localhost:3001',
     },
     projects: [

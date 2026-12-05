@@ -34,10 +34,15 @@ services:
     # - LOG_FORMAT, json: how the console prints the entries: json, one line of JSON each, or
     #   pretty, indented and in color. The log files are always JSON.
     # - SLOW_QUERY_MS, 500: queries slower than this many milliseconds are logged as a warning.
-    # - AUTH_RATE_LIMIT_MAX, 10, and AUTH_RATE_LIMIT_WINDOW_MS, 900000: how many requests one client
-    #   IP address may send to POST /register, and as many to POST /signin, in a window of that many
-    #   milliseconds that starts with its first request; the requests over it get 429. The counts
-    #   are kept in Redis, so that they outlive a restart.
+    # - REGISTER_RATE_LIMIT_MAX, 50: how many requests one client IP address may send to
+    #   POST /register in a window; the requests over it get 429.
+    # - SIGNIN_RATE_LIMIT_MAX, 10: how many requests one client IP address may send to POST /signin
+    #   for one account name in a window.
+    # - SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX, 100: how many requests one client IP address may send to
+    #   POST /signin in a window, whatever names they carry.
+    # - AUTH_RATE_LIMIT_WINDOW_MS, 900000: the length of each of these windows in milliseconds; a
+    #   window starts with the first request it counts. The counts are kept in Redis, so that they
+    #   outlive a restart.
     # - MEDIA_SERVICE_URL, http://media-service:3000: where core-service reaches media-service, which
     #   checks and deletes the images that posts and profiles show.
     # - MEDIA_SERVICE_TIMEOUT_MS, 3000: how long core-service waits for media-service's answer; after
