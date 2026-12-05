@@ -23,7 +23,7 @@
 | [scripts/](./scripts/) | no | The constraint catalog's generator and the seed runner. |
 | [constraint-catalog.ts](../../../../packages/service-lib/src/repo/constraint-catalog.ts), in `service-lib` | no | The query that reads the unique and foreign keys from the database, and the code that writes them as the catalog. The generator and a test share them. |
 | [constraints.ts](./constraints.ts) | no | `constraints`: the catalog, checked against `DB`. `CoreRepoTypes`: the database and the catalog, which type the repo layer. |
-| [migrations/](./migrations/) | no | The schema, one knex migration per change. |
+| [migrations/](./migrations/) | no | The schema, one knex migration per table, which creates it in its final design. |
 | [seeds/](./seeds/) | no | The data that the app needs in the tables: the tags offered before users add their own. |
 | [demo-seeds/](./demo-seeds/), [demo-data/](./demo-data/) | no | Made-up readers, posts and conversations for working locally; the data is apart from the seeds, since the seed runner runs every file of a seeds directory. |
 
@@ -95,7 +95,7 @@ Primary keys (a duplicate id isn't an expected error), CHECK and NOT NULL constr
 
 ## Migrations
 
-The schema lives in [migrations/](./migrations/), one TS file per change, each exporting `up` and `down`. Knex runs them in the order of their file names, which start with a timestamp, and records the applied ones in the `knex_migrations` table. [knexfile.ts](../../knexfile.ts) points it at this folder.
+The schema lives in [migrations/](./migrations/), one TS file per table, which creates the table in its final design and exports `up` and `down`. A change to a table edits its file, and the databases start over (`docker compose down -v`), instead of a new migration that alters the table. Knex runs them in the order of their file names, which start with a timestamp, and records the applied ones in the `knex_migrations` table. [knexfile.ts](../../knexfile.ts) points it at this folder.
 
 | Command | What it does |
 |---|---|

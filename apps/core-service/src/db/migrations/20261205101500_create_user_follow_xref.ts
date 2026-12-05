@@ -20,10 +20,8 @@ export async function up(knex: Knex): Promise<void> {
     table.primary(['followerId', 'followedId'], { constraintName: 'user_follow_xref_pkey' });
     // Counts a user's followers; the key starts with the follower.
     table.index(['followedId'], 'user_follow_xref_followed_idx');
+    table.check('"followerId" <> "followedId"', {}, 'user_follow_xref_not_self_check');
   });
-  await knex.raw(
-    `ALTER TABLE user_follow_xref ADD CONSTRAINT user_follow_xref_not_self_check CHECK ("followerId" <> "followedId")`
-  );
 }
 
 export async function down(knex: Knex): Promise<void> {

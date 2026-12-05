@@ -223,7 +223,7 @@ The catalog serves the layer in two ways:
 The constraint's name isn't split into parts, because a table or a column can contain `_`. From `user_profile_user_id_key`, for example, you can't tell whether the key is `user_id` of `user_profile` or `profile_user_id` of `user`. PostgreSQL also cuts long names at 63 characters. So the layer doesn't depend on how the constraints are named, only on the catalog being up to date.
 
 :::warning
-Generate the catalog again after every migration that adds, removes or renames a constraint, as described in [A new migration](./Migrations.mdx#a-new-migration). If the catalog doesn't know the violated constraint, the error is thrown even when the method has a handler for it, so the reader gets a 500, and a warning appears in the log. The test `constraint-catalog.int.spec.ts`, which runs the catalog's query on the test database, fails as long as the committed catalog doesn't match the migrated database.
+Generate the catalog again after every change to the migrations that adds, removes or renames a constraint, as described in [A schema change](./Migrations.mdx#a-schema-change). If the catalog doesn't know the violated constraint, the error is thrown even when the method has a handler for it, so the reader gets a 500, and a warning appears in the log. The test `constraint-catalog.int.spec.ts`, which runs the catalog's query on the test database, fails as long as the committed catalog doesn't match the migrated database.
 :::
 
 ## How to write a repository
