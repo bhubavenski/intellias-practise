@@ -206,9 +206,6 @@ services:
     image: library-community-frontend:dev
     build:
       target: development
-    environment:
-      # The API's address, as the browser reaches it. A trailing slash is dropped.
-      - VITE_API_URL=http://localhost:3000
     volumes:
       - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules
@@ -374,8 +371,8 @@ services:
       retries: 15
 
   # The end-to-end tests: `docker compose run --rm e2e`. They run in the gateway's network, so that
-  # the frontend they start and the API are both on localhost, one site for the refresh token's
-  # SameSite=Strict cookie, as in a browser on the host.
+  # the frontend they start reaches the gateway on localhost:3000 and sends it the API's paths, as the
+  # gateway does in front of the app.
   e2e:
     build:
       context: ../..

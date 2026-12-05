@@ -32,7 +32,7 @@ describe('PostContent', () => {
   test("shows the author's picture from the API next to their name", () => {
     renderPostContent({ id: 8, name: 'maria', avatar: portrait });
 
-    expect(avatarUrlNextTo('maria')).toBe(`http://localhost:3000/images/${portrait.id}`);
+    expect(avatarUrlNextTo('maria')).toBe(`/api/images/${portrait.id}`);
   });
 
   test('shows the dog with a book next to the name of an author without a picture', () => {

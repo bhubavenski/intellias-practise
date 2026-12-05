@@ -28,7 +28,7 @@ describe('fetchPost', () => {
       method: request.method,
       authorization: request.headers.get('Authorization'),
     }).toEqual({
-      url: 'http://localhost:3000/posts/101',
+      url: 'http://localhost:3000/api/posts/101',
       method: 'GET',
       authorization: 'Bearer access-token',
     });
@@ -68,7 +68,7 @@ describe('publishPost', () => {
       idempotencyKey: request.headers.get('Idempotency-Key'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/posts',
+      url: 'http://localhost:3000/api/posts',
       method: 'POST',
       idempotencyKey,
       body: JSON.stringify({ title: 'Finished Clean Code' }),
@@ -133,7 +133,7 @@ describe('repostPost', () => {
       idempotencyKey: request.headers.get('Idempotency-Key'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/posts',
+      url: 'http://localhost:3000/api/posts',
       method: 'POST',
       idempotencyKey,
       body: JSON.stringify({ repostOfId: 101 }),
@@ -158,7 +158,7 @@ describe('setPostLiked', () => {
 
     const request = fetch.mock.calls[0]![0] as Request;
     expect({ url: request.url, method: request.method }).toEqual({
-      url: 'http://localhost:3000/posts/101/like',
+      url: 'http://localhost:3000/api/posts/101/like',
       method: 'PUT',
     });
     expect(result.isOk()).toBe(true);

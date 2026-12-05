@@ -7,7 +7,7 @@ info:
     books, and the recommendations. `pnpm run bundle` in `packages/openapi/` joins this file with
     the other services' contracts into the one that the frontend's SDK is generated from.
 servers:
-  - url: http://localhost:3000
+  - url: http://localhost:3000/api
     description: Local development, in Docker Compose, through the gateway
 tags:
   - name: catalog

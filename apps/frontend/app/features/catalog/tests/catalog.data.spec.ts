@@ -21,7 +21,7 @@ describe('findTags', () => {
       method: request.method,
       authorization: request.headers.get('Authorization'),
     }).toEqual({
-      url: 'http://localhost:3000/tags?query=software%20arch',
+      url: 'http://localhost:3000/api/tags?query=software%20arch',
       method: 'GET',
       authorization: null,
     });
@@ -60,7 +60,7 @@ describe('fetchAuthor', () => {
 
     expect(result._unsafeUnwrap()).toEqual(beck);
     const request = fetch.mock.calls[0]![0] as Request;
-    expect(request.url).toBe('http://localhost:3000/authors/OL239963A');
+    expect(request.url).toBe('http://localhost:3000/api/authors/OL239963A');
   });
 
   test('returns the error body of a 404', async () => {

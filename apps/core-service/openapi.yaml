@@ -7,7 +7,7 @@ info:
     the posts, the comments and the feeds. `pnpm run bundle` in `packages/openapi/` joins this
     file with the other services' contracts into the one that the frontend's SDK is generated from.
 servers:
-  - url: http://localhost:3000
+  - url: http://localhost:3000/api
     description: Local development, in Docker Compose, through the gateway
 tags:
   - name: auth
@@ -878,7 +878,8 @@ paths:
             Idempotent-Replayed:
               description: |
                 `true` when an earlier request with the same `Idempotency-Key` published the post;
-                left out when this one did. A page on `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
+                left out when this one did. A page on the docs site's origin, `DOCS_ORIGIN`, can
+                read it too.
               schema:
                 type: string
                 enum: ['true']
@@ -1765,8 +1766,8 @@ components:
       example: 'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly'
     RetryAfter:
       description: |
-        Whole seconds until the client's window ends and it may send requests again. A page on
-        `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
+        Whole seconds until the client's window ends and it may send requests again. A page on the
+        docs site's origin, `DOCS_ORIGIN`, can read it too.
       schema:
         type: integer
         minimum: 0

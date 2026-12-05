@@ -85,7 +85,7 @@ describe('Navbar', () => {
       renderWithSession(<Navbar />);
 
       expect(avatarOf(await screen.findByRole('link', { name: 'Profile' }))).toBe(
-        `http://localhost:3000/images/${avatar.id}`
+        `/api/images/${avatar.id}`
       );
     });
 

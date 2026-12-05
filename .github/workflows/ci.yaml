@@ -43,8 +43,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-        env:
-          VITE_API_URL: http://localhost:3000
       # pnpm check generates the joined contract, the frontend's SDK and the image client's types
       # again, so a changed file is one that a commit left out
       - name: Check that the generated files are committed
@@ -135,7 +133,7 @@ jobs:
         run: |
           docker compose up --detach --build --wait gateway
           timeout 60 sh -c '
-            until curl --silent --fail --output /dev/null http://localhost:3000/health; do
+            until curl --silent --fail --output /dev/null http://localhost:3000/api/health; do
               sleep 1
             done'
       # With CI set, Playwright fails on a test.only and tries a failed test once more

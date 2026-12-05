@@ -289,5 +289,5 @@ Kubernetes пуска само миграциите, както при друг�
 - `pnpm check` от корена на репото;
 - `npm run build` и `node dist/src/app.js` с тестова база, за всяка услуга;
 - `docker compose up --build`, после `docker compose run --rm e2e`;
-- проверка в браузъра на `http://localhost:5173` като демо читател;
-- от стъпка `3` нататък `kind load docker-image` и `kubectl apply -f deployments/kube/`, после същата проверка на `http://localhost:31112`.
+- проверка в браузъра на `http://localhost:3000` като демо читател;
+- от стъпка `3` нататък `kind load docker-image` и `kubectl apply -f deployments/kube/`, после същата проверка на `http://localhost:31111`.

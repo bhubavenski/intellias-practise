@@ -41,7 +41,6 @@ describe('loadConfig', () => {
       JWT_PRIVATE_KEY: 'private-key-pem',
       JWT_PUBLIC_KEY: 'public-key-pem',
       APP_PORT: 3000,
-      CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
       LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,
@@ -81,10 +80,10 @@ describe('loadConfig', () => {
     });
   });
 
-  test.each(['CORS_ORIGIN', 'DOCS_ORIGIN'] as const)('keeps only the origin of %s', (name) => {
-    const config = loadConfigWith({ [name]: 'https://app.example.com/books/' });
+  test('keeps only the origin of DOCS_ORIGIN', () => {
+    const config = loadConfigWith({ DOCS_ORIGIN: 'https://docs.example.com/api/' });
 
-    expect(config[name]).toBe('https://app.example.com');
+    expect(config.DOCS_ORIGIN).toBe('https://docs.example.com');
   });
 
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
@@ -107,7 +106,6 @@ describe('loadConfig', () => {
     ['LOG_LEVEL', 'verbose'],
     ['LOG_FORMAT', 'color'],
     ['SLOW_QUERY_MS', '-1'],
-    ['CORS_ORIGIN', 'localhost:5173'],
     ['DOCS_ORIGIN', 'localhost:3001'],
     ['REGISTER_RATE_LIMIT_MAX', '0'],
     ['SIGNIN_RATE_LIMIT_MAX', '2.5'],

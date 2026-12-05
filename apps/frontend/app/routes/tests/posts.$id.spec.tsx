@@ -98,7 +98,7 @@ describe('PostPage', () => {
     within(article).getByText(post.body);
     const cover = article.querySelector('img[src$="/images/3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b"]');
     expect(cover?.getAttribute('src')).toBe(
-      'http://localhost:3000/images/3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b'
+      '/api/images/3f1c2a9e-6b7d-4e8f-9a0b-1c2d3e4f5a6b'
     );
     expect(fetchPost).toHaveBeenCalledExactlyOnceWith(101);
   });

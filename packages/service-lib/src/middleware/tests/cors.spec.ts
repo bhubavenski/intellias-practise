@@ -5,7 +5,7 @@ import { createCors } from '../cors.ts';
 
 function preflightFrom(origin: string, docsOrigin: string | undefined) {
   const app = new Koa();
-  app.use(createCors({ CORS_ORIGIN: 'http://localhost:5173', DOCS_ORIGIN: docsOrigin }, []));
+  app.use(createCors({ DOCS_ORIGIN: docsOrigin }, []));
   return request(app.callback())
     .options('/signin')
     .set('Origin', origin)
@@ -13,17 +13,22 @@ function preflightFrom(origin: string, docsOrigin: string | undefined) {
 }
 
 describe('createCors', () => {
-  test("lets the docs site's origin call when DOCS_ORIGIN is set", async () => {
+  test("lets the docs site's origin call with cookies when DOCS_ORIGIN is set", async () => {
     const response = await preflightFrom('http://localhost:3001', 'http://localhost:3001');
 
     expect(response.headers['access-control-allow-origin']).toBe('http://localhost:3001');
+    expect(response.headers['access-control-allow-credentials']).toBe('true');
   });
 
-  test("lets only the frontend's origin call when DOCS_ORIGIN isn't set", async () => {
-    const frontend = await preflightFrom('http://localhost:5173', undefined);
-    const docsSite = await preflightFrom('http://localhost:3001', undefined);
+  test('sends no CORS headers to another origin', async () => {
+    const response = await preflightFrom('https://evil.example.com', 'http://localhost:3001');
 
-    expect(frontend.headers['access-control-allow-origin']).toBe('http://localhost:5173');
-    expect(docsSite.headers['access-control-allow-origin']).toBeUndefined();
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  test("sends no CORS headers to the docs site's origin when DOCS_ORIGIN isn't set", async () => {
+    const response = await preflightFrom('http://localhost:3001', undefined);
+
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 });

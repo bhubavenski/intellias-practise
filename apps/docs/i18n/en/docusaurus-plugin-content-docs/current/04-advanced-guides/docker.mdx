@@ -50,7 +50,7 @@ flowchart LR
   core -- ready --> catalogSeed[catalog-seed<br/>books and authors]
   catalogSeed -- finished successfully --> catalog[catalog-service<br/>the catalog]
   core -- started --> gateway[gateway<br/>nginx]
-  gateway -- started --> frontend[frontend<br/>the app]
+  frontend[frontend<br/>the app] -- started --> gateway
   db -- ready --> mediaMigrate[media-migrate<br/>database and migrations]
   mediaMigrate -- finished successfully --> media[media-service<br/>the images]
   media -- started --> gateway
@@ -65,8 +65,7 @@ Each arrow has its reason:
 - The `catalog-seed` service loads the books and the authors into `catalog-service` and stops. It waits for the API to be ready, because it asks the API for the books' tags and saves the books and the authors in the API's copies. `catalog-service` starts only when `catalog-seed` finished successfully.
 - With `compose.demo.yaml`, after `catalog-seed`, the `demo-seed` service loads the API's demo data and waits for `media-service` to be ready too, because the demo data uploads the posts' covers through it. After it, `catalog-demo-seed` loads the demo readers' reviews.
 - The `media-migrate` service creates `media-service`'s database, `media`, when it's missing, runs its migrations, and stops. PostgreSQL creates only its own `postgres` database by itself, so `media-service`'s database needs this step. `media-service` starts only when `media-migrate` finished successfully.
-- The gateway (nginx) waits only for the API, `media-service` and `catalog-service` to be started: it looks up their addresses on every request, so it works also when either of them starts after it or restarts.
-- The app waits only for the gateway to be started, not ready: it calls the API only when the browser loads a page.
+- The gateway (nginx) waits only for the API, `media-service`, `catalog-service` and the app to be started: it looks up their addresses on every request, so it works also when any of them starts after it or restarts.
 
 In production there is no `migrate` service, and the API depends on the database and Redis directly. You run the migrations and the data by hand before starting, so you decide when the schema of a database with real data changes, and you can make a backup first. With `compose.demo.yaml` production gets `migrate` too, because the demo database holds no real data to protect.
 
@@ -76,7 +75,7 @@ Compose connects the services in a shared network, where each service is found b
 
 Only the ports you use are open to your machine:
 
-- **3000** (the gateway, the API's one address) and **5173** (the app) are open in every mode, because your browser connects to them. The API itself opens no port to your machine: the browser reaches it only through the gateway, which writes the client's address into `X-Forwarded-For` in place of any that the client sent itself. So a client can't get around the protection against too many sign-in attempts with a made-up address.
+- **3000** (the gateway, the one address of the app and of the API under `/api`) is open in every mode, because your browser connects to it. The app and the API itself open no port to your machine: the browser reaches them only through the gateway, which writes the client's address into `X-Forwarded-For` in place of any that the client sent itself. So a client can't get around the protection against too many sign-in attempts with a made-up address.
 - The database, the storage and Node's debugger are open only in the development mode, so that you can look at them with your own tools. In production they are reachable only inside the Compose network.
 - The database is on port **5433**. So it doesn't clash with a PostgreSQL that may already run on your machine on the standard port 5432.
 - The debuggers of the API (**9227**), of `media-service` (**9228**) and of `catalog-service` (**9229**) accept connections only from your machine, because a debugger can run any code in its service's process.
@@ -170,7 +169,7 @@ The test services are in the `test` profile of `compose.dev.yaml`, so `docker co
 - `docker compose run --rm media-service-test` runs `media-service`'s tests against the database `media_test`, which it creates in the test PostgreSQL server, the test storage and the test Redis.
 - `docker compose run --rm catalog-service-test` runs `catalog-service`'s tests against the database `catalog_test`, which it creates in the test PostgreSQL server, and the test Redis.
 - `pnpm test:containers`, run on your machine, runs the three services' tests one after another through Turborepo. A service's tests run only when the service, `packages/service-lib/` or the test containers' setup changed since the last run that passed; otherwise Turborepo shows that run's saved output. Turborepo also keeps the results in the team's shared cache in Vercel, so a test run on one machine doesn't run again on another.
-- `docker compose run --rm e2e` runs the browser tests. They run in the gateway's network, so the app they start and the API, through the gateway, are both on `localhost`. So the browser sends the session's refresh cookie, which is `SameSite=Strict`, as when you open the app from your machine.
+- `docker compose run --rm e2e` runs the browser tests. They start an app of their own, without the demo mode's sample data, and run in the gateway's network, so that it sends the paths under `/api` to the gateway on `localhost:3000`, as the gateway does in front of the app.
 
 The services' test containers also measure how much of the code the tests run. When the tests run less than 90% of the service's code, the run fails.
 

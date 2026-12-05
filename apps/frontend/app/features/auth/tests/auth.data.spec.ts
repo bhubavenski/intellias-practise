@@ -44,9 +44,9 @@ describe('registerUser', () => {
     await registerUser(registration);
 
     expect(await sentRequest(fetch)).toEqual({
-      url: 'http://localhost:3000/register',
+      url: 'http://localhost:3000/api/register',
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       contentType: 'application/json',
       authorization: null,
       body: JSON.stringify(registration),
@@ -89,9 +89,9 @@ describe('signinUser', () => {
     await signinUser(credentials);
 
     expect(await sentRequest(fetch)).toEqual({
-      url: 'http://localhost:3000/signin',
+      url: 'http://localhost:3000/api/signin',
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       contentType: 'application/json',
       authorization: null,
       body: JSON.stringify(credentials),
@@ -123,9 +123,9 @@ describe('refreshAccessToken', () => {
     await refreshAccessToken();
 
     expect(await sentRequest(fetch)).toMatchObject({
-      url: 'http://localhost:3000/refresh',
+      url: 'http://localhost:3000/api/refresh',
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       body: '',
     });
   });
@@ -158,9 +158,9 @@ describe('signoutUser', () => {
     await signoutUser();
 
     expect(await sentRequest(fetch)).toMatchObject({
-      url: 'http://localhost:3000/signout',
+      url: 'http://localhost:3000/api/signout',
       method: 'POST',
-      credentials: 'include',
+      credentials: 'same-origin',
       body: '',
     });
   });
@@ -182,7 +182,7 @@ describe('fetchCurrentUser', () => {
     await fetchCurrentUser();
 
     expect(await sentRequest(fetch)).toMatchObject({
-      url: 'http://localhost:3000/me',
+      url: 'http://localhost:3000/api/me',
       method: 'GET',
       authorization: 'Bearer access-token',
       body: '',

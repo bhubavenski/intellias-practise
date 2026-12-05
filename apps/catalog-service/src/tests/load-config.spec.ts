@@ -39,7 +39,6 @@ describe('loadConfig', () => {
       DB_PASSWORD: 's3cret',
       JWT_PUBLIC_KEY: 'public-key-pem',
       APP_PORT: 3000,
-      CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
       LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,

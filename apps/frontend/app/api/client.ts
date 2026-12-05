@@ -1,16 +1,17 @@
 import { err, ok, ResultAsync, type Result } from 'neverthrow';
-import { CONFIG } from '~/config';
 import type { InvalidJson, NetworkError, UnexpectedStatus } from './errors';
 import type { Auth } from './generated/client';
 import { client } from './generated/client.gen';
+
+/** Where the gateway serves the API, on the frontend's own origin. */
+export const API_PATH = '/api';
 
 let accessToken: string | undefined;
 
 // The API answers JSON or 204. Without parseAs, the client would pick the parser by Content-Type, and
 // a 2xx HTML page would come back as data instead of failing as INVALID_JSON.
 client.setConfig({
-  baseUrl: CONFIG.VITE_API_URL,
-  credentials: 'include',
+  baseUrl: apiBaseUrl(),
   parseAs: 'json',
   auth: bearerToken,
 });
@@ -21,6 +22,16 @@ client.setConfig({
  */
 export function setAccessToken(token: string | undefined): void {
   accessToken = token;
+}
+
+/**
+ * The API's full address on the page's origin: the client builds a `Request`, which outside a
+ * browser, as in the unit tests, takes only a full URL. The server renders pages without calling the
+ * API, so there the path alone does.
+ */
+function apiBaseUrl(): string {
+  if (typeof location === 'undefined') return API_PATH;
+  return `${location.origin}${API_PATH}`;
 }
 
 /** hey-api asks for a token for each security scheme of an operation, the refresh token cookie too. */

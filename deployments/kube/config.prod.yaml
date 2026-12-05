@@ -19,8 +19,6 @@ data:
   DB_USERNAME: postgres
   APP_PORT: '3000'
   REDIS_URL: redis://redis:6379
-  # Адресът, на който kind показва frontend-а на хоста
-  CORS_ORIGIN: http://localhost:31112
 ---
 # Изпълнява миграциите на core-service. Job-ът не се пуска отново от `kubectl apply`, когато вече е
 # минал: за нов образ го изтрийте първо (вижте README-то).
@@ -289,7 +287,6 @@ data:
   STORAGE_ENDPOINT: http://storage:9000
   # Опашката на събитията, от която услугата научава кои читатели core-service е изтрил
   REDIS_URL: redis://redis:6379
-  CORS_ORIGIN: http://localhost:31112
 ---
 apiVersion: batch/v1
 kind: Job
@@ -431,7 +428,6 @@ data:
   # Опашката на събитията, от която услугата научава кои читатели са сменили аватара си и кои
   # core-service е изтрил
   REDIS_URL: redis://redis:6379
-  CORS_ORIGIN: http://localhost:31112
 ---
 apiVersion: batch/v1
 kind: Job
@@ -606,7 +602,8 @@ spec:
   ports:
     - port: 6379
 ---
-# Единственият адрес на API-то: nginx праща всяка заявка към услугата, която отговаря на пътя ѝ.
+# Единственият адрес на приложението: nginx праща пътищата под /api/ към услугата, която отговаря
+# на пътя, а всички останали към frontend-а.
 # Шаблонът е същият като в Compose и идва от ConfigMap-а gateway-template (вижте README-то).
 # Две постоянни копия: nginx почти не натоварва процесора, така че няма HorizontalPodAutoscaler.
 apiVersion: apps/v1
@@ -637,6 +634,7 @@ spec:
             - { name: CORE_SERVICE_HOST, value: 'core-service.default.svc.cluster.local' }
             - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
             - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
+            - { name: FRONTEND_HOST, value: 'frontend.default.svc.cluster.local' }
           ports:
             - containerPort: 3000
           resources:
@@ -671,7 +669,7 @@ spec:
   selector:
     matchLabels: { app: gateway }
 ---
-# Образът е строен с VITE_API_URL=http://localhost:31111, адреса на gateway-я на хоста
+# Достъпен само през gateway-я, който му праща всички пътища извън /api/
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -693,7 +691,7 @@ spec:
             matchLabels: { app: frontend }
       containers:
         - name: frontend
-          image: library-community-frontend:kube
+          image: library-community-frontend:prod
           imagePullPolicy: Never
           env:
             - { name: PORT, value: '5173' }
@@ -715,12 +713,10 @@ kind: Service
 metadata:
   name: frontend
 spec:
-  type: NodePort
   selector:
     app: frontend
   ports:
     - port: 5173
-      nodePort: 31112
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget

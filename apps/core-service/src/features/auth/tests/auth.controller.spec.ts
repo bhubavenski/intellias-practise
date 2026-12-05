@@ -480,13 +480,15 @@ describe('rate limit', () => {
     expect(response.status).toBe(200);
   });
 
-  test("exposes Retry-After to the frontend's origin", async () => {
+  test("exposes Retry-After to the docs site's origin", async () => {
     await postUpTo(authRateLimits.signinMax, '/signin');
+    // vitest.config.ts sets DOCS_ORIGIN.
+    const docsOrigin = CONFIG.DOCS_ORIGIN as string;
 
-    const response = await post('/signin').set('Origin', CONFIG.CORS_ORIGIN);
+    const response = await post('/signin').set('Origin', docsOrigin);
 
     expect(response.status).toBe(429);
-    expect(response.headers['access-control-allow-origin']).toBe(CONFIG.CORS_ORIGIN);
+    expect(response.headers['access-control-allow-origin']).toBe(docsOrigin);
     expect(response.headers['access-control-expose-headers']).toContain('Retry-After');
   });
 });

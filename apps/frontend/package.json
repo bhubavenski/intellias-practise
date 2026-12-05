@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node app/check-config.script.ts production && react-router build",
-    "dev": "node app/check-config.script.ts development && react-router dev",
+    "build": "node app/check-config.script.ts && react-router build",
+    "dev": "node app/check-config.script.ts && react-router dev",
     "start": "react-router-serve ./build/server/index.js",
     "typecheck": "react-router typegen && tsc",
     "lint": "declaration-order",

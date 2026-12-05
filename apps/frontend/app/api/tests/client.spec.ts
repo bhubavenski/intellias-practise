@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { send, setAccessToken, toResult } from '../client';
 import { getMe, refresh } from '../generated';
 
-const request = new Request('http://localhost:3000/register', { method: 'POST' });
+const request = new Request('http://localhost:3000/api/register', { method: 'POST' });
 
 function response(status: number) {
   return new Response(null, { status });

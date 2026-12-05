@@ -41,7 +41,7 @@ The other variables have default values:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `CORS_ORIGIN` | `http://localhost:5173` | The address of the app. Only it may call the API with cookies. The path and the trailing slash are removed. |
+| `DOCS_ORIGIN` | none | The address of the docs site. It's the only other address whose pages may call the API with cookies, so that the site's API page can send requests. The path and the trailing slash are removed. |
 | `LOG_LEVEL` | `info` | The lowest level that is logged: `debug`, `info`, `warn` or `error`. |
 | `LOG_FORMAT` | `json` | How the console prints the entries: `json` (one line of JSON per entry) or `pretty` (with indents and colors). Log files are always JSON. |
 | `SLOW_QUERY_MS` | `500` | Queries slower than this many milliseconds are logged as a warning. |
@@ -52,14 +52,14 @@ The other variables have default values:
 | `MEDIA_SERVICE_URL` | `http://media-service:3000` | The address at which the API reaches `media-service`, to check and delete the images that posts and profiles show. |
 | `MEDIA_SERVICE_TIMEOUT_MS` | `3000` | How many milliseconds the API waits for `media-service`'s answer. After that, a request that shows a new image gets a 503 answer. |
 
-`media-service` is set up in the `environment` section of the `media-service` service, where the addresses of the database, the storage and Redis (`REDIS_URL`) are already set. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
+`media-service` is set up in the `environment` section of the `media-service` service, where the addresses of the database, the storage and Redis (`REDIS_URL`) are already set. It takes the same `DOCS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
 
 | Variable | Default | What it does |
 |---|---|---|
 | `STORAGE_ACCESS_KEY` | `library-community` | The user of the image storage. |
 | `STORAGE_BUCKET` | `images` | The bucket for the images. It is created at startup if it is missing. |
 
-`catalog-service` is set up in the `environment` section of the `catalog-service` service, where the addresses of the database and Redis (`REDIS_URL`) are already set. It takes the same `CORS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
+`catalog-service` is set up in the `environment` section of the `catalog-service` service, where the addresses of the database and Redis (`REDIS_URL`) are already set. It takes the same `DOCS_ORIGIN`, `LOG_LEVEL`, `LOG_FORMAT` and `SLOW_QUERY_MS` as the API, with the same defaults, and two more settings:
 
 | Variable | Default | What it does |
 |---|---|---|
@@ -70,17 +70,14 @@ The app checks the settings at startup. A missing or invalid value stops it with
 
 In the development mode, `LOG_FORMAT` is `pretty` and `REGISTER_RATE_LIMIT_MAX`, `SIGNIN_RATE_LIMIT_MAX` and `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX` are raised to `1000000` so that the tests pass.
 
-The app (frontend) has two settings:
-
-- `VITE_API_URL` is the address of the API as the browser sees it. The default is `http://localhost:3000`. It is built into the app when the image is built, so changing it needs a new image.
-- `PREFILL_FORMS` fills the forms that would otherwise open empty with sample data. For example, the login form holds a demo reader's name and password. The default is `false`, and `compose.demo.yaml` sets it to `true`. The app's server reads the setting when it starts, so the same image runs with it and without it.
+The app (frontend) has one setting: `PREFILL_FORMS` fills the forms that would otherwise open empty with sample data. For example, the login form holds a demo reader's name and password. The default is `false`, and `compose.demo.yaml` sets it to `true`. The app's server reads the setting when it starts, so the same image runs with it and without it.
 
 ## Addresses and ports
 
 | Service | Address | Mode |
 |---|---|---|
-| App | http://localhost:5173 | all |
-| API | http://localhost:3000 | all |
+| App | http://localhost:3000 | all |
+| API | http://localhost:3000/api | all |
 | Database (PostgreSQL) | `localhost:5433` (`5432` inside Compose) | development only |
 | Storage (MinIO), S3 API | http://localhost:9000 | development only |
 | Storage (MinIO), console | http://localhost:9001 | development only |
@@ -98,11 +95,7 @@ PostgreSQL takes the password from `db-password.txt` only when it creates the vo
 
 ## Production: what to set up
 
-The production configuration assumes that the app is at `http://localhost:5173` and the API at `http://localhost:3000`. For another address, do the following:
-
-1. **API address for the browser.** Change `VITE_API_URL` in `deployments/docker/compose.prod.yaml`, in the `args` section of the `frontend` service. After the change you need a new image: start with `up --build`.
-2. **Allowed address of the app.** Set `CORS_ORIGIN` in the `environment` section of the `core-service` service in `deployments/docker/compose.yaml`.
-3. **The same site.** The app and the API must be on the same site, for example `app.example.com` and `api.example.com`. The cookie that renews the session is `SameSite=Strict` and is not sent to another domain.
+The address needs no setting. The gateway serves the app and the API on one address, and the app calls the API under `/api` on the address it was loaded from. So the system works on whatever address you put it.
 
 :::warning Known limitations
 - The cookie is not yet marked as `Secure`, and the configuration doesn't include HTTPS. Put the system behind a reverse proxy with HTTPS.

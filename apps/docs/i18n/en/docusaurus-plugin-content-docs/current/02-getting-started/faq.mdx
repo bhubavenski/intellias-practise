@@ -44,14 +44,11 @@ If the path to a secret file doesn't exist, Docker creates an empty folder in it
 
 ## The app loads, but signing in and requests don't work
 
-Check two things:
-
-- Do you open it through `localhost` and not through `127.0.0.1`? The browser counts `127.0.0.1:5173` as a different address, and the requests to the API are refused.
-- Does `CORS_ORIGIN` match the address where you open the app?
+Probably one of the services behind the gateway isn't running, and the gateway answers the requests for it with 502. `docker compose ps -a` shows which services stopped, and `docker compose logs <service>` shows why.
 
 ## The port is taken
 
-If Docker reports `port is already allocated` or Compose shows `dependency failed to start`, another mode of the system is probably already running on the machine. For example, the development mode is still running while you start the demo mode, and the two use the same ports. The system uses 3000 and 5173, and in the development mode also 5433, 9000, 9001 and 9227.
+If Docker reports `port is already allocated` or Compose shows `dependency failed to start`, another mode of the system is probably already running on the machine. For example, the development mode is still running while you start the demo mode, and the two use the same ports. The system uses 3000, and in the development mode also 5433, 9000, 9001 and 9227.
 
 This command stops and deletes all of the system's containers in every mode, the test ones included:
 

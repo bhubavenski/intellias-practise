@@ -27,8 +27,5 @@ export default defineConfig({
       // A run that covers less than any of these percentages fails
       thresholds: { lines: 70, statements: 70, branches: 70, functions: 70 },
     },
-    env: {
-      VITE_API_URL: 'http://localhost:3000',
-    },
   },
 });

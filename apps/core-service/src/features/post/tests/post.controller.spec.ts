@@ -96,9 +96,9 @@ describe('POST /posts', () => {
     expect(response.headers['idempotent-replayed']).toBe('true');
   });
 
-  test("exposes Idempotent-Replayed to the frontend's origin", async () => {
+  test("exposes Idempotent-Replayed to the docs site's origin", async () => {
     const response = await publishAsIvan()
-      .set('Origin', CONFIG.CORS_ORIGIN)
+      .set('Origin', CONFIG.DOCS_ORIGIN as string)
       .send({ title: 'Finished Clean Code' });
 
     expect(response.headers['access-control-expose-headers']).toContain('Idempotent-Replayed');

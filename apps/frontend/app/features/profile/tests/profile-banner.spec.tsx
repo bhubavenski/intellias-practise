@@ -43,7 +43,7 @@ describe('ProfileBanner', () => {
     const { container } = renderProfileBanner(shelfPhoto);
 
     const image = container.querySelector('img');
-    expect(image?.getAttribute('src')).toBe(`http://localhost:3000/images/${shelfPhoto.id}`);
+    expect(image?.getAttribute('src')).toBe(`/api/images/${shelfPhoto.id}`);
   });
 
   test('shows no image for a user without a cover', () => {
