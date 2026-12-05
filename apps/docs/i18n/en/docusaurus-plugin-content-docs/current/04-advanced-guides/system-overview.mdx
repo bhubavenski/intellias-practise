@@ -216,8 +216,6 @@ sequenceDiagram
 
 If `media-service` doesn't answer within 3 seconds (the `MEDIA_SERVICE_TIMEOUT_MS` setting), the post or the profile isn't saved and the API answers 503 `IMAGE_SERVICE_UNAVAILABLE`. When an image stops being shown, the API deletes the copy and then asks `media-service` to delete the image.
 
-The images uploaded before `media-service` took the uploads over are recorded only in the API's database. In an environment created before this change, `media-service`'s `db:import-core-images` command copies them once into the `media` database.
-
 See the documentation of the Images feature module for the upload flow, the validation rules and the known limitations.
 
 ## The book catalog
@@ -244,8 +242,6 @@ sequenceDiagram
 ```
 
 If the API doesn't answer within 3 seconds (the `CORE_SERVICE_TIMEOUT_MS` setting), the review of a reader whom `catalog-service` hasn't copied yet and the recommendations answer 503 `CORE_SERVICE_UNAVAILABLE`. The lists and the pages of the books don't depend on the API.
-
-The catalog, the reviews and the books' tags that the API kept before `catalog-service` took them over, the `catalog-migrate` service copies into the `catalog` database before the API's migration drops their tables.
 
 ## Authentication
 
@@ -277,7 +273,7 @@ PostgreSQL, MinIO and Redis use persistent Docker volumes to store their data. T
 :::info
 Preparing the database differs by environment:
 
-**Development:** separate one-off services run the migrations and the seeds: `catalog-migrate` creates the `catalog` database and copies the catalog that the API's database still holds, `migrate` runs the API's migrations and seeds, and once the API answers, `catalog-seed` loads the books and the authors. Each service starts after its operations finish successfully.
+**Development:** separate one-off services run the migrations and the seeds: `migrate` creates the API's database and runs its migrations and seeds, `catalog-migrate` creates the `catalog` database and runs its migrations, and once the API answers, `catalog-seed` loads the books and the authors. Each service starts after its operations finish successfully.
 
 **Production:** the migrations run by hand as a separate step. The seeds don't start on their own.
 :::

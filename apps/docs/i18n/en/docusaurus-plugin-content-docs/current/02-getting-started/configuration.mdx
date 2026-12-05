@@ -117,7 +117,7 @@ The commands below work without `-f` flags if you have set the `COMPOSE_FILE` va
 |---|---|
 | To stop the system and keep the data | `docker compose down` |
 | To delete the system together with the data | `docker compose down -v` |
-| To update it | `git pull`, then `docker compose run --rm core-service pnpm run db:migrate`, then `docker compose up --build -d` |
+| To update it | `git pull`, then `docker compose run --rm core-service sh -c "pnpm run db:create && pnpm run db:migrate"`, then `docker compose up --build -d` |
 
 ## Tip: type less
 

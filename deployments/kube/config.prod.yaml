@@ -15,7 +15,7 @@ metadata:
 data:
   DB_HOST: db
   DB_PORT: '5432'
-  DB_NAME: postgres
+  DB_NAME: core
   DB_USERNAME: postgres
   APP_PORT: '3000'
   REDIS_URL: redis://redis:6379
@@ -40,10 +40,11 @@ spec:
           image: postgres:18
           command: ['sh', '-c', 'until pg_isready -h db -U postgres; do sleep 2; done']
       containers:
+        # Създава базата, ако я няма, и изпълнява миграциите ѝ
         - name: migrate
           image: library-community-core-service:prod
           imagePullPolicy: Never
-          command: ['pnpm', 'run', 'db:migrate']
+          command: ['sh', '-c', 'pnpm run db:create && pnpm run db:migrate']
           envFrom:
             - configMapRef: { name: core-service-env }
           volumeMounts:

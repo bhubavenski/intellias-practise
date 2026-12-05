@@ -51,6 +51,7 @@ The scripts run in core-service's container: `docker compose exec core-service p
 | `pnpm run check:cycles` | Fails when modules import each other in a circle, which can leave an import undefined while the app starts. It runs [madge](https://github.com/pahen/madge) over `src/`. |
 | `pnpm run lint` | Fails when a file's declarations are out of order: imports, runtime code, exported types, then the types only the file uses. |
 | `pnpm run lint:fix` | Puts the declarations in that order. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only its own `postgres` database by itself, so the `migrate` service runs this before the migrations. |
 | `pnpm run db:migrate` | Runs the pending migrations. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |

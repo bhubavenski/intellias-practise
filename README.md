@@ -48,9 +48,8 @@ The commands below assume it. To start the project for the first time:
    docker compose up --build
    ```
    Before the services start, one-off services prepare their databases, on every start, so that a migration that came with a `git pull` is applied too:
-   1. `catalog-migrate` and `media-migrate` create catalog-service's and media-service's databases when the server doesn't have them and run their migrations. `catalog-migrate` also copies the catalog that core-service's database still holds from before catalog-service took it over.
-   2. `migrate` runs core-service's migrations and loads its seeds (see [Seeds](apps/core-service/src/db/Db.md#seeds)).
-   3. Once core-service answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in core-service's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
+   1. `migrate`, `media-migrate` and `catalog-migrate` create core-service's, media-service's and catalog-service's databases when the server doesn't have them and run their migrations. `migrate` also loads core-service's seeds (see [Seeds](apps/core-service/src/db/Db.md#seeds)).
+   2. Once core-service answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in core-service's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
 
 The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 

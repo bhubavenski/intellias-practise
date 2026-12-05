@@ -117,7 +117,7 @@ PostgreSQL взема паролата от `db-password.txt` само кога�
 |---|---|
 | Да спрете системата, като запазите данните | `docker compose down` |
 | Да изтриете системата заедно с данните | `docker compose down -v` |
-| Да я обновите | `git pull`, после `docker compose run --rm core-service pnpm run db:migrate`, после `docker compose up --build -d` |
+| Да я обновите | `git pull`, после `docker compose run --rm core-service sh -c "pnpm run db:create && pnpm run db:migrate"`, после `docker compose up --build -d` |
 
 ## Съвет: пишете по-малко
 

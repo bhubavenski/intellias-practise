@@ -34,7 +34,7 @@ docker compose logs migrate
 В продукция след `git pull`, който е донесъл нова миграция, пуснете миграциите ръчно и стартирайте отново:
 
 ```sh
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up -d
 ```
 

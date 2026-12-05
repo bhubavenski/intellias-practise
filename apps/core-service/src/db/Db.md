@@ -100,6 +100,7 @@ The schema lives in [migrations/](./migrations/), one TS file per change, each e
 | Command | What it does |
 |---|---|
 | `pnpm run db:update` | Runs the pending migrations, then regenerates both generated files. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it, before the first migration. |
 | `pnpm run db:migrate` | Runs the pending migrations only. |
 | `pnpm run db:types` | Regenerates both generated files only. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |

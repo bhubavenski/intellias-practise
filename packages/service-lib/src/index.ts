@@ -12,6 +12,7 @@ export {
   type TokenPayload,
   type TokenType,
 } from './auth/tokens.ts';
+export { createDatabaseIfMissing } from './create-database.ts';
 export {
   CATALOG_SERVICE_QUEUE,
   EVENT_QUEUES,

@@ -31,7 +31,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Runs the pending migrations and exits, before core-service starts. If a migration fails,
+  # Creates core-service's database when the server doesn't have it, runs its pending migrations
+  # and exits, before core-service starts. If a migration fails,
   # core-service doesn't start. To skip this step, e.g. to roll back a migration that fails, run the
   # core-service's commands with --no-deps:
   # `docker compose run --rm --no-deps core-service pnpm run db:rollback`
@@ -42,13 +43,14 @@ services:
       target: development
     # compose.demo.yaml adds the demo data
     command: >
-      sh -c "pnpm run db:migrate &&
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
            pnpm run db:seed"
     # The same variables and secrets as core-service: the knex config reads them through the app's
     environment:
       - DB_HOST=db
       - DB_PORT=5432
-      - DB_NAME=postgres
+      - DB_NAME=core
       - DB_USERNAME=postgres
       - APP_PORT=3000
     secrets:
@@ -63,10 +65,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      # It copies the catalog that core-service's database still holds before core-service's
-      # migrations drop the reviews
-      catalog-migrate:
-        condition: service_completed_successfully
 
   media-service:
     image: library-community-media-service:dev
@@ -136,9 +134,8 @@ services:
       catalog-seed:
         condition: service_completed_successfully
 
-  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations,
-  # and copies the catalog that core-service's database still holds, from before catalog-service
-  # took it over, then exits
+  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations
+  # and exits
   catalog-migrate:
     build:
       context: ../..
@@ -146,16 +143,13 @@ services:
       target: development
     command: >
       sh -c "pnpm run db:create &&
-           pnpm run db:migrate &&
-           pnpm run db:import-core-catalog"
+           pnpm run db:migrate"
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_NAME=catalog
       - DB_USERNAME=postgres
       - APP_PORT=3000
-      # core-service's database, on the same server, which the import reads
-      - CORE_DB_NAME=postgres
     secrets:
       - db_password
       - jwt_public_key

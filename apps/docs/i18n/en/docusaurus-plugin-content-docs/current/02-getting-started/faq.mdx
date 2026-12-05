@@ -34,7 +34,7 @@ docker compose logs migrate
 In production, after a `git pull` that brought a new migration, run the migrations by hand and start again:
 
 ```sh
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up -d
 ```
 
