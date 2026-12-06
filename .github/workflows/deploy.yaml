@@ -43,13 +43,15 @@ jobs:
         with:
           # The commit that CI checked, not a newer one that reached main meanwhile
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      # Writes one "<image>:<tag>" line per image to $RUNNER_TEMP/images for the next steps
+      # Writes one "<image>:<tag>" line per image to $RUNNER_TEMP/images for the next steps. Without
+      # the provenance attestation, which holds the build's own id and time, a build of unchanged
+      # sources gets the same image id.
       - name: Build the images
         run: |
           build_image() {
             local image=$1 context=$2
             shift 2
-            docker build "$@" -t "$image:build" "$context"
+            docker build --provenance=false "$@" -t "$image:build" "$context"
             local image_id
             image_id=$(docker image inspect --format '{{.Id}}' "$image:build")
             local tag=${image_id#sha256:}
@@ -108,15 +110,21 @@ jobs:
           for deployment in core-service media-service catalog-service gateway frontend; do
             kubectl rollout status deployment "$deployment" --timeout=10m
           done
-      # The nodes keep every image loaded into them, and the VM every image built. An image that a
-      # copy still runs can't be removed, and stays.
+      # The nodes keep every image loaded into them, and the VM every image built. A node removes an
+      # image with all its tags, even one that a copy runs, so the nodes' images are removed by id,
+      # keeping the ids of this deploy's images. A node whose ids can't be read is left as it is.
       - name: Remove the images of earlier deploys
         run: |
-          kept_in_nodes=$(sed 's|^|docker.io/library/|' "$RUNNER_TEMP/images")
           for node in $(kind get nodes --name "$CLUSTER"); do
-            docker exec "$node" crictl images --output json | jq -r '.images[].repoTags[]' \
-              | grep '/library-community-' | grep -vxF "$kept_in_nodes" \
-              | xargs -r docker exec "$node" crictl rmi > /dev/null || true
+            kept_ids=''
+            while read -r image; do
+              kept_id=$(docker exec "$node" crictl inspecti --output json "docker.io/library/$image" \
+                | jq -er .status.id) || continue 2
+              kept_ids+="$kept_id"$'\n'
+            done < "$RUNNER_TEMP/images"
+            docker exec "$node" crictl images --output json \
+              | jq -r '.images[] | select(any(.repoTags[]?; contains("/library-community-"))) | .id' \
+              | grep -vxF "$kept_ids" | xargs -r docker exec "$node" crictl rmi > /dev/null || true
           done
           docker images --format '{{.Repository}}:{{.Tag}}' | grep '^library-community-' \
             | grep -vxF -f "$RUNNER_TEMP/images" | xargs -r docker rmi > /dev/null || true
