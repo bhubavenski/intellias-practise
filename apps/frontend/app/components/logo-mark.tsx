@@ -1,4 +1,7 @@
-/** Three book spines on a shelf: the Library Community mark. */
+/**
+ * Three book spines on a shelf: the Library Community mark. public/favicon.svg draws the same mark
+ * for the browser's tab, so a change here goes there too.
+ */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
