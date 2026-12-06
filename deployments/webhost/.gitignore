@@ -1,0 +1,3 @@
+# The Ubuntu image that scripts/2-create-vm.ps1 downloads, and the scripts' transcripts
+.cache/
+logs/

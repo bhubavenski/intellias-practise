@@ -1,0 +1,89 @@
+#cloud-config
+# The webhost VM: the user claude, Docker, kind, kubectl, cloudflared, the GitHub CLI and Claude Code.
+# scripts/2-create-vm.ps1 replaces __SSH_PUBLIC_KEY__ with the key in ~/.ssh/webhost_ed25519.pub.
+hostname: webhost
+timezone: Europe/Sofia
+ssh_pwauth: false
+disable_root: true
+
+users:
+  - name: claude
+    gecos: Claude Code
+    shell: /bin/bash
+    groups: [sudo]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBLIC_KEY__
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - ufw
+
+write_files:
+  # kind runs every node of the cluster on this one kernel, and the default inotify limits are
+  # enough for a single node only
+  - path: /etc/sysctl.d/90-kind.conf
+    content: |
+      fs.inotify.max_user_watches = 524288
+      fs.inotify.max_user_instances = 512
+  - path: /usr/local/sbin/provision-webhost
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+
+      KIND_VERSION=v0.33.0
+      KUBECTL_VERSION=v1.37.3
+
+      sysctl --system
+
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+      curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /etc/apt/keyrings/cloudflare-main.gpg
+      curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+      codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+      echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $codename stable" > /etc/apt/sources.list.d/docker.list
+      echo "deb [signed-by=/etc/apt/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main" > /etc/apt/sources.list.d/cloudflared.list
+      echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+      apt-get update
+      DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin cloudflared gh
+      usermod -aG docker claude
+
+      kind_url=https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-linux-amd64
+      curl -fsSLo /tmp/kind "$kind_url"
+      echo "$(curl -fsSL "$kind_url.sha256sum" | cut -d ' ' -f 1)  /tmp/kind" | sha256sum --check
+      install -m 0755 /tmp/kind /usr/local/bin/kind
+
+      kubectl_url=https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl
+      curl -fsSLo /tmp/kubectl "$kubectl_url"
+      echo "$(curl -fsSL "$kubectl_url.sha256")  /tmp/kubectl" | sha256sum --check
+      install -m 0755 /tmp/kubectl /usr/local/bin/kubectl
+
+      sudo -iu claude bash -c 'curl -fsSL https://claude.ai/install.sh | bash'
+      # Claude Code starts without asking before each command. It refuses this mode as root, so it
+      # runs as claude, who has sudo without a password.
+      install -d -o claude -g claude -m 0700 /home/claude/.claude
+      cat > /home/claude/.claude/settings.json <<'EOF'
+      {
+        "permissions": { "defaultMode": "bypassPermissions" },
+        "skipDangerousModePermissionPrompt": true
+      }
+      EOF
+      chown claude:claude /home/claude/.claude/settings.json
+
+      # SSH only from the Windows host. kind publishes the cluster's ports on 127.0.0.1 only, so
+      # Docker's rules, which bypass ufw, open nothing to the network.
+      ufw default deny incoming
+      ufw default allow outgoing
+      ufw allow from 192.168.100.0/24 to any port 22 proto tcp
+      ufw --force enable
+
+runcmd:
+  - [/usr/local/sbin/provision-webhost]

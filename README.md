@@ -16,6 +16,7 @@ The repo is a monorepo: a pnpm workspace, with one lockfile in the root for ever
 | `deployments/docker/` | Docker Compose for the whole system: the gateway, core-service, media-service, catalog-service, the frontend, PostgreSQL, MinIO and Redis. |
 | `deployments/gateway/` | The gateway's nginx template, which Compose and Kubernetes share. |
 | `deployments/kube/` | The Kubernetes manifests and the kind cluster's config: see [Kubernetes](#kubernetes). |
+| `deployments/webhost/` | The VM that hosts the public site in that cluster: see [Deployment](#deployment) and [its readme](deployments/webhost/README.md). |
 
 1. [Requirements](#requirements)
 2. [Running the project](#running-the-project)
@@ -121,7 +122,7 @@ Without the sign-in or the key, the commands work as before, with the local cach
 
 ### CI
 
-GitHub Actions checks every commit that reaches `main` and every pull request into it, with [ci.yaml](.github/workflows/ci.yaml). The work on `main-staging` reaches `main` through a pull request when a stage is done, and until then its commits are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). To check a branch in GitHub before that, run the workflow by hand: `gh workflow run ci.yaml --ref <branch>`.
+GitHub Actions checks every commit that reaches `main` and every pull request into it, with [ci.yaml](.github/workflows/ci.yaml). A commit on `main` that passes goes to the public site: see [Deployment](#deployment). The work on `main-staging` reaches `main` through a pull request when a stage is done, and until then its commits are checked on the developer's machine, with the commands of [Tests](#tests) and [Checks](#checks). To check a branch in GitHub before that, run the workflow by hand: `gh workflow run ci.yaml --ref <branch>`.
 
 The workflow's jobs run side by side:
 
@@ -165,7 +166,7 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 ### Kubernetes
 
-The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/). The app is on `http://localhost:31111`, where the gateway serves the frontend and, under `/api`, the API. To start it:
+The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/): the public site at https://library-community.space is such a cluster (see [Deployment](#deployment)). The app is on `http://localhost:31111`, where the gateway serves the frontend and, under `/api`, the API. To start it on your machine:
 
 1. Create the cluster, which maps the gateway's port to the host:
    ```sh
@@ -205,6 +206,35 @@ kubectl delete job core-migrate media-migrate catalog-migrate
 kubectl apply -f deployments/kube/config.prod.yaml
 kubectl rollout restart deployment core-service media-service catalog-service frontend
 ```
+
+### Deployment
+
+The public site, https://library-community.space, is the demo of [Kubernetes](#kubernetes), on `webhost`: a VM on a Windows PC, which Cloudflare reaches through a tunnel. [The VM's readme](deployments/webhost/README.md) covers the machine: how a request reaches the app, how to create the VM and how to run it.
+
+[deploy.yaml](.github/workflows/deploy.yaml) deploys each commit on `main` once [CI](#ci) has passed on it. It runs on `webhost`, a GitHub Actions runner in the VM:
+
+```mermaid
+flowchart LR
+    Commit["A commit on main"] --> CI["CI<br/>on GitHub's machines"]
+    CI -->|"passed"| Build["Deploy builds the images<br/>on the runner webhost"]
+    Build --> Load["loads the new images<br/>into the worker nodes"]
+    Load --> Migrate["runs the migrations<br/>of the changed services"]
+    Migrate --> Replace["replaces the copies<br/>of the changed services"]
+    Replace --> Clean["removes the images<br/>of earlier deploys"]
+```
+
+The deploy works this way:
+
+- **Only the services that changed get new copies.** Each image's tag is the start of its image id, which stays the same as long as the image's content does, so the manifests name a new tag only for an image that changed, and Kubernetes replaces only that service's copies. A service with a new image runs its migrations again, in a new Job. The gateway gets new copies when its nginx template changes.
+- **A deploy that changes no image takes about 20 seconds**, and one that changes every image about seven minutes, most of it building the images and copying them into the nodes.
+- **The images are built on the VM with Turborepo's Remote Cache**, with the same secrets as CI, so a service whose sources CI's `production-images` job has already compiled takes its compiled code from the cache.
+- **One deploy runs at a time**: a newer one waits for the running one to end.
+- **A command to the cluster that times out is repeated**, up to three times, since copying many images can keep the VM busy enough for etcd, the cluster's store, to time out.
+- **The deploy doesn't load the seeds.** A database that a deploy creates starts empty: load its seeds by hand, as [Kubernetes](#kubernetes) says.
+
+To deploy by hand, for example again after a deploy that failed, run `gh workflow run deploy.yaml`, which deploys the latest commit on `main`.
+
+To go back to an earlier version, commit a revert of the change to `main`: the deploy builds the earlier images again, mostly from Docker's cache. A migration that already ran stays in its database, since the revert doesn't roll it back. If the change added one, roll it back first, while the running image still holds the migration's file: `kubectl exec deploy/<service> -- pnpm run db:rollback`.
 
 ### The API contract
 

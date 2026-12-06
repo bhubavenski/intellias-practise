@@ -13,7 +13,7 @@ The focus is on the overall structure of the app, not on how single features beh
 
 ## Architecture in short
 
-The app is made of a frontend with React Router, a gateway with nginx, three backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, `media-service`, which uploads, processes and serves the images, and `catalog-service`, which keeps the catalog of books and authors and the readers' reviews. The services run in separate containers managed by Docker Compose or Kubernetes.
+The app is made of a frontend with React Router, a gateway with nginx, three backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, `media-service`, which uploads, processes and serves the images, and `catalog-service`, which keeps the catalog of books and authors and the readers' reviews. The services run in separate containers managed by Docker Compose or Kubernetes. The public site, https://library-community.space, runs in a Kubernetes cluster, which [Deployment](deployment.mdx) describes.
 
 The frontend communicates with the backend services over HTTP through the gateway. It's the app's one address, and sends each request under `/api/` to the service that answers its path and every other one to the frontend. The API contract is defined in OpenAPI specifications, which the services implement and from which the frontend's HTTP client is generated.
 
@@ -72,7 +72,7 @@ It communicates with the backend API through an HTTP client generated from the O
 
 ### Gateway
 
-The gateway is nginx and is the app's one address, `http://localhost:3000`. It sends each request under `/api/`, without that prefix, to the service that answers its path, and every other one to the frontend. It keeps out the paths under `/api/internal/`, since only the services call the paths under `/internal/` on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
+The gateway is nginx and is the app's one address: `http://localhost:3000` in Docker Compose, `http://localhost:31111` in Kubernetes and https://library-community.space on the public site. It sends each request under `/api/`, without that prefix, to the service that answers its path, and every other one to the frontend. It keeps out the paths under `/api/internal/`, since only the services call the paths under `/internal/` on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
 
 ### core-service
 

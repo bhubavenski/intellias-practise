@@ -1,0 +1,9 @@
+# The Cloudflare Tunnel of the webhost VM, in /etc/cloudflared/config.yml. The gateway that kind
+# publishes on 127.0.0.1:31111 serves the whole app: the frontend, and the API under /api.
+tunnel: b6bf180d-4246-4933-a7dc-f0170d9680ca
+credentials-file: /etc/cloudflared/b6bf180d-4246-4933-a7dc-f0170d9680ca.json
+
+ingress:
+  - hostname: library-community.space
+    service: http://127.0.0.1:31111
+  - service: http_status:404

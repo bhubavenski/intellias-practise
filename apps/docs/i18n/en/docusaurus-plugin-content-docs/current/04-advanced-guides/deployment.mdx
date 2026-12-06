@@ -1,0 +1,86 @@
+---
+sidebar_label: 'Deployment'
+sidebar_position: 4
+---
+
+# Deployment
+
+This page is for you if you want to know where Library Community's public site runs and how your change gets there. How the machine that runs the site is created is in `deployments/webhost/README.md`, and how to start the system on your own machine is in [Installation](../02-getting-started/installation.mdx).
+
+## Where the site runs
+
+The public site is at https://library-community.space. It runs in a Kubernetes cluster made with kind, the same one that the Kubernetes section of the readme describes, on a virtual machine, `webhost`, on a Windows PC.
+
+A request from the browser reaches the app this way:
+
+```mermaid
+flowchart LR
+    Browser(["Browser"])
+    subgraph Cloudflare
+        Edge["library-community.space<br/>HTTPS and redirects"]
+    end
+    subgraph PC["Windows PC"]
+        subgraph VM["Virtual machine webhost"]
+            Tunnel["cloudflared<br/>tunnel webhost"]
+            subgraph Kind["kind cluster"]
+                Gateway["Gateway<br/>port 31111"]
+                Frontend["Frontend"]
+                Services["core-service, media-service,<br/>catalog-service"]
+            end
+        end
+    end
+    Browser -->|"https://library-community.space"| Edge
+    Edge -->|"tunnel"| Tunnel
+    Tunnel -->|"http://127.0.0.1:31111"| Gateway
+    Gateway -->|"/api/..."| Services
+    Gateway -->|"all other paths"| Frontend
+```
+
+The request's path has three things worth knowing:
+
+- **Cloudflare takes the requests in the machine's place.** It answers on HTTPS with its own certificate and redirects `http://` to `https://`, and `www.library-community.space` to the address without `www`.
+- **The machine opens no port to the internet.** The program `cloudflared` in the virtual machine keeps connections to Cloudflare itself, and Cloudflare sends the site's requests through them.
+- **The gateway is the app's one address here too.** It sends the paths under `/api/` to the services and all others to the frontend, as in Docker Compose.
+
+## How a change gets to the site
+
+Every commit on `main` that passes CI's checks is deployed by itself, by `.github/workflows/deploy.yaml`. That workflow runs on a GitHub Actions runner in the virtual machine:
+
+```mermaid
+flowchart LR
+    Commit["A commit on main"] --> CI["CI<br/>on GitHub's machines"]
+    CI -->|"passed"| Build["The deploy builds the images<br/>on the runner webhost"]
+    Build --> Load["loads the new images<br/>into the cluster's nodes"]
+    Load --> Migrate["runs the migrations<br/>of the changed services"]
+    Migrate --> Replace["replaces the copies<br/>of the changed services"]
+    Replace --> Clean["removes the images<br/>of earlier deploys"]
+```
+
+The deploy touches only the parts of the system that changed:
+
+- **An image with new content gets a new tag.** Each image's tag is the start of its id, which changes only when the image's content does. So Kubernetes replaces the copies of only the services with a new image.
+- **A service with a new image runs its migrations again**, in a new Job, before its new copies start.
+- **The gateway gets new copies when its nginx template changes**, since nginx reads the template only when it starts.
+
+A deploy that changes no image takes about 20 seconds, and one in which every image is new about seven minutes. Most of that time goes into building the images and copying them into the nodes.
+
+## What to do when needed
+
+The deploy runs by itself, but in three cases you need to step in:
+
+- **If a deploy failed, or you want to run it again**, run it by hand with `gh workflow run deploy.yaml`. It deploys the latest commit on `main`, and the repo's Actions tab shows how it goes.
+- **If your change creates a new database**, load its seeds by hand, as the Kubernetes section of the readme says. The deploy runs only the migrations, so the new database starts empty.
+- **If you want to go back to an earlier version**, commit a revert of the change to `main`. The deploy builds the earlier images again, mostly from Docker's cache. The revert doesn't undo a migration that already ran, so roll it back first, with `kubectl exec deploy/<service> -- pnpm run db:rollback`, while the running image still holds the migration's file.
+
+## Data and backups
+
+The databases in PostgreSQL, the files in MinIO and Redis keep their data in the cluster. Every night at 03:30 the virtual machine saves a copy of every database and of MinIO's files, and keeps the copies of the last 14 days. How to restore them is in `deployments/webhost/README.md`.
+
+## Limitations
+
+The setup has four limitations:
+
+- **The site is down when the PC is off or has no internet.** That's accepted for a demo. A server of its own would remove it, but no move is planned.
+- **The backups are on the virtual machine's own disk**, so losing the disk or deleting the machine deletes them too. Copying them off the machine isn't set up yet, and no date is set for it.
+- **Restoring a backup hasn't been tried yet.** The commands in `deployments/webhost/README.md` describe how it should work, until a test confirms them.
+- **Deleting the cluster deletes the data**, since the databases, MinIO and Redis keep it in the containers of the cluster's nodes. A cluster made again starts from the backups.

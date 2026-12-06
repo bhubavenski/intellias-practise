@@ -1,0 +1,14 @@
+# A fixed address on the Hyper-V switch webhost-nat, where the Windows host is 192.168.100.1 and
+# translates the VM's traffic to the internet
+version: 2
+ethernets:
+  eth0:
+    match:
+      driver: hv_netvsc
+    set-name: eth0
+    addresses: [192.168.100.10/24]
+    routes:
+      - to: default
+        via: 192.168.100.1
+    nameservers:
+      addresses: [1.1.1.1, 8.8.8.8]

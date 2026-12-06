@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove Docker's build cache older than a week and the images no tag points to
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker builder prune --force --filter until=168h
+# Every deploy builds the images under the same tags, so the previous builds lose their tags
+ExecStart=/usr/bin/docker image prune --force

@@ -1,0 +1,2 @@
+# The files are copied from a Windows checkout to the Linux VM, where bash and systemd need LF
+* text=auto eol=lf
