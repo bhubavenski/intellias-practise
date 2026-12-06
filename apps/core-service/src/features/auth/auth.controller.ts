@@ -23,6 +23,24 @@ const REFRESH_TOKEN_COOKIE_OPTIONS = {
   sameSite: 'strict',
 } as const;
 
+/**
+ * The refresh token cookie's options for a request: the cookie is `Secure` when the browser sent
+ * the request over HTTPS. Behind the gateway the API itself is reached over plain HTTP, so Koa
+ * reads the browser's scheme from `X-Forwarded-Proto` (`app.proxy`), which Cloudflare sets in
+ * production. Over plain HTTP, as on `http://localhost` in development, Koa refuses to set a
+ * `Secure` cookie, so the cookie isn't `Secure` there.
+ *
+ * @example
+ * // A request that reached the public site over HTTPS, with X-Forwarded-Proto: https
+ * getRefreshTokenCookieOptions(ctx); // { httpOnly: true, sameSite: 'strict', secure: true }
+ * @example
+ * // A request to http://localhost:3000 in development
+ * getRefreshTokenCookieOptions(ctx); // { httpOnly: true, sameSite: 'strict', secure: false }
+ */
+function getRefreshTokenCookieOptions(ctx: Context) {
+  return { ...REFRESH_TOKEN_COOKIE_OPTIONS, secure: ctx.secure };
+}
+
 /** /refresh and /signout take no body: an object's fields are ignored, and anything else is invalid. */
 const noBodySchema = z.object({});
 
@@ -79,13 +97,13 @@ function setRefreshTokenCookie(
   refreshToken: { token: string; expiresAt: Date }
 ) {
   ctx.cookies.set(REFRESH_TOKEN_COOKIE, refreshToken.token, {
-    ...REFRESH_TOKEN_COOKIE_OPTIONS,
+    ...getRefreshTokenCookieOptions(ctx),
     expires: refreshToken.expiresAt,
   });
 }
 
 export function clearRefreshTokenCookie(ctx: Context): void {
-  ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
+  ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, getRefreshTokenCookieOptions(ctx));
 }
 
 export function createAuthRouter(

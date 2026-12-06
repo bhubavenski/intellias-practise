@@ -41,13 +41,15 @@ The tokens are JSON Web Tokens, signed with RS256. core-service signs them with 
 | Token | Lives | Used for |
 |---|---|---|
 | access | 15 minutes | every request that needs a signed-in user, in `Authorization: Bearer <access token>` |
-| refresh | 7 days | only `POST /refresh` and `POST /signout`, in the `httpOnly` `refreshToken` cookie, out of reach of JavaScript |
+| refresh | 7 days | only `POST /refresh` and `POST /signout`, in the `refreshToken` cookie, which is `httpOnly`, out of reach of JavaScript, and `Secure` over HTTPS |
 
 Each token carries the user's id in `sub` and its kind in `type`, so a refresh token is rejected where an access token is expected, and the other way round.
 
 Every refresh token is also stored, by its `jti`, in the `refresh_token` table: registering and signing in add it, `/refresh` accepts only a stored one, and sign-out deletes it, which revokes it. Deleting a user deletes their tokens.
 
 The frontend calls the API at `/api` on its own origin, through the gateway, so the browser sends the `SameSite=Strict` cookie with no CORS setup. From another origin, the API allows requests with cookies only from the docs site's, `DOCS_ORIGIN`, when it's set (see [compose.yaml](../../../../../deployments/docker/compose.yaml)), and a page there sends the cookie by calling the API with `credentials: 'include'`.
+
+The cookie is `Secure`, so the browser sends it only over HTTPS, when the browser sent the request that set it over HTTPS. The API itself is reached over plain HTTP, behind the gateway, so it reads the browser's scheme from `X-Forwarded-Proto` (Koa's `app.proxy`), which Cloudflare sets on the public site. On `http://localhost` in development the cookie isn't `Secure`, since Koa refuses to set a `Secure` cookie over plain HTTP.
 
 `createAuthMiddleware(jwtPublicKey)`, from the shared package `@library-community/service-lib`, guards a route that needs a signed-in user: it checks the access token in the `Authorization` header, sets `ctx.state.auth = { userId, token }` for the handlers after it, and calls `next()`. Otherwise it answers 401, with a code that says whether the token is missing, expired or invalid.
 
@@ -61,7 +63,6 @@ The controller and service tests use fakes, so they don't need the database. The
 - The client keeps the access token in JavaScript to send it in the `Authorization` header, where an XSS attack could read it.
 - The refresh token isn't rotated, and expired rows stay in `refresh_token` until something cleans them up.
 - `/register` saves the user and its refresh token in two separate writes, not in a transaction. If the second one fails, e.g. the database goes down between them, the client gets a 500 although the user is saved: registering again answers 409, and `/signin` works. A user without a refresh token is valid, like any signed-out user, so nothing in the data breaks.
-- The cookie isn't `Secure` yet, so it's also sent over plain HTTP. Behind HTTPS in production it should be.
 - The frontend and the API have to be on the same site, e.g. `app.example.com` and `api.example.com`: the cookie is `SameSite=Strict`, so the browser doesn't send it to an API on another domain.
 - The rate limit keeps its counts in Redis, under `rate-limit:register:<address>`, `rate-limit:signin:<name hash>:<address>` and `rate-limit:signin-per-address:<address>`, so every instance of the API shares them and a restart doesn't reset them. While Redis doesn't answer, also when the API starts before it, `/register` and `/signin` answer 500 within a second, so the limit isn't switched off; that's acceptable because Redis runs next to the API, in the same Compose project or Kubernetes cluster.
 - `/register` counts the requests from each address. `/signin` counts them for each account name from each address, and also all the sign-ins from each address against a higher limit, so that one address can't try a password on many names. Readers behind one router, such as a university's network, share an address: they share the `/register` limit and the per-address `/signin` limit, but each of their names keeps a count of its own.

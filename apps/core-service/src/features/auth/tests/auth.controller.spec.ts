@@ -182,6 +182,20 @@ describe('POST /signin', () => {
     expect(authService.signin).toHaveBeenCalledExactlyOnceWith(body);
   });
 
+  test('makes the cookie Secure when the browser sent the request over HTTPS', async () => {
+    authService.signin.mockImplementation(async () => ok(tokens));
+
+    const response = await request(app)
+      .post('/signin')
+      .set('X-Forwarded-Proto', 'https')
+      .send(body);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['set-cookie']).toEqual([
+      `refreshToken=refresh-token; path=/; expires=${expiresAt.toUTCString()}; samesite=strict; secure; httponly`,
+    ]);
+  });
+
   test('signs in with a password that registering would reject', async () => {
     authService.signin.mockImplementation(async () => ok(tokens));
 
@@ -345,6 +359,20 @@ describe('POST /signout', () => {
     expect(response.status).toBe(204);
     expect(response.headers['set-cookie']).toEqual([clearedCookie]);
     expect(authService.signout).not.toHaveBeenCalled();
+  });
+
+  test('clears the cookie as Secure when the browser sent the request over HTTPS', async () => {
+    authService.signout.mockImplementation(async () => {});
+
+    const response = await request(app)
+      .post('/signout')
+      .set('X-Forwarded-Proto', 'https')
+      .set('Cookie', 'refreshToken=refresh-token');
+
+    expect(response.status).toBe(204);
+    expect(response.headers['set-cookie']).toEqual([
+      'refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; secure; httponly',
+    ]);
   });
 });
 
