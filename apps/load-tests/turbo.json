@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The scripts take their types from the frontend's SDK, which is regenerated first: the
+    // generator empties its folder before writing it
+    "typecheck": {
+      "dependsOn": ["@library-community/frontend#api:generate"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/frontend/app/api/generated/types.gen.ts"]
+    }
+  }
+}

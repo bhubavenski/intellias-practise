@@ -384,6 +384,24 @@ services:
       - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules
 
+  # The load tests, with k6, against the gateway: `docker compose run --rm load-test` runs the
+  # consistency checks, which fail when a result is wrong. For the readers' traffic, name its script:
+  # `docker compose run --rm load-test run /scripts/scenarios/reader-traffic.ts`. Its optional
+  # variables, which `-e` sets, are PEAK_READERS, 20, the readers who browse at the busiest time,
+  # and HOLD, 2m, how long that time lasts. k6 runs the TypeScript files as they are, so the image
+  # needs no build.
+  load-test:
+    image: grafana/k6:2.4.0
+    profiles: [test]
+    command: run --quiet /scripts/scenarios/consistency.ts
+    environment:
+      - API_URL=http://gateway:3000/api
+      - K6_NO_USAGE_REPORT=true
+    volumes:
+      - ../../apps/load-tests:/scripts:ro
+    depends_on:
+      - gateway
+
 secrets:
   # Committed: only the test containers use them, and they keep no data
   test_db_password:

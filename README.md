@@ -71,6 +71,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 | `docker compose run --rm catalog-service-test` | catalog-service's unit and integration tests and their coverage, against a database of their own in the same test database server, and a Redis of their own (see [Tests](apps/catalog-service/Readme.md#tests)). |
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
+| `docker compose run --rm load-test` | The consistency checks, with k6, in [apps/load-tests/](apps/load-tests/): requests sent to the running API at the same time, which fail when a result is wrong. |
 
 The tests' secrets are committed in [deployments/docker/test-secrets/](deployments/docker/test-secrets/): only the test containers use them, and those keep no data.
 
@@ -91,6 +92,12 @@ The end-to-end tests describe every behavior of a page, one test per behavior, s
 - They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises its limits: `REGISTER_RATE_LIMIT_MAX`, `SIGNIN_RATE_LIMIT_MAX` and `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
 - After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
+
+The load tests send real requests to the running API, through the gateway, from many readers at once, and the end-to-end tests send them one at a time. They run with [k6](https://grafana.com/docs/k6/latest/), which runs the TypeScript files of [apps/load-tests/](apps/load-tests/) as they are, so the image has no build step. k6 drops the types without checking them: `pnpm check` runs `tsc` on the scripts. More about them:
+
+- `docker compose run --rm load-test` runs [the consistency checks](apps/load-tests/scenarios/consistency.ts), each one a few requests sent at the same moment: the same reader's likes, the likes and comments of many readers, a post sent again with the same `Idempotency-Key`, and the same name registered twice. A check that fails fails the run.
+- `docker compose run --rm load-test run /scripts/scenarios/reader-traffic.ts` runs [the readers' traffic](apps/load-tests/scenarios/reader-traffic.ts): readers who browse the feed, open posts, like, comment, search the books and sometimes publish, with a pause between steps. The run fails when more than 1% of the requests fail or when the slowest 5% take over a second. `-e PEAK_READERS=100`, before the service's name, sets the readers at the busiest time, and `-e HOLD=5m` how long that time lasts. Docker on a laptop doesn't give the numbers of a server, so use them to compare a run with an earlier one.
+- Both register real readers, named `Loadtest…`, in the development database. To delete them: `delete from "user" where name like 'Loadtest%';`. The API's rate limits are raised by compose.dev.yaml for the end-to-end tests, which lets the readers register.
 
 ### Checks
 
@@ -121,7 +128,7 @@ The workflow's jobs run side by side:
 - `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 90% of its code fails its job.
 - `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
-- `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
+- `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests and the load tests' consistency checks. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
 MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it, `e2e` and `media-service-test`, before Compose starts, and keeps its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.
 

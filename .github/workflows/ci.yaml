@@ -138,6 +138,8 @@ jobs:
             done'
       # With CI set, Playwright fails on a test.only and tries a failed test once more
       - run: docker compose run --rm --env CI e2e
+      # The load tests' consistency checks, against the same API
+      - run: docker compose run --rm load-test
       - name: Print the services' logs
         if: failure()
         run: docker compose logs
