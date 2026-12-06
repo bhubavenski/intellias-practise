@@ -1,0 +1,3 @@
+# Shell scripts keep LF in a checkout on Windows too, so that bash can run them there and in
+# Linux containers
+*.sh text eol=lf

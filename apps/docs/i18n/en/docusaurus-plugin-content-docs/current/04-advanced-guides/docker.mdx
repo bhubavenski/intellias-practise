@@ -170,6 +170,7 @@ The test services are in the `test` profile of `compose.dev.yaml`, so `docker co
 - `docker compose run --rm catalog-service-test` runs `catalog-service`'s tests against the database `catalog_test`, which it creates in the test PostgreSQL server, and the test Redis.
 - `pnpm test:containers`, run on your machine, runs the three services' tests one after another through Turborepo. A service's tests run only when the service, `packages/service-lib/` or the test containers' setup changed since the last run that passed; otherwise Turborepo shows that run's saved output. Turborepo also keeps the results in the team's shared cache in Vercel, so a test run on one machine doesn't run again on another.
 - `docker compose run --rm e2e` runs the browser tests. They start an app of their own, without the demo mode's sample data, and run in the gateway's network, so that it sends the paths under `/api` to the gateway on `localhost:3000`, as the gateway does in front of the app.
+- `deployments/gateway/tests/client-address.test.sh` checks which client address the gateway passes to the services, with the settings of Compose and of Kubernetes. It runs the gateway's template in nginx in front of a fake service, so it needs only Docker.
 
 The services' test containers also measure how much of the code the tests run. When the tests run less than 90% of the service's code, the run fails.
 

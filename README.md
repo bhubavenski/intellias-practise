@@ -73,6 +73,7 @@ The tests run in containers of the `test` profile, which `docker compose up` doe
 | `docker compose run --rm --no-deps frontend pnpm run test:unit` | The frontend's unit tests, with Vitest: components and hooks in jsdom, with the API faked. |
 | `docker compose run --rm e2e` | The end-to-end tests, with Playwright, in [apps/frontend/e2e/](apps/frontend/e2e/): a real browser against the frontend and the API. |
 | `docker compose run --rm load-test` | The consistency checks, with k6, in [apps/load-tests/](apps/load-tests/): requests sent to the running API at the same time, which fail when a result is wrong. |
+| `deployments/gateway/tests/client-address.test.sh` | [The gateway's checks](deployments/gateway/tests/client-address.test.sh): which client address it passes to the services, with the settings of Compose and of Kubernetes. It runs the gateway's template in nginx in front of a fake service, so it needs only Docker. |
 
 The tests' secrets are committed in [deployments/docker/test-secrets/](deployments/docker/test-secrets/): only the test containers use them, and those keep no data.
 
@@ -129,6 +130,7 @@ The workflow's jobs run side by side:
 - `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 90% of its code fails its job.
 - `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
+- `gateway-test` runs the gateway's checks, so that a change to its template or to its settings in Compose or Kubernetes can't pass on the wrong client address to the services' rate limits.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests and the load tests' consistency checks. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
 MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it, `e2e` and `media-service-test`, before Compose starts, and keeps its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.

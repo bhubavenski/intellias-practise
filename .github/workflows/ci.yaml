@@ -100,6 +100,14 @@ jobs:
           -f deployments/docker/compose.prod.yaml build
           core-service media-service catalog-service frontend
 
+  # The client's address that the gateway passes to the services, with the settings of Compose and
+  # of Kubernetes
+  gateway-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: deployments/gateway/tests/client-address.test.sh
+
   e2e:
     runs-on: ubuntu-latest
     steps:
