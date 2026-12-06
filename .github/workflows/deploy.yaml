@@ -1,0 +1,73 @@
+# Deploys main to the kind cluster on the webhost VM once CI has passed on it, as the readme's
+# Kubernetes section does by hand: builds the images on the VM, loads them into the cluster, runs
+# the migrations and replaces the copies
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # By hand: `gh workflow run deploy.yaml`
+  workflow_dispatch:
+
+# One deploy at a time: a newer one waits for the running one instead of stopping it halfway
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CLUSTER: app-1-cluster
+  # The address the browser calls the API on, which the frontend's image holds. The repo's variable
+  # PUBLIC_API_URL sets it once the app has a public address.
+  VITE_API_URL: ${{ vars.PUBLIC_API_URL || 'http://localhost:31111' }}
+
+jobs:
+  deploy:
+    # workflow_run starts after every CI run, the failed ones too
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, webhost]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit that CI checked, not a newer one that reached main meanwhile
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Build the images
+        run: |
+          docker build -f apps/core-service/Dockerfile --target production \
+            -t library-community-core-service:prod .
+          docker build -f apps/media-service/Dockerfile --target production \
+            -t library-community-media-service:prod .
+          docker build -f apps/catalog-service/Dockerfile --target production \
+            -t library-community-catalog-service:prod .
+          docker build -f apps/frontend/Dockerfile --target production \
+            --build-arg VITE_API_URL="$VITE_API_URL" -t library-community-frontend:kube .
+          docker build -t library-community-storage:dev deployments/docker/minio
+      - name: Load the images into the cluster
+        run: >
+          kind load docker-image --name "$CLUSTER"
+          library-community-core-service:prod library-community-media-service:prod
+          library-community-catalog-service:prod library-community-frontend:kube
+          library-community-storage:dev
+      # A finished Job doesn't run again, so the Jobs are deleted before the apply. db, storage and
+      # redis are Pods, which rollout restart doesn't replace: a new MinIO image needs
+      # `kubectl delete pod storage` on the VM first.
+      - name: Run the migrations and replace the copies
+        run: |
+          kubectl create configmap gateway-template \
+            --from-file=default.conf.template=deployments/gateway/default.conf.template \
+            --dry-run=client -o yaml | kubectl apply -f -
+          kubectl delete job core-migrate media-migrate catalog-migrate --ignore-not-found
+          kubectl apply -f deployments/kube/config.prod.yaml
+          kubectl rollout restart deployment \
+            core-service media-service catalog-service gateway frontend
+          kubectl wait --for=condition=complete --timeout=15m \
+            job/core-migrate job/media-migrate job/catalog-migrate
+          for deployment in core-service media-service catalog-service gateway frontend; do
+            kubectl rollout status deployment "$deployment" --timeout=10m
+          done
