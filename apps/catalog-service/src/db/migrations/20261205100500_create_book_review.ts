@@ -1,10 +1,13 @@
 import type { Knex } from 'knex';
 
-const SCALES = ['overall', 'difficulty', 'depth', 'relevance', 'applicability', 'timeliness'];
+/** The scores besides `overall` are optional; each is 1 to 5. */
+const OPTIONAL_SCALES = ['difficulty', 'depth', 'relevance', 'applicability', 'timeliness'];
 
 export async function up(knex: Knex): Promise<void> {
   await knex.schema.createTable('book_review', function (table) {
     table.increments('id', { primaryKey: true });
+    // A user that core-service deletes takes their reviews with them, when the user.deleted event
+    // deletes the copy.
     table
       .integer('userId')
       .notNullable()
@@ -19,12 +22,10 @@ export async function up(knex: Knex): Promise<void> {
       .inTable('book')
       .onDelete('CASCADE')
       .withKeyName('book_review_book_fkey');
-    table.smallint('overall').notNullable();
-    table.smallint('difficulty');
-    table.smallint('depth');
-    table.smallint('relevance');
-    table.smallint('applicability');
-    table.smallint('timeliness');
+    table.smallint('overall').notNullable().checkBetween([1, 5], 'book_review_overall_check');
+    for (const scale of OPTIONAL_SCALES) {
+      table.smallint(scale).checkBetween([1, 5], `book_review_${scale}_check`);
+    }
     table.text('text').notNullable().defaultTo('');
     table.timestamp('createdAt', { useTz: true }).notNullable().defaultTo(knex.fn.now());
     table.timestamp('updatedAt', { useTz: true }).notNullable().defaultTo(knex.fn.now());
@@ -33,13 +34,6 @@ export async function up(knex: Knex): Promise<void> {
     // A page of a book's reviews, the newest first, and the averages of a book's scores.
     table.index(['bookId', 'id'], 'book_review_book_id_idx');
   });
-
-  for (const scale of SCALES) {
-    const check = `book_review_${scale}_check`;
-    await knex.raw(
-      `ALTER TABLE book_review ADD CONSTRAINT ${check} CHECK (${scale} BETWEEN 1 AND 5)`
-    );
-  }
 }
 
 export async function down(knex: Knex): Promise<void> {

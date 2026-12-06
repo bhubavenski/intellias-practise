@@ -246,8 +246,6 @@ The names follow Postgres's format, with the columns in `snake_case`:
 | Index | `<table>_<columns>_idx` | `content_author_id_idx` |
 | Text search index | `<table>_<column>_trgm_idx` | `book_search_text_trgm_idx` |
 
-Postgres keeps the constraints' names when you rename a table. So a migration that renames a table renames its constraints too, as `20261015084651_rename_user_interest_to_user_tag_xref.ts` does.
-
 ### What happens on delete
 
 Every foreign key says what happens when the row it points to is deleted:
@@ -258,7 +256,7 @@ Every foreign key says what happens when the row it points to is deleted:
 
 ### Values from a closed list
 
-Columns with a fixed set of values, such as `content.visibility`, `content.kind`, `book.area` and `user_social_link.platform`, are `text` with a `CHECK (... IN (...))`, not a Postgres `ENUM` type. A migration adds a new value by dropping the check and creating it again. The migration can also take it back, while a value can't be removed from an `ENUM`. An example is `20261023090000_add_followers_to_content_visibility.ts`.
+Columns with a fixed set of values, such as `content.visibility`, `content.kind`, `book.area` and `user_social_link.platform`, are `text` with a `CHECK (... IN (...))`, not a Postgres `ENUM` type. So a value can also be taken out of the list, while a value can't be removed from an `ENUM`. A new value goes into the check's list, in the migration that creates the table.
 
 ### Dates
 
@@ -274,8 +272,9 @@ The text to search is normalized: lowercase, with one space instead of several. 
 
 Migrations are written like this:
 
-- **One migration makes one change**, and its name says which: `create_book_review`, `add_bio_to_user`, `rename_user_interest_to_user_tag_xref`.
-- **Every migration has a `down` that returns the schema to its previous state.** If going back loses data, `down` picks the safer option. For example, content for followers becomes private, not public.
-- **An applied migration doesn't change.** A fix to a migration that has already run is a new migration.
+- **Every table has one migration that creates it in its final design**, with its columns, constraints and indexes. The migration's name is `create_<table>`, for example `create_book_review`.
+- **A change to a table goes into the migration that creates it**, not into a new migration with `alter table`. After the change the databases start over, since the app has no data that must be kept yet.
+- **The one exception is two tables whose foreign keys point to each other.** A reader in `user` points to their avatar and cover in `image`, and an image points to its owner in `user`. So the migration of `image` also adds the two foreign keys of `user`.
+- **Every migration has a `down` that drops the table.**
 
 How to create and run migrations is described in [Migrations](./Migrations.mdx).

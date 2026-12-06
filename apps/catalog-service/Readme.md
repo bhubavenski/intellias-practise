@@ -55,7 +55,7 @@ The scripts run in the service's container: `docker compose exec catalog-service
 | `pnpm run check:cycles` | Fails when modules import each other in a circle. |
 | `pnpm run lint` | Fails when a file's declarations are out of order. |
 | `pnpm run api:generate` | Regenerates the types of `core-service`'s internal routes from [apps/core-service/openapi.internal.yaml](../core-service/openapi.internal.yaml), which `core-service` client uses. |
-| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only `core-service`'s database by itself, so the `catalog-migrate` service runs this before the migrations. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only its own `postgres` database by itself, so the `catalog-migrate` service runs this before the migrations. |
 | `pnpm run db:migrate` | Runs the pending migrations. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
@@ -63,7 +63,6 @@ The scripts run in the service's container: `docker compose exec catalog-service
 | `pnpm run db:seed` | Loads the books and the authors from the files of Open Library, which needs `core-service` running ([Seeds](#seeds)). It can run again. |
 | `pnpm run db:seed:demo` | Adds the reviews of `core-service`'s demo readers, after `core-service`'s demo seeds. It can run again. |
 | `pnpm run db:fetch-authors` / `pnpm run db:fetch-books` | Rewrites the authors' or the books' seed file from Open Library. |
-| `pnpm run db:import-core-catalog` | Copies into the `catalog` database the catalog that `core-service` kept before catalog-service took it over, with `CORE_DB_NAME` naming `core-service`'s database. `catalog-migrate` runs it on every start; it copies nothing once `core-service`'s migrations have dropped its reviews, and nothing twice. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
 | `pnpm run test:container` | Runs on the host, not in a container: builds the `catalog-service-test` image and runs the tests in it, measuring their coverage, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |

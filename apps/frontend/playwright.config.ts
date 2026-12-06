@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_URL, BASE_URL } from './e2e/support/env';
+import { BASE_URL, GATEWAY_URL } from './e2e/support/env';
 
 export default defineConfig({
   testDir: './e2e',
@@ -18,6 +18,6 @@ export default defineConfig({
     command: `pnpm run dev --port ${new URL(BASE_URL).port || 5173}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
-    env: { VITE_API_URL: API_URL },
+    env: { GATEWAY_URL },
   },
 });

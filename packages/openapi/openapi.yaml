@@ -22,17 +22,17 @@ info:
       of JavaScript, and `SameSite=Strict`. Only `POST /refresh` and `POST /signout` read it
       (`refreshTokenCookie`).
 
-    **Calling it from a browser.** The API accepts requests with cookies only from the frontend's
-    origin, `CORS_ORIGIN`, `http://localhost:5173` by default, and from the docs site's,
-    `DOCS_ORIGIN`, when it's set. Send them with `credentials: 'include'`, so that the browser
-    stores and sends the cookie.
+    **Calling it from a browser.** The frontend calls the API at `/api` on its own origin, through
+    the gateway, so the browser sends the cookie with no CORS setup. From another origin, the API
+    accepts requests with cookies only from the docs site's, `DOCS_ORIGIN`, when it's set: send
+    them with `credentials: 'include'`, so that the browser stores and sends the cookie.
 
     **Errors.** Every error body has the same shape: a `code` to branch on, and a `message` for
     people, which may change. A request whose body, query or headers fail validation also lists the
     `issues`. An error this file doesn't describe, e.g. a body that's too large, gets a `code` named
     after its HTTP status, e.g. `PAYLOAD_TOO_LARGE`.
 servers:
-  - url: http://localhost:3000
+  - url: http://localhost:3000/api
     description: Local development, in Docker Compose, through the gateway
 tags:
   - name: auth
@@ -931,7 +931,8 @@ paths:
             Idempotent-Replayed:
               description: |
                 `true` when an earlier request with the same `Idempotency-Key` published the post;
-                left out when this one did. A page on `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
+                left out when this one did. A page on the docs site's origin, `DOCS_ORIGIN`, can
+                read it too.
               schema:
                 type: string
                 enum:
@@ -2599,8 +2600,8 @@ components:
       example: refreshToken=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; samesite=strict; httponly
     RetryAfter:
       description: |
-        Whole seconds until the client's window ends and it may send requests again. A page on
-        `CORS_ORIGIN` or `DOCS_ORIGIN` can read it too.
+        Whole seconds until the client's window ends and it may send requests again. A page on the
+        docs site's origin, `DOCS_ORIGIN`, can read it too.
       schema:
         type: integer
         minimum: 0
@@ -2687,9 +2688,11 @@ components:
               - $ref: "#/components/schemas/InvalidAccessTokenError"
     TooManyRequests:
       description: |
-        `TOO_MANY_REQUESTS`: this client, told apart by its IP address, sent more requests to the
-        operation than the API allows in a time window, so the request wasn't handled. The window
-        starts with the client's first request, and each operation counts on its own.
+        `TOO_MANY_REQUESTS`: the operation got more requests than the API allows in a time window,
+        so the request wasn't handled. `/register` counts the requests from each IP address.
+        `/signin` counts them for each account name from each IP address, and all the requests from
+        each IP address against a higher limit. A window starts with the first request it counts,
+        and each operation counts on its own.
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"

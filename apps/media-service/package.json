@@ -13,7 +13,6 @@
     "db:rollback": "knex migrate:rollback",
     "db:types": "kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node src/db/scripts/generate-constraints.script.ts",
     "db:update": "pnpm run db:migrate && pnpm run db:types",
-    "db:import-core-images": "node src/db/scripts/import-core-images.script.ts",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",

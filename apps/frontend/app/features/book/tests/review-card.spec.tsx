@@ -44,7 +44,7 @@ describe('ReviewCard', () => {
 
     const card = renderReviewCard(makeReview(avatar));
 
-    expect(avatarOf(card)).toBe(`http://localhost:3000/images/${avatar.id}`);
+    expect(avatarOf(card)).toBe(`/api/images/${avatar.id}`);
   });
 
   test('shows the dog with a book for a reviewer without a picture', () => {

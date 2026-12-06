@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import type { Visibility } from '~/api/generated';
-import { API_URL, BASE_URL } from './env';
+import { API_URL, PAGE_API_URL } from './env';
 
 /** The calls the tests fake, pause or record, by path: each path's call that changes something. */
 const METHODS = {
@@ -153,11 +153,6 @@ export function createSignedInUser(page: Page) {
   return createUser(page.request);
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': new URL(BASE_URL).origin,
-  'Access-Control-Allow-Credentials': 'true',
-};
-
 /**
  * Answers the API's requests to `path` with `response`, or fails them like a lost connection,
  * for the failures the real API can't be made to produce. With `times`, only that many requests are
@@ -165,7 +160,7 @@ const CORS_HEADERS = {
  */
 export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse, times = Infinity) {
   let faked = 0;
-  await page.route(`${API_URL}${path}`, async (route) => {
+  await page.route(`${PAGE_API_URL}${path}`, async (route) => {
     if (route.request().method() !== METHODS[path] || faked >= times) return route.continue();
     faked += 1;
 
@@ -174,7 +169,7 @@ export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse,
     const body = 'json' in response ? JSON.stringify(response.json) : response.body;
     return route.fulfill({
       status: response.status,
-      headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body,
     });
   });
@@ -186,7 +181,7 @@ export async function fakeApi(page: Page, path: ApiPath, response: FakeResponse,
  */
 export async function loseApiAnswer(page: Page, path: ApiPath) {
   let lost = 0;
-  await page.route(`${API_URL}${path}`, async (route) => {
+  await page.route(`${PAGE_API_URL}${path}`, async (route) => {
     if (route.request().method() !== METHODS[path] || lost >= 1) return route.continue();
     lost += 1;
 
@@ -200,7 +195,7 @@ export async function pauseApiRequests(page: Page, path: ApiPath) {
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
 
-  await page.route(`${API_URL}${path}`, async (route) => {
+  await page.route(`${PAGE_API_URL}${path}`, async (route) => {
     if (route.request().method() === METHODS[path]) await released;
     await route.continue();
   });
@@ -212,7 +207,7 @@ export async function pauseApiRequests(page: Page, path: ApiPath) {
 export function recordApiRequests(page: Page, path: ApiPath) {
   const requests: Request[] = [];
   page.on('request', (request) => {
-    if (request.method() === METHODS[path] && request.url() === `${API_URL}${path}`) {
+    if (request.method() === METHODS[path] && request.url() === `${PAGE_API_URL}${path}`) {
       requests.push(request);
     }
   });
@@ -220,7 +215,7 @@ export function recordApiRequests(page: Page, path: ApiPath) {
 }
 
 export async function refreshTokenCookie(page: Page) {
-  const cookies = await page.context().cookies(API_URL);
+  const cookies = await page.context().cookies(PAGE_API_URL);
   return cookies.find((cookie) => cookie.name === 'refreshToken');
 }
 

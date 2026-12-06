@@ -37,12 +37,11 @@ The scripts run in the service's container: `docker compose exec media-service p
 | `pnpm run build` | Deletes `dist/` and compiles. |
 | `pnpm run check:cycles` | Fails when modules import each other in a circle. |
 | `pnpm run lint` | Fails when a file's declarations are out of order. |
-| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only `core-service`'s database by itself, so the `media-migrate` service runs this before the migrations. |
+| `pnpm run db:create` | Creates the database `DB_NAME` when the server doesn't have it. PostgreSQL creates only its own `postgres` database by itself, so the `media-migrate` service runs this before the migrations. |
 | `pnpm run db:migrate` | Runs the pending migrations. |
 | `pnpm run db:rollback` | Undoes the last batch of migrations. |
 | `pnpm run db:types` | Regenerates the database types and the constraint catalog from the database. |
 | `pnpm run db:update` | `db:migrate`, then `db:types`. |
-| `pnpm run db:import-core-images` | Copies into the `media` database the images that `core-service` stored before media-service took the uploads over, so that media-service serves them too. Run it once in an environment created before then, with `CORE_DB_NAME` naming `core-service`'s database: `docker compose run --rm -e CORE_DB_NAME=postgres media-migrate pnpm run db:import-core-images`. Running it again changes nothing. |
 | `pnpm test` | Runs the unit and the integration tests. |
 | `pnpm run test:unit` / `pnpm run test:int` | Runs only the unit or only the integration tests. |
 | `pnpm run test:container` | Runs on the host, not in a container: builds the `media-service-test` image and runs the tests in it, measuring their coverage, through Turborepo, which replays the last passing run's output when nothing that the tests read has changed (see [Tests](../../README.md#tests) in the root readme). |

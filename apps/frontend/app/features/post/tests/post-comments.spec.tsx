@@ -71,7 +71,7 @@ describe('PostComments', () => {
 
       const item = await screen.findByRole('listitem');
       expect(item.querySelector('img')?.getAttribute('src')).toBe(
-        `http://localhost:3000/images/${avatar.id}`
+        `/api/images/${avatar.id}`
       );
     });
 

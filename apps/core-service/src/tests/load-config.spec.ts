@@ -41,11 +41,12 @@ describe('loadConfig', () => {
       JWT_PRIVATE_KEY: 'private-key-pem',
       JWT_PUBLIC_KEY: 'public-key-pem',
       APP_PORT: 3000,
-      CORS_ORIGIN: 'http://localhost:5173',
       LOG_LEVEL: 'info',
       LOG_FORMAT: 'json',
       SLOW_QUERY_MS: 500,
-      AUTH_RATE_LIMIT_MAX: 10,
+      REGISTER_RATE_LIMIT_MAX: 50,
+      SIGNIN_RATE_LIMIT_MAX: 10,
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: 100,
       AUTH_RATE_LIMIT_WINDOW_MS: 900_000,
       REDIS_URL: 'redis://localhost:6379',
       MEDIA_SERVICE_URL: 'http://media-service:3000',
@@ -63,19 +64,26 @@ describe('loadConfig', () => {
     expect(config).toMatchObject({ LOG_LEVEL: 'debug', LOG_FORMAT: 'pretty', SLOW_QUERY_MS: 200 });
   });
 
-  test('takes AUTH_RATE_LIMIT_MAX and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
+  test('takes the rate limits and AUTH_RATE_LIMIT_WINDOW_MS when they are set', () => {
     const config = loadConfigWith({
-      AUTH_RATE_LIMIT_MAX: '1000',
+      REGISTER_RATE_LIMIT_MAX: '30',
+      SIGNIN_RATE_LIMIT_MAX: '5',
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: '1000',
       AUTH_RATE_LIMIT_WINDOW_MS: '60000',
     });
 
-    expect(config).toMatchObject({ AUTH_RATE_LIMIT_MAX: 1000, AUTH_RATE_LIMIT_WINDOW_MS: 60_000 });
+    expect(config).toMatchObject({
+      REGISTER_RATE_LIMIT_MAX: 30,
+      SIGNIN_RATE_LIMIT_MAX: 5,
+      SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX: 1000,
+      AUTH_RATE_LIMIT_WINDOW_MS: 60_000,
+    });
   });
 
-  test.each(['CORS_ORIGIN', 'DOCS_ORIGIN'] as const)('keeps only the origin of %s', (name) => {
-    const config = loadConfigWith({ [name]: 'https://app.example.com/books/' });
+  test('keeps only the origin of DOCS_ORIGIN', () => {
+    const config = loadConfigWith({ DOCS_ORIGIN: 'https://docs.example.com/api/' });
 
-    expect(config[name]).toBe('https://app.example.com');
+    expect(config.DOCS_ORIGIN).toBe('https://docs.example.com');
   });
 
   test('keeps the password from the secret even when DB_PASSWORD is set, so the env cannot override it', () => {
@@ -98,10 +106,10 @@ describe('loadConfig', () => {
     ['LOG_LEVEL', 'verbose'],
     ['LOG_FORMAT', 'color'],
     ['SLOW_QUERY_MS', '-1'],
-    ['CORS_ORIGIN', 'localhost:5173'],
     ['DOCS_ORIGIN', 'localhost:3001'],
-    ['AUTH_RATE_LIMIT_MAX', '0'],
-    ['AUTH_RATE_LIMIT_MAX', '2.5'],
+    ['REGISTER_RATE_LIMIT_MAX', '0'],
+    ['SIGNIN_RATE_LIMIT_MAX', '2.5'],
+    ['SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX', '-1'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '0'],
     ['AUTH_RATE_LIMIT_WINDOW_MS', '15m'],
     ['MEDIA_SERVICE_URL', 'media-service:3000'],

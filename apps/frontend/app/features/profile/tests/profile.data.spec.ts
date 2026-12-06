@@ -34,9 +34,9 @@ describe('deleteUserAccount', () => {
       contentType: request.headers.get('Content-Type'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/me',
+      url: 'http://localhost:3000/api/me',
       method: 'DELETE',
-      credentials: 'include',
+      credentials: 'same-origin',
       authorization: 'Bearer access-token',
       contentType: 'application/json',
       body: JSON.stringify({ password: 'secret-1' }),
@@ -98,7 +98,7 @@ describe('fetchProfile', () => {
       method: request.method,
       authorization: request.headers.get('Authorization'),
     }).toEqual({
-      url: 'http://localhost:3000/users/7/profile',
+      url: 'http://localhost:3000/api/users/7/profile',
       method: 'GET',
       authorization: 'Bearer access-token',
     });
@@ -132,7 +132,7 @@ describe('fetchFollowing', () => {
 
     const request = fetch.mock.calls[0]![0] as Request;
     expect({ url: request.url, authorization: request.headers.get('Authorization') }).toEqual({
-      url: 'http://localhost:3000/me/following?offset=20',
+      url: 'http://localhost:3000/api/me/following?offset=20',
       authorization: 'Bearer access-token',
     });
     expect(result._unsafeUnwrap()).toEqual(page);
@@ -153,7 +153,7 @@ describe('saveBio', () => {
       authorization: request.headers.get('Authorization'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/me/bio',
+      url: 'http://localhost:3000/api/me/bio',
       method: 'PUT',
       authorization: 'Bearer access-token',
       body: JSON.stringify({ bio: '  I read about law.  ' }),
@@ -177,7 +177,7 @@ describe('saveInterests', () => {
       contentType: request.headers.get('Content-Type'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/me/interests',
+      url: 'http://localhost:3000/api/me/interests',
       method: 'PUT',
       authorization: 'Bearer access-token',
       contentType: 'application/json',
@@ -228,7 +228,7 @@ describe('saveSocialLinks', () => {
       contentType: request.headers.get('Content-Type'),
       body: await request.text(),
     }).toEqual({
-      url: 'http://localhost:3000/me/social-links',
+      url: 'http://localhost:3000/api/me/social-links',
       method: 'PUT',
       authorization: 'Bearer access-token',
       contentType: 'application/json',
@@ -279,7 +279,7 @@ describe('saveProfileImage', () => {
         authorization: request.headers.get('Authorization'),
         body: await request.text(),
       }).toEqual({
-        url: `http://localhost:3000/me/${slot}`,
+        url: `http://localhost:3000/api/me/${slot}`,
         method: 'PUT',
         authorization: 'Bearer access-token',
         body: JSON.stringify({ imageId: portrait.id }),

@@ -160,7 +160,7 @@ describe('EditPostPage', () => {
     );
     renderEditPostPage();
     const cover = await screen.findByRole('img', { name: 'The cover' });
-    expect(cover.getAttribute('src')).toBe(`http://localhost:3000/images/${keptCoverId}`);
+    expect(cover.getAttribute('src')).toBe(`/api/images/${keptCoverId}`);
 
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 

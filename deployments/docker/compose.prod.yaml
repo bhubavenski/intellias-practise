@@ -43,10 +43,6 @@ services:
       target: production
       # Turborepo's Remote Cache for the build stage, from the variables below
       secrets: [turbo_token, turbo_teamid, turbo_signature_key]
-      args:
-        # The API's address, as the browser reaches it. The build inlines it into the bundle, so
-        # changing it needs a new image.
-        VITE_API_URL: http://localhost:3000
     environment:
       # The port react-router-serve listens on
       - PORT=5173

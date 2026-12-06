@@ -9,11 +9,7 @@
     },
     // The SDK is regenerated first: the generator empties its folder before writing it
     "build": {
-      "dependsOn": ["api:generate"],
-      // Vite reads the VITE_ variables from the environment and from the .env files, which git
-      // ignores
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["VITE_*"]
+      "dependsOn": ["api:generate"]
     },
     "typecheck": {
       "dependsOn": ["api:generate"]

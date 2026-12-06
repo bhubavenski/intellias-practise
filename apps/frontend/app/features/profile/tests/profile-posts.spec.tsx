@@ -169,7 +169,7 @@ describe("ProfilePosts", () => {
     await screen.findByRole("heading", { name: "Finished Clean Code" });
     const cover = container.querySelector("img");
     expect(cover?.getAttribute("src")).toBe(
-      `http://localhost:3000/images/${codeOnScreen.id}`,
+      `/api/images/${codeOnScreen.id}`,
     );
   });
 

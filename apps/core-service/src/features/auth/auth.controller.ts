@@ -10,6 +10,7 @@ import {
 } from '@library-community/service-lib';
 import type { Context } from 'koa';
 import { safeTry } from 'neverthrow';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { credentialsSchema, registrationSchema } from './auth.schema.ts';
 import type { AuthService } from './auth.service.ts';
@@ -87,15 +88,26 @@ export function clearRefreshTokenCookie(ctx: Context): void {
   ctx.cookies.set(REFRESH_TOKEN_COOKIE, null, REFRESH_TOKEN_COOKIE_OPTIONS);
 }
 
-export function createAuthRouter(authService: AuthService, rateLimit: RateLimit): Router {
+export function createAuthRouter(
+  authService: AuthService,
+  authRateLimits: AuthRateLimits
+): Router {
   const router = new Router();
   const registerRateLimit = createRateLimit({
-    ...rateLimit,
-    keyPrefix: `${rateLimit.keyPrefix}:register`,
+    ...authRateLimits,
+    max: authRateLimits.registerMax,
+    keyPrefix: `${authRateLimits.keyPrefix}:register`,
+  });
+  const signinPerAddressRateLimit = createRateLimit({
+    ...authRateLimits,
+    max: authRateLimits.signinPerAddressMax,
+    keyPrefix: `${authRateLimits.keyPrefix}:signin-per-address`,
   });
   const signinRateLimit = createRateLimit({
-    ...rateLimit,
-    keyPrefix: `${rateLimit.keyPrefix}:signin`,
+    ...authRateLimits,
+    max: authRateLimits.signinMax,
+    keyPrefix: `${authRateLimits.keyPrefix}:signin`,
+    getCounterKey: getSigninCounterKey,
   });
 
   router.post('/register', registerRateLimit, async (ctx) => {
@@ -122,7 +134,7 @@ export function createAuthRouter(authService: AuthService, rateLimit: RateLimit)
     );
   });
 
-  router.post('/signin', signinRateLimit, async (ctx) => {
+  router.post('/signin', signinPerAddressRateLimit, signinRateLimit, async (ctx) => {
     const logicResult = await safeTry(async function* () {
       const body = yield* parseBody(ctx.request.body, credentialsSchema);
       addToLogContext({ userName: body.name });
@@ -207,5 +219,26 @@ function logSigninFailure(error: AuthError) {
     context: { ...logContext, reason: error.type },
   });
 }
+
+/**
+ * One count per account name and address. The name goes in hashed, so that the key stays short
+ * however long the name is; a body without a name counts toward an empty name.
+ */
+function getSigninCounterKey(ctx: Context): string {
+  const body = credentialsSchema.pick({ name: true }).safeParse(ctx.request.body);
+  const name = body.success ? body.data.name : '';
+  const nameHash = createHash('sha256').update(name).digest('base64url');
+
+  return `${nameHash}:${ctx.ip}`;
+}
+
+export type AuthRateLimits = Omit<RateLimit, 'max' | 'getCounterKey'> & {
+  /** POST /register requests from one address */
+  registerMax: number;
+  /** POST /signin requests for one account name from one address */
+  signinMax: number;
+  /** POST /signin requests from one address, whatever names they send */
+  signinPerAddressMax: number;
+};
 
 type AuthError = InvalidBody | ServiceError<AuthService>;

@@ -14,14 +14,17 @@ describe('CORS', () => {
       .set('Access-Control-Request-Headers', 'authorization');
   }
 
-  test("lets the frontend's origin upload an image with its access token", async () => {
-    const response = await preflightUpload(CONFIG.CORS_ORIGIN);
+  test("lets the docs site's origin upload an image with an access token", async () => {
+    // vitest.config.ts sets DOCS_ORIGIN.
+    const docsOrigin = CONFIG.DOCS_ORIGIN as string;
 
-    expect(response.headers['access-control-allow-origin']).toBe(CONFIG.CORS_ORIGIN);
+    const response = await preflightUpload(docsOrigin);
+
+    expect(response.headers['access-control-allow-origin']).toBe(docsOrigin);
     expect(response.headers['access-control-allow-headers']).toContain('authorization');
   });
 
-  test("sends no CORS headers to an origin that is neither the frontend's nor the docs site's", async () => {
+  test("sends no CORS headers to an origin other than the docs site's", async () => {
     const response = await preflightUpload('https://evil.example.com');
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();

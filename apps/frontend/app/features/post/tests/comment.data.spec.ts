@@ -33,7 +33,7 @@ describe('fetchComments', () => {
       method: request.method,
       authorization: request.headers.get('Authorization'),
     }).toEqual({
-      url: 'http://localhost:3000/posts/101/comments',
+      url: 'http://localhost:3000/api/posts/101/comments',
       method: 'GET',
       authorization: 'Bearer access-token',
     });
@@ -44,7 +44,7 @@ describe('fetchComments', () => {
 
     await fetchComments(101, 520);
 
-    expect(requestOf(fetch).url).toBe('http://localhost:3000/posts/101/comments?after=520');
+    expect(requestOf(fetch).url).toBe('http://localhost:3000/api/posts/101/comments?after=520');
   });
 
   test('returns the page of a 200', async () => {
@@ -74,7 +74,7 @@ describe('fetchReplies', () => {
 
     const request = requestOf(fetch);
     expect({ url: request.url, method: request.method }).toEqual({
-      url: 'http://localhost:3000/comments/5/replies?after=6',
+      url: 'http://localhost:3000/api/comments/5/replies?after=6',
       method: 'GET',
     });
   });
@@ -92,7 +92,7 @@ describe('addComment', () => {
       method: request.method,
       body: await request.json(),
     }).toEqual({
-      url: 'http://localhost:3000/posts/101/comments',
+      url: 'http://localhost:3000/api/posts/101/comments',
       method: 'POST',
       body: { text: 'Agreed', parentCommentId: 5 },
     });
@@ -125,7 +125,7 @@ describe('editComment', () => {
 
     const request = requestOf(fetch);
     expect({ url: request.url, method: request.method, body: await request.json() }).toEqual({
-      url: 'http://localhost:3000/comments/5',
+      url: 'http://localhost:3000/api/comments/5',
       method: 'PUT',
       body: { text: 'Changed my mind' },
     });
@@ -158,7 +158,7 @@ describe('removeComment', () => {
 
     const request = requestOf(fetch);
     expect({ url: request.url, method: request.method }).toEqual({
-      url: 'http://localhost:3000/comments/5',
+      url: 'http://localhost:3000/api/comments/5',
       method: 'DELETE',
     });
     expect(result.isOk()).toBe(true);
@@ -182,7 +182,7 @@ describe('setCommentLiked', () => {
 
     const request = requestOf(fetch);
     expect({ url: request.url, method: request.method }).toEqual({
-      url: 'http://localhost:3000/comments/5/like',
+      url: 'http://localhost:3000/api/comments/5/like',
       method: 'PUT',
     });
     expect(result.isOk()).toBe(true);

@@ -31,7 +31,7 @@ describe('checkPendingMigrations', () => {
 
   test('returns PENDING_MIGRATIONS with a migration in the folder that the database has not run', async () => {
     const config = await configWithMigrationFiles([
-      '20261005075638_create_user.ts',
+      '20261205100000_create_user.ts',
       '20990101000000_create_book.ts',
     ]);
 
@@ -44,7 +44,7 @@ describe('checkPendingMigrations', () => {
   });
 
   test('returns ok when the folder lacks migrations that the database has run, as on an older branch', async () => {
-    const config = await configWithMigrationFiles(['20261005075638_create_user.ts']);
+    const config = await configWithMigrationFiles(['20261205100000_create_user.ts']);
 
     const result = await checkPendingMigrations(config);
 

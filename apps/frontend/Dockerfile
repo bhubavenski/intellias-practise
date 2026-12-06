@@ -17,10 +17,9 @@ COPY --from=pruned /repo/out/json/ ./
 RUN pnpm install --frozen-lockfile
 
 # Turborepo builds the frontend, and takes the build from the team's Remote Cache when an earlier
-# build of this image had the same sources and VITE_API_URL, as the services' build stage does.
-# --only leaves out api:generate, whose files are committed.
+# build of this image had the same sources, as the services' build stage does. --only leaves out
+# api:generate, whose files are committed.
 FROM dependencies AS build
-ARG VITE_API_URL
 COPY --from=pruned /repo/out/full/ ./
 RUN --mount=type=secret,id=turbo_token,env=TURBO_TOKEN \
     --mount=type=secret,id=turbo_teamid,env=TURBO_TEAMID \

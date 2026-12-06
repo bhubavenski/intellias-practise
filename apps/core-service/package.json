@@ -9,6 +9,7 @@
     "lint": "declaration-order",
     "lint:fix": "declaration-order --fix",
     "api:generate": "openapi-ts",
+    "db:create": "node src/db/scripts/create-database.script.ts",
     "db:migrate": "knex migrate:latest",
     "db:rollback": "knex migrate:rollback",
     "db:types": "kysely-codegen --config-file=./kysely-codegenrc.config.cjs && node src/db/scripts/generate-constraints.script.ts",

@@ -50,7 +50,7 @@ describe('CommentComposer', () => {
 
     const composer = await renderComposerSignedInAs({ ...SIGNED_IN_USER, avatar });
 
-    expect(avatarOf(composer)).toBe(`http://localhost:3000/images/${avatar.id}`);
+    expect(avatarOf(composer)).toBe(`/api/images/${avatar.id}`);
   });
 
   test('shows the dog with a book for a signed-in reader without a picture', async () => {

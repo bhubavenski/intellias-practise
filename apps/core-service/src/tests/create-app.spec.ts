@@ -15,17 +15,14 @@ describe('CORS', () => {
       .set('Access-Control-Request-Method', 'POST');
   }
 
-  test.each([
-    { site: "the frontend's", origin: CONFIG.CORS_ORIGIN },
-    { site: "the docs site's", origin: docsOrigin },
-  ])('lets $site origin send requests with cookies', async ({ origin }) => {
-    const response = await preflightSignIn(origin);
+  test("lets the docs site's origin send requests with cookies", async () => {
+    const response = await preflightSignIn(docsOrigin);
 
-    expect(response.headers['access-control-allow-origin']).toBe(origin);
+    expect(response.headers['access-control-allow-origin']).toBe(docsOrigin);
     expect(response.headers['access-control-allow-credentials']).toBe('true');
   });
 
-  test("sends no CORS headers to an origin that is neither the frontend's nor the docs site's", async () => {
+  test("sends no CORS headers to an origin other than the docs site's", async () => {
     const response = await preflightSignIn('https://evil.example.com');
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();

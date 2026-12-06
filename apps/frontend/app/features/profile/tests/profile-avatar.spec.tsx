@@ -61,7 +61,7 @@ describe('ProfileAvatar', () => {
     const { container } = renderProfileAvatar(portrait);
 
     const image = container.querySelector('img');
-    expect(image?.getAttribute('src')).toBe(`http://localhost:3000/images/${portrait.id}`);
+    expect(image?.getAttribute('src')).toBe(`/api/images/${portrait.id}`);
   });
 
   test('opens the file picker from the Change avatar button', async () => {

@@ -13,9 +13,11 @@ services:
       - '127.0.0.1:9227:9227'
     environment:
       - LOG_FORMAT=pretty
-      # The e2e tests run against this API and sign up far more users from one address than the
-      # production limit allows
-      - AUTH_RATE_LIMIT_MAX=1000000
+      # The e2e tests run against this API and sign up and sign in far more users from one address
+      # than the production limits allow
+      - REGISTER_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX=1000000
       # `pnpm start` in apps/docs/
       - DOCS_ORIGIN=http://localhost:3001
     volumes:
@@ -29,7 +31,8 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Runs the pending migrations and exits, before core-service starts. If a migration fails,
+  # Creates core-service's database when the server doesn't have it, runs its pending migrations
+  # and exits, before core-service starts. If a migration fails,
   # core-service doesn't start. To skip this step, e.g. to roll back a migration that fails, run the
   # core-service's commands with --no-deps:
   # `docker compose run --rm --no-deps core-service pnpm run db:rollback`
@@ -40,13 +43,14 @@ services:
       target: development
     # compose.demo.yaml adds the demo data
     command: >
-      sh -c "pnpm run db:migrate &&
+      sh -c "pnpm run db:create &&
+           pnpm run db:migrate &&
            pnpm run db:seed"
     # The same variables and secrets as core-service: the knex config reads them through the app's
     environment:
       - DB_HOST=db
       - DB_PORT=5432
-      - DB_NAME=postgres
+      - DB_NAME=core
       - DB_USERNAME=postgres
       - APP_PORT=3000
     secrets:
@@ -61,10 +65,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      # It copies the catalog that core-service's database still holds before core-service's
-      # migrations drop the reviews
-      catalog-migrate:
-        condition: service_completed_successfully
 
   media-service:
     image: library-community-media-service:dev
@@ -134,9 +134,8 @@ services:
       catalog-seed:
         condition: service_completed_successfully
 
-  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations,
-  # and copies the catalog that core-service's database still holds, from before catalog-service
-  # took it over, then exits
+  # Creates catalog-service's database when the server doesn't have it, runs its pending migrations
+  # and exits
   catalog-migrate:
     build:
       context: ../..
@@ -144,16 +143,13 @@ services:
       target: development
     command: >
       sh -c "pnpm run db:create &&
-           pnpm run db:migrate &&
-           pnpm run db:import-core-catalog"
+           pnpm run db:migrate"
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_NAME=catalog
       - DB_USERNAME=postgres
       - APP_PORT=3000
-      # core-service's database, on the same server, which the import reads
-      - CORE_DB_NAME=postgres
     secrets:
       - db_password
       - jwt_public_key
@@ -210,9 +206,6 @@ services:
     image: library-community-frontend:dev
     build:
       target: development
-    environment:
-      # The API's address, as the browser reaches it. A trailing slash is dropped.
-      - VITE_API_URL=http://localhost:3000
     volumes:
       - ../../apps/frontend:/repo/apps/frontend
       - /repo/apps/frontend/node_modules
@@ -378,8 +371,8 @@ services:
       retries: 15
 
   # The end-to-end tests: `docker compose run --rm e2e`. They run in the gateway's network, so that
-  # the frontend they start and the API are both on localhost, one site for the refresh token's
-  # SameSite=Strict cookie, as in a browser on the host.
+  # the frontend they start reaches the gateway on localhost:3000 and sends it the API's paths, as the
+  # gateway does in front of the app.
   e2e:
     build:
       context: ../..

@@ -48,11 +48,10 @@ The commands below assume it. To start the project for the first time:
    docker compose up --build
    ```
    Before the services start, one-off services prepare their databases, on every start, so that a migration that came with a `git pull` is applied too:
-   1. `catalog-migrate` and `media-migrate` create catalog-service's and media-service's databases when the server doesn't have them and run their migrations. `catalog-migrate` also copies the catalog that core-service's database still holds from before catalog-service took it over.
-   2. `migrate` runs core-service's migrations and loads its seeds (see [Seeds](apps/core-service/src/db/Db.md#seeds)).
-   3. Once core-service answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in core-service's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
+   1. `migrate`, `media-migrate` and `catalog-migrate` create core-service's, media-service's and catalog-service's databases when the server doesn't have them and run their migrations. `migrate` also loads core-service's seeds (see [Seeds](apps/core-service/src/db/Db.md#seeds)).
+   2. Once core-service answers, `catalog-seed` loads the books and the authors into catalog-service, and saves them in core-service's copies (see [Seeds](apps/catalog-service/Readme.md#seeds)).
 
-The frontend is on http://localhost:5173 and the API on http://localhost:3000. [Configuration](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
+The app is on http://localhost:3000, where the gateway serves the frontend and, under `/api`, the API. [Configuration](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/configuration.mdx) lists the other ports, the variables and the secrets.
 
 When you save a file, core-service compiles it and restarts, and Vite updates the page in the browser. A command that writes files, such as `pnpm run db:types` or `pnpm run api:generate`, runs in its container and writes them into the repo:
 
@@ -88,18 +87,14 @@ An app's `test:coverage` script runs its tests and measures how much of its code
 
 The end-to-end tests describe every behavior of a page, one test per behavior, so their names read as its documentation: `docker compose run --rm e2e pnpm exec playwright test --list` prints them. More about them:
 
-- They run against the development services, in the gateway's network, with a Vite dev server of their own, so that the frontend and the API are both on `localhost`, as in a browser on the host.
-- They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises it with `AUTH_RATE_LIMIT_MAX`.
+- They run against the development services, in the gateway's network, with a Vite dev server of their own, which sends the API's paths to the gateway, as the gateway does in front of the app.
+- They register real users, named `Playwright…` and `Читател…`, in the development database. To delete them: `delete from "user" where name like 'Playwright%' or name like 'Читател%';`. They sign up and sign in more often than the API's rate limit allows by default, so compose.dev.yaml raises its limits: `REGISTER_RATE_LIMIT_MAX`, `SIGNIN_RATE_LIMIT_MAX` and `SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX`.
 - The failures that the API can't be made to produce on demand (a lost connection, a 500, an answer that isn't JSON, too many attempts) are faked in the browser, with `page.route`.
 - After a run, `apps/frontend/playwright-report/index.html` shows each step of a failed test, with a trace.
 
 ### Checks
 
-`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests with their coverage and the SDK's generation. The frontend's build needs the API's address:
-
-```sh
-VITE_API_URL=http://localhost:3000 pnpm check
-```
+`pnpm check`, on the host, runs the checks that need no database: the builds, the type checks, the lint of the spec and of the order of declarations in each app, core-service's check for import cycles, the frontend's unit tests with their coverage and the SDK's generation.
 
 It runs them with [Turborepo](https://turborepo.dev), configured in [turbo.json](turbo.json): it runs a script in every package that has it, and when a task's inputs (by default its package's files) haven't changed since a run that passed, it replays that run's saved result instead of running it again. The services' tests aren't part of it: the config they load reads the secrets that only their test containers have, so `pnpm test:containers` runs them.
 
@@ -142,7 +137,7 @@ Without them, as in a pull request from a fork, each job uses a cache of its own
 
 Production runs no `migrate` service, unless [Demo](#demo) adds it: run the migrations and the seeds by hand before starting, with the commands of the Production tab in [Installation](apps/docs/i18n/en/docusaurus-plugin-content-docs/current/02-getting-started/installation.mdx).
 
-The demo readers sign in with the password of [readers.ts](apps/core-service/src/db/demo-data/readers.ts) in production too. compose.prod.yaml builds the frontend for an API on `http://localhost:3000`, and core-service allows the frontend on `http://localhost:5173`: where the app runs on other addresses, set `VITE_API_URL` and `CORS_ORIGIN` to them (see [How the frontend reaches the API](#how-the-frontend-reaches-the-api)).
+The demo readers sign in with the password of [readers.ts](apps/core-service/src/db/demo-data/readers.ts) in production too.
 
 ### Demo
 
@@ -163,9 +158,9 @@ With `compose.prod.yaml` in place of `compose.dev.yaml`, it runs the production 
 
 ### Kubernetes
 
-The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/). The gateway is on `http://localhost:31111` and the frontend on `http://localhost:31112`. To start it:
+The demo in production runs in a kind cluster of three worker nodes, from the manifests in [deployments/kube/](deployments/kube/). The app is on `http://localhost:31111`, where the gateway serves the frontend and, under `/api`, the API. To start it:
 
-1. Create the cluster, which maps the two ports to the host:
+1. Create the cluster, which maps the gateway's port to the host:
    ```sh
    kind create cluster --config deployments/kube/kind-config.yaml
    ```
@@ -174,14 +169,14 @@ The demo in production runs in a kind cluster of three worker nodes, from the ma
    kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
    kubectl patch deployment metrics-server -n kube-system --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
    ```
-3. Build the images that the Pods run, and load them into the cluster. The frontend's image is built for the gateway's address on the host:
+3. Build the images that the Pods run, and load them into the cluster:
    ```sh
    docker build -f apps/core-service/Dockerfile --target production -t library-community-core-service:prod .
    docker build -f apps/media-service/Dockerfile --target production -t library-community-media-service:prod .
    docker build -f apps/catalog-service/Dockerfile --target production -t library-community-catalog-service:prod .
-   docker build -f apps/frontend/Dockerfile --target production --build-arg VITE_API_URL=http://localhost:31111 -t library-community-frontend:kube .
+   docker build -f apps/frontend/Dockerfile --target production -t library-community-frontend:prod .
    docker build -t library-community-storage:dev deployments/docker/minio
-   kind load docker-image library-community-core-service:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:kube library-community-storage:dev --name app-1-cluster
+   kind load docker-image library-community-core-service:prod library-community-media-service:prod library-community-catalog-service:prod library-community-frontend:prod library-community-storage:dev --name app-1-cluster
    ```
 4. Create core-service's secrets from the same files as Compose, with the command in [core-service's readme](apps/core-service/Readme.md#secrets), and the gateway's template:
    ```sh
@@ -217,9 +212,10 @@ The frontend calls the SDK through [app/api/client.ts](apps/frontend/app/api/cli
 
 ### How the frontend reaches the API
 
-The browser calls the API at `VITE_API_URL`, `http://localhost:3000`, where the gateway listens, with cookies, so that the refresh token cookie works. The frontend's dev server reads it from the `environment:` of the `frontend` service in [compose.dev.yaml](deployments/docker/compose.dev.yaml), and the production build inlines it from the build's `args:` in [compose.prod.yaml](deployments/docker/compose.prod.yaml). The API allows such requests only from `CORS_ORIGIN`, by default `http://localhost:5173`, and from the docs site's `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`:
+The gateway serves the frontend and the API on one address, `http://localhost:3000`: it sends a path under `/api/` to the service that answers it, without the prefix, and every other path to the frontend (see [default.conf.template](deployments/gateway/default.conf.template)). The browser calls the API at `/api` on the page's own origin, so the app works on any address without a setting, and the browser sends the refresh token cookie with no CORS setup.
 
-- Open the frontend at `http://localhost:5173`. `http://127.0.0.1:5173` is another origin, so its requests to the API fail.
-- When the frontend runs on another address, set `CORS_ORIGIN` to it in the `environment:` of the `core-service` service in [compose.yaml](deployments/docker/compose.yaml).
+The API answers cross-origin requests only from the docs site's origin, `DOCS_ORIGIN`, which compose.dev.yaml sets to `http://localhost:3001`, so that the docs site's API page can send requests.
+
+When the browser opens a Vite dev server itself, as the end-to-end tests do, the dev server sends `/api` to the gateway that `GATEWAY_URL` names.
 
 [Auth.md](apps/core-service/src/features/auth/Auth.md#tokens) covers the tokens and the cookie.

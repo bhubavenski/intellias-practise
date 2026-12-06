@@ -13,4 +13,7 @@ export default defineConfig({
   optimizeDeps: {
     entries: ["app/root.tsx", "app/routes/**/*.tsx"],
   },
+  // When the browser opens the dev server itself instead of the gateway, as the e2e tests do,
+  // GATEWAY_URL names the gateway that the dev server sends the API's paths to.
+  server: process.env.GATEWAY_URL ? { proxy: { "/api": process.env.GATEWAY_URL } } : {},
 });

@@ -15,7 +15,7 @@ The focus is on the overall structure of the app, not on how single features beh
 
 The app is made of a frontend with React Router, a gateway with nginx, three backend services, a PostgreSQL database, MinIO object storage and Redis. The backend services are the API, which handles the business logic, `media-service`, which uploads, processes and serves the images, and `catalog-service`, which keeps the catalog of books and authors and the readers' reviews. The services run in separate containers managed by Docker Compose or Kubernetes.
 
-The frontend communicates with the backend services over HTTP through the gateway, which is the API's one address and sends each request to the service that answers its path. The API contract is defined in OpenAPI specifications, which the services implement and from which the frontend's HTTP client is generated.
+The frontend communicates with the backend services over HTTP through the gateway. It's the app's one address, and sends each request under `/api/` to the service that answers its path and every other one to the frontend. The API contract is defined in OpenAPI specifications, which the services implement and from which the frontend's HTTP client is generated.
 
 The API uses PostgreSQL to store structured data. `media-service` keeps the uploaded images: the files are in MinIO, and their records are in its own database, `media`. `catalog-service` keeps the books, the authors and the reviews in its own database, `catalog`. No service calls Open Library while it runs: the authors and the books are downloaded from it ahead of time with `catalog-service`'s scripts and loaded into its database through seeds. Only the book covers are loaded from Open Library, and the browser loads them directly.
 
@@ -72,7 +72,7 @@ It communicates with the backend API through an HTTP client generated from the O
 
 ### Gateway
 
-The gateway is nginx and is the API's one address, `http://localhost:3000`. It sends each request to the service that answers its path, and keeps out the paths under `/internal/`, which only the services call on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
+The gateway is nginx and is the app's one address, `http://localhost:3000`. It sends each request under `/api/`, without that prefix, to the service that answers its path, and every other one to the frontend. It keeps out the paths under `/api/internal/`, since only the services call the paths under `/internal/` on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
 
 ### core-service
 
@@ -115,7 +115,7 @@ Open Library is the external catalog that the app's authors and books come from.
 The main flow of a request is:
 
 1. The user works with the frontend in the browser.
-2. The frontend sends an HTTP request to the gateway through the generated API client. The gateway passes the requests for `/images` on to `media-service`, the ones for `/books` and `/authors` to `catalog-service`, and all the others to the API.
+2. The frontend sends an HTTP request to the gateway through the generated API client. The gateway passes the requests for `/api/images` on to `media-service`, the ones for `/api/books` and `/api/authors` to `catalog-service`, and all the others under `/api/` to the API.
 3. The service handles the request through the matching route and the app's logic.
 4. When needed, the service reads or writes data in its own database in PostgreSQL. `media-service` stores and fetches the images' files through MinIO.
 5. The service returns an HTTP response, which the frontend uses to update the interface.
@@ -216,8 +216,6 @@ sequenceDiagram
 
 If `media-service` doesn't answer within 3 seconds (the `MEDIA_SERVICE_TIMEOUT_MS` setting), the post or the profile isn't saved and the API answers 503 `IMAGE_SERVICE_UNAVAILABLE`. When an image stops being shown, the API deletes the copy and then asks `media-service` to delete the image.
 
-The images uploaded before `media-service` took the uploads over are recorded only in the API's database. In an environment created before this change, `media-service`'s `db:import-core-images` command copies them once into the `media` database.
-
 See the documentation of the Images feature module for the upload flow, the validation rules and the known limitations.
 
 ## The book catalog
@@ -245,8 +243,6 @@ sequenceDiagram
 
 If the API doesn't answer within 3 seconds (the `CORE_SERVICE_TIMEOUT_MS` setting), the review of a reader whom `catalog-service` hasn't copied yet and the recommendations answer 503 `CORE_SERVICE_UNAVAILABLE`. The lists and the pages of the books don't depend on the API.
 
-The catalog, the reviews and the books' tags that the API kept before `catalog-service` took them over, the `catalog-migrate` service copies into the `catalog` database before the API's migration drops their tables.
-
 ## Authentication
 
 `core-service` uses signed JSON Web Tokens (JWT) for authentication.
@@ -262,7 +258,7 @@ See the Authentication documentation for the token lifecycle, the request flow a
 The app's services are defined with Docker Compose:
 
 - `frontend`: the React Router app.
-- `gateway`: nginx, the API's one address.
+- `gateway`: nginx, the one address of the app and of the API.
 - `core-service`: the HTTP API: the accounts, the profiles, the tags, the posts and the comments.
 - `media-service`: uploads, processes and serves the images.
 - `catalog-service`: keeps the catalog of books and authors and the reviews.
@@ -277,7 +273,7 @@ PostgreSQL, MinIO and Redis use persistent Docker volumes to store their data. T
 :::info
 Preparing the database differs by environment:
 
-**Development:** separate one-off services run the migrations and the seeds: `catalog-migrate` creates the `catalog` database and copies the catalog that the API's database still holds, `migrate` runs the API's migrations and seeds, and once the API answers, `catalog-seed` loads the books and the authors. Each service starts after its operations finish successfully.
+**Development:** separate one-off services run the migrations and the seeds: `migrate` creates the API's database and runs its migrations and seeds, `catalog-migrate` creates the `catalog` database and runs its migrations, and once the API answers, `catalog-seed` loads the books and the authors. Each service starts after its operations finish successfully.
 
 **Production:** the migrations run by hand as a separate step. The seeds don't start on their own.
 :::

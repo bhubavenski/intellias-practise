@@ -16,7 +16,7 @@ All commands run from the project root.
 
 - **Docker with Compose v2.** Check with `docker compose version`.
 - **Git**, to get the code.
-- Free ports **3000** and **5173**. The development mode also needs **5433**, **9000**, **9001** and **9227**.
+- A free port **3000**. The development mode also needs **5433**, **9000**, **9001** and **9227**.
 
 ## Step 1. Get the code
 
@@ -76,7 +76,7 @@ In this mode the images hold only the compiled code and the dependencies needed 
 ```sh
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm media-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service sh -c "pnpm run db:create && pnpm run db:migrate"
-docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:migrate
+docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service sh -c "pnpm run db:create && pnpm run db:migrate"
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm core-service pnpm run db:seed
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml up --build -d core-service media-service
 docker compose -f deployments/docker/compose.yaml -f deployments/docker/compose.prod.yaml run --rm catalog-service pnpm run db:seed
@@ -129,11 +129,7 @@ docker compose -f deployments/docker/compose.yaml ps
 
 In the demo mode, add `-f deployments/docker/compose.demo.yaml` too, because it runs as a separate project.
 
-Then open **http://localhost:5173**. You should see the Library Community home page.
-
-:::caution
-Open the app through `localhost`, not through `127.0.0.1`. The browser counts them as different addresses, and the requests to the API are refused.
-:::
+Then open **http://localhost:3000**. You should see the Library Community home page.
 
 ## Next steps
 
