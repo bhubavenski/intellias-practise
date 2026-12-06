@@ -22,9 +22,6 @@ permissions:
 
 env:
   CLUSTER: app-1-cluster
-  # The address the browser calls the API on, which the frontend's image holds. The repo's variable
-  # PUBLIC_API_URL sets it once the app has a public address.
-  VITE_API_URL: ${{ vars.PUBLIC_API_URL || 'http://localhost:31111' }}
   # Turborepo's Remote Cache, as in CI: the build stage of a changed service takes the compiled
   # code that CI's production-images job made from the same sources, instead of compiling it again
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
@@ -71,7 +68,7 @@ jobs:
               --target production "${turbo_secrets[@]}"
           done
           build_image library-community-frontend . -f apps/frontend/Dockerfile \
-            --target production --build-arg VITE_API_URL="$VITE_API_URL" "${turbo_secrets[@]}"
+            --target production "${turbo_secrets[@]}"
           build_image library-community-storage deployments/docker/minio
           cat "$RUNNER_TEMP/images"
       # kind compares Docker's image id with the nodes' own ids, which never match, so it would copy
