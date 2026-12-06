@@ -74,9 +74,20 @@ jobs:
             --target production --build-arg VITE_API_URL="$VITE_API_URL" "${turbo_secrets[@]}"
           build_image library-community-storage deployments/docker/minio
           cat "$RUNNER_TEMP/images"
-      # kind skips an image that every node already holds, so only the new ones are copied
-      - name: Load the images into the cluster
-        run: xargs kind load docker-image --name "$CLUSTER" < "$RUNNER_TEMP/images"
+      # kind compares Docker's image id with the nodes' own ids, which never match, so it would copy
+      # every image again. The tag already says what the image holds, so an image whose tag every
+      # node has is skipped.
+      - name: Load the new images into the cluster
+        run: |
+          nodes=$(kind get nodes --name "$CLUSTER")
+          while read -r image; do
+            for node in $nodes; do
+              if ! docker exec "$node" crictl inspecti "docker.io/library/$image" &> /dev/null; then
+                kind load docker-image --name "$CLUSTER" "$image" < /dev/null
+                break
+              fi
+            done
+          done < "$RUNNER_TEMP/images"
       # A Job's template can't change, so a service with a new image gets its migrations Job
       # deleted and created again. The manifests get the new tags through kustomize, which
       # kubectl has built in.
