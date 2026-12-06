@@ -2,7 +2,7 @@
 
 [← catalog-service](../../../Readme.md)
 
-Tells whether catalog-service can serve requests, by running `select 1` on its database. Kubernetes asks it before it sends the Pod any request, and Compose before it starts the services that wait for catalog-service. The gateway sends `GET /health` to core-service, not here, so the route is in no contract.
+Tells whether catalog-service can serve requests, by running `select 1` on its database. Kubernetes asks it before it sends the Pod any request, and Compose before it starts the services that wait for catalog-service. `GET /live` answers `204` without the database, and Kubernetes restarts the Pod when it stops answering: a check of the database there would restart every Pod while the database is down. The gateway sends both routes to core-service, not here, so they are in no contract.
 
 ## Limitations
 

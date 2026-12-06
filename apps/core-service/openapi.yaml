@@ -1576,6 +1576,20 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /live:
+    get:
+      tags: [health]
+      operationId: checkLive
+      summary: Check that the API process answers
+      description: |
+        Answers without asking the database, so it fails only when the process itself stops
+        answering. Kubernetes restarts the API then; a database that is down only takes the API
+        out of service, through `GET /health`. It needs no token.
+      security: []
+      responses:
+        '204':
+          description: The process answered.
+
   /health:
     get:
       tags: [health]

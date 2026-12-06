@@ -19,6 +19,12 @@ function sendHealthError(ctx: Context, error: HealthError) {
 export function createHealthRouter(healthService: HealthService): Router {
   const router = new Router();
 
+  // Answers without the database, so that Kubernetes restarts a process that stopped answering,
+  // and not every copy while the database is down
+  router.get('/live', (ctx) => {
+    ctx.status = 204;
+  });
+
   router.get('/health', async (ctx) => {
     const databaseCheck = await healthService.checkDatabase();
 

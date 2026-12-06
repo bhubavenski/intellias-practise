@@ -110,6 +110,16 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+          # Рестартира копие, което е спряло да отговаря. /live не пита базата: ако питаше, при
+          # паднала база всички копия щяха да се рестартират, без това да помага. По-дългото време за
+          # отговор не рестартира копие, което само е бавно под натоварване.
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           envFrom:
             - configMapRef: { name: core-service-env }
           volumeMounts: *core-secrets-mount
@@ -368,6 +378,13 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           envFrom:
             - configMapRef: { name: media-service-env }
           volumeMounts: *media-secrets-mount
@@ -505,6 +522,13 @@ spec:
               port: 3000
             periodSeconds: 10
             timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /live
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 3
           envFrom:
             - configMapRef: { name: catalog-service-env }

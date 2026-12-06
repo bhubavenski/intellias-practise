@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    // The generated types of the API, which the scripts import, name the browser's Blob and File
+    "lib": ["es2022", "dom"],
+    "types": ["k6"],
+    "noEmit": true,
+    // k6 runs these files as they are, importing each other by their .ts names and dropping the
+    // types, so they use only the TypeScript syntax that can be dropped, such as no enums
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true
+  },
+  "include": ["scenarios", "support"]
+}

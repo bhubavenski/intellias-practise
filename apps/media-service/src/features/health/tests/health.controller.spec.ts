@@ -14,6 +14,17 @@ beforeEach(() => {
   app = createApp({ healthService }).callback();
 });
 
+describe('GET /live', () => {
+  test('answers 204 without querying the database', async () => {
+    healthService.checkDatabase.mockResolvedValue(err(DATABASE_UNREACHABLE));
+
+    const response = await request(app).get('/live');
+
+    expect(response.status).toBe(204);
+    expect(healthService.checkDatabase).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /health', () => {
   test('answers 204 without a body when the database answers', async () => {
     const response = await request(app).get('/health');
