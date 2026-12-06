@@ -118,12 +118,13 @@ jobs:
           for node in $(kind get nodes --name "$CLUSTER"); do
             kept_ids=''
             while read -r image; do
-              kept_id=$(docker exec "$node" crictl inspecti --output json "docker.io/library/$image" \
-                | jq -er .status.id) || continue 2
+              kept_id=$(docker exec "$node" crictl inspecti --output json \
+                "docker.io/library/$image" | jq -er .status.id) || continue 2
               kept_ids+="$kept_id"$'\n'
             done < "$RUNNER_TEMP/images"
             docker exec "$node" crictl images --output json \
-              | jq -r '.images[] | select(any(.repoTags[]?; contains("/library-community-"))) | .id' \
+              | jq -r '.images[] | select(any(.repoTags[]?; contains("/library-community-")))
+                | .id' \
               | grep -vxF "$kept_ids" | xargs -r docker exec "$node" crictl rmi > /dev/null || true
           done
           docker images --format '{{.Repository}}:{{.Tag}}' | grep '^library-community-' \
