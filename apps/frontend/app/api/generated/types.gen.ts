@@ -2844,6 +2844,22 @@ export type ListTrendingFeedResponses = {
 
 export type ListTrendingFeedResponse = ListTrendingFeedResponses[keyof ListTrendingFeedResponses];
 
+export type CheckLiveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/live';
+};
+
+export type CheckLiveResponses = {
+    /**
+     * The process answered.
+     */
+    204: void;
+};
+
+export type CheckLiveResponse = CheckLiveResponses[keyof CheckLiveResponses];
+
 export type CheckHealthData = {
     body?: never;
     path?: never;
