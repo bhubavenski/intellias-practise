@@ -71,65 +71,89 @@ jobs:
             --target production "${turbo_secrets[@]}"
           build_image library-community-storage deployments/docker/minio
           cat "$RUNNER_TEMP/images"
-      # kind compares Docker's image id with the nodes' own ids, which never match, so it would copy
-      # every image again. The tag already says what the image holds, so an image whose tag every
-      # node has is skipped.
+      # Only the worker nodes run the app's Pods, so only they get its images. kind compares
+      # Docker's image id with the nodes' own ids, which never match, so it would copy every image
+      # again. The tag already says what the image holds, so an image whose tag every worker has is
+      # skipped.
       - name: Load the new images into the cluster
         run: |
-          nodes=$(kind get nodes --name "$CLUSTER")
+          workers=$(kind get nodes --name "$CLUSTER" | grep -v control-plane)
           while read -r image; do
-            for node in $nodes; do
+            for node in $workers; do
               if ! docker exec "$node" crictl inspecti "docker.io/library/$image" &> /dev/null; then
-                kind load docker-image --name "$CLUSTER" "$image" < /dev/null
+                kind load docker-image --name "$CLUSTER" --nodes "$(paste -sd , <<< "$workers")" \
+                  "$image" < /dev/null
                 break
               fi
             done
           done < "$RUNNER_TEMP/images"
       # A Job's template can't change, so a service with a new image gets its migrations Job
-      # deleted and created again. The manifests get the new tags through kustomize, which
-      # kubectl has built in.
+      # deleted and created again. The manifests get the new tags through kustomize, which kubectl
+      # has built in, and the gateway gets the template's checksum, so that a changed template
+      # replaces its copies: nginx reads the template only when it starts.
       - name: Run the changed migrations and replace the changed copies
         run: |
+          # etcd, the cluster's store, can time out while the VM is busy loading images. A repeated
+          # command changes nothing that the first attempt already did.
+          retry() {
+            local attempt
+            for attempt in 1 2 3; do
+              "$@" && return 0
+              echo "Attempt $attempt of '$*' failed" >&2
+              [ "$attempt" -lt 3 ] && sleep 20
+            done
+            return 1
+          }
           for service in core media catalog; do
             image=$(grep "^library-community-$service-service:" "$RUNNER_TEMP/images")
-            job_image=$(kubectl get job "$service-migrate" --ignore-not-found \
+            job_image=$(retry kubectl get job "$service-migrate" --ignore-not-found \
               -o jsonpath='{.spec.template.spec.containers[0].image}')
             if [ -n "$job_image" ] && [ "$job_image" != "$image" ]; then
-              kubectl delete job "$service-migrate"
+              retry kubectl delete job "$service-migrate" --ignore-not-found
             fi
           done
-          template_result=$(kubectl create configmap gateway-template \
+          kubectl create configmap gateway-template \
             --from-file=default.conf.template=deployments/gateway/default.conf.template \
-            --dry-run=client -o yaml | kubectl apply -f -)
+            --dry-run=client -o yaml > "$RUNNER_TEMP/gateway-template.yaml"
+          retry kubectl apply -f "$RUNNER_TEMP/gateway-template.yaml"
+          template_checksum=$(sha256sum deployments/gateway/default.conf.template | cut -c 1-16)
           {
             echo 'resources: [config.prod.yaml]'
             echo 'images:'
             while IFS=: read -r name tag; do
               echo "  - { name: $name, newTag: '$tag' }"
             done < "$RUNNER_TEMP/images"
+            echo 'patches:'
+            echo '  - patch: |-'
+            echo '      apiVersion: apps/v1'
+            echo '      kind: Deployment'
+            echo '      metadata: { name: gateway }'
+            echo '      spec:'
+            echo '        template:'
+            echo '          metadata:'
+            echo "            annotations: { gateway-template-checksum: '$template_checksum' }"
           } > deployments/kube/kustomization.yaml
-          kubectl apply -k deployments/kube
-          # nginx reads the template only when it starts
-          if [ "$template_result" = 'configmap/gateway-template configured' ]; then
-            kubectl rollout restart deployment gateway
-          fi
-          kubectl wait --for=condition=complete --timeout=15m \
+          retry kubectl apply -k deployments/kube
+          retry kubectl wait --for=condition=complete --timeout=15m \
             job/core-migrate job/media-migrate job/catalog-migrate
           for deployment in core-service media-service catalog-service gateway frontend; do
-            kubectl rollout status deployment "$deployment" --timeout=10m
+            retry kubectl rollout status deployment "$deployment" --timeout=10m
           done
       # The nodes keep every image loaded into them, and the VM every image built. A node removes an
       # image with all its tags, even one that a copy runs, so the nodes' images are removed by id,
-      # keeping the ids of this deploy's images. A node whose ids can't be read is left as it is.
+      # keeping the ids of this deploy's images on the workers. A worker whose ids can't be read is
+      # left as it is. The control-plane node keeps none, since it runs none of the app's Pods.
       - name: Remove the images of earlier deploys
         run: |
           for node in $(kind get nodes --name "$CLUSTER"); do
             kept_ids=''
-            while read -r image; do
-              kept_id=$(docker exec "$node" crictl inspecti --output json \
-                "docker.io/library/$image" | jq -er .status.id) || continue 2
-              kept_ids+="$kept_id"$'\n'
-            done < "$RUNNER_TEMP/images"
+            if [[ $node != *control-plane ]]; then
+              while read -r image; do
+                kept_id=$(docker exec "$node" crictl inspecti --output json \
+                  "docker.io/library/$image" | jq -er .status.id) || continue 2
+                kept_ids+="$kept_id"$'\n'
+              done < "$RUNNER_TEMP/images"
+            fi
             docker exec "$node" crictl images --output json \
               | jq -r '.images[] | select(any(.repoTags[]?; contains("/library-community-")))
                 | .id' \
