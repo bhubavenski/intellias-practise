@@ -72,7 +72,7 @@ It communicates with the backend API through an HTTP client generated from the O
 
 ### Gateway
 
-The gateway is nginx and is the app's one address: `http://localhost:3000` in Docker Compose, `http://localhost:31111` in Kubernetes and https://library-community.space on the public site. It sends each request under `/api/`, without that prefix, to the service that answers its path, and every other one to the frontend. It keeps out the paths under `/api/internal/`, since only the services call the paths under `/internal/` on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and gives each request an `X-Request-Id`, with which the services write it into their logs.
+The gateway is nginx and is the app's one address: `http://localhost:3000` in Docker Compose, `http://localhost:31111` in Kubernetes and https://library-community.space on the public site. It sends each request under `/api/`, without that prefix, to the service that answers its path, and every other one to the frontend. It keeps out the paths under `/api/internal/`, since only the services call the paths under `/internal/` on each other. The gateway writes the client's address into `X-Forwarded-For` in place of any that the client sent itself, and on the public site takes it from Cloudflare's `CF-Connecting-IP` header, and gives each request an `X-Request-Id`, with which the services write it into their logs.
 
 ### core-service
 

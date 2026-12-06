@@ -659,6 +659,10 @@ spec:
             - { name: MEDIA_SERVICE_HOST, value: 'media-service.default.svc.cluster.local' }
             - { name: CATALOG_SERVICE_HOST, value: 'catalog-service.default.svc.cluster.local' }
             - { name: FRONTEND_HOST, value: 'frontend.default.svc.cluster.local' }
+            # Всяка заявка стига до gateway-я от адреса на node, а на публичния сайт до node-а стига
+            # само Cloudflare през tunnel-а. Затова gateway-ят взема адреса на посетителя от
+            # CF-Connecting-IP, без значение откъде е дошла заявката.
+            - { name: CF_CONNECTING_IP_TRUSTED_FROM, value: '0.0.0.0/0' }
           ports:
             - containerPort: 3000
           resources:

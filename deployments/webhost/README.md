@@ -40,6 +40,8 @@ flowchart LR
 
 Cloudflare answers on HTTPS with its own certificate. Its settings for the domain redirect `http://` to `https://`, with Always Use HTTPS, and `www.library-community.space` to the domain without `www`, with a redirect rule. The tunnel's rules in [cloudflared-config.yml](vm/cloudflared-config.yml) send the domain to the gateway and answer `404` for any other name.
 
+Every request reaches the gateway from the address of a kind node, so the gateway takes the visitor's address from the `CF-Connecting-IP` header, which Cloudflare sets. Without it, the rate limits of sign-up and sign-in would count all visitors as one address.
+
 ## What the machine is made of
 
 The machine has four layers, from the PC to the app:

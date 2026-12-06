@@ -15,6 +15,9 @@ services:
       MEDIA_SERVICE_HOST: media-service
       CATALOG_SERVICE_HOST: catalog-service
       FRONTEND_HOST: frontend
+      # No request reaches the gateway from inside its own container, so it ignores
+      # CF-Connecting-IP: Compose doesn't run behind Cloudflare
+      CF_CONNECTING_IP_TRUSTED_FROM: 127.0.0.1
     volumes:
       - ../gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
     depends_on:

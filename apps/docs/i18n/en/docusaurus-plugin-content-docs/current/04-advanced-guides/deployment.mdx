@@ -40,7 +40,7 @@ The request's path has three things worth knowing:
 
 - **Cloudflare takes the requests in the machine's place.** It answers on HTTPS with its own certificate and redirects `http://` to `https://`, and `www.library-community.space` to the address without `www`.
 - **The machine opens no port to the internet.** The program `cloudflared` in the virtual machine keeps connections to Cloudflare itself, and Cloudflare sends the site's requests through them.
-- **The gateway is the app's one address here too.** It sends the paths under `/api/` to the services and all others to the frontend, as in Docker Compose.
+- **The gateway is the app's one address here too.** It sends the paths under `/api/` to the services and all others to the frontend, as in Docker Compose. Every request reaches the gateway from the address of a cluster node, so it takes the visitor's address from the `CF-Connecting-IP` header, which Cloudflare sets. That way the limits on sign-up and sign-in attempts count each visitor apart.
 
 ## How a change gets to the site
 
