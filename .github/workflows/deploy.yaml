@@ -1,6 +1,7 @@
-# Deploys main to the kind cluster on the webhost VM once CI has passed on it, as the readme's
-# Kubernetes section does by hand: builds the images on the VM, loads them into the cluster, runs
-# the migrations and replaces the copies
+# Deploys main to the kind cluster on the webhost VM once CI has passed on it. It builds the images
+# on the VM and tags each with the start of its image id, which changes only when the image's
+# content does, so only the services with a new image run their migrations again and get new
+# copies. The readme's Kubernetes section does the same by hand, with fixed tags.
 name: Deploy
 
 on:
@@ -24,6 +25,11 @@ env:
   # The address the browser calls the API on, which the frontend's image holds. The repo's variable
   # PUBLIC_API_URL sets it once the app has a public address.
   VITE_API_URL: ${{ vars.PUBLIC_API_URL || 'http://localhost:31111' }}
+  # Turborepo's Remote Cache, as in CI: the build stage of a changed service takes the compiled
+  # code that CI's production-images job made from the same sources, instead of compiling it again
+  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+  TURBO_TEAMID: ${{ vars.TURBO_TEAMID }}
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
 
 jobs:
   deploy:
@@ -37,37 +43,80 @@ jobs:
         with:
           # The commit that CI checked, not a newer one that reached main meanwhile
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Writes one "<image>:<tag>" line per image to $RUNNER_TEMP/images for the next steps
       - name: Build the images
         run: |
-          docker build -f apps/core-service/Dockerfile --target production \
-            -t library-community-core-service:prod .
-          docker build -f apps/media-service/Dockerfile --target production \
-            -t library-community-media-service:prod .
-          docker build -f apps/catalog-service/Dockerfile --target production \
-            -t library-community-catalog-service:prod .
-          docker build -f apps/frontend/Dockerfile --target production \
-            --build-arg VITE_API_URL="$VITE_API_URL" -t library-community-frontend:kube .
-          docker build -t library-community-storage:dev deployments/docker/minio
+          build_image() {
+            local image=$1 context=$2
+            shift 2
+            docker build "$@" -t "$image:build" "$context"
+            local image_id
+            image_id=$(docker image inspect --format '{{.Id}}' "$image:build")
+            local tag=${image_id#sha256:}
+            tag=${tag:0:12}
+            docker tag "$image:build" "$image:$tag"
+            docker rmi "$image:build" > /dev/null
+            echo "$image:$tag" >> "$RUNNER_TEMP/images"
+          }
+          turbo_secrets=(
+            --secret 'id=turbo_token,env=TURBO_TOKEN'
+            --secret 'id=turbo_teamid,env=TURBO_TEAMID'
+            --secret 'id=turbo_signature_key,env=TURBO_REMOTE_CACHE_SIGNATURE_KEY'
+          )
+          : > "$RUNNER_TEMP/images"
+          for service in core-service media-service catalog-service; do
+            build_image "library-community-$service" . -f "apps/$service/Dockerfile" \
+              --target production "${turbo_secrets[@]}"
+          done
+          build_image library-community-frontend . -f apps/frontend/Dockerfile \
+            --target production --build-arg VITE_API_URL="$VITE_API_URL" "${turbo_secrets[@]}"
+          build_image library-community-storage deployments/docker/minio
+          cat "$RUNNER_TEMP/images"
+      # kind skips an image that every node already holds, so only the new ones are copied
       - name: Load the images into the cluster
-        run: >
-          kind load docker-image --name "$CLUSTER"
-          library-community-core-service:prod library-community-media-service:prod
-          library-community-catalog-service:prod library-community-frontend:kube
-          library-community-storage:dev
-      # A finished Job doesn't run again, so the Jobs are deleted before the apply. db, storage and
-      # redis are Pods, which rollout restart doesn't replace: a new MinIO image needs
-      # `kubectl delete pod storage` on the VM first.
-      - name: Run the migrations and replace the copies
+        run: xargs kind load docker-image --name "$CLUSTER" < "$RUNNER_TEMP/images"
+      # A Job's template can't change, so a service with a new image gets its migrations Job
+      # deleted and created again. The manifests get the new tags through kustomize, which
+      # kubectl has built in.
+      - name: Run the changed migrations and replace the changed copies
         run: |
-          kubectl create configmap gateway-template \
+          for service in core media catalog; do
+            image=$(grep "^library-community-$service-service:" "$RUNNER_TEMP/images")
+            job_image=$(kubectl get job "$service-migrate" --ignore-not-found \
+              -o jsonpath='{.spec.template.spec.containers[0].image}')
+            if [ -n "$job_image" ] && [ "$job_image" != "$image" ]; then
+              kubectl delete job "$service-migrate"
+            fi
+          done
+          template_result=$(kubectl create configmap gateway-template \
             --from-file=default.conf.template=deployments/gateway/default.conf.template \
-            --dry-run=client -o yaml | kubectl apply -f -
-          kubectl delete job core-migrate media-migrate catalog-migrate --ignore-not-found
-          kubectl apply -f deployments/kube/config.prod.yaml
-          kubectl rollout restart deployment \
-            core-service media-service catalog-service gateway frontend
+            --dry-run=client -o yaml | kubectl apply -f -)
+          {
+            echo 'resources: [config.prod.yaml]'
+            echo 'images:'
+            while IFS=: read -r name tag; do
+              echo "  - { name: $name, newTag: '$tag' }"
+            done < "$RUNNER_TEMP/images"
+          } > deployments/kube/kustomization.yaml
+          kubectl apply -k deployments/kube
+          # nginx reads the template only when it starts
+          if [ "$template_result" = 'configmap/gateway-template configured' ]; then
+            kubectl rollout restart deployment gateway
+          fi
           kubectl wait --for=condition=complete --timeout=15m \
             job/core-migrate job/media-migrate job/catalog-migrate
           for deployment in core-service media-service catalog-service gateway frontend; do
             kubectl rollout status deployment "$deployment" --timeout=10m
           done
+      # The nodes keep every image loaded into them, and the VM every image built. An image that a
+      # copy still runs can't be removed, and stays.
+      - name: Remove the images of earlier deploys
+        run: |
+          kept_in_nodes=$(sed 's|^|docker.io/library/|' "$RUNNER_TEMP/images")
+          for node in $(kind get nodes --name "$CLUSTER"); do
+            docker exec "$node" crictl images --output json | jq -r '.images[].repoTags[]' \
+              | grep '/library-community-' | grep -vxF "$kept_in_nodes" \
+              | xargs -r docker exec "$node" crictl rmi > /dev/null || true
+          done
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep '^library-community-' \
+            | grep -vxF -f "$RUNNER_TEMP/images" | xargs -r docker rmi > /dev/null || true
