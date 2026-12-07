@@ -1,9 +1,8 @@
-import { defineConfig, devices } from '@playwright/test';
-import { BASE_URL, GATEWAY_URL } from './e2e/support/env';
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
+import { BASE_URL, GATEWAY_URL, STARTS_OWN_DEV_SERVER } from './e2e/support/env';
 
-export default defineConfig({
+const config: PlaywrightTestConfig = {
   testDir: './e2e',
-  globalSetup: './e2e/support/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -13,11 +12,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // The API isn't started here: it needs its database, so run it with Docker Compose (see the readme).
-  webServer: {
+};
+// The API isn't started here: it needs its database, so run it with Docker Compose (see the readme).
+if (STARTS_OWN_DEV_SERVER) {
+  config.globalSetup = './e2e/support/global-setup.ts';
+  config.webServer = {
     command: `pnpm run dev --port ${new URL(BASE_URL).port || 5173}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     env: { GATEWAY_URL },
-  },
-});
+  };
+}
+
+export default defineConfig(config);

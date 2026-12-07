@@ -1,0 +1,68 @@
+# The end-to-end tests and the load tests' consistency checks against the production images, on top
+# of compose.yaml and compose.prod.yaml. CI's e2e job runs them this way; on a machine, set
+# COMPOSE_FILE=deployments/docker/compose.yaml:deployments/docker/compose.prod.yaml:deployments/docker/compose.e2e.yaml
+# The databases get the migrations and the seeds, without the demo data.
+services:
+  core-service:
+    environment:
+      # The tests sign up and sign in far more users from one address than the production limits
+      # allow
+      - REGISTER_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_MAX=1000000
+      - SIGNIN_RATE_LIMIT_PER_ADDRESS_MAX=1000000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # compose.demo.yaml's migrations and seeds, which build the production stage under
+  # compose.prod.yaml. Their images are the services' own, so that CI starts them from the images it
+  # built, without building them again.
+  migrate:
+    extends:
+      file: compose.demo.yaml
+      service: migrate
+    image: library-community-core-service:prod
+
+  media-service:
+    depends_on:
+      media-migrate:
+        condition: service_completed_successfully
+
+  media-migrate:
+    extends:
+      file: compose.demo.yaml
+      service: media-migrate
+    image: library-community-media-service:prod
+
+  catalog-service:
+    depends_on:
+      catalog-seed:
+        condition: service_completed_successfully
+
+  catalog-migrate:
+    extends:
+      file: compose.demo.yaml
+      service: catalog-migrate
+    image: library-community-catalog-service:prod
+
+  catalog-seed:
+    extends:
+      file: compose.demo.yaml
+      service: catalog-seed
+    image: library-community-catalog-service:prod
+
+  storage:
+    image: library-community-storage:prod
+
+  # compose.dev.yaml's test runners. The browser opens the production frontend behind the gateway.
+  e2e:
+    extends:
+      file: compose.dev.yaml
+      service: e2e
+    environment:
+      - E2E_BASE_URL=http://localhost:3000
+
+  load-test:
+    extends:
+      file: compose.dev.yaml
+      service: load-test
