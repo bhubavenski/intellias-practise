@@ -1,0 +1,28 @@
+# Deletes the older images that CI pushed to GitHub's container registry, keeping the latest ten of
+# each image. A deploy pulls only the images of the commit it deploys, and keeping a few more lets
+# an earlier deploy run again.
+name: Clean images
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  # By hand: `gh workflow run clean-images.yaml`
+  workflow_dispatch:
+
+permissions:
+  packages: write
+
+jobs:
+  clean:
+    name: clean-${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [core-service, media-service, catalog-service, frontend, storage]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: library-community-${{ matrix.image }}
+          package-type: container
+          min-versions-to-keep: 10
