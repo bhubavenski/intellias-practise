@@ -89,16 +89,73 @@ jobs:
           cache-to: type=gha,scope=minio,mode=max
       - run: pnpm exec turbo run test:container --filter=@library-community/${{ matrix.service }}
 
-  # The images of our code that compose.prod.yaml runs, which hold the compiled code and only the
-  # dependencies it needs. The e2e job builds the MinIO image.
+  # The images that the public site runs: the services' and the frontend's, which hold the compiled
+  # code and only the dependencies it needs, and MinIO's. A run on main pushes them to GitHub's
+  # container registry, tagged with the commit, and the deploy pulls them from there. Their layers
+  # stay in GitHub Actions' cache, so an image whose sources haven't changed is built from the same
+  # layers, with the same id, and the deploy leaves its service as it is.
   production-images:
+    name: ${{ matrix.image }}-image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: core-service
+            context: .
+            file: apps/core-service/Dockerfile
+            target: production
+            cache: core-service
+          - image: media-service
+            context: .
+            file: apps/media-service/Dockerfile
+            target: production
+            cache: media-service
+          - image: catalog-service
+            context: .
+            file: apps/catalog-service/Dockerfile
+            target: production
+            cache: catalog-service
+          - image: frontend
+            context: .
+            file: apps/frontend/Dockerfile
+            target: production
+            cache: frontend
+          # The cache of the MinIO image that media-service-test and e2e build
+          - image: storage
+            context: deployments/docker/minio
+            file: deployments/docker/minio/Dockerfile
+            target: ''
+            cache: minio
     steps:
       - uses: actions/checkout@v7
-      - run: >
-          docker compose -f deployments/docker/compose.yaml
-          -f deployments/docker/compose.prod.yaml build
-          core-service media-service catalog-service frontend
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Without the provenance attestation, which holds the build's own id and time, the registry
+      # gets one plain image, as `docker build` makes it. The Turborepo secrets let the build stage
+      # take the compiled code from the Remote Cache, as compose.prod.yaml does.
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          provenance: false
+          push: ${{ github.ref == 'refs/heads/main' }}
+          tags: ghcr.io/${{ github.repository_owner }}/library-community-${{ matrix.image }}:${{ github.sha }}
+          secret-envs: |
+            turbo_token=TURBO_TOKEN
+            turbo_teamid=TURBO_TEAMID
+            turbo_signature_key=TURBO_REMOTE_CACHE_SIGNATURE_KEY
+          cache-from: type=gha,scope=${{ matrix.cache }}
+          cache-to: type=gha,scope=${{ matrix.cache }},mode=max
 
   # The client's address that the gateway passes to the services, with the settings of Compose and
   # of Kubernetes

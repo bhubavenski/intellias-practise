@@ -6,5 +6,6 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/docker builder prune --force --filter until=168h
-# Every deploy builds the images under the same tags, so the previous builds lose their tags
+# bootstrap-cluster.sh builds the images under fixed tags, so building them again leaves the
+# previous ones without a tag
 ExecStart=/usr/bin/docker image prune --force
