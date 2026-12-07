@@ -21,7 +21,7 @@ permissions:
 
 env:
   # The development files, as the readme's .env sets them, and compose.ci.yaml, which runs the
-  # MinIO image that the jobs build first
+  # MinIO image that media-service-test builds first. e2e sets files of its own.
   COMPOSE_FILE: deployments/docker/compose.yaml:deployments/docker/compose.dev.yaml:deployments/docker/compose.ci.yaml
   # Turborepo's Remote Cache in Vercel (see the readme's Checks): a task whose inputs a run on any
   # machine has seen replays that run's result. Without them, as in a pull request from a fork,
@@ -165,25 +165,71 @@ jobs:
       - uses: actions/checkout@v7
       - run: deployments/gateway/tests/client-address.test.sh
 
+  # The end-to-end tests and the load tests' consistency checks, against the production images.
+  # production-images left their layers in GitHub Actions' cache, so the same images build here
+  # again from it, and compose.e2e.yaml runs them.
   e2e:
+    needs: production-images
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: deployments/docker/compose.yaml:deployments/docker/compose.prod.yaml:deployments/docker/compose.e2e.yaml
     steps:
       - uses: actions/checkout@v7
-      # The MinIO image that compose.ci.yaml runs. Its layers stay in GitHub Actions' cache, so it
-      # compiles MinIO's source only when its Dockerfile changes.
       - uses: docker/setup-buildx-action@v4
         id: buildx
         with:
-          # Compose keeps the default builder
+          # Compose keeps the default builder, for the image that runs the tests
           use: false
       - uses: docker/build-push-action@v7
         with:
           builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: apps/core-service/Dockerfile
+          target: production
+          tags: library-community-core-service:prod
+          load: true
+          secret-envs: &turbo-secrets |
+            turbo_token=TURBO_TOKEN
+            turbo_teamid=TURBO_TEAMID
+            turbo_signature_key=TURBO_REMOTE_CACHE_SIGNATURE_KEY
+          cache-from: type=gha,scope=core-service
+      - uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: apps/media-service/Dockerfile
+          target: production
+          tags: library-community-media-service:prod
+          load: true
+          secret-envs: *turbo-secrets
+          cache-from: type=gha,scope=media-service
+      - uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: apps/catalog-service/Dockerfile
+          target: production
+          tags: library-community-catalog-service:prod
+          load: true
+          secret-envs: *turbo-secrets
+          cache-from: type=gha,scope=catalog-service
+      - uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
+          context: .
+          file: apps/frontend/Dockerfile
+          target: production
+          tags: library-community-frontend:prod
+          load: true
+          secret-envs: *turbo-secrets
+          cache-from: type=gha,scope=frontend
+      - uses: docker/build-push-action@v7
+        with:
+          builder: ${{ steps.buildx.outputs.name }}
           context: deployments/docker/minio
-          tags: library-community-minio:ci
+          tags: library-community-storage:prod
           load: true
           cache-from: type=gha,scope=minio
-          cache-to: type=gha,scope=minio,mode=max
       # As the readme creates them. The containers keep no data after the run.
       - name: Create the secrets
         run: |
@@ -196,7 +242,7 @@ jobs:
       # --wait returns once the containers run, before core-service listens
       - name: Start the API
         run: |
-          docker compose up --detach --build --wait gateway
+          docker compose up --detach --no-build --wait gateway
           timeout 60 sh -c '
             until curl --silent --fail --output /dev/null http://localhost:3000/api/health; do
               sleep 1
