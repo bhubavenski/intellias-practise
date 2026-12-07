@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import request from 'supertest';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { db } from '../../../db/db.ts';
 import { createAppWithFakes } from '../../../../test/app-with-fakes.ts';
 import { insertBooks, makeCatalogBook } from '../../../../test/books.ts';
 import { createFakeImageClient, type FakeImageClient } from '../../../../test/fake-image-client.ts';
 import { makeRegistration } from '../../../../test/users.ts';
+
+// The database pool has 10 connections: the lock takes one, and each held request keeps one
+const REQUESTS_AT_ONCE = 5;
 
 let app: App;
 let imageClient: FakeImageClient;
@@ -33,6 +38,41 @@ async function publish(user: SignedUp, draft: object) {
   const response = await publishRequest(user).send(draft);
   expect(response.status, 'publishing the test post').toBe(201);
   return response.body.post;
+}
+
+/**
+ * Sends `count` requests while a lock on `table` lets them read it and holds their inserts, and
+ * releases them once all of them wait, so that every request reads the table before any writes.
+ */
+async function sendWithInsertsHeld(
+  table: string,
+  count: number,
+  makeRequestFn: () => request.Test
+): Promise<request.Response[]> {
+  const sent = await db.transaction().execute(async (trx) => {
+    await sql`lock table ${sql.table(table)} in share mode`.execute(trx);
+    // supertest sends a request only once something waits for its answer
+    const answers = Array.from({ length: count }, () =>
+      makeRequestFn().then((response) => response)
+    );
+    await waitForHeldInserts(table, count);
+    return answers;
+  });
+  return Promise.all(sent);
+}
+
+async function waitForHeldInserts(table: string, count: number): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const held = await sql<{ count: number }>`
+          select count(*)::int as count from pg_locks
+          where relation = ${table}::regclass and not granted`.execute(db);
+        return held.rows[0]?.count;
+      },
+      { timeout: 5000 }
+    )
+    .toBe(count);
 }
 
 beforeEach(async () => {
@@ -95,6 +135,22 @@ describe('publishing', () => {
 });
 
 describe('publishing again with the same Idempotency-Key', () => {
+  test('publishes one post and answers it to every request with the key, when all of them look the key up before any stores the post', async () => {
+    const idempotencyKey = randomUUID();
+
+    const answers = await sendWithInsertsHeld('content', REQUESTS_AT_ONCE, () =>
+      publishRequest(ivan, idempotencyKey).send({ title: 'Sent many times at once' })
+    );
+    const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
+
+    expect(answers.map((answer) => answer.status)).toEqual(Array(REQUESTS_AT_ONCE).fill(201));
+    expect(
+      answers.filter((answer) => answer.headers['idempotent-replayed'] === undefined)
+    ).toHaveLength(1);
+    expect(new Set(answers.map((answer) => answer.body.post.id)).size).toBe(1);
+    expect(wall.body.posts).toHaveLength(1);
+  });
+
   test('answers 201 with the post, not 409 IMAGE_IN_USE, to a repeat with its key and cover, and keeps one post', async () => {
     const coverImageId = uploadCover(ivan);
     const idempotencyKey = randomUUID();
@@ -118,21 +174,6 @@ describe('publishing again with the same Idempotency-Key', () => {
 
     expect(repeated.status).toBe(201);
     expect(repeated.body.post.title).toBe('Finished Clean Code');
-  });
-
-  test('answers both of two requests sent at once with the same key with one post', async () => {
-    const idempotencyKey = randomUUID();
-    const draft = { title: 'Finished Clean Code' };
-
-    const [first, second] = await Promise.all([
-      publishRequest(ivan, idempotencyKey).send(draft),
-      publishRequest(ivan, idempotencyKey).send(draft),
-    ]);
-    const wall = await as(ivan, request(app).get(`/users/${ivan.id}/posts`));
-
-    expect([first.status, second.status]).toEqual([201, 201]);
-    expect(second.body.post.id).toBe(first.body.post.id);
-    expect(wall.body.posts).toHaveLength(1);
   });
 
   test('publishes a new post for a key that another user already published with', async () => {
@@ -382,6 +423,18 @@ describe('likes', () => {
     const asIvan = await as(ivan, request(app).get(`/posts/${published.id}`));
     expect(asMaria.body.post).toMatchObject({ likeCount: 1, likedByMe: true });
     expect(asIvan.body.post).toMatchObject({ likeCount: 1, likedByMe: false });
+  });
+
+  test("counts a reader's like once when all of their likes reach the database at the same moment", async () => {
+    const published = await publish(ivan, { title: 'Finished Clean Code' });
+
+    const answers = await sendWithInsertsHeld('content_like_xref', REQUESTS_AT_ONCE, () =>
+      as(maria, request(app).put(`/posts/${published.id}/like`))
+    );
+    const read = await as(maria, request(app).get(`/posts/${published.id}`));
+
+    expect(answers.map((answer) => answer.status)).toEqual(Array(REQUESTS_AT_ONCE).fill(204));
+    expect(read.body.post).toMatchObject({ likeCount: 1, likedByMe: true });
   });
 
   test('takes a like back', async () => {
