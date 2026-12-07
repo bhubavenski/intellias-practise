@@ -1,7 +1,7 @@
-# Deploys main to the kind cluster on the webhost VM once CI has passed on it. It builds the images
-# on the VM and tags each with the start of its image id, which changes only when the image's
-# content does, so only the services with a new image run their migrations again and get new
-# copies. The readme's Kubernetes section does the same by hand, with fixed tags.
+# Deploys main to the kind cluster on the webhost VM once CI has passed on it. It pulls the images
+# that CI built from the commit and tags each with the start of its image id, which changes only
+# when the image's content does, so only the services with a new image run their migrations again
+# and get new copies. The readme's Kubernetes section does the same by hand, with fixed tags.
 name: Deploy
 
 on:
@@ -19,14 +19,11 @@ concurrency:
 
 permissions:
   contents: read
+  # The images in GitHub's container registry, which CI pushes
+  packages: read
 
 env:
   CLUSTER: app-1-cluster
-  # Turborepo's Remote Cache, as in CI: the build stage of a changed service takes the compiled
-  # code that CI's production-images job made from the same sources, instead of compiling it again
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAMID: ${{ vars.TURBO_TEAMID }}
-  TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
 
 jobs:
   deploy:
@@ -40,36 +37,26 @@ jobs:
         with:
           # The commit that CI checked, not a newer one that reached main meanwhile
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      # Writes one "<image>:<tag>" line per image to $RUNNER_TEMP/images for the next steps. Without
-      # the provenance attestation, which holds the build's own id and time, a build of unchanged
-      # sources gets the same image id.
-      - name: Build the images
+      # Writes one "<image>:<tag>" line per image to $RUNNER_TEMP/images for the next steps. The
+      # registry's name of each image is removed once the image has its tag, since the last step
+      # removes only the names that start with library-community-.
+      - name: Pull the images that CI built
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          build_image() {
-            local image=$1 context=$2
-            shift 2
-            docker build --provenance=false "$@" -t "$image:build" "$context"
-            local image_id
-            image_id=$(docker image inspect --format '{{.Id}}' "$image:build")
-            local tag=${image_id#sha256:}
-            tag=${tag:0:12}
-            docker tag "$image:build" "$image:$tag"
-            docker rmi "$image:build" > /dev/null
-            echo "$image:$tag" >> "$RUNNER_TEMP/images"
-          }
-          turbo_secrets=(
-            --secret 'id=turbo_token,env=TURBO_TOKEN'
-            --secret 'id=turbo_teamid,env=TURBO_TEAMID'
-            --secret 'id=turbo_signature_key,env=TURBO_REMOTE_CACHE_SIGNATURE_KEY'
-          )
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           : > "$RUNNER_TEMP/images"
-          for service in core-service media-service catalog-service; do
-            build_image "library-community-$service" . -f "apps/$service/Dockerfile" \
-              --target production "${turbo_secrets[@]}"
+          for image in core-service media-service catalog-service frontend storage; do
+            remote="ghcr.io/$GITHUB_REPOSITORY_OWNER/library-community-$image:$COMMIT"
+            docker pull --quiet "$remote"
+            image_id=$(docker image inspect --format '{{.Id}}' "$remote")
+            tag=${image_id#sha256:}
+            tag=${tag:0:12}
+            docker tag "$remote" "library-community-$image:$tag"
+            docker rmi "$remote" > /dev/null
+            echo "library-community-$image:$tag" >> "$RUNNER_TEMP/images"
           done
-          build_image library-community-frontend . -f apps/frontend/Dockerfile \
-            --target production "${turbo_secrets[@]}"
-          build_image library-community-storage deployments/docker/minio
           cat "$RUNNER_TEMP/images"
       # Only the worker nodes run the app's Pods, so only they get its images. kind compares
       # Docker's image id with the nodes' own ids, which never match, so it would copy every image
@@ -161,3 +148,7 @@ jobs:
           done
           docker images --format '{{.Repository}}:{{.Tag}}' | grep '^library-community-' \
             | grep -vxF -f "$RUNNER_TEMP/images" | xargs -r docker rmi > /dev/null || true
+      # The runner's Docker keeps the registry's sign-in in its config file until it signs out
+      - name: Sign out of the registry
+        if: always()
+        run: docker logout ghcr.io

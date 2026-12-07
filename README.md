@@ -129,11 +129,11 @@ The workflow's jobs run side by side:
 
 - `check` runs `pnpm check`, which measures the frontend's coverage too, and fails when a commit left out a file that the checks generate again, such as the frontend's SDK.
 - `core-service-test`, `media-service-test` and `catalog-service-test` each run one service's tests and measure its coverage in its test container, through Turborepo, as `pnpm test:containers` does. A service whose tests run less than 90% of its code fails its job.
-- `production-images` builds the images of the services and the frontend from compose.prod.yaml, which hold the compiled code, so that a Dockerfile or a dependency that breaks them fails the run. Each image compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources.
+- `production-images` builds the images that the public site runs, one job per image: the services' and the frontend's, which hold the compiled code, and MinIO's. A Dockerfile or a dependency that breaks one of them fails the run. Each image keeps its layers in GitHub Actions' cache, so an image whose sources haven't changed comes out the same, and compiles its code with Turborepo, which takes it from the Remote Cache when an earlier build of the image compiled the same sources. A run on `main` pushes the images to GitHub's container registry, from where [the deploy](#deployment) pulls them.
 - `gateway-test` runs the gateway's checks, so that a change to its template or to its settings in Compose or Kubernetes can't pass on the wrong client address to the services' rate limits.
 - `e2e` creates secrets of its own, starts the API in Compose and runs the end-to-end tests and the load tests' consistency checks. When a test fails, the run keeps Playwright's report as an artifact, which the run's page offers for download.
 
-MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it, `e2e` and `media-service-test`, before Compose starts, and keeps its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.
+MinIO's image, which compiles MinIO from source in about 5 minutes on GitHub's runners, is built by the jobs that need it: `production-images` for the public site, and `e2e` and `media-service-test` before Compose starts. They share its layers in GitHub Actions' cache, so it compiles again only when [its Dockerfile](deployments/docker/minio/Dockerfile) changes. [compose.ci.yaml](deployments/docker/compose.ci.yaml), which CI adds to the development files, has the storages run that image instead of building their own.
 
 The jobs share the team's Remote Cache with the developers' machines (see [Checks](#checks)), so a task whose inputs a passing run has already seen replays that run's result: the tests of a service that a commit doesn't change take seconds. The cache needs these settings of the repo in GitHub:
 
@@ -217,9 +217,9 @@ The public site, https://library-community.space, is the demo of [Kubernetes](#k
 
 ```mermaid
 flowchart LR
-    Commit["A commit on main"] --> CI["CI<br/>on GitHub's machines"]
-    CI -->|"passed"| Build["Deploy builds the images<br/>on the runner webhost"]
-    Build --> Load["loads the new images<br/>into the worker nodes"]
+    Commit["A commit on main"] --> CI["CI on GitHub's machines<br/>builds and pushes the images"]
+    CI -->|"passed"| Pull["Deploy pulls the images<br/>on the runner webhost"]
+    Pull --> Load["loads the new images<br/>into the worker nodes"]
     Load --> Migrate["runs the migrations<br/>of the changed services"]
     Migrate --> Replace["replaces the copies<br/>of the changed services"]
     Replace --> Clean["removes the images<br/>of earlier deploys"]
@@ -228,15 +228,15 @@ flowchart LR
 The deploy works this way:
 
 - **Only the services that changed get new copies.** Each image's tag is the start of its image id, which stays the same as long as the image's content does, so the manifests name a new tag only for an image that changed, and Kubernetes replaces only that service's copies. A service with a new image runs its migrations again, in a new Job. The gateway gets new copies when its nginx template changes.
-- **A deploy that changes no image takes about 20 seconds**, and one that changes every image about seven minutes, most of it building the images and copying them into the nodes.
-- **The images are built on the VM with Turborepo's Remote Cache**, with the same secrets as CI, so a service whose sources CI's `production-images` job has already compiled takes its compiled code from the cache.
+- **A deploy that changes no image takes about 20 seconds**, and one that changes every image a few minutes, most of it copying the images into the nodes.
+- **The VM builds no images.** CI's `production-images` job pushes the images of each commit on `main` to GitHub's container registry, tagged with the commit, and the deploy pulls the images of the commit it deploys. [clean-images.yaml](.github/workflows/clean-images.yaml) deletes the older images from the registry every Monday and keeps the latest ten of each.
 - **One deploy runs at a time**: a newer one waits for the running one to end.
 - **A command to the cluster that times out is repeated**, up to three times, since copying many images can keep the VM busy enough for etcd, the cluster's store, to time out.
 - **The deploy doesn't load the seeds.** A database that a deploy creates starts empty: load its seeds by hand, as [Kubernetes](#kubernetes) says.
 
-To deploy by hand, for example again after a deploy that failed, run `gh workflow run deploy.yaml`, which deploys the latest commit on `main`.
+To deploy by hand, for example again after a deploy that failed, run `gh workflow run deploy.yaml`, which deploys the latest commit on `main` once CI has pushed its images.
 
-To go back to an earlier version, commit a revert of the change to `main`: the deploy builds the earlier images again, mostly from Docker's cache. A migration that already ran stays in its database, since the revert doesn't roll it back. If the change added one, roll it back first, while the running image still holds the migration's file: `kubectl exec deploy/<service> -- pnpm run db:rollback`.
+To go back to an earlier version, commit a revert of the change to `main`: CI builds the earlier images again, mostly from the layers in its cache, and the deploy pulls them. A migration that already ran stays in its database, since the revert doesn't roll it back. If the change added one, roll it back first, while the running image still holds the migration's file: `kubectl exec deploy/<service> -- pnpm run db:rollback`.
 
 ### The API contract
 
