@@ -27,10 +27,13 @@ env:
 
 jobs:
   deploy:
-    # workflow_run starts after every CI run, the failed ones too
+    # workflow_run starts after every CI run, the failed ones too. Its branch filter also matches a
+    # pull request from a fork's branch named main, so only a push to this repo's main deploys.
     if: >
       github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: [self-hosted, webhost]
     steps:
       - uses: actions/checkout@v7
